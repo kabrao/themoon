@@ -2,8 +2,8 @@ node_modules/
 dist/
 .env
 deploy/livekit.yaml
-backups/
-data/
+/backups/
+/data/
 *.log
 desktop/dist/
 .DS_Store
