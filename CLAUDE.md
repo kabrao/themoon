@@ -1,0 +1,89 @@
+# TheMoon
+
+TheMoon is Kabra's self-hosted Discord-style chat app for him and his friends (most of them are in Morocco, he's in Gatineau, Canada). Servers with text and voice channels, roles, custom emojis, DMs and group DMs with ringing calls, voice/camera/screen share, GIFs, profiles with animated avatars, a desktop app, and a mobile-friendly website.
+
+Owner: Kabra (GitHub `kabrao`). He prefers plain, everyday English and step-by-step instructions, one step at a time. He's a networking/cybersecurity student, so explain the "why" briefly, but don't bury him in text.
+
+## Where everything lives
+
+| What | Where |
+| --- | --- |
+| Code | GitHub `kabrao/themoon` (private), branch `main` |
+| Live site | https://themoon-kabra.duckdns.org |
+| Server | Contabo Cloud VPS 4 (4 vCPU, 8 GB RAM, 100 GB SSD), EU region (Germany), Ubuntu 24.04, monthly plan |
+| Server IP | `77.216.190.79` (log in as `root`) |
+| App folder on the server | `/root/themoon` (settings in `/root/themoon/.env`, never commit it) |
+| Domain | DuckDNS subdomain `themoon-kabra` (free; Kabra signs in to duckdns.org with Google). It points at the server IP. If the IP ever changes, update it there. |
+| SSH key | On Kabra's Windows PC: `C:\Users\kabra\.ssh\themoon` (private) and `themoon.pub` |
+| Desktop app | Portable Windows build at `C:\Users\kabra\Downloads\TheMoon\TheMoon.exe` |
+| Admin account | `kabra` (first account, so it's the admin) |
+| First server | "kabra's server" with #general and a General voice channel |
+
+Kabra's machines: a Windows gaming desktop (where the desktop app and SSH key are) and an Arch Linux + Hyprland laptop.
+
+## How it's built
+
+- `server/`: Node + Express + Socket.IO + PostgreSQL (TypeScript, bundled with esbuild). Migrations in `server/migrations/` run automatically at startup.
+- `client/`: React + Vite + Tailwind. Theme colors are in `client/src/styles.css` (`@theme`): black and grey "night" palette, moon-yellow accent.
+- `shared/types.ts`: API and realtime types plus permission bits, used by both sides.
+- `desktop/`: Electron app (loads the server's website; tray, badges, screen picker with system audio on Windows).
+- Voice/video: LiveKit (self-hosted SFU). Caddy handles HTTPS and forwards `/rtc` to LiveKit.
+- Everything runs with Docker Compose: `caddy`, `app`, `db` (Postgres 17), `livekit`.
+- Docs: `docs/DEPLOY.md`, `docs/DEVELOPMENT.md`, `docs/DESKTOP.md`, `docs/SECURITY.md`.
+
+## Checks before shipping a change
+
+```bash
+npm install
+npm run typecheck
+npm test                 # needs Postgres: docker compose -f docker-compose.dev.yml up -d
+npx tsx client/scripts/test-markdown.ts
+```
+
+## Deploying an update to the live server
+
+The server can't pull from the private repo, so push the code to it. From the repo root (Git Bash, WSL or Linux):
+
+```bash
+git archive --format=tar.gz --prefix=themoon/ -o themoon-server.tar.gz HEAD
+scp -i ~/.ssh/themoon themoon-server.tar.gz root@77.216.190.79:/root/
+ssh -i ~/.ssh/themoon root@77.216.190.79 "tar -xzf themoon-server.tar.gz && cd themoon && docker compose up -d --build"
+```
+
+That keeps the server's `.env`, `deploy/livekit.yaml`, database and uploads. The rebuild takes about 2 to 4 minutes. Check https://themoon-kabra.duckdns.org/api/health afterwards (should say `{"ok":true}`).
+
+From Windows PowerShell, the key path is `"$HOME\.ssh\themoon"`.
+
+## Running the server
+
+On the server, inside `/root/themoon`:
+
+- Status: `docker compose ps`
+- Logs: `docker compose logs -f app` (or `caddy`, `livekit`, `db`)
+- Restart: `docker compose restart`
+- Back up now: `./scripts/backup.sh` (database + uploads + settings into `backups/`)
+- Restore: `./scripts/restore.sh backups/themoon-<date>.tar.gz`
+- Change settings: edit `.env`, then `docker compose up -d`
+
+## Still to do
+
+- [ ] GIF search: get a free key at partner.klipy.com, put it in `KLIPY_API_KEY` in the server's `.env`, run `docker compose up -d`.
+- [ ] Nightly backups: add the cron line from `docs/DEPLOY.md`, and copy backups off the server now and then.
+- [ ] Harden SSH: key login works, so turn off password login for root.
+- [ ] Clean up extra invite links (Server settings → Invites). Several unused 7-day links were made during setup.
+- [ ] Optional: a proper Windows installer (run the "Desktop app" GitHub Actions workflow, or `npm run dist:win` in `desktop/` on Windows).
+- [ ] Optional: a TURN server, for friends on networks that block voice (school/work Wi-Fi).
+
+## Known limits
+
+- Messages aren't end-to-end encrypted. The server can read them, same as Discord.
+- Push to talk only works while the app window is focused.
+- Sharing system audio with screen share works on Windows only.
+- The desktop app isn't code-signed, so Windows shows a SmartScreen warning the first time.
+- The browser built into the Claude app blocks the clipboard, mic and camera. Use Chrome or the desktop app to test voice.
+
+## Rules
+
+- Never commit `.env`, `deploy/livekit.yaml`, backups or keys.
+- Don't put the server's passwords or API keys in chat or in the repo.
+- Keep the UI copy in plain, friendly English with sentence-case labels.
