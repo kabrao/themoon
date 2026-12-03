@@ -47,7 +47,7 @@ export function moonSvg(phase: number, size = 64): string {
   const c = size / 2;
   const r = size * 0.44;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-<circle cx="${c}" cy="${c}" r="${r}" fill="#2c3452"/>
+<circle cx="${c}" cy="${c}" r="${r}" fill="#2e2e2e"/>
 <path d="${litPath(phase, c, r)}" fill="#f1dca7"/>
 </svg>`;
 }

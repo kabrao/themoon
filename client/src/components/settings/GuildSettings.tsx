@@ -130,7 +130,7 @@ function ColorPicker({ value, onChange }: { value: number | null; onChange: (v: 
         </button>
       ))}
       <label className="w-9 h-9 rounded-md border-2 border-dashed border-night-6 relative cursor-pointer" style={value !== null && !SWATCHES.includes(value) ? { background: colorHex(value) } : undefined} title="Custom color">
-        <input type="color" value={colorHex(value) ?? '#a7aecb'} onChange={(e) => onChange(hexToInt(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Custom color" />
+        <input type="color" value={colorHex(value) ?? '#a3a3a3'} onChange={(e) => onChange(hexToInt(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Custom color" />
       </label>
     </div>
   );
@@ -185,7 +185,7 @@ function Roles({ guildId }: { guildId: string }) {
               const idx = nonDefault.findIndex((x) => x.id === r.id);
               return (
                 <div key={r.id} className={cn('group flex items-center gap-2 h-9 px-2 rounded-md cursor-pointer', sel === r.id ? 'bg-night-4' : 'hover:bg-night-3')} onClick={() => setSel(r.id)}>
-                  <span className="w-3 h-3 rounded-full shrink-0" style={{ background: colorHex(r.color) ?? '#a7aecb' }} />
+                  <span className="w-3 h-3 rounded-full shrink-0" style={{ background: colorHex(r.color) ?? '#a3a3a3' }} />
                   <span className="flex-1 truncate text-sm">{r.name}</span>
                   {!r.isDefault ? <span className="text-xs text-shade tabular-nums">{counts[r.id] ?? 0}</span> : null}
                   {!r.isDefault && editable(r) ? (
@@ -444,7 +444,7 @@ function Members({ guildId }: { guildId: string }) {
                     const r = roles.find((x) => x.id === rid);
                     return r ? (
                       <span key={rid} className="inline-flex items-center gap-1 h-5 px-1.5 rounded bg-night-3 text-[11px]">
-                        <span className="w-2 h-2 rounded-full" style={{ background: colorHex(r.color) ?? '#a7aecb' }} />
+                        <span className="w-2 h-2 rounded-full" style={{ background: colorHex(r.color) ?? '#a3a3a3' }} />
                         {r.name}
                       </span>
                     ) : null;
@@ -482,7 +482,7 @@ function Members({ guildId }: { guildId: string }) {
                   onClick={() => member && void setRoles(menu.userId, has ? member.roles.filter((x) => x !== r.id) : [...member.roles, r.id])}
                 >
                   <span className={cn('w-4 h-4 rounded border-2 flex items-center justify-center', has ? 'bg-moon border-moon text-ink' : 'border-night-6')}>{has ? <Check size={12} /> : null}</span>
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: colorHex(r.color) ?? '#a7aecb' }} />
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: colorHex(r.color) ?? '#a3a3a3' }} />
                   <span className="truncate">{r.name}</span>
                 </button>
               );

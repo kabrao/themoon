@@ -7,24 +7,24 @@
   --font-sans: 'Readex Pro Variable', ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
 
-  --color-night-0: #0a0d1a; /* server rail */
-  --color-night-1: #0f1324; /* sidebars */
-  --color-night-2: #13182c; /* chat */
-  --color-night-3: #1a2038; /* raised: inputs, popovers */
-  --color-night-4: #222943; /* hover, selected rows */
-  --color-night-5: #2c3452; /* strong hover, scrollbars */
-  --color-night-6: #3a4366;
+  --color-night-0: #050505; /* server rail */
+  --color-night-1: #0c0c0c; /* sidebars */
+  --color-night-2: #121212; /* chat */
+  --color-night-3: #1a1a1a; /* raised: inputs, popovers */
+  --color-night-4: #232323; /* hover, selected rows */
+  --color-night-5: #2e2e2e; /* strong hover, scrollbars */
+  --color-night-6: #3d3d3d;
 
-  --color-ink: #1b1832; /* text on moonlight */
-  --color-regolith: #e8eaf2;
-  --color-dust: #a7aecb;
-  --color-shade: #737b9c;
+  --color-ink: #141414; /* text on moonlight */
+  --color-regolith: #ececec;
+  --color-dust: #a3a3a3;
+  --color-shade: #757575;
 
   --color-moon: #f1dca7;
   --color-moon-hi: #f8eac7;
   --color-moon-lo: #e2c886;
 
-  --color-sky: #8fb4ff;
+  --color-sky: #d4d4d4;
   --color-mint: #5ed3a2;
   --color-amber: #f2b45c;
   --color-rose: #ef6474;
@@ -119,7 +119,7 @@ button:disabled {
   font-family: var(--font-mono);
   font-size: 0.85em;
   background: var(--color-night-0);
-  border: 1px solid rgb(160 175 220 / 0.1);
+  border: 1px solid rgb(200 200 200 / 0.1);
   padding: 0.1em 0.35em;
   border-radius: 5px;
 }
@@ -127,7 +127,7 @@ button:disabled {
   font-family: var(--font-mono);
   font-size: 0.85em;
   background: var(--color-night-0);
-  border: 1px solid rgb(160 175 220 / 0.1);
+  border: 1px solid rgb(200 200 200 / 0.1);
   padding: 0.6em 0.8em;
   border-radius: 8px;
   margin: 0.3em 0;
@@ -188,7 +188,7 @@ button:disabled {
   visibility: hidden;
 }
 .msg-text .spoiler.revealed {
-  background: rgb(160 175 220 / 0.14);
+  background: rgb(200 200 200 / 0.14);
   color: inherit;
   cursor: text;
 }
@@ -196,15 +196,15 @@ button:disabled {
   visibility: visible;
 }
 .msg-text .mention {
-  background: rgb(143 180 255 / 0.16);
-  color: #c9dbff;
+  background: rgb(212 212 212 / 0.16);
+  color: #f2f2f2;
   border-radius: 4px;
   padding: 0 0.15em;
   font-weight: 500;
   cursor: pointer;
 }
 .msg-text .mention:hover {
-  background: rgb(143 180 255 / 0.32);
+  background: rgb(212 212 212 / 0.32);
 }
 .msg-text .emoji {
   width: 1.375em;

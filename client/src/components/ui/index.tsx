@@ -199,7 +199,7 @@ export function Modal({
   }, [onClose]);
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#05070f]/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/75 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

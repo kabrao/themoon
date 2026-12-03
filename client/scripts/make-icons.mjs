@@ -18,12 +18,12 @@ function svg(size, { maskable = false } = {}) {
   const p = litPath(0.13, c, r);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#1a2038"/><stop offset="1" stop-color="#0a0d1a"/></radialGradient>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#1a1a1a"/><stop offset="1" stop-color="#050505"/></radialGradient>
     <radialGradient id="lit" cx="70%" cy="35%" r="80%"><stop offset="0" stop-color="#fbf1d6"/><stop offset="0.7" stop-color="#f1dca7"/><stop offset="1" stop-color="#dcc282"/></radialGradient>
     <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${size * 0.035}"/></filter>
   </defs>
   <rect width="${size}" height="${size}" rx="${radius}" fill="url(#bg)"/>
-  <circle cx="${c}" cy="${c}" r="${r}" fill="#222943"/>
+  <circle cx="${c}" cy="${c}" r="${r}" fill="#232323"/>
   <path d="${p}" fill="#f1dca7" opacity="0.5" filter="url(#glow)"/>
   <path d="${p}" fill="url(#lit)"/>
 </svg>`;

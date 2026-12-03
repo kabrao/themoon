@@ -144,8 +144,8 @@ export function MoonMark({ size = 40, glow = false, craters = false, phase }: { 
         ) : null}
       </defs>
       {glow ? <path d={lit} fill="#f1dca7" opacity={0.25 + illum * 0.35} filter={`url(#glow-${uid})`} /> : null}
-      <circle cx={c} cy={c} r={r} fill="#222943" />
-      {craters ? craterList.map(([x, y, cr], i) => <circle key={`d${i}`} cx={x} cy={y} r={cr} fill="#2c3452" opacity="0.7" />) : null}
+      <circle cx={c} cy={c} r={r} fill="#232323" />
+      {craters ? craterList.map(([x, y, cr], i) => <circle key={`d${i}`} cx={x} cy={y} r={cr} fill="#2e2e2e" opacity="0.7" />) : null}
       <path d={lit} fill={`url(#lit-${uid})`} />
       {craters ? (
         <g clipPath={`url(#clip-${uid})`}>

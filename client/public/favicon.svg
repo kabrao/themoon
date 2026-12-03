@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#1a2038"/><stop offset="1" stop-color="#0a0d1a"/></radialGradient>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#1a1a1a"/><stop offset="1" stop-color="#050505"/></radialGradient>
     <radialGradient id="lit" cx="70%" cy="35%" r="80%"><stop offset="0" stop-color="#fbf1d6"/><stop offset="0.7" stop-color="#f1dca7"/><stop offset="1" stop-color="#dcc282"/></radialGradient>
     <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.24"/></filter>
   </defs>
   <rect width="64" height="64" rx="14.08" fill="url(#bg)"/>
-  <circle cx="32" cy="32" r="21.12" fill="#222943"/>
+  <circle cx="32" cy="32" r="21.12" fill="#232323"/>
   <path d="M 32 10.879999999999999 A 21.12 21.12 0 0 1 32 53.120000000000005 A 14.457634877213907 21.12 0 0 0 32 10.879999999999999 Z" fill="#f1dca7" opacity="0.5" filter="url(#glow)"/>
   <path d="M 32 10.879999999999999 A 21.12 21.12 0 0 1 32 53.120000000000005 A 14.457634877213907 21.12 0 0 0 32 10.879999999999999 Z" fill="url(#lit)"/>
 </svg>
