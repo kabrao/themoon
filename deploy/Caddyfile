@@ -1,0 +1,13 @@
+# Caddy gets a free HTTPS certificate for your domain automatically.
+# /rtc goes to LiveKit (voice/video signaling); everything else goes to TheMoon.
+
+{$DOMAIN} {
+	handle /rtc* {
+		reverse_proxy livekit:7880
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy app:3000
+	}
+}

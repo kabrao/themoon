@@ -1,0 +1,129 @@
+import type { ReactNode } from 'react';
+import { create } from 'zustand';
+
+export type ModalSpec =
+  | { type: 'createGuild' }
+  | { type: 'invite'; guildId: string }
+  | { type: 'createChannel'; guildId: string; parentId?: string | null; kind?: 'text' | 'voice' | 'category' }
+  | { type: 'channelSettings'; channelId: string }
+  | { type: 'guildSettings'; guildId: string; section?: string }
+  | { type: 'userSettings'; section?: string }
+  | { type: 'newDm'; addToChannelId?: string }
+  | { type: 'image'; src: string; original?: string; name?: string }
+  | { type: 'pins'; channelId: string }
+  | { type: 'search'; channelId: string }
+  | {
+      type: 'confirm';
+      title: string;
+      body: ReactNode;
+      confirmLabel: string;
+      danger?: boolean;
+      onConfirm: () => Promise<void> | void;
+    };
+
+export interface Toast {
+  id: number;
+  text: string;
+  kind: 'info' | 'error' | 'success';
+}
+
+export interface ProfileAnchor {
+  userId: string;
+  guildId: string | null;
+  rect: { left: number; top: number; right: number; bottom: number };
+  side?: 'left' | 'right';
+}
+
+interface UIState {
+  modal: ModalSpec | null;
+  toasts: Toast[];
+  profile: ProfileAnchor | null;
+  replying: Record<string, { messageId: string; ping: boolean } | undefined>;
+  editing: string | null;
+  mobileNav: boolean;
+  showMembers: boolean;
+  voiceChatOpen: boolean;
+  /** channel to jump to + highlight */
+  jumpTo: { channelId: string; messageId: string } | null;
+}
+
+export const useUI = create<UIState>(() => ({
+  modal: null,
+  toasts: [],
+  profile: null,
+  replying: {},
+  editing: null,
+  mobileNav: false,
+  showMembers: true,
+  voiceChatOpen: false,
+  jumpTo: null,
+}));
+
+const set = useUI.setState;
+
+export function openModal(m: ModalSpec) {
+  set({ modal: m, profile: null });
+}
+
+export function closeModal() {
+  set({ modal: null });
+}
+
+let toastId = 0;
+export function toast(text: string, kind: Toast['kind'] = 'info') {
+  const id = ++toastId;
+  set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, kind }] }));
+  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), kind === 'error' ? 6000 : 3500);
+}
+
+export function toastError(err: unknown) {
+  const msg = err instanceof Error ? err.message : String(err);
+  toast(msg, 'error');
+}
+
+export function openProfile(p: ProfileAnchor | null) {
+  set({ profile: p });
+}
+
+export function setReplying(channelId: string, value: { messageId: string; ping: boolean } | undefined) {
+  set((s) => ({ replying: { ...s.replying, [channelId]: value } }));
+}
+
+export function setEditing(id: string | null) {
+  set({ editing: id });
+}
+
+export function setMobileNav(open: boolean) {
+  set({ mobileNav: open });
+}
+
+export function confirmDialog(opts: Omit<Extract<ModalSpec, { type: 'confirm' }>, 'type'>) {
+  openModal({ type: 'confirm', ...opts });
+}
+
+/** Copies text. Falls back to the old copy command where the clipboard API is blocked
+ * (some embedded browsers). Returns whether it worked. */
+export async function copyText(text: string, label = 'Copied'): Promise<boolean> {
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    area.remove();
+  }
+  if (ok) toast(label, 'success');
+  else toast("This browser blocked copying. Select the link and press Ctrl+C.", 'error');
+  return ok;
+}

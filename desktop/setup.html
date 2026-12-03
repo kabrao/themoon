@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" />
+    <title>TheMoon</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(ellipse at 30% 20%, #1a2038 0%, #0a0d1a 60%);
+        color: #e8eaf2;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      }
+      .card {
+        width: 420px;
+        padding: 32px;
+        border-radius: 18px;
+        background: #13182c;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.45);
+      }
+      .moon {
+        width: 64px;
+        height: 64px;
+        margin-bottom: 20px;
+        filter: drop-shadow(0 0 18px rgba(241, 220, 167, 0.35));
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0 0 6px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        color: #a7aecb;
+        font-size: 14px;
+        line-height: 1.5;
+        margin: 0 0 20px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        color: #a7aecb;
+        margin-bottom: 6px;
+      }
+      input {
+        width: 100%;
+        height: 42px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid #222943;
+        background: #0a0d1a;
+        color: #e8eaf2;
+        font-size: 15px;
+        outline: none;
+      }
+      input:focus {
+        border-color: rgba(241, 220, 167, 0.6);
+      }
+      button {
+        width: 100%;
+        height: 44px;
+        margin-top: 16px;
+        border: 0;
+        border-radius: 10px;
+        background: #f1dca7;
+        color: #1b1832;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .error {
+        color: #ef6474;
+        font-size: 13px;
+        margin-top: 10px;
+        min-height: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <form class="card" id="form">
+      <svg class="moon" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="#222943" />
+        <path d="M 50 4 A 46 46 0 0 1 50 96 A 31.3 46 0 0 0 50 4 Z" fill="#f1dca7" />
+      </svg>
+      <h1>Connect to your server</h1>
+      <p>Enter the address of your TheMoon server. Your friend who runs it can tell you, it looks like <b>themoon.duckdns.org</b>.</p>
+      <label for="url">Server address</label>
+      <input id="url" placeholder="themoon.duckdns.org" autofocus autocomplete="url" spellcheck="false" />
+      <div class="error" id="error"></div>
+      <button type="submit" id="go">Connect</button>
+    </form>
+    <script>
+      const form = document.getElementById('form');
+      const input = document.getElementById('url');
+      const error = document.getElementById('error');
+      const go = document.getElementById('go');
+      const initial = new URLSearchParams(location.search).get('error');
+      if (initial) error.textContent = initial;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        error.textContent = '';
+        go.disabled = true;
+        go.textContent = 'Checking…';
+        const r = await window.themoonSetup.test(input.value);
+        if (r.ok) {
+          go.textContent = 'Connecting to ' + r.appName + '…';
+          window.themoonSetup.save(r.origin);
+        } else {
+          error.textContent = r.error;
+          go.disabled = false;
+          go.textContent = 'Connect';
+        }
+      });
+    </script>
+  </body>
+</html>

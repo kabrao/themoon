@@ -1,0 +1,437 @@
+// Shared API + realtime types used by both the server and the client.
+// IDs are "snowflakes": 64-bit, time-sortable integers sent as strings.
+
+export type Snowflake = string;
+
+export type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+export type StatusSetting = 'online' | 'idle' | 'dnd' | 'invisible';
+
+export interface PublicUser {
+  id: Snowflake;
+  username: string;
+  displayName: string | null;
+  /** Storage key, e.g. "avatars/123/ab12cd". URL is /files/<key>.webp (static frame: <key>_s.webp when animated). */
+  avatar: string | null;
+  avatarAnimated: boolean;
+  banner: string | null;
+  bannerAnimated: boolean;
+  accentColor: number | null;
+  bio: string;
+  pronouns: string;
+  customStatus: string;
+  createdAt: string;
+}
+
+export interface SelfUser extends PublicUser {
+  status: StatusSetting;
+  isAdmin: boolean;
+}
+
+export interface Guild {
+  id: Snowflake;
+  name: string;
+  icon: string | null;
+  iconAnimated: boolean;
+  ownerId: Snowflake;
+  createdAt: string;
+}
+
+export interface Role {
+  id: Snowflake;
+  guildId: Snowflake;
+  name: string;
+  /** 0xRRGGBB, or null for the default color */
+  color: number | null;
+  permissions: number;
+  /** Higher = more important. The @everyone role is always 0. */
+  position: number;
+  hoist: boolean;
+  mentionable: boolean;
+  isDefault: boolean;
+}
+
+export interface Member {
+  guildId: Snowflake;
+  userId: Snowflake;
+  nickname: string | null;
+  /** Role IDs (excluding @everyone) */
+  roles: Snowflake[];
+  joinedAt: string;
+}
+
+export interface CustomEmoji {
+  id: Snowflake;
+  guildId: Snowflake;
+  name: string;
+  animated: boolean;
+  creatorId: Snowflake | null;
+}
+
+export type ChannelType = 'text' | 'voice' | 'category' | 'dm' | 'group_dm';
+
+export interface Channel {
+  id: Snowflake;
+  type: ChannelType;
+  guildId: Snowflake | null;
+  name: string;
+  topic: string;
+  parentId: Snowflake | null;
+  position: number;
+  lastMessageId: Snowflake | null;
+  /** DMs / group DMs only: everyone in the conversation, including you */
+  recipientIds?: Snowflake[];
+  /** Group DMs only */
+  ownerId?: Snowflake | null;
+  /** DMs only: closed from your DM list (re-opens on new message) */
+  hidden?: boolean;
+}
+
+export interface GuildBundle {
+  guild: Guild;
+  roles: Role[];
+  members: Member[];
+  channels: Channel[];
+  emojis: CustomEmoji[];
+}
+
+export interface Attachment {
+  id: Snowflake;
+  filename: string;
+  contentType: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+  /** Full file URL */
+  url: string;
+  /** Smaller preview for big images (null = use url) */
+  previewUrl: string | null;
+  spoiler: boolean;
+}
+
+export interface GifEmbed {
+  type: 'gif';
+  provider: 'klipy' | 'giphy';
+  id: string;
+  title: string;
+  /** Animated GIF url */
+  gif: string;
+  /** Video version (smaller, preferred for display when present) */
+  mp4: string | null;
+  webm: string | null;
+  /** Small preview (used in picker) */
+  preview: string;
+  width: number;
+  height: number;
+}
+
+export type Embed = GifEmbed;
+
+export interface Reaction {
+  /** Unicode emoji, or a custom emoji token like <:name:id> / <a:name:id> */
+  emoji: string;
+  userIds: Snowflake[];
+}
+
+export interface ReplyPreview {
+  id: Snowflake;
+  authorId: Snowflake | null;
+  content: string;
+  hasAttachments: boolean;
+  hasEmbeds: boolean;
+}
+
+export type MessageType = 'default' | 'reply' | 'call' | 'member_join' | 'pin' | 'group_add' | 'group_remove' | 'group_rename';
+
+export interface CallInfo {
+  participants: Snowflake[];
+  endedAt: string | null;
+}
+
+export interface Message {
+  id: Snowflake;
+  channelId: Snowflake;
+  guildId: Snowflake | null;
+  authorId: Snowflake | null;
+  type: MessageType;
+  content: string;
+  attachments: Attachment[];
+  embeds: Embed[];
+  reactions: Reaction[];
+  mentions: Snowflake[];
+  mentionRoles: Snowflake[];
+  mentionEveryone: boolean;
+  replyToId: Snowflake | null;
+  /** null with replyToId set = the original message was deleted */
+  replyTo: ReplyPreview | null;
+  pinned: boolean;
+  editedAt: string | null;
+  createdAt: string;
+  call?: CallInfo;
+  /** System message extras (e.g. who was added to a group) */
+  meta?: Record<string, unknown> | null;
+  /** Echoed back to the sender for optimistic UI */
+  nonce?: string;
+}
+
+export interface VoiceState {
+  userId: Snowflake;
+  channelId: Snowflake;
+  guildId: Snowflake | null;
+  selfMute: boolean;
+  selfDeaf: boolean;
+  selfVideo: boolean;
+  selfStream: boolean;
+  joinedAt: string;
+}
+
+export interface CallState {
+  channelId: Snowflake;
+  /** Users being rung right now */
+  ringing: Snowflake[];
+  startedBy: Snowflake;
+  startedAt: string;
+  messageId: Snowflake;
+}
+
+export type RelationshipType = 'friend' | 'incoming' | 'outgoing';
+
+export interface Relationship {
+  userId: Snowflake;
+  type: RelationshipType;
+  since: string;
+}
+
+export interface ReadState {
+  channelId: Snowflake;
+  lastReadId: Snowflake;
+  mentionCount: number;
+}
+
+export interface ReadyPayload {
+  user: SelfUser;
+  guilds: GuildBundle[];
+  privateChannels: Channel[];
+  users: PublicUser[];
+  presences: Record<Snowflake, PresenceStatus>;
+  voiceStates: VoiceState[];
+  calls: CallState[];
+  readStates: ReadState[];
+  relationships: Relationship[];
+}
+
+export interface AppConfig {
+  appName: string;
+  /** true when no account exists yet: the first person to register becomes the admin */
+  needsSetup: boolean;
+  registration: 'open' | 'invite' | 'closed';
+  gifProvider: 'klipy' | 'giphy' | null;
+  voiceEnabled: boolean;
+  maxUploadMb: number;
+  version: string;
+}
+
+export interface InvitePreview {
+  code: string;
+  guild: Pick<Guild, 'id' | 'name' | 'icon' | 'iconAnimated'>;
+  inviter: Pick<PublicUser, 'id' | 'username' | 'displayName' | 'avatar' | 'avatarAnimated'> | null;
+  memberCount: number;
+  onlineCount: number;
+  expiresAt: string | null;
+}
+
+export interface Invite {
+  code: string;
+  guildId: Snowflake;
+  inviterId: Snowflake | null;
+  maxUses: number | null;
+  uses: number;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface Ban {
+  user: PublicUser;
+  reason: string;
+  createdAt: string;
+}
+
+export interface GifResult {
+  id: string;
+  title: string;
+  gif: string;
+  mp4: string | null;
+  webm: string | null;
+  preview: string;
+  width: number;
+  height: number;
+}
+
+export interface GifPage {
+  results: GifResult[];
+  next: string | null;
+}
+
+export interface SessionInfo {
+  id: string;
+  userAgent: string;
+  ip: string;
+  createdAt: string;
+  lastUsedAt: string;
+  current: boolean;
+}
+
+// ---------------- Realtime (Socket.IO) ----------------
+
+export interface ServerToClientEvents {
+  ready: (p: ReadyPayload) => void;
+  'self:update': (u: SelfUser) => void;
+  'user:update': (u: PublicUser) => void;
+
+  'guild:create': (p: GuildBundle & { users: PublicUser[]; presences: Record<Snowflake, PresenceStatus>; voiceStates: VoiceState[] }) => void;
+  'guild:update': (g: Guild) => void;
+  'guild:delete': (p: { id: Snowflake }) => void;
+
+  'channel:create': (c: Channel) => void;
+  'channel:update': (c: Channel) => void;
+  'channel:delete': (p: { id: Snowflake; guildId: Snowflake | null }) => void;
+
+  'role:upsert': (r: Role) => void;
+  'role:delete': (p: { id: Snowflake; guildId: Snowflake }) => void;
+
+  'emoji:upsert': (e: CustomEmoji) => void;
+  'emoji:delete': (p: { id: Snowflake; guildId: Snowflake }) => void;
+
+  'member:add': (p: { member: Member; user: PublicUser; presence: PresenceStatus }) => void;
+  'member:update': (m: Member) => void;
+  'member:remove': (p: { guildId: Snowflake; userId: Snowflake }) => void;
+
+  'message:create': (m: Message) => void;
+  'message:update': (m: Message) => void;
+  'message:delete': (p: { id: Snowflake; channelId: Snowflake }) => void;
+  'reaction:add': (p: { messageId: Snowflake; channelId: Snowflake; emoji: string; userId: Snowflake }) => void;
+  'reaction:remove': (p: { messageId: Snowflake; channelId: Snowflake; emoji: string; userId: Snowflake }) => void;
+
+  typing: (p: { channelId: Snowflake; userId: Snowflake }) => void;
+  presence: (p: { userId: Snowflake; status: PresenceStatus }) => void;
+
+  'voice:state': (v: VoiceState) => void;
+  'voice:remove': (p: { userId: Snowflake; channelId: Snowflake }) => void;
+  /** Tells this client to drop its voice connection (joined elsewhere, kicked, etc.) */
+  'voice:force-leave': (p: { reason: string }) => void;
+
+  'call:update': (c: CallState) => void;
+  'call:delete': (p: { channelId: Snowflake }) => void;
+
+  'read:update': (r: ReadState) => void;
+  'relationship:update': (p: { relationship: Relationship; user: PublicUser }) => void;
+  'relationship:remove': (p: { userId: Snowflake }) => void;
+}
+
+export interface VoiceFlags {
+  selfMute: boolean;
+  selfDeaf: boolean;
+  selfVideo: boolean;
+  selfStream: boolean;
+}
+
+export interface ClientToServerEvents {
+  typing: (channelId: Snowflake) => void;
+  'voice:join': (p: { channelId: Snowflake } & VoiceFlags, ack: (res: { ok: boolean; error?: string }) => void) => void;
+  'voice:update': (p: VoiceFlags) => void;
+  'voice:leave': () => void;
+  'call:ring': (channelId: Snowflake) => void;
+  'call:decline': (channelId: Snowflake) => void;
+  'presence:idle': (idle: boolean) => void;
+}
+
+// ---------------- Permissions ----------------
+
+export const Permissions = {
+  ADMINISTRATOR: 1 << 0,
+  MANAGE_GUILD: 1 << 1,
+  MANAGE_ROLES: 1 << 2,
+  MANAGE_CHANNELS: 1 << 3,
+  KICK_MEMBERS: 1 << 4,
+  BAN_MEMBERS: 1 << 5,
+  CREATE_INVITE: 1 << 6,
+  MANAGE_MESSAGES: 1 << 7,
+  MENTION_EVERYONE: 1 << 8,
+  MANAGE_EMOJIS: 1 << 9,
+  SEND_MESSAGES: 1 << 10,
+  ATTACH_FILES: 1 << 11,
+  ADD_REACTIONS: 1 << 12,
+  CONNECT: 1 << 13,
+  SPEAK: 1 << 14,
+  VIDEO: 1 << 15,
+  MOVE_MEMBERS: 1 << 16,
+  CHANGE_NICKNAME: 1 << 17,
+  MANAGE_NICKNAMES: 1 << 18,
+} as const;
+
+export type PermissionName = keyof typeof Permissions;
+
+export const ALL_PERMISSIONS = Object.values(Permissions).reduce((a, b) => a | b, 0);
+
+export const DEFAULT_EVERYONE_PERMISSIONS =
+  Permissions.CREATE_INVITE |
+  Permissions.MENTION_EVERYONE |
+  Permissions.SEND_MESSAGES |
+  Permissions.ATTACH_FILES |
+  Permissions.ADD_REACTIONS |
+  Permissions.CONNECT |
+  Permissions.SPEAK |
+  Permissions.VIDEO |
+  Permissions.CHANGE_NICKNAME;
+
+export const PERMISSION_INFO: { key: PermissionName; label: string; description: string }[] = [
+  { key: 'ADMINISTRATOR', label: 'Administrator', description: 'Every permission, and can do anything except delete the server. Give this carefully.' },
+  { key: 'MANAGE_GUILD', label: 'Manage Server', description: 'Change the server name and icon, and see all invites.' },
+  { key: 'MANAGE_ROLES', label: 'Manage Roles', description: 'Create and edit roles below their highest role, and give them to members.' },
+  { key: 'MANAGE_CHANNELS', label: 'Manage Channels', description: 'Create, edit, reorder and delete channels and categories.' },
+  { key: 'MANAGE_EMOJIS', label: 'Manage Emojis', description: 'Upload, rename and delete custom emojis.' },
+  { key: 'KICK_MEMBERS', label: 'Kick Members', description: 'Remove members from the server (they can rejoin with an invite).' },
+  { key: 'BAN_MEMBERS', label: 'Ban Members', description: 'Remove members and stop them from rejoining.' },
+  { key: 'CREATE_INVITE', label: 'Create Invite', description: 'Make invite links to bring friends in.' },
+  { key: 'CHANGE_NICKNAME', label: 'Change Nickname', description: 'Change their own nickname in this server.' },
+  { key: 'MANAGE_NICKNAMES', label: 'Manage Nicknames', description: 'Change other members\' nicknames.' },
+  { key: 'SEND_MESSAGES', label: 'Send Messages', description: 'Send messages in text channels.' },
+  { key: 'ATTACH_FILES', label: 'Attach Files', description: 'Upload images, videos and files.' },
+  { key: 'ADD_REACTIONS', label: 'Add Reactions', description: 'React to messages with emoji.' },
+  { key: 'MENTION_EVERYONE', label: 'Mention @everyone', description: 'Ping everyone in the server with @everyone or @here.' },
+  { key: 'MANAGE_MESSAGES', label: 'Manage Messages', description: 'Delete other people\'s messages and pin messages.' },
+  { key: 'CONNECT', label: 'Connect to Voice', description: 'Join voice channels.' },
+  { key: 'SPEAK', label: 'Speak', description: 'Talk in voice channels.' },
+  { key: 'VIDEO', label: 'Video & Screen Share', description: 'Turn on camera and share their screen in voice channels.' },
+  { key: 'MOVE_MEMBERS', label: 'Disconnect Members', description: 'Kick people out of voice channels.' },
+];
+
+export function hasPermission(perms: number, perm: number): boolean {
+  if ((perms & Permissions.ADMINISTRATOR) === Permissions.ADMINISTRATOR) return true;
+  return (perms & perm) === perm;
+}
+
+/** Limits shared by client + server */
+export const Limits = {
+  USERNAME_MIN: 2,
+  USERNAME_MAX: 32,
+  DISPLAY_NAME_MAX: 32,
+  PASSWORD_MIN: 8,
+  PASSWORD_MAX: 256,
+  BIO_MAX: 190,
+  PRONOUNS_MAX: 40,
+  CUSTOM_STATUS_MAX: 128,
+  MESSAGE_MAX: 4000,
+  GUILD_NAME_MAX: 100,
+  CHANNEL_NAME_MAX: 100,
+  TOPIC_MAX: 1024,
+  ROLE_NAME_MAX: 100,
+  NICKNAME_MAX: 32,
+  EMOJI_NAME_MIN: 2,
+  EMOJI_NAME_MAX: 32,
+  MAX_ATTACHMENTS: 10,
+  GROUP_DM_MAX: 10,
+  MAX_GUILD_EMOJIS: 200,
+} as const;
+
+export const USERNAME_REGEX = /^[a-z0-9_.]+$/;
+export const EMOJI_NAME_REGEX = /^[A-Za-z0-9_]+$/;

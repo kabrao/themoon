@@ -1,0 +1,84 @@
+# TheMoon: everything you need on one server.
+#   caddy   - HTTPS (free Let's Encrypt certificate) and routing
+#   app     - the TheMoon server + web app
+#   db      - PostgreSQL database
+#   livekit - voice, video and screen share
+#
+# Run ./setup.sh once, then: docker compose up -d --build
+
+name: themoon
+
+# Keep container logs from slowly filling the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  caddy:
+    logging: *logging
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Run ./setup.sh first}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+      - livekit
+
+  app:
+    logging: *logging
+    build: .
+    image: themoon-app:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://themoon:${POSTGRES_PASSWORD}@db:5432/themoon
+      PUBLIC_URL: https://${DOMAIN}
+      LIVEKIT_URL: http://livekit:7880
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    logging: *logging
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: themoon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./setup.sh first}
+      POSTGRES_DB: themoon
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U themoon -d themoon"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  livekit:
+    logging: *logging
+    image: livekit/livekit-server:v1.13.11
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    ports:
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+    volumes:
+      - ./deploy/livekit.yaml:/etc/livekit.yaml:ro
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

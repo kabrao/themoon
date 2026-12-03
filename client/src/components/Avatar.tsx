@@ -1,0 +1,159 @@
+import { useId, useState } from 'react';
+import { cn, initials } from '../lib/format';
+import { litPath, moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
+import { usePrefs } from '../lib/prefs';
+import { useStore } from '../lib/store';
+import type { Guild, PresenceStatus, PublicUser } from '../lib/types';
+import { avatarUrl, guildIconUrl, idColor } from '../lib/urls';
+
+const STATUS_LABEL: Record<PresenceStatus, string> = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Offline' };
+export const statusLabel = (s: PresenceStatus) => STATUS_LABEL[s];
+
+export function StatusDot({ status, size = 10, cutout = 'var(--color-night-1)', className }: { status: PresenceStatus; size?: number; cutout?: string; className?: string }) {
+  const b = Math.max(2, Math.round(size * 0.28));
+  const total = size + b * 2;
+  return (
+    <span
+      aria-label={STATUS_LABEL[status]}
+      className={cn('absolute rounded-full flex items-center justify-center', className)}
+      style={{ width: total, height: total, background: cutout, right: -b + Math.round(size * 0.05), bottom: -b + Math.round(size * 0.05) }}
+    >
+      <svg width={size} height={size} viewBox="0 0 10 10" aria-hidden>
+        {status === 'online' && <circle cx="5" cy="5" r="5" fill="var(--color-mint)" />}
+        {status === 'idle' && (
+          <path d="M6.6 0.3A5 5 0 1 0 9.7 6.6 4 4 0 0 1 6.6 0.3Z" fill="var(--color-amber)" />
+        )}
+        {status === 'dnd' && (
+          <>
+            <circle cx="5" cy="5" r="5" fill="var(--color-rose)" />
+            <rect x="2.2" y="4.1" width="5.6" height="1.8" rx="0.9" fill={cutout} />
+          </>
+        )}
+        {status === 'offline' && <circle cx="5" cy="5" r="3.6" fill="none" stroke="var(--color-shade)" strokeWidth="2.6" />}
+      </svg>
+    </span>
+  );
+}
+
+export function Avatar({
+  user,
+  userId,
+  size = 40,
+  status,
+  animate,
+  speaking,
+  cutout,
+  className,
+}: {
+  user?: Pick<PublicUser, 'id' | 'avatar' | 'avatarAnimated' | 'username' | 'displayName'> | null;
+  userId?: string | null;
+  size?: number;
+  /** show a presence dot (true = look it up) */
+  status?: PresenceStatus | boolean;
+  /** animate GIF avatars (default: on hover) */
+  animate?: boolean;
+  speaking?: boolean;
+  cutout?: string;
+  className?: string;
+}) {
+  const fromStore = useStore((s) => (userId ? s.users[userId] : undefined));
+  const presence = useStore((s) => (status === true && (user?.id ?? userId) ? (s.presences[(user?.id ?? userId)!] ?? 'offline') : undefined));
+  const always = usePrefs((p) => p.animateAlways);
+  const [hover, setHover] = useState(false);
+  const u = user ?? fromStore ?? null;
+  const id = u?.id ?? userId ?? '0';
+  const name = u?.displayName || u?.username || '?';
+  const src = avatarUrl(u, animate ?? (always || hover));
+  const dot = typeof status === 'string' ? status : presence;
+  return (
+    <span
+      className={cn('relative inline-block shrink-0 rounded-full', speaking && 'speaking', className)}
+      style={{ width: size, height: size }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+    >
+      {src ? (
+        <img src={src} alt="" draggable={false} className="w-full h-full rounded-full object-cover bg-night-3" loading="lazy" />
+      ) : (
+        <span
+          className="w-full h-full rounded-full flex items-center justify-center font-semibold text-ink select-none"
+          style={{ background: idColor(id), fontSize: Math.max(10, size * 0.38) }}
+          aria-hidden
+        >
+          {Array.from(initials(name)).slice(0, 2).join('').toUpperCase()}
+        </span>
+      )}
+      {dot ? <StatusDot status={dot} size={Math.max(8, Math.round(size * 0.27))} cutout={cutout} /> : null}
+    </span>
+  );
+}
+
+export function GuildIcon({ guild, size = 48, className, animate }: { guild: Pick<Guild, 'id' | 'name' | 'icon' | 'iconAnimated'>; size?: number; className?: string; animate?: boolean }) {
+  const [hover, setHover] = useState(false);
+  const src = guildIconUrl(guild, animate ?? hover);
+  return (
+    <span
+      className={cn('relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden bg-night-3 text-regolith', className)}
+      style={{ width: size, height: size }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+    >
+      {src ? (
+        <img src={src} alt="" draggable={false} className="w-full h-full object-cover" />
+      ) : (
+        <span className="font-semibold select-none" style={{ fontSize: Math.max(11, size * (initials(guild.name).length > 2 ? 0.28 : 0.34)) }}>
+          {initials(guild.name)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Tonight's moon. The app's mark. */
+export function MoonMark({ size = 40, glow = false, craters = false, phase }: { size?: number; glow?: boolean; craters?: boolean; phase?: number }) {
+  const uid = useId().replace(/:/g, '');
+  const p = phase ?? moonPhase();
+  const c = 50;
+  const r = 46;
+  const lit = litPath(p, c, r);
+  const illum = moonIllumination(p);
+  const craterList: [number, number, number][] = [
+    [34, 32, 9],
+    [62, 26, 5],
+    [58, 58, 12],
+    [30, 64, 6],
+    [74, 46, 4],
+    [44, 80, 5],
+    [70, 76, 4],
+  ];
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" overflow="visible" style={{ overflow: 'visible' }} role="img" aria-label={`${moonPhaseName(p)}, ${Math.round(illum * 100)}% lit`}>
+      <defs>
+        <radialGradient id={`lit-${uid}`} cx="40%" cy="35%" r="75%">
+          <stop offset="0%" stopColor="#fbf1d6" />
+          <stop offset="70%" stopColor="#f1dca7" />
+          <stop offset="100%" stopColor="#dcc282" />
+        </radialGradient>
+        <clipPath id={`clip-${uid}`}>
+          <path d={lit} />
+        </clipPath>
+        {glow ? (
+          <filter id={`glow-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="6" />
+          </filter>
+        ) : null}
+      </defs>
+      {glow ? <path d={lit} fill="#f1dca7" opacity={0.25 + illum * 0.35} filter={`url(#glow-${uid})`} /> : null}
+      <circle cx={c} cy={c} r={r} fill="#222943" />
+      {craters ? craterList.map(([x, y, cr], i) => <circle key={`d${i}`} cx={x} cy={y} r={cr} fill="#2c3452" opacity="0.7" />) : null}
+      <path d={lit} fill={`url(#lit-${uid})`} />
+      {craters ? (
+        <g clipPath={`url(#clip-${uid})`}>
+          {craterList.map(([x, y, cr], i) => (
+            <circle key={`l${i}`} cx={x} cy={y} r={cr} fill="#d9bf7f" opacity="0.45" />
+          ))}
+        </g>
+      ) : null}
+    </svg>
+  );
+}

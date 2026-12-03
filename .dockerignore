@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+desktop
+docs
+backups
+data
+.env
+.env.*
+deploy/livekit.yaml
+*.log
+.git
+.github

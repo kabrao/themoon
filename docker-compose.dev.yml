@@ -1,0 +1,26 @@
+# For local development only: Postgres + LiveKit. Run the app itself with `npm run dev:server` + `npm run dev:client`.
+#   docker compose -f docker-compose.dev.yml up -d
+name: themoon-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: themoon
+      POSTGRES_PASSWORD: themoon
+      POSTGRES_DB: themoon
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - devpg:/var/lib/postgresql/data
+
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    command: --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+
+volumes:
+  devpg:

@@ -1,0 +1,730 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Check, Copy, ImagePlus, LogOut, Monitor, Shield, Smartphone } from 'lucide-react';
+import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
+import { cn, colorHex, formatStamp, hexToInt } from '../../lib/format';
+import { requestNotificationPermission } from '../../lib/notify';
+import { setPrefs, usePrefs } from '../../lib/prefs';
+import { logout } from '../../lib/session';
+import { useStore } from '../../lib/store';
+import type { PublicUser, SelfUser, SessionInfo } from '../../lib/types';
+import { Limits } from '../../lib/types';
+import { closeModal, copyText, toast, toastError } from '../../lib/ui';
+import { restartMic, SCREEN_PRESETS, switchDevice, type ScreenQuality } from '../../voice/voice';
+import { Avatar } from '../Avatar';
+import { ProfileCard } from '../profile/ProfilePopout';
+import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
+import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+
+export function UserSettings({ section }: { section?: string }) {
+  const me = useStore((s) => s.me);
+  const [active, setActive] = useState(section ?? 'account');
+  if (!me) return null;
+  const groups = [
+    {
+      title: 'Your account',
+      items: [
+        { key: 'account', label: 'My account' },
+        { key: 'profile', label: 'Profile' },
+        { key: 'devices', label: 'Devices' },
+      ],
+    },
+    {
+      title: 'App',
+      items: [
+        { key: 'voice', label: 'Voice & video' },
+        { key: 'notifications', label: 'Notifications' },
+        { key: 'appearance', label: 'Appearance' },
+      ],
+    },
+    ...(me.isAdmin ? [{ title: 'Server admin', items: [{ key: 'admin', label: 'Accounts' }] }] : []),
+    { items: [{ key: 'logout', label: 'Log out', danger: true, onClick: () => void logout().then(closeModal) }] },
+  ];
+  return (
+    <SettingsShell groups={groups} active={active} onSelect={setActive} onClose={closeModal}>
+      {active === 'account' ? <Account me={me} /> : null}
+      {active === 'profile' ? <ProfileEditor me={me} /> : null}
+      {active === 'devices' ? <Devices /> : null}
+      {active === 'voice' ? <VoiceSettings /> : null}
+      {active === 'notifications' ? <NotificationSettings /> : null}
+      {active === 'appearance' ? <Appearance /> : null}
+      {active === 'admin' && me.isAdmin ? <Admin /> : null}
+    </SettingsShell>
+  );
+}
+
+// ------------------------------------------------------------------ account
+
+function Account({ me }: { me: SelfUser }) {
+  const [username, setUsername] = useState(me.username);
+  const [pw1, setPw1] = useState('');
+  const [uMsg, setUMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [cur, setCur] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [pMsg, setPMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [busy, setBusy] = useState<'u' | 'p' | null>(null);
+
+  const saveUsername = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy('u');
+    setUMsg(null);
+    try {
+      await patch('/users/@me/account', { username, password: pw1 });
+      setUMsg({ ok: true, t: 'Username changed.' });
+      setPw1('');
+    } catch (err) {
+      setUMsg({ ok: false, t: errorMessage(err) });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const savePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (next !== confirm) {
+      setPMsg({ ok: false, t: 'The new passwords don’t match.' });
+      return;
+    }
+    setBusy('p');
+    setPMsg(null);
+    try {
+      await post('/users/@me/password', { currentPassword: cur, newPassword: next });
+      setPMsg({ ok: true, t: 'Password changed. Other devices were logged out.' });
+      setCur('');
+      setNext('');
+      setConfirm('');
+    } catch (err) {
+      setPMsg({ ok: false, t: errorMessage(err) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <>
+      <SectionTitle>My account</SectionTitle>
+      <Card className="flex items-center gap-4">
+        <Avatar user={me} size={72} animate />
+        <div className="min-w-0">
+          <div className="text-xl font-semibold truncate">{me.displayName || me.username}</div>
+          <div className="text-dust">@{me.username}</div>
+          {me.isAdmin ? <div className="text-xs text-moon mt-1 flex items-center gap-1"><Shield size={12} /> Server admin</div> : null}
+        </div>
+      </Card>
+
+      <h3 className="text-base font-semibold mt-10 mb-3">Username</h3>
+      <form onSubmit={saveUsername} className="space-y-3 max-w-md">
+        <Field label="New username" hint="Lowercase letters, numbers, _ and . only.">
+          <Input value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ''))} maxLength={Limits.USERNAME_MAX} autoCapitalize="none" />
+        </Field>
+        <Field label="Your password">
+          <Input type="password" value={pw1} onChange={(e) => setPw1(e.target.value)} autoComplete="current-password" />
+        </Field>
+        {uMsg ? <p className={cn('text-sm', uMsg.ok ? 'text-mint' : 'text-rose')}>{uMsg.t}</p> : null}
+        <Button type="submit" loading={busy === 'u'} disabled={username === me.username || !pw1}>
+          Change username
+        </Button>
+      </form>
+
+      <h3 className="text-base font-semibold mt-10 mb-3">Password</h3>
+      <form onSubmit={savePassword} className="space-y-3 max-w-md">
+        <Field label="Current password">
+          <Input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />
+        </Field>
+        <Field label="New password" hint={`At least ${Limits.PASSWORD_MIN} characters.`}>
+          <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={Limits.PASSWORD_MIN} />
+        </Field>
+        <Field label="New password again">
+          <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+        </Field>
+        {pMsg ? <p className={cn('text-sm', pMsg.ok ? 'text-mint' : 'text-rose')}>{pMsg.t}</p> : null}
+        <Button type="submit" loading={busy === 'p'} disabled={!cur || !next}>
+          Change password
+        </Button>
+      </form>
+
+      <div className="mt-12 pt-6 border-t border-white/5">
+        <Button variant="secondary" onClick={() => void logout().then(closeModal)}>
+          <LogOut size={16} /> Log out
+        </Button>
+      </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ profile
+
+function ImagePicker({ label, hint, current, onPick, onRemove, round }: { label: string; hint: string; current: string | null; onPick: (f: File) => void; onRemove: () => void; round?: boolean }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <div>
+      <div className="text-[13px] font-medium text-dust mb-1.5">{label}</div>
+      <div className="flex items-center gap-3">
+        <Button variant="secondary" size="sm" onClick={() => ref.current?.click()}>
+          <ImagePlus size={15} /> {current ? 'Change' : 'Upload'}
+        </Button>
+        {current ? (
+          <Button variant="ghost" size="sm" onClick={onRemove}>
+            Remove
+          </Button>
+        ) : null}
+        <span className={cn('text-xs text-shade', round && '')}>{hint}</span>
+      </div>
+      <input
+        ref={ref}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onPick(f);
+          e.target.value = '';
+        }}
+      />
+    </div>
+  );
+}
+
+function ProfileEditor({ me }: { me: SelfUser }) {
+  const [displayName, setDisplayName] = useState(me.displayName ?? '');
+  const [pronouns, setPronouns] = useState(me.pronouns);
+  const [bio, setBio] = useState(me.bio);
+  const [accent, setAccent] = useState<number | null>(me.accentColor);
+  const [custom, setCustom] = useState(me.customStatus);
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
+
+  const dirty =
+    (displayName || null) !== (me.displayName || null) || pronouns !== me.pronouns || bio !== me.bio || accent !== me.accentColor || custom !== me.customStatus;
+
+  const preview: PublicUser = useMemo(
+    () => ({ ...me, displayName: displayName || null, pronouns, bio, accentColor: accent, customStatus: custom }),
+    [me, displayName, pronouns, bio, accent, custom],
+  );
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await patch('/users/@me', { displayName: displayName.trim() || null, pronouns, bio, accentColor: accent, customStatus: custom });
+      toast('Profile saved', 'success');
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const uploadImage = async (kind: 'avatar' | 'banner', f: File) => {
+    setUploading(kind);
+    try {
+      const fd = new FormData();
+      fd.append('file', f);
+      await upload<SelfUser>('POST', `/users/@me/${kind}`, fd);
+      toast(kind === 'avatar' ? 'Avatar updated' : 'Banner updated', 'success');
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const reset = () => {
+    setDisplayName(me.displayName ?? '');
+    setPronouns(me.pronouns);
+    setBio(me.bio);
+    setAccent(me.accentColor);
+    setCustom(me.customStatus);
+  };
+
+  return (
+    <>
+      <SectionTitle sub="Animated GIFs work for both your avatar and banner.">Profile</SectionTitle>
+      <div className="flex flex-col lg:flex-row gap-8">
+        <div className="flex-1 space-y-5 min-w-0">
+          <Field label="Display name">
+            <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={Limits.DISPLAY_NAME_MAX} placeholder={me.username} />
+          </Field>
+          <Field label="Pronouns">
+            <Input value={pronouns} onChange={(e) => setPronouns(e.target.value)} maxLength={Limits.PRONOUNS_MAX} placeholder="Add your pronouns" />
+          </Field>
+          <ImagePicker label="Avatar" hint={uploading === 'avatar' ? 'Uploading…' : 'PNG, JPG, GIF or WebP. Up to 10 MB.'} current={me.avatar} round onPick={(f) => void uploadImage('avatar', f)} onRemove={() => del('/users/@me/avatar').catch(toastError)} />
+          <ImagePicker label="Banner" hint={uploading === 'banner' ? 'Uploading…' : 'Wide images look best (5:2).'} current={me.banner} onPick={(f) => void uploadImage('banner', f)} onRemove={() => del('/users/@me/banner').catch(toastError)} />
+          <div>
+            <div className="text-[13px] font-medium text-dust mb-1.5">Profile color</div>
+            <div className="flex flex-wrap gap-2 items-center">
+              <button
+                onClick={() => setAccent(null)}
+                className={cn('w-8 h-8 rounded-md border-2 text-[10px] text-dust', accent === null ? 'border-regolith' : 'border-night-5')}
+                aria-label="Default color"
+              >
+                Auto
+              </button>
+              {SWATCHES.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setAccent(c)}
+                  className={cn('w-8 h-8 rounded-md border-2 flex items-center justify-center', accent === c ? 'border-regolith' : 'border-transparent')}
+                  style={{ background: colorHex(c) }}
+                  aria-label={`Color ${colorHex(c)}`}
+                >
+                  {accent === c ? <Check size={14} className="text-ink" /> : null}
+                </button>
+              ))}
+              <label className="w-8 h-8 rounded-md border-2 border-dashed border-night-6 overflow-hidden cursor-pointer relative" title="Custom color">
+                <input type="color" value={colorHex(accent) ?? '#f1dca7'} onChange={(e) => setAccent(hexToInt(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Custom color" />
+              </label>
+            </div>
+            <p className="text-xs text-shade mt-1.5">Shows behind your profile when you don’t have a banner.</p>
+          </div>
+          <Field label="Custom status">
+            <Input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={Limits.CUSTOM_STATUS_MAX} placeholder="What’s happening?" />
+          </Field>
+          <Field label="About me" hint={`${bio.length}/${Limits.BIO_MAX}. Markdown and emoji work here.`}>
+            <Textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={Limits.BIO_MAX} rows={4} />
+          </Field>
+        </div>
+        <div className="shrink-0">
+          <div className="text-[13px] font-medium text-dust mb-1.5">Preview</div>
+          <ProfileCard userId={me.id} guildId={null} preview={preview} />
+        </div>
+      </div>
+      {dirty ? (
+        <div className="sticky bottom-4 mt-8 flex items-center gap-3 p-3 pl-4 rounded-xl bg-night-0 border border-white/8 shadow-2xl">
+          <span className="flex-1 text-sm">You have unsaved changes.</span>
+          <Button variant="ghost" size="sm" onClick={reset}>
+            Reset
+          </Button>
+          <Button variant="success" size="sm" onClick={() => void save()} loading={busy}>
+            Save changes
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ devices
+
+function Devices() {
+  const [list, setList] = useState<SessionInfo[] | null>(null);
+  const load = () => get<SessionInfo[]>('/users/@me/sessions').then(setList).catch(toastError);
+  useEffect(() => {
+    void load();
+  }, []);
+  const label = (ua: string) => {
+    const mobile = /Mobile|Android|iPhone|iPad/i.test(ua);
+    const browser = /Electron/i.test(ua) ? 'Desktop app' : /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+    const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iOS/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+    return { mobile, text: os ? `${browser} on ${os}` : browser };
+  };
+  return (
+    <>
+      <SectionTitle sub="Everywhere you’re logged in. Log out anything you don’t recognize.">Devices</SectionTitle>
+      <div className="space-y-2">
+        {list?.map((s) => {
+          const l = label(s.userAgent);
+          return (
+            <Card key={s.id} className="flex items-center gap-4 py-4">
+              {l.mobile ? <Smartphone className="text-dust" /> : <Monitor className="text-dust" />}
+              <div className="flex-1 min-w-0">
+                <div className="font-medium">
+                  {l.text} {s.current ? <span className="text-xs text-mint ml-1">This device</span> : null}
+                </div>
+                <div className="text-xs text-shade truncate">
+                  Last active {formatStamp(s.lastUsedAt)}
+                  {s.ip ? `, IP ${s.ip}` : ''}
+                </div>
+              </div>
+              {!s.current ? (
+                <Button variant="ghost" size="sm" onClick={() => del(`/users/@me/sessions/${s.id}`).then(load).catch(toastError)}>
+                  Log out
+                </Button>
+              ) : null}
+            </Card>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ voice & video
+
+function useDevices() {
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const refresh = async () => {
+    try {
+      setDevices(await navigator.mediaDevices.enumerateDevices());
+    } catch {
+      setDevices([]);
+    }
+  };
+  useEffect(() => {
+    void refresh();
+    navigator.mediaDevices?.addEventListener?.('devicechange', refresh);
+    return () => navigator.mediaDevices?.removeEventListener?.('devicechange', refresh);
+  }, []);
+  return { devices, refresh };
+}
+
+function MicTest() {
+  const [on, setOn] = useState(false);
+  const [level, setLevel] = useState(0);
+  const prefs = usePrefs();
+  useEffect(() => {
+    if (!on) return;
+    let stream: MediaStream | null = null;
+    let raf = 0;
+    let ctx: AudioContext | null = null;
+    (async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            deviceId: prefs.inputDeviceId !== 'default' ? { exact: prefs.inputDeviceId } : undefined,
+            noiseSuppression: prefs.noiseSuppression,
+            echoCancellation: prefs.echoCancellation,
+            autoGainControl: prefs.autoGainControl,
+          },
+        });
+        ctx = new AudioContext();
+        const src = ctx.createMediaStreamSource(stream);
+        const an = ctx.createAnalyser();
+        an.fftSize = 512;
+        src.connect(an);
+        const data = new Uint8Array(an.fftSize);
+        const tick = () => {
+          an.getByteTimeDomainData(data);
+          let sum = 0;
+          for (const v of data) sum += ((v - 128) / 128) ** 2;
+          setLevel(Math.min(1, Math.sqrt(sum / data.length) * 4));
+          raf = requestAnimationFrame(tick);
+        };
+        tick();
+      } catch (err) {
+        toast((err as any)?.name === 'NotAllowedError' ? 'Microphone access is blocked in your browser.' : 'Couldn’t open the microphone.', 'error');
+        setOn(false);
+      }
+    })();
+    return () => {
+      cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((t) => t.stop());
+      void ctx?.close();
+      setLevel(0);
+    };
+  }, [on, prefs.inputDeviceId, prefs.noiseSuppression, prefs.echoCancellation, prefs.autoGainControl]);
+  return (
+    <div className="flex items-center gap-4">
+      <Button variant={on ? 'secondary' : 'primary'} size="sm" onClick={() => setOn(!on)}>
+        {on ? 'Stop test' : 'Test my mic'}
+      </Button>
+      <div className="flex-1 h-2.5 rounded-full bg-night-0 overflow-hidden" aria-label="Mic level">
+        <div className="h-full bg-mint transition-[width] duration-75" style={{ width: `${Math.round(level * 100)}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function CameraPreview() {
+  const [on, setOn] = useState(false);
+  const ref = useRef<HTMLVideoElement>(null);
+  const deviceId = usePrefs((p) => p.videoDeviceId);
+  useEffect(() => {
+    if (!on) return;
+    let stream: MediaStream | null = null;
+    navigator.mediaDevices
+      .getUserMedia({ video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: 1280, height: 720 } })
+      .then((s) => {
+        stream = s;
+        if (ref.current) ref.current.srcObject = s;
+      })
+      .catch(() => {
+        toast('Couldn’t open the camera.', 'error');
+        setOn(false);
+      });
+    return () => stream?.getTracks().forEach((t) => t.stop());
+  }, [on, deviceId]);
+  return (
+    <div>
+      <div className="aspect-video max-w-md rounded-xl bg-night-0 overflow-hidden flex items-center justify-center">
+        {on ? <video ref={ref} autoPlay playsInline muted className="w-full h-full object-cover -scale-x-100" /> : <span className="text-sm text-shade">Camera preview is off</span>}
+      </div>
+      <Button className="mt-3" variant={on ? 'secondary' : 'primary'} size="sm" onClick={() => setOn(!on)}>
+        {on ? 'Stop preview' : 'Test camera'}
+      </Button>
+    </div>
+  );
+}
+
+function keyLabel(code: string) {
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code.startsWith('Mouse')) return `Mouse button ${Number(code.slice(5)) + 1}`;
+  return { Backquote: '`', Space: 'Space', CapsLock: 'Caps Lock', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift' }[code] ?? code;
+}
+
+function VoiceSettings() {
+  const prefs = usePrefs();
+  const { devices, refresh } = useDevices();
+  const [capturing, setCapturing] = useState(false);
+  const inputs = devices.filter((d) => d.kind === 'audioinput');
+  const outputs = devices.filter((d) => d.kind === 'audiooutput');
+  const cams = devices.filter((d) => d.kind === 'videoinput');
+  const noLabels = devices.length > 0 && devices.every((d) => !d.label);
+
+  useEffect(() => {
+    if (!capturing) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      setPrefs({ pttKey: e.code });
+      setCapturing(false);
+    };
+    const onMouse = (e: MouseEvent) => {
+      if (e.button >= 3) {
+        setPrefs({ pttKey: `Mouse${e.button}` });
+        setCapturing(false);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('mousedown', onMouse, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('mousedown', onMouse, true);
+    };
+  }, [capturing]);
+
+  const unlockLabels = async () => {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: cams.length > 0 });
+      s.getTracks().forEach((t) => t.stop());
+      await refresh();
+    } catch {
+      toast('Your browser blocked access. Allow the microphone for this site first.', 'error');
+    }
+  };
+
+  const toggleProcessing = (patchP: Partial<typeof prefs>) => {
+    setPrefs(patchP);
+    void restartMic();
+  };
+
+  return (
+    <>
+      <SectionTitle>Voice & video</SectionTitle>
+      {noLabels ? (
+        <Card className="mb-6 flex items-center gap-4">
+          <p className="flex-1 text-sm text-dust">Allow your microphone once so device names show up here.</p>
+          <Button size="sm" onClick={() => void unlockLabels()}>
+            Allow
+          </Button>
+        </Card>
+      ) : null}
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Field label="Microphone">
+          <Select value={prefs.inputDeviceId} onChange={(e) => void switchDevice('audioinput', e.target.value)}>
+            <option value="default">Default</option>
+            {inputs
+              .filter((d) => d.deviceId !== 'default')
+              .map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label || 'Microphone'}
+                </option>
+              ))}
+          </Select>
+        </Field>
+        <Field label="Speakers / headphones">
+          <Select value={prefs.outputDeviceId} onChange={(e) => void switchDevice('audiooutput', e.target.value)} disabled={!outputs.length}>
+            <option value="default">Default</option>
+            {outputs
+              .filter((d) => d.deviceId !== 'default')
+              .map((d) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label || 'Output'}
+                </option>
+              ))}
+          </Select>
+        </Field>
+      </div>
+      <div className="mt-5">
+        <MicTest />
+      </div>
+
+      <h3 className="text-base font-semibold mt-10 mb-2">Input mode</h3>
+      <div className="flex gap-2">
+        {(['voice', 'ptt'] as const).map((m) => (
+          <button
+            key={m}
+            onClick={() => setPrefs({ inputMode: m })}
+            className={cn('flex-1 p-3 rounded-lg border text-left', prefs.inputMode === m ? 'bg-night-4 border-moon/40' : 'bg-night-1 border-transparent hover:bg-night-3')}
+          >
+            <div className="font-medium">{m === 'voice' ? 'Voice activity' : 'Push to talk'}</div>
+            <div className="text-xs text-dust">{m === 'voice' ? 'Your mic is on while you’re unmuted.' : 'Hold a key to talk. Works while the app is focused.'}</div>
+          </button>
+        ))}
+      </div>
+      {prefs.inputMode === 'ptt' ? (
+        <div className="mt-4 grid sm:grid-cols-2 gap-4">
+          <Field label="Push-to-talk key">
+            <Button variant="secondary" className="w-full justify-between" onClick={() => setCapturing(true)}>
+              <span>{capturing ? 'Press any key…' : keyLabel(prefs.pttKey)}</span>
+              <span className="text-xs text-shade">{capturing ? '' : 'Change'}</span>
+            </Button>
+          </Field>
+          <Field label={`Release delay: ${prefs.pttReleaseDelay} ms`} hint="Keeps your mic on a moment after you let go.">
+            <input type="range" min={0} max={1000} step={20} value={prefs.pttReleaseDelay} onChange={(e) => setPrefs({ pttReleaseDelay: Number(e.target.value) })} className="w-full accent-[var(--color-moon)]" />
+          </Field>
+        </div>
+      ) : null}
+
+      <h3 className="text-base font-semibold mt-10 mb-1">Voice processing</h3>
+      <div className="divide-y divide-white/5">
+        <SwitchRow title="Noise suppression" description="Filters out background noise like fans and keyboards." checked={prefs.noiseSuppression} onChange={(v) => toggleProcessing({ noiseSuppression: v })} />
+        <SwitchRow title="Echo cancellation" description="Stops others from hearing themselves through your speakers." checked={prefs.echoCancellation} onChange={(v) => toggleProcessing({ echoCancellation: v })} />
+        <SwitchRow title="Automatic gain control" description="Evens out your mic volume." checked={prefs.autoGainControl} onChange={(v) => toggleProcessing({ autoGainControl: v })} />
+      </div>
+
+      <h3 className="text-base font-semibold mt-10 mb-3">Camera</h3>
+      <Field label="Camera">
+        <Select value={prefs.videoDeviceId} onChange={(e) => void switchDevice('videoinput', e.target.value)}>
+          <option value="">Default</option>
+          {cams.map((d) => (
+            <option key={d.deviceId} value={d.deviceId}>
+              {d.label || 'Camera'}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <div className="mt-4">
+        <CameraPreview />
+      </div>
+
+      <h3 className="text-base font-semibold mt-10 mb-3">Screen share</h3>
+      <Field label="Default quality" hint="1080p 60 fps needs a fast upload (around 6 Mbit/s).">
+        <Select value={prefs.screenQuality} onChange={(e) => setPrefs({ screenQuality: e.target.value as ScreenQuality })}>
+          {(Object.keys(SCREEN_PRESETS) as ScreenQuality[]).map((k) => (
+            <option key={k} value={k}>
+              {SCREEN_PRESETS[k].label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ notifications + appearance
+
+function NotificationSettings() {
+  const prefs = usePrefs();
+  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
+  return (
+    <>
+      <SectionTitle sub="Per-server settings are in each server’s menu.">Notifications</SectionTitle>
+      <div className="divide-y divide-white/5">
+        <SwitchRow
+          title="Desktop notifications"
+          description={perm === 'denied' ? 'Your browser is blocking notifications for this site. Allow them in the site settings.' : 'Pop-ups for DMs and mentions when the app isn’t focused.'}
+          checked={prefs.desktopNotifications && perm === 'granted'}
+          disabled={perm === 'denied'}
+          onChange={async (v) => {
+            if (v && perm !== 'granted') {
+              const ok = await requestNotificationPermission();
+              setPerm(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
+              if (!ok) return;
+            }
+            setPrefs({ desktopNotifications: v });
+          }}
+        />
+        <SwitchRow title="Sounds" description="Message pings, join/leave sounds and ringing." checked={prefs.sounds} onChange={(v) => setPrefs({ sounds: v })} />
+      </div>
+    </>
+  );
+}
+
+function Appearance() {
+  const prefs = usePrefs();
+  return (
+    <>
+      <SectionTitle>Appearance</SectionTitle>
+      <Field label={`Chat text size: ${prefs.chatFontSize}px`}>
+        <input type="range" min={13} max={20} value={prefs.chatFontSize} onChange={(e) => setPrefs({ chatFontSize: Number(e.target.value) })} className="w-full max-w-md accent-[var(--color-moon)]" />
+      </Field>
+      <div className="divide-y divide-white/5 mt-4">
+        <SwitchRow title="Always animate avatars" description="Otherwise animated avatars only move when you hover them." checked={prefs.animateAlways} onChange={(v) => setPrefs({ animateAlways: v })} />
+      </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ admin
+
+interface AdminUser extends PublicUser {
+  isAdmin: boolean;
+  disabled: boolean;
+  lastSeen: string | null;
+}
+
+function Admin() {
+  const config = useStore((s) => s.config);
+  const me = useStore((s) => s.me);
+  const [users, setUsers] = useState<AdminUser[] | null>(null);
+  const [link, setLink] = useState<{ id: string; url: string } | null>(null);
+  const load = () => get<AdminUser[]>('/admin/users').then(setUsers).catch(toastError);
+  useEffect(() => {
+    void load();
+  }, []);
+  const resetLink = async (u: AdminUser) => {
+    try {
+      const r = await post<{ url: string }>(`/admin/users/${u.id}/reset-link`);
+      setLink({ id: u.id, url: r.url });
+    } catch (err) {
+      toastError(err);
+    }
+  };
+  return (
+    <>
+      <SectionTitle sub={`Sign-ups: ${config?.registration === 'open' ? 'anyone can sign up' : config?.registration === 'closed' ? 'closed' : 'invite link required'}. Change it with REGISTRATION in the server’s .env file.`}>
+        Accounts
+      </SectionTitle>
+      <p className="text-sm text-dust mb-4">If a friend forgets their password, make them a reset link and send it to them. It works once, for 24 hours.</p>
+      <div className="space-y-2">
+        {users?.map((u) => (
+          <Card key={u.id} className="py-3">
+            <div className="flex items-center gap-3">
+              <Avatar user={u} size={36} />
+              <div className="flex-1 min-w-0">
+                <div className="font-medium truncate">
+                  {u.displayName || u.username} <span className="text-sm text-shade font-normal">@{u.username}</span>
+                  {u.isAdmin ? <span className="ml-2 text-xs text-moon">Admin</span> : null}
+                  {u.disabled ? <span className="ml-2 text-xs text-rose">Disabled</span> : null}
+                </div>
+                <div className="text-xs text-shade">{u.lastSeen ? `Last seen ${formatStamp(u.lastSeen)}` : 'Never logged in'}</div>
+              </div>
+              <div className="flex gap-1.5 flex-wrap justify-end">
+                <Button size="sm" variant="secondary" onClick={() => void resetLink(u)}>
+                  Reset link
+                </Button>
+                {u.id !== me?.id ? (
+                  <>
+                    <Button size="sm" variant="ghost" onClick={() => patch(`/admin/users/${u.id}`, { isAdmin: !u.isAdmin }).then(load).catch(toastError)}>
+                      {u.isAdmin ? 'Remove admin' : 'Make admin'}
+                    </Button>
+                    <Button size="sm" variant="ghost" className={u.disabled ? '' : 'text-rose hover:text-rose'} onClick={() => patch(`/admin/users/${u.id}`, { disabled: !u.disabled }).then(load).catch(toastError)}>
+                      {u.disabled ? 'Enable' : 'Disable'}
+                    </Button>
+                  </>
+                ) : null}
+              </div>
+            </div>
+            {link?.id === u.id ? (
+              <div className="flex gap-2 mt-3">
+                <Input readOnly value={link.url} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+                <Button size="sm" className="h-10" onClick={() => void copyText(link.url, 'Reset link copied')}>
+                  <Copy size={15} />
+                </Button>
+              </div>
+            ) : null}
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}

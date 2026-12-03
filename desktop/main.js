@@ -1,0 +1,330 @@
+// TheMoon desktop app: a secure window around your TheMoon server, plus a screen-share picker,
+// tray icon, unread badge and start-on-login.
+const { app, BrowserWindow, Menu, Tray, desktopCapturer, ipcMain, nativeImage, net, session, shell } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const APP_ID = 'app.themoon.desktop';
+const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
+
+function readConfig() {
+  try {
+    return JSON.parse(fs.readFileSync(CONFIG_FILE(), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+function writeConfig(patch) {
+  const next = { ...readConfig(), ...patch };
+  fs.mkdirSync(path.dirname(CONFIG_FILE()), { recursive: true });
+  fs.writeFileSync(CONFIG_FILE(), JSON.stringify(next, null, 2));
+  return next;
+}
+
+/** The server's origin, e.g. https://themoon.duckdns.org (null until set up). */
+function serverOrigin() {
+  const raw = readConfig().server || process.env.THEMOON_URL;
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))) return null;
+    return u.origin;
+  } catch {
+    return null;
+  }
+}
+
+if (process.platform === 'linux') {
+  // Screen sharing on Wayland (Hyprland, GNOME, KDE) goes through PipeWire.
+  app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
+}
+app.setAppUserModelId(APP_ID);
+
+let win = null;
+let tray = null;
+let quitting = false;
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => showWindow());
+}
+
+function showWindow() {
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function loadApp() {
+  const origin = serverOrigin();
+  if (origin) win.loadURL(`${origin}/channels/@me`);
+  else win.loadFile(path.join(__dirname, 'setup.html'));
+}
+
+function createWindow() {
+  const bounds = readConfig().bounds || {};
+  win = new BrowserWindow({
+    width: bounds.width || 1280,
+    height: bounds.height || 800,
+    x: bounds.x,
+    y: bounds.y,
+    minWidth: 940,
+    minHeight: 560,
+    backgroundColor: '#0a0d1a',
+    title: 'TheMoon',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: true,
+      backgroundThrottling: false,
+    },
+  });
+  win.once('ready-to-show', () => win.show());
+  loadApp();
+
+  // Links to other sites open in the normal browser; the window only ever shows your server.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    const origin = serverOrigin();
+    if (url.startsWith('file://')) return;
+    if (origin && new URL(url).origin === origin) return;
+    e.preventDefault();
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+  });
+  win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => {
+    if (isMain && code !== -3) {
+      win.loadFile(path.join(__dirname, 'setup.html'), { query: { error: `Couldn't load ${url} (${desc}).` } });
+    }
+  });
+
+  win.on('close', (e) => {
+    const [width, height] = win.getSize();
+    const [x, y] = win.getPosition();
+    writeConfig({ bounds: { width, height, x, y } });
+    if (!quitting && readConfig().closeToTray !== false) {
+      e.preventDefault();
+      win.hide();
+    }
+  });
+  win.on('closed', () => {
+    win = null;
+  });
+}
+
+// ---------------------------------------------------------------- permissions
+
+function isServerUrl(u) {
+  try {
+    return !!serverOrigin() && new URL(u).origin === serverOrigin();
+  } catch {
+    return false;
+  }
+}
+
+const ALLOWED = new Set(['media', 'notifications', 'fullscreen', 'clipboard-sanitized-write', 'display-capture', 'speaker-selection']);
+
+function setupPermissions() {
+  const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((wc, permission, callback, details) => {
+    callback(ALLOWED.has(permission) && isServerUrl(details.requestingUrl || wc.getURL()));
+  });
+  ses.setPermissionCheckHandler((wc, permission, origin) => ALLOWED.has(permission) && isServerUrl(origin || (wc && wc.getURL()) || ''));
+
+  // Screen sharing: show our own picker with live thumbnails.
+  ses.setDisplayMediaRequestHandler(async (request, callback) => {
+    try {
+      if (!isServerUrl(request.securityOrigin || request.frame?.url || '')) return callback({});
+      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: true });
+      if (!sources.length) return callback({});
+      // On Wayland the system dialog already asked, and there's exactly one source.
+      const chosen = sources.length === 1 ? { id: sources[0].id, audio: true } : await pickSource(sources);
+      if (!chosen) return callback({});
+      const source = sources.find((s) => s.id === chosen.id);
+      const streams = { video: source };
+      // Windows can capture system sound. (macOS and Linux can't do this through Electron.)
+      if (chosen.audio && process.platform === 'win32') streams.audio = 'loopback';
+      callback(streams);
+    } catch (err) {
+      console.error('screen share picker failed', err);
+      callback({});
+    }
+  });
+}
+
+function pickSource(sources) {
+  return new Promise((resolve) => {
+    const picker = new BrowserWindow({
+      width: 760,
+      height: 560,
+      parent: win || undefined,
+      modal: !!win,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      title: 'Share your screen',
+      backgroundColor: '#13182c',
+      autoHideMenuBar: true,
+      webPreferences: { preload: path.join(__dirname, 'picker-preload.js'), contextIsolation: true, sandbox: true },
+    });
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      ipcMain.removeHandler('picker:sources');
+      ipcMain.removeAllListeners('picker:choose');
+      if (!picker.isDestroyed()) picker.close();
+      resolve(v);
+    };
+    ipcMain.handle('picker:sources', () =>
+      sources.map((s) => ({
+        id: s.id,
+        name: s.name,
+        kind: s.id.startsWith('screen') ? 'screen' : 'window',
+        thumbnail: s.thumbnail.toDataURL(),
+        icon: s.appIcon ? s.appIcon.toDataURL() : null,
+      })),
+    );
+    ipcMain.on('picker:choose', (_e, choice) => finish(choice && typeof choice.id === 'string' ? choice : null));
+    picker.on('closed', () => finish(null));
+    picker.loadFile(path.join(__dirname, 'picker.html'), { query: { platform: process.platform } });
+  });
+}
+
+// ---------------------------------------------------------------- IPC from the web app
+
+ipcMain.on('app:badge', (_e, count) => {
+  const n = Math.max(0, Math.min(999, Number(count) || 0));
+  if (process.platform === 'win32' && win) {
+    if (n > 0) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="15" fill="#ef6474"/><text x="16" y="21" font-family="Segoe UI, Arial" font-size="${n > 9 ? 14 : 18}" font-weight="700" fill="#fff" text-anchor="middle">${n > 99 ? '99+' : n}</text></svg>`;
+      win.setOverlayIcon(nativeImage.createFromDataURL('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')), `${n} unread`);
+    } else win.setOverlayIcon(null, '');
+  } else {
+    app.setBadgeCount(n);
+  }
+  if (n > 0 && win && !win.isFocused()) win.flashFrame(true);
+});
+
+ipcMain.on('app:change-server', () => {
+  writeConfig({ server: null });
+  if (win) win.loadFile(path.join(__dirname, 'setup.html'));
+});
+
+const fromSetupPage = (e) => String(e.senderFrame?.url || '').startsWith('file://');
+
+ipcMain.handle('setup:test', async (e, raw) => {
+  if (!fromSetupPage(e)) return { ok: false, error: 'Not allowed.' };
+  let url;
+  try {
+    url = new URL(String(raw).trim().includes('://') ? String(raw).trim() : `https://${String(raw).trim()}`);
+  } catch {
+    return { ok: false, error: 'That doesn’t look like an address.' };
+  }
+  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    return { ok: false, error: 'The address has to start with https:// (voice and video need it).' };
+  }
+  try {
+    const res = await net.fetch(`${url.origin}/api/config`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return { ok: false, error: `The server answered with an error (${res.status}).` };
+    const cfg = await res.json();
+    if (!cfg || typeof cfg.appName !== 'string') return { ok: false, error: 'That isn’t a TheMoon server.' };
+    return { ok: true, origin: url.origin, appName: cfg.appName };
+  } catch (err) {
+    return { ok: false, error: `Couldn’t reach it: ${err.message || err}` };
+  }
+});
+
+ipcMain.on('setup:save', (e, origin) => {
+  if (!fromSetupPage(e)) return;
+  try {
+    const u = new URL(origin);
+    writeConfig({ server: u.origin });
+    loadApp();
+  } catch {
+    /* ignore */
+  }
+});
+
+// ---------------------------------------------------------------- tray
+
+function buildTrayMenu() {
+  const cfg = readConfig();
+  const loginSupported = process.platform === 'win32' || process.platform === 'darwin';
+  return Menu.buildFromTemplate([
+    { label: 'Open TheMoon', click: showWindow },
+    { type: 'separator' },
+    {
+      label: 'Close button hides to tray',
+      type: 'checkbox',
+      checked: cfg.closeToTray !== false,
+      click: (item) => writeConfig({ closeToTray: item.checked }),
+    },
+    ...(loginSupported
+      ? [
+          {
+            label: 'Start when I log in',
+            type: 'checkbox',
+            checked: app.getLoginItemSettings().openAtLogin,
+            click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ['--hidden'] }),
+          },
+        ]
+      : []),
+    { label: 'Change server…', click: () => ipcMain.emit('app:change-server') },
+    { label: 'Reload', click: () => win && win.webContents.reload() },
+    { type: 'separator' },
+    {
+      label: 'Quit',
+      click: () => {
+        quitting = true;
+        app.quit();
+      },
+    },
+  ]);
+}
+
+function createTray() {
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'tray.png'));
+  tray = new Tray(icon.isEmpty() ? nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 22, height: 22 }) : icon);
+  tray.setToolTip('TheMoon');
+  tray.setContextMenu(buildTrayMenu());
+  tray.on('click', showWindow);
+  tray.on('right-click', () => tray.setContextMenu(buildTrayMenu()));
+}
+
+// ---------------------------------------------------------------- lifecycle
+
+app.whenReady().then(() => {
+  setupPermissions();
+  Menu.setApplicationMenu(null);
+  createWindow();
+  if (process.argv.includes('--hidden') && win) win.once('ready-to-show', () => win.hide());
+  try {
+    createTray();
+  } catch (err) {
+    console.warn('tray unavailable', err);
+  }
+  app.on('activate', showWindow);
+});
+
+app.on('before-quit', () => {
+  quitting = true;
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+// Block any other webContents from being created with Node access, just in case.
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('will-attach-webview', (e) => e.preventDefault());
+});

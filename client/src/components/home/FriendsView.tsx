@@ -1,0 +1,206 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
+import { Check, Menu, MessageCircle, Search, UserMinus, Users, X } from 'lucide-react';
+import { del, errorMessage, post, put } from '../../lib/api';
+import { cn } from '../../lib/format';
+import { displayName, jsonEq, useStore } from '../../lib/store';
+import type { RelationshipType } from '../../lib/types';
+import { confirmDialog, setMobileNav, toastError } from '../../lib/ui';
+import { Avatar, statusLabel } from '../Avatar';
+import { MoonMark } from '../Avatar';
+import { openDm } from '../profile/ProfilePopout';
+import { Button, IconButton, Input } from '../ui';
+
+type Tab = 'online' | 'all' | 'pending' | 'add';
+
+export function FriendsView() {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<Tab>('online');
+  const [q, setQ] = useState('');
+  const pendingCount = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'incoming').length);
+  const rows = useStore(
+    (s) =>
+      Object.values(s.relationships)
+        .map((r) => ({
+          id: r.userId,
+          type: r.type as RelationshipType,
+          name: displayName(s, r.userId, null),
+          username: s.users[r.userId]?.username ?? '',
+          status: s.presences[r.userId] ?? 'offline',
+          custom: s.users[r.userId]?.customStatus ?? '',
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    jsonEq,
+  );
+  const list = rows.filter((r) => {
+    if (tab === 'online' && (r.type !== 'friend' || r.status === 'offline')) return false;
+    if (tab === 'all' && r.type !== 'friend') return false;
+    if (tab === 'pending' && r.type === 'friend') return false;
+    if (q && !r.name.toLowerCase().includes(q.toLowerCase()) && !r.username.includes(q.toLowerCase())) return false;
+    return true;
+  });
+
+  const tabs: { key: Tab; label: string }[] = [
+    { key: 'online', label: 'Online' },
+    { key: 'all', label: 'All' },
+    { key: 'pending', label: 'Pending' },
+  ];
+
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <header className="h-12 shrink-0 flex items-center gap-3 px-3 border-b border-black/30 overflow-x-auto scroll-none">
+        <button className="md:hidden p-1.5 -ml-1 text-dust hover:text-regolith" aria-label="Open navigation" onClick={() => setMobileNav(true)}>
+          <Menu size={22} />
+        </button>
+        <span className="flex items-center gap-2 font-semibold shrink-0">
+          <Users size={20} className="text-shade" /> Friends
+        </span>
+        <span className="w-px h-6 bg-white/10 shrink-0" />
+        <nav className="flex items-center gap-1 shrink-0">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={cn('h-8 px-3 rounded-md text-[15px] flex items-center gap-1.5', tab === t.key ? 'bg-night-4 text-regolith' : 'text-dust hover:bg-night-3 hover:text-regolith')}
+            >
+              {t.label}
+              {t.key === 'pending' && pendingCount ? <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose text-white text-[11px] font-semibold flex items-center justify-center">{pendingCount}</span> : null}
+            </button>
+          ))}
+          <button
+            onClick={() => setTab('add')}
+            className={cn('h-8 px-3 rounded-md text-[15px] font-medium', tab === 'add' ? 'text-mint bg-mint/10' : 'bg-mint text-ink hover:brightness-110')}
+          >
+            Add friend
+          </button>
+        </nav>
+      </header>
+
+      {tab === 'add' ? (
+        <AddFriend />
+      ) : (
+        <div className="flex-1 min-h-0 overflow-y-auto scroll-thin px-6 py-4">
+          <div className="relative max-w-3xl">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-shade" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="pl-9 bg-night-0" />
+          </div>
+          <h2 className="text-[13px] font-medium text-shade mt-5 mb-2">
+            {tab === 'online' ? 'Online' : tab === 'all' ? 'All friends' : 'Pending'} <span className="tabular-nums">{list.length}</span>
+          </h2>
+          <div className="max-w-3xl divide-y divide-white/[0.05]">
+            {list.map((r) => (
+              <div key={r.id} className="group flex items-center gap-3 py-2.5 px-2 -mx-2 rounded-lg hover:bg-night-3 cursor-pointer" onClick={() => r.type === 'friend' && void openDm(r.id, navigate)}>
+                <Avatar userId={r.id} size={36} status={r.status} cutout="var(--color-night-2)" />
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium truncate">
+                    {r.name} <span className="text-sm text-shade font-normal hidden group-hover:inline">@{r.username}</span>
+                  </div>
+                  <div className="text-xs text-dust truncate">
+                    {r.type === 'incoming' ? 'Wants to be your friend' : r.type === 'outgoing' ? 'Friend request sent' : r.custom || statusLabel(r.status)}
+                  </div>
+                </div>
+                <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  {r.type === 'friend' ? (
+                    <>
+                      <IconButton label="Message" onClick={() => void openDm(r.id, navigate)} className="bg-night-1 w-9 h-9 rounded-full">
+                        <MessageCircle size={18} />
+                      </IconButton>
+                      <IconButton
+                        label="Remove friend"
+                        className="bg-night-1 w-9 h-9 rounded-full hover:!text-rose"
+                        onClick={() =>
+                          confirmDialog({
+                            title: `Remove ${r.name}?`,
+                            body: 'You can still message each other if you share a server.',
+                            confirmLabel: 'Remove friend',
+                            danger: true,
+                            onConfirm: () => del(`/users/@me/relationships/${r.id}`),
+                          })
+                        }
+                      >
+                        <UserMinus size={18} />
+                      </IconButton>
+                    </>
+                  ) : r.type === 'incoming' ? (
+                    <>
+                      <IconButton label="Accept" className="bg-night-1 w-9 h-9 rounded-full hover:!text-mint" onClick={() => put(`/users/@me/relationships/${r.id}`).catch(toastError)}>
+                        <Check size={18} />
+                      </IconButton>
+                      <IconButton label="Ignore" className="bg-night-1 w-9 h-9 rounded-full hover:!text-rose" onClick={() => del(`/users/@me/relationships/${r.id}`).catch(toastError)}>
+                        <X size={18} />
+                      </IconButton>
+                    </>
+                  ) : (
+                    <IconButton label="Cancel request" className="bg-night-1 w-9 h-9 rounded-full hover:!text-rose" onClick={() => del(`/users/@me/relationships/${r.id}`).catch(toastError)}>
+                      <X size={18} />
+                    </IconButton>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          {list.length === 0 ? (
+            <div className="flex flex-col items-center text-center pt-16">
+              <MoonMark size={72} />
+              <p className="text-dust mt-5 max-w-xs">
+                {tab === 'online'
+                  ? 'No friends are online right now. Quiet night.'
+                  : tab === 'pending'
+                    ? 'No friend requests right now.'
+                    : 'No friends yet. Add someone by their username.'}
+              </p>
+              {tab !== 'pending' ? (
+                <Button className="mt-5" onClick={() => setTab('add')}>
+                  Add friend
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddFriend() {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      await post('/users/@me/relationships', { username: name.trim().replace(/^@/, '') });
+      setResult({ ok: true, text: `Friend request sent to ${name.trim()}.` });
+      setName('');
+    } catch (err) {
+      setResult({ ok: false, text: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="px-6 py-6 border-b border-white/5">
+      <h2 className="text-lg font-semibold">Add friend</h2>
+      <p className="text-sm text-dust mt-1">Type their username (not their display name).</p>
+      <form onSubmit={submit} className={cn('mt-4 max-w-2xl flex items-center gap-2 p-1.5 pl-3 rounded-xl bg-night-0 border', result ? (result.ok ? 'border-mint' : 'border-rose') : 'border-night-4 focus-within:border-moon/60')}>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value.toLowerCase())}
+          placeholder="username"
+          className="flex-1 bg-transparent outline-none h-9"
+          autoFocus
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-label="Username"
+        />
+        <Button type="submit" loading={busy} disabled={!name.trim()}>
+          Send friend request
+        </Button>
+      </form>
+      {result ? <p className={cn('text-sm mt-2', result.ok ? 'text-mint' : 'text-rose')}>{result.text}</p> : null}
+    </div>
+  );
+}

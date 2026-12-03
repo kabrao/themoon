@@ -1,0 +1,67 @@
+# Security notes
+
+TheMoon is built for a group of friends on a server you control. This page explains what it protects, how, and what it doesn't do, so you can decide what's OK to talk about on it.
+
+## What's exposed to the internet
+
+Only two things listen publicly:
+
+- **Caddy** on 80/443: the website, the API, Socket.IO, and `/rtc` (LiveKit's signaling). LiveKit's admin API is *not* forwarded.
+- **LiveKit** on 7881/TCP and 7882/UDP: encrypted voice and video packets (WebRTC, DTLS-SRTP).
+
+Postgres and the app server sit on Docker's internal network and can't be reached from outside. The app runs as a non-root user inside its container.
+
+## Accounts and sessions
+
+- Passwords are hashed with **Argon2id** (19 MiB memory, 2 passes), the OWASP-recommended setting. Login takes the same time whether or not the username exists, so it doesn't reveal who has an account.
+- A session is a random 256-bit token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie. The database only stores its SHA-256 hash, so a leaked database doesn't give working sessions. Sessions last 30 days from last use, and **User settings → Devices** shows and logs out every session.
+- Changing your password logs out your other sessions.
+- Login, sign-up, password reset, messages, typing and uploads are rate limited.
+- Sign-up is **invite-only by default**. Invite links can expire and have a use limit.
+- Password resets are one-time links that an admin makes (there's no email). They expire after 24 hours.
+
+## Requests
+
+- **CSRF:** besides `SameSite=Lax`, every request that changes something must come from your own site (checked with the `Origin` / `Sec-Fetch-Site` headers). The Socket.IO connection checks `Origin` too.
+- **XSS:** chat formatting is parsed into React elements, never injected as HTML. The Content Security Policy only allows scripts from your own domain, so even a bug there can't run injected inline scripts.
+- **Permissions** are checked on the server for every action, not just hidden in the UI. Nobody can give a role permissions they don't have themselves, or moderate someone with a higher role.
+- **No link previews are fetched by the server**, so links in chat can't be used to make your server request internal addresses (SSRF).
+
+## Uploads
+
+- File types are detected from the file's contents, not its name.
+- JPEG, PNG and WebP photos are re-encoded, which removes EXIF data like GPS location and camera info. Avatars, banners and emojis are always re-encoded.
+- Videos (MP4/MOV/WebM) are re-packaged with ffmpeg to remove metadata like location tags.
+- SVG is never displayed as an image (it can contain scripts).
+- Files are served with `X-Content-Type-Options: nosniff` and a sandboxing CSP. Anything that isn't a safe image/video/audio type is served as a download.
+- Every file needs you to be logged in, and attachments also need access to the channel they were posted in. Others get a 404.
+
+## Voice and video
+
+- To join a voice channel or call, the server gives you a token for **that one room**, valid for 6 hours. Whether it allows talking, camera or screen share depends on your role's permissions.
+- Kicking someone from voice also removes them from the media server right away.
+
+## GIFs and YouTube
+
+- GIF searches go through your server, so the KLIPY/GIPHY key stays secret. KLIPY gets an anonymous hash, not anyone's real user ID.
+- GIFs can only be embedded from the official KLIPY/GIPHY CDNs. The GIF images themselves load straight from those CDNs, so KLIPY/GIPHY can see the IP address of whoever views them.
+- YouTube links show a thumbnail from `i.ytimg.com`. The video player only loads (from `youtube-nocookie.com`) when someone clicks play.
+
+## What TheMoon does *not* do
+
+Know these before deciding what to share on it:
+
+- **Messages aren't end-to-end encrypted.** They're encrypted on the way to the server (HTTPS) but stored readable in the database, the same as Discord. Whoever controls the VPS can read them.
+- **Voice and video** are encrypted between each person and the server, but the server can technically see/hear the media it forwards.
+- Uploads are stored as normal files on the VPS disk.
+- No two-factor authentication yet.
+- Rate limits are kept in memory, so they reset if the app restarts.
+- It's made for a trusted group. There's no spam filtering or abuse reporting like a big public platform would need.
+
+## Keeping your server safe
+
+- Use SSH keys and turn off SSH password login.
+- Run `apt update && apt upgrade -y` regularly, and `./scripts/update.sh` when there's a new TheMoon version.
+- Keep `REGISTRATION=invite` and delete invite links you don't need anymore (Server settings → Invites).
+- Backups include your `.env` with all the passwords and keys. Store them somewhere private.
+- Testing TheMoon's security yourself is a great exercise. Just do it against your own server.

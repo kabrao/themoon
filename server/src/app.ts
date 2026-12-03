@@ -1,0 +1,113 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import helmet from 'helmet';
+import { requireAuth, sessionMiddleware } from './auth';
+import { config } from './config';
+import { GIF_MEDIA_SOURCES } from './gifs';
+import { errorHandler, forbidden, notFound } from './lib/errors';
+import { isAllowedOrigin } from './realtime';
+import { authRouter } from './routes/auth';
+import { channelsRouter } from './routes/channels';
+import { filesRouter } from './routes/files';
+import { guildsRouter } from './routes/guilds';
+import { miscRouter } from './routes/misc';
+import { usersRouter } from './routes/users';
+
+function livekitSources(): string[] {
+  try {
+    const u = new URL(config.livekit.publicUrl);
+    const host = u.host;
+    const secure = u.protocol === 'wss:' || u.protocol === 'https:';
+    return [`${secure ? 'wss' : 'ws'}://${host}`, `${secure ? 'https' : 'http'}://${host}`];
+  } catch {
+    return [];
+  }
+}
+
+/** Routes that work without being logged in. */
+function isPublic(req: Request): boolean {
+  const p = req.path;
+  if (p === '/config' || p === '/health' || p.startsWith('/auth/')) return true;
+  if (req.method === 'GET' && /^\/invites\/[^/]+$/.test(p)) return true;
+  return false;
+}
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+
+  const self = new URL(config.publicUrl);
+  const wsSelf = `${self.protocol === 'https:' ? 'wss' : 'ws'}://${self.host}`;
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:', 'blob:', ...GIF_MEDIA_SOURCES, 'https://i.ytimg.com'],
+          mediaSrc: ["'self'", 'blob:', ...GIF_MEDIA_SOURCES],
+          connectSrc: [...new Set(["'self'", wsSelf, ...livekitSources()])],
+          fontSrc: ["'self'", 'data:'],
+          frameSrc: ['https://www.youtube-nocookie.com'],
+          workerSrc: ["'self'", 'blob:'],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+      crossOriginEmbedderPolicy: false,
+      crossOriginResourcePolicy: { policy: 'same-origin' },
+      strictTransportSecurity: config.secureCookies ? { maxAge: 15552000 } : false,
+    }),
+  );
+
+  app.use(express.json({ limit: '256kb' }));
+  app.use(sessionMiddleware);
+
+  // CSRF protection: state-changing API calls must come from our own site.
+  app.use('/api', (req: Request, _res: Response, next: NextFunction) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+    const origin = req.headers.origin;
+    if (origin) {
+      if (!isAllowedOrigin(origin)) return next(forbidden('Request blocked (wrong origin).'));
+    } else {
+      const site = req.headers['sec-fetch-site'];
+      if (site && site !== 'same-origin' && site !== 'none') return next(forbidden('Request blocked (cross-site).'));
+    }
+    next();
+  });
+
+  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.use('/api', (req, res, next) => (isPublic(req) ? next() : requireAuth(req, res, next)));
+  app.use('/api', authRouter, usersRouter, guildsRouter, channelsRouter, miscRouter);
+  app.use('/api', (_req, _res, next) => next(notFound('Unknown API route.')));
+
+  app.use(filesRouter);
+
+  // The built React app (in production). In development Vite serves it instead.
+  const indexFile = path.join(config.clientDist, 'index.html');
+  if (fs.existsSync(indexFile)) {
+    app.use(
+      '/assets',
+      express.static(path.join(config.clientDist, 'assets'), { immutable: true, maxAge: '365d', index: false, fallthrough: false }),
+    );
+    app.use(express.static(config.clientDist, { index: false, maxAge: '1h' }));
+    app.get(/^\/(?!api\/|files\/|socket\.io\/|rtc).*/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(indexFile);
+    });
+  } else {
+    app.get('/', (_req, res) => {
+      res.type('text').send(`${config.appName} API is running. Build the client (npm run build) or use the Vite dev server.`);
+    });
+  }
+
+  app.use(errorHandler);
+  return app;
+}

@@ -1,0 +1,718 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Check, Copy, ExternalLink, Hash, ImagePlus, Link2, Pin, Search, Volume2, X } from 'lucide-react';
+import { del, errorMessage, get, patch, post, put, upload } from '../../lib/api';
+import { cn, formatStamp, plural } from '../../lib/format';
+import { can, Permissions, useGuildPerms } from '../../lib/perms';
+import { displayName, jsonEq, useStore } from '../../lib/store';
+import type { Channel, GuildBundle, Invite, Message } from '../../lib/types';
+import { Limits } from '../../lib/types';
+import { closeModal, copyText, toastError, useUI, type ModalSpec } from '../../lib/ui';
+import { inviteUrl } from '../../lib/urls';
+import { Avatar } from '../Avatar';
+import { MessageContent } from '../chat/MessageContent';
+import { Button, Field, Input, Modal, Select, Spinner, Textarea } from '../ui';
+import { GuildSettings } from '../settings/GuildSettings';
+import { UserSettings } from '../settings/UserSettings';
+
+export function ModalHost() {
+  const modal = useUI((s) => s.modal);
+  if (!modal) return null;
+  switch (modal.type) {
+    case 'createGuild':
+      return <CreateGuildModal />;
+    case 'invite':
+      return <InviteModal guildId={modal.guildId} />;
+    case 'createChannel':
+      return <CreateChannelModal guildId={modal.guildId} parentId={modal.parentId ?? null} kind={modal.kind} />;
+    case 'channelSettings':
+      return <ChannelSettingsModal channelId={modal.channelId} />;
+    case 'guildSettings':
+      return <GuildSettings guildId={modal.guildId} section={modal.section} />;
+    case 'userSettings':
+      return <UserSettings section={modal.section} />;
+    case 'newDm':
+      return <NewDmModal addTo={modal.addToChannelId} />;
+    case 'image':
+      return <ImageViewer spec={modal} />;
+    case 'pins':
+      return <PinsModal channelId={modal.channelId} />;
+    case 'search':
+      return <SearchModal channelId={modal.channelId} />;
+    case 'confirm':
+      return <ConfirmModal spec={modal} />;
+    default:
+      return null;
+  }
+}
+
+function ConfirmModal({ spec }: { spec: Extract<ModalSpec, { type: 'confirm' }> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Modal onClose={closeModal} title={spec.title}>
+      <div className="px-6 pt-2 pb-6">
+        <div className="text-dust text-[15px]">{spec.body}</div>
+        {error ? <p className="text-sm text-rose mt-3">{error}</p> : null}
+        <div className="flex justify-end gap-2 mt-6">
+          <Button variant="ghost" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button
+            variant={spec.danger ? 'danger' : 'primary'}
+            loading={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await spec.onConfirm();
+                closeModal();
+              } catch (err) {
+                setError(errorMessage(err));
+                setBusy(false);
+              }
+            }}
+          >
+            {spec.confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ create / join server
+
+function CreateGuildModal() {
+  const navigate = useNavigate();
+  const me = useStore((s) => s.me);
+  const [mode, setMode] = useState<'create' | 'join'>('create');
+  const [name, setName] = useState(`${me?.displayName || me?.username}'s server`);
+  const [icon, setIcon] = useState<File | null>(null);
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const iconUrl = useMemo(() => (icon ? URL.createObjectURL(icon) : null), [icon]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const g = await post<GuildBundle>('/guilds', { name: name.trim() });
+      if (icon) {
+        const fd = new FormData();
+        fd.append('file', icon);
+        await upload('POST', `/guilds/${g.guild.id}/icon`, fd).catch(toastError);
+      }
+      closeModal();
+      navigate(`/channels/${g.guild.id}`);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  const join = async () => {
+    const code = link.trim().replace(/^.*\/invite\//, '').replace(/[/?#].*$/, '');
+    if (!code) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await post<{ guildId: string }>(`/invites/${encodeURIComponent(code)}`);
+      closeModal();
+      navigate(`/channels/${r.guildId}`);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal onClose={closeModal} title={mode === 'create' ? 'Create a server' : 'Join a server'}>
+      <div className="px-6 pb-6 pt-2">
+        <div className="flex gap-1 p-1 rounded-lg bg-night-0 mb-5">
+          {(['create', 'join'] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => {
+                setMode(m);
+                setError(null);
+              }}
+              className={cn('flex-1 h-8 rounded-md text-sm font-medium', mode === m ? 'bg-night-4 text-regolith' : 'text-dust hover:text-regolith')}
+            >
+              {m === 'create' ? 'Create my own' : 'I have an invite'}
+            </button>
+          ))}
+        </div>
+        {mode === 'create' ? (
+          <div className="space-y-5">
+            <div className="flex justify-center">
+              <button
+                onClick={() => fileRef.current?.click()}
+                className="w-20 h-20 rounded-full border-2 border-dashed border-night-6 flex flex-col items-center justify-center text-dust hover:border-moon hover:text-moon overflow-hidden"
+                aria-label="Upload server icon"
+              >
+                {iconUrl ? <img src={iconUrl} alt="" className="w-full h-full object-cover" /> : <ImagePlus size={26} />}
+              </button>
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={(e) => setIcon(e.target.files?.[0] ?? null)} />
+            </div>
+            <Field label="Server name">
+              <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.GUILD_NAME_MAX} autoFocus onKeyDown={(e) => e.key === 'Enter' && name.trim() && void create()} />
+            </Field>
+            {error ? <p className="text-sm text-rose">{error}</p> : null}
+            <Button className="w-full" size="lg" onClick={() => void create()} loading={busy} disabled={!name.trim()}>
+              Create server
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <Field label="Invite link" hint="Looks like https://your-server/invite/aB3dE5fG or just the code.">
+              <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the link here" autoFocus onKeyDown={(e) => e.key === 'Enter' && void join()} />
+            </Field>
+            {error ? <p className="text-sm text-rose">{error}</p> : null}
+            <Button className="w-full" size="lg" onClick={() => void join()} loading={busy} disabled={!link.trim()}>
+              Join server
+            </Button>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ invites
+
+const AGES: [number, string][] = [
+  [1800, '30 minutes'],
+  [3600, '1 hour'],
+  [21600, '6 hours'],
+  [86400, '1 day'],
+  [604800, '7 days'],
+  [0, 'Never'],
+];
+const USES: [number, string][] = [
+  [0, 'No limit'],
+  [1, '1 use'],
+  [5, '5 uses'],
+  [10, '10 uses'],
+  [25, '25 uses'],
+  [100, '100 uses'],
+];
+
+function InviteModal({ guildId }: { guildId: string }) {
+  const guild = useStore((s) => s.guilds[guildId]);
+  const [invite, setInvite] = useState<Invite | null>(null);
+  const [age, setAge] = useState(604800);
+  const [uses, setUses] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const linkRef = useRef<HTMLDivElement>(null);
+  const make = async (maxAgeSeconds: number, maxUses: number) => {
+    setError(null);
+    try {
+      setInvite(await post<Invite>(`/guilds/${guildId}/invites`, { maxAgeSeconds, maxUses }));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  useEffect(() => {
+    void make(604800, 0);
+  }, [guildId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const url = invite ? inviteUrl(invite.code) : '';
+  return (
+    <Modal onClose={closeModal} title={`Invite friends to ${guild?.name ?? 'the server'}`}>
+      <div className="px-6 pb-6 pt-2 space-y-4">
+        <p className="text-sm text-dust">Send this link to a friend. They can make an account and join in one step.</p>
+        <div className="flex gap-2 items-stretch">
+          <div
+            ref={linkRef}
+            className="flex-1 min-w-0 rounded-lg bg-night-1 border border-night-5 px-3 py-2 font-mono text-sm break-all select-all cursor-text"
+            aria-label="Invite link"
+          >
+            {url || 'Making a link…'}
+          </div>
+          <Button
+            onClick={async () => {
+              if (await copyText(url, 'Invite link copied')) {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              } else if (linkRef.current) {
+                const range = document.createRange();
+                range.selectNodeContents(linkRef.current);
+                const sel = window.getSelection();
+                sel?.removeAllRanges();
+                sel?.addRange(range);
+              }
+            }}
+            disabled={!url}
+            variant={copied ? 'success' : 'primary'}
+            className="self-start"
+          >
+            {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? 'Copied' : 'Copy'}
+          </Button>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Link expires after">
+            <Select value={age} onChange={(e) => setAge(Number(e.target.value))}>
+              {AGES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Number of uses">
+            <Select value={uses} onChange={(e) => setUses(Number(e.target.value))}>
+              {USES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        {error ? <p className="text-sm text-rose">{error}</p> : null}
+        <div className="flex justify-between items-center">
+          <span className="text-xs text-shade">
+            {invite ? (invite.expiresAt ? `Expires ${formatStamp(invite.expiresAt)}` : 'Never expires') : ''}
+            {invite?.maxUses ? `, ${plural(invite.maxUses, 'use')}` : ''}
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => void make(age, uses)}>
+            <Link2 size={15} /> New link
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ channels
+
+function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; parentId: string | null; kind?: 'text' | 'voice' | 'category' }) {
+  const navigate = useNavigate();
+  const categories = useStore((s) => Object.values(s.channels).filter((c) => c.guildId === guildId && c.type === 'category').sort((a, b) => a.position - b.position), jsonEq);
+  const [type, setType] = useState<'text' | 'voice' | 'category'>(kind ?? 'text');
+  const [name, setName] = useState('');
+  const [parent, setParent] = useState<string>(parentId ?? categories[0]?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const isCat = type === 'category';
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const ch = await post<Channel>(`/guilds/${guildId}/channels`, { name, type, parentId: isCat ? null : parent || null });
+      closeModal();
+      if (ch.type === 'text') navigate(`/channels/${guildId}/${ch.id}`);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal onClose={closeModal} title={isCat ? 'Create category' : 'Create channel'}>
+      <div className="px-6 pb-6 pt-2 space-y-4">
+        {!isCat ? (
+          <div className="space-y-2" role="radiogroup" aria-label="Channel type">
+            {(['text', 'voice'] as const).map((t) => (
+              <button
+                key={t}
+                role="radio"
+                aria-checked={type === t}
+                onClick={() => setType(t)}
+                className={cn('w-full flex items-center gap-3 p-3 rounded-lg text-left border', type === t ? 'bg-night-4 border-moon/40' : 'bg-night-3 border-transparent hover:bg-night-4')}
+              >
+                {t === 'text' ? <Hash size={22} className="text-dust" /> : <Volume2 size={22} className="text-dust" />}
+                <span className="flex-1">
+                  <span className="block font-medium">{t === 'text' ? 'Text' : 'Voice'}</span>
+                  <span className="block text-xs text-dust">{t === 'text' ? 'Messages, pictures, GIFs, links' : 'Talk, video, and share your screen'}</span>
+                </span>
+                <span className={cn('w-4 h-4 rounded-full border-2', type === t ? 'border-moon bg-moon' : 'border-shade')} />
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <Field label={isCat ? 'Category name' : 'Channel name'}>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={Limits.CHANNEL_NAME_MAX}
+            placeholder={isCat ? 'Games' : type === 'text' ? 'new-channel' : 'Hangout'}
+            autoFocus
+            onKeyDown={(e) => e.key === 'Enter' && name.trim() && void create()}
+          />
+        </Field>
+        {!isCat && categories.length ? (
+          <Field label="Category">
+            <Select value={parent} onChange={(e) => setParent(e.target.value)}>
+              <option value="">No category</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        {error ? <p className="text-sm text-rose">{error}</p> : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={closeModal}>
+            Cancel
+          </Button>
+          <Button onClick={() => void create()} loading={busy} disabled={!name.trim()}>
+            {isCat ? 'Create category' : 'Create channel'}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ChannelSettingsModal({ channelId }: { channelId: string }) {
+  const navigate = useNavigate();
+  const channel = useStore((s) => s.channels[channelId]);
+  const categories = useStore(
+    (s) => Object.values(s.channels).filter((c) => c.guildId === channel?.guildId && c.type === 'category').sort((a, b) => a.position - b.position),
+    jsonEq,
+  );
+  const perms = useGuildPerms(channel?.guildId);
+  const [name, setName] = useState(channel?.name ?? '');
+  const [topic, setTopic] = useState(channel?.topic ?? '');
+  const [parent, setParent] = useState(channel?.parentId ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!channel) return null;
+  const isCat = channel.type === 'category';
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await patch(`/channels/${channel.id}`, { name, topic, ...(isCat ? {} : { parentId: parent || null }) });
+      closeModal();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  const remove = () =>
+    useUI.setState({
+      modal: {
+        type: 'confirm',
+        title: `Delete ${isCat ? 'category' : channel.type === 'voice' ? channel.name : '#' + channel.name}?`,
+        body: isCat ? 'The channels inside will stay, just without a category.' : 'Every message in it will be gone for good.',
+        confirmLabel: 'Delete',
+        danger: true,
+        onConfirm: async () => {
+          await del(`/channels/${channel.id}`);
+          if (location.pathname.endsWith(channel.id)) navigate(`/channels/${channel.guildId}`);
+        },
+      },
+    });
+  return (
+    <Modal onClose={closeModal} title={isCat ? 'Edit category' : 'Edit channel'}>
+      <div className="px-6 pb-6 pt-2 space-y-4">
+        <Field label="Name">
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.CHANNEL_NAME_MAX} autoFocus />
+        </Field>
+        {channel.type === 'text' ? (
+          <Field label="Topic" hint="Shows at the top of the channel.">
+            <Textarea value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={Limits.TOPIC_MAX} rows={3} />
+          </Field>
+        ) : null}
+        {!isCat ? (
+          <Field label="Category">
+            <Select value={parent} onChange={(e) => setParent(e.target.value)}>
+              <option value="">No category</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        {error ? <p className="text-sm text-rose">{error}</p> : null}
+        <div className="flex justify-between gap-2 pt-2">
+          {can(perms, Permissions.MANAGE_CHANNELS) ? (
+            <Button variant="ghost" className="text-rose hover:text-rose" onClick={remove}>
+              Delete
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={closeModal}>
+              Cancel
+            </Button>
+            <Button onClick={() => void save()} loading={busy}>
+              Save changes
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ DMs
+
+function NewDmModal({ addTo }: { addTo?: string }) {
+  const navigate = useNavigate();
+  const people = useStore((s) => {
+    const me = s.me?.id;
+    const ids = new Set<string>();
+    for (const [id, r] of Object.entries(s.relationships)) if (r.type === 'friend') ids.add(id);
+    for (const m of Object.values(s.members)) for (const id of Object.keys(m)) ids.add(id);
+    if (me) ids.delete(me);
+    const existing = addTo ? (s.channels[addTo]?.recipientIds ?? []) : [];
+    return [...ids]
+      .filter((id) => !existing.includes(id) && s.users[id])
+      .map((id) => ({ id, name: displayName(s, id, null), username: s.users[id].username, friend: s.relationships[id]?.type === 'friend' }))
+      .sort((a, b) => Number(b.friend) - Number(a.friend) || a.name.localeCompare(b.name));
+  }, jsonEq);
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const shown = people.filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()) || p.username.includes(q.toLowerCase()));
+  const max = Limits.GROUP_DM_MAX - 1;
+  const go = async () => {
+    if (!picked.length) return;
+    setBusy(true);
+    try {
+      if (addTo) {
+        for (const id of picked) await put(`/channels/${addTo}/recipients/${id}`);
+        closeModal();
+      } else {
+        const ch = await post<Channel>('/users/@me/channels', { recipientIds: picked });
+        closeModal();
+        navigate(`/channels/@me/${ch.id}`);
+      }
+    } catch (err) {
+      toastError(err);
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal onClose={closeModal} title={addTo ? 'Add people to the group' : 'New message'}>
+      <div className="px-6 pb-6 pt-2">
+        <p className="text-sm text-dust mb-3">{addTo ? 'Pick who to add.' : `Pick one person for a DM, or up to ${max} for a group.`}</p>
+        <div className="relative mb-3">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-shade" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" className="pl-9" autoFocus />
+        </div>
+        <div className="max-h-72 overflow-y-auto scroll-thin -mx-2">
+          {shown.length === 0 ? <p className="text-sm text-shade text-center py-6">Nobody here yet. Add friends or join a server first.</p> : null}
+          {shown.map((p) => {
+            const on = picked.includes(p.id);
+            return (
+              <button
+                key={p.id}
+                onClick={() => setPicked((x) => (on ? x.filter((y) => y !== p.id) : x.length >= max ? x : [...x, p.id]))}
+                className="w-full flex items-center gap-3 px-2 h-12 rounded-md hover:bg-night-3 text-left"
+              >
+                <Avatar userId={p.id} size={32} status />
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate">{p.name}</span>
+                  <span className="block text-xs text-shade truncate">@{p.username}</span>
+                </span>
+                <span className={cn('w-5 h-5 rounded-md border-2 flex items-center justify-center', on ? 'bg-moon border-moon text-ink' : 'border-night-6')}>
+                  {on ? <Check size={14} /> : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <Button className="w-full mt-4" size="lg" onClick={() => void go()} loading={busy} disabled={!picked.length}>
+          {addTo ? `Add ${picked.length || ''}`.trim() : picked.length > 1 ? 'Create group' : 'Start conversation'}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ media + pins
+
+function ImageViewer({ spec }: { spec: Extract<ModalSpec, { type: 'image' }> }) {
+  return (
+    <Modal onClose={closeModal} bare>
+      <div className="flex flex-col items-center gap-3" onClick={closeModal}>
+        <img src={spec.src} alt={spec.name ?? ''} className="max-w-[92vw] max-h-[82vh] object-contain rounded-lg" onClick={(e) => e.stopPropagation()} />
+        <div className="flex gap-4 text-sm" onClick={(e) => e.stopPropagation()}>
+          <a href={spec.original ?? spec.src} target="_blank" rel="noopener noreferrer" className="text-dust hover:text-regolith inline-flex items-center gap-1.5">
+            <ExternalLink size={15} /> Open original
+          </a>
+          <button onClick={closeModal} className="text-dust hover:text-regolith inline-flex items-center gap-1.5">
+            <X size={15} /> Close
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function PinsModal({ channelId }: { channelId: string }) {
+  const navigate = useNavigate();
+  const channel = useStore((s) => s.channels[channelId]);
+  const perms = useGuildPerms(channel?.guildId);
+  const [pins, setPins] = useState<Message[] | null>(null);
+  useEffect(() => {
+    get<Message[]>(`/channels/${channelId}/pins`).then(setPins).catch((e) => {
+      toastError(e);
+      setPins([]);
+    });
+  }, [channelId]);
+  const canUnpin = !channel?.guildId || can(perms, Permissions.MANAGE_MESSAGES);
+  return (
+    <Modal onClose={closeModal} title="Pinned messages" wide>
+      <div className="px-6 pb-6 pt-3 max-h-[70vh] overflow-y-auto scroll-thin space-y-2">
+        {!pins ? (
+          <div className="flex justify-center py-8 text-shade">
+            <Spinner />
+          </div>
+        ) : pins.length === 0 ? (
+          <div className="text-center py-10">
+            <Pin size={32} className="mx-auto text-shade" />
+            <p className="text-dust mt-3">Nothing pinned yet. Pin important messages from their ⋯ menu.</p>
+          </div>
+        ) : (
+          pins.map((m) => (
+            <div key={m.id} className="group rounded-lg bg-night-1 p-3 flex gap-3">
+              <Avatar userId={m.authorId} size={36} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-medium">{displayName(useStore.getState(), m.authorId, channel?.guildId)}</span>
+                  <span className="text-xs text-shade">{formatStamp(m.createdAt)}</span>
+                </div>
+                {m.content ? <MessageContent content={m.content} guildId={channel?.guildId ?? null} /> : <span className="text-sm text-shade">Attachment</span>}
+              </div>
+              <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    closeModal();
+                    navigate(channel?.guildId ? `/channels/${channel.guildId}/${channelId}` : `/channels/@me/${channelId}`);
+                    setTimeout(() => window.dispatchEvent(new CustomEvent('themoon:jump', { detail: { channelId, messageId: m.id } })), 300);
+                  }}
+                >
+                  Jump
+                </Button>
+                {canUnpin ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={async () => {
+                      try {
+                        await del(`/channels/${channelId}/pins/${m.id}`);
+                        setPins((p) => (p ?? []).filter((x) => x.id !== m.id));
+                      } catch (err) {
+                        toastError(err);
+                      }
+                    }}
+                  >
+                    Unpin
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function SearchModal({ channelId }: { channelId: string }) {
+  const navigate = useNavigate();
+  const channel = useStore((s) => s.channels[channelId]);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Message[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const seq = useRef(0);
+  const text = query.trim();
+  const where = channel?.type === 'text' ? `#${channel.name}` : 'this conversation';
+
+  useEffect(() => {
+    const my = ++seq.current;
+    if (!text) {
+      setResults(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    const timer = setTimeout(() => {
+      get<Message[]>(`/channels/${channelId}/search?q=${encodeURIComponent(text)}`)
+        .then((found) => {
+          if (seq.current === my) setResults(found);
+        })
+        .catch((err) => {
+          if (seq.current !== my) return;
+          toastError(err);
+          setResults([]);
+        })
+        .finally(() => {
+          if (seq.current === my) setLoading(false);
+        });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [text, channelId]);
+
+  const jump = (m: Message) => {
+    closeModal();
+    navigate(channel?.guildId ? `/channels/${channel.guildId}/${channelId}` : `/channels/@me/${channelId}`);
+    setTimeout(() => window.dispatchEvent(new CustomEvent('themoon:jump', { detail: { channelId, messageId: m.id } })), 300);
+  };
+
+  return (
+    <Modal onClose={closeModal} title="Search messages" wide>
+      <div className="px-6 pt-2">
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-shade pointer-events-none" />
+          <Input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${where}`}
+            aria-label="Search messages"
+            maxLength={100}
+            className="pl-9"
+          />
+        </div>
+      </div>
+      <div className="px-6 pb-6 pt-3 max-h-[60vh] overflow-y-auto scroll-thin space-y-2" aria-live="polite">
+        {!text ? (
+          <p className="text-sm text-shade text-center py-8">Type a word or phrase to find messages in {where}.</p>
+        ) : loading && !results ? (
+          <div className="flex justify-center py-8 text-shade">
+            <Spinner />
+          </div>
+        ) : results && results.length === 0 ? (
+          <div className="text-center py-10">
+            <Search size={32} className="mx-auto text-shade" />
+            <p className="text-dust mt-3">No messages with “{text}”.</p>
+          </div>
+        ) : (
+          <>
+            {results?.map((m) => (
+              <div key={m.id} className="rounded-lg bg-night-1 p-3 flex gap-3">
+                <Avatar userId={m.authorId} size={36} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-medium">{displayName(useStore.getState(), m.authorId, channel?.guildId)}</span>
+                    <span className="text-xs text-shade">{formatStamp(m.createdAt)}</span>
+                  </div>
+                  <MessageContent content={m.content} guildId={channel?.guildId ?? null} />
+                </div>
+                <Button size="sm" variant="secondary" className="self-start" onClick={() => jump(m)}>
+                  Jump
+                </Button>
+              </div>
+            ))}
+            {results && results.length >= 25 ? <p className="text-xs text-shade text-center pt-1">Showing the 25 newest matches. Add more words to narrow it down.</p> : null}
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}

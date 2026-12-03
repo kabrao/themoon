@@ -1,0 +1,40 @@
+# Builds the desktop app on GitHub's machines: a Windows installer (.exe) and a Linux AppImage.
+# Run it from the Actions tab ("Desktop app" → "Run workflow"), or push a tag like v1.0.1.
+# The files show up under "Artifacts" at the bottom of the run's page.
+name: Desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            script: dist:win
+            files: desktop/dist/*.exe
+          - os: ubuntu-latest
+            script: dist:linux
+            files: desktop/dist/*.AppImage
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TheMoon-${{ runner.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error

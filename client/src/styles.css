@@ -1,0 +1,281 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/readex-pro';
+@import '@fontsource-variable/jetbrains-mono';
+
+/* TheMoon design tokens. Night surfaces, regolith text, one warm light: the moon. */
+@theme {
+  --font-sans: 'Readex Pro Variable', ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+
+  --color-night-0: #0a0d1a; /* server rail */
+  --color-night-1: #0f1324; /* sidebars */
+  --color-night-2: #13182c; /* chat */
+  --color-night-3: #1a2038; /* raised: inputs, popovers */
+  --color-night-4: #222943; /* hover, selected rows */
+  --color-night-5: #2c3452; /* strong hover, scrollbars */
+  --color-night-6: #3a4366;
+
+  --color-ink: #1b1832; /* text on moonlight */
+  --color-regolith: #e8eaf2;
+  --color-dust: #a7aecb;
+  --color-shade: #737b9c;
+
+  --color-moon: #f1dca7;
+  --color-moon-hi: #f8eac7;
+  --color-moon-lo: #e2c886;
+
+  --color-sky: #8fb4ff;
+  --color-mint: #5ed3a2;
+  --color-amber: #f2b45c;
+  --color-rose: #ef6474;
+  --color-rose-lo: #d64d5e;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+@layer base {
+:root {
+  --chat-font-size: 15px;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-night-2);
+  color: var(--color-regolith);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  font-feature-settings: 'ss01';
+}
+
+::selection {
+  background: rgb(241 220 167 / 0.28);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-moon);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+
+/* Thin, quiet scrollbars */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-night-5) transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--color-night-5);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.scroll-none {
+  scrollbar-width: none;
+}
+.scroll-none::-webkit-scrollbar {
+  display: none;
+}
+
+}
+
+@layer components {
+/* Message text */
+.msg-text {
+  font-size: var(--chat-font-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+.msg-text a {
+  color: var(--color-sky);
+}
+.msg-text a:hover {
+  text-decoration: underline;
+}
+.msg-text code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--color-night-0);
+  border: 1px solid rgb(160 175 220 / 0.1);
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+}
+.msg-text pre {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--color-night-0);
+  border: 1px solid rgb(160 175 220 / 0.1);
+  padding: 0.6em 0.8em;
+  border-radius: 8px;
+  margin: 0.3em 0;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+}
+.msg-text pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 1em;
+}
+.msg-text blockquote {
+  border-left: 3px solid var(--color-night-6);
+  padding-left: 0.75em;
+  margin: 0.15em 0;
+}
+.msg-text h1,
+.msg-text h2,
+.msg-text h3 {
+  margin: 0.35em 0 0.15em;
+  line-height: 1.25;
+  font-weight: 650;
+}
+.msg-text h1 {
+  font-size: 1.5em;
+}
+.msg-text h2 {
+  font-size: 1.25em;
+}
+.msg-text h3 {
+  font-size: 1.08em;
+}
+.msg-text .subtext {
+  font-size: 0.8em;
+  color: var(--color-dust);
+}
+.msg-text ul,
+.msg-text ol {
+  margin: 0.15em 0;
+  padding-left: 1.4em;
+}
+.msg-text ul {
+  list-style: disc;
+}
+.msg-text ol {
+  list-style: decimal;
+}
+.msg-text .spoiler {
+  background: var(--color-night-5);
+  color: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.1s;
+}
+.msg-text .spoiler * {
+  visibility: hidden;
+}
+.msg-text .spoiler.revealed {
+  background: rgb(160 175 220 / 0.14);
+  color: inherit;
+  cursor: text;
+}
+.msg-text .spoiler.revealed * {
+  visibility: visible;
+}
+.msg-text .mention {
+  background: rgb(143 180 255 / 0.16);
+  color: #c9dbff;
+  border-radius: 4px;
+  padding: 0 0.15em;
+  font-weight: 500;
+  cursor: pointer;
+}
+.msg-text .mention:hover {
+  background: rgb(143 180 255 / 0.32);
+}
+.msg-text .emoji {
+  width: 1.375em;
+  height: 1.375em;
+  vertical-align: -0.35em;
+  object-fit: contain;
+  display: inline-block;
+}
+.msg-text.jumbo .emoji {
+  width: 3rem;
+  height: 3rem;
+}
+.msg-text.jumbo .uemoji {
+  font-size: 2.6rem;
+  line-height: 1.15;
+}
+
+/* Speaking ring for voice */
+.speaking {
+  box-shadow:
+    0 0 0 2px var(--color-night-1),
+    0 0 0 4px var(--color-mint);
+}
+
+}
+
+@keyframes moon-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(94 211 162 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgb(94 211 162 / 0);
+  }
+}
+.ring-pulse {
+  animation: moon-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pop-in {
+  animation: pop-in 0.14s ease-out;
+}
+
+@keyframes flash {
+  0% {
+    background: rgb(241 220 167 / 0.18);
+  }
+  100% {
+    background: transparent;
+  }
+}
+.flash {
+  animation: flash 1.6s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
