@@ -11,3 +11,10 @@
 		reverse_proxy app:3000
 	}
 }
+
+# Old domains (OLD_DOMAINS in .env, comma separated) send visitors to the
+# current one, so old links and bookmarks keep working after a domain change.
+# When OLD_DOMAINS is empty this block only answers a placeholder name.
+{$OLD_DOMAINS:http://old-domain.invalid} {
+	redir https://{$DOMAIN}{uri} permanent
+}

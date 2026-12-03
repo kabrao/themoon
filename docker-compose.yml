@@ -26,6 +26,7 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN:?Run ./setup.sh first}
+      OLD_DOMAINS: ${OLD_DOMAINS:-http://old-domain.invalid}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

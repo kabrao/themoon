@@ -235,6 +235,14 @@ The same page lets you make someone else an admin, or disable an account.
 
 ---
 
+## Changing your domain
+
+1. Add the new name on DuckDNS and point it at your VPS IP (same as step 2). Keep the old name too.
+2. On the server, edit `.env`: put the new name in `DOMAIN=` and the old one in `OLD_DOMAINS=` (comma separated if there are several).
+3. Run `docker compose up -d`. Caddy gets a certificate for the new name, and the old name now redirects to it, so old links and invites still work.
+
+Everyone has to log in again on the new address (logins are tied to the domain). Desktop app users should right-click the tray icon, pick **Change server…** and enter the new address, so mic and camera keep working.
+
 ## If something's wrong
 
 **The site doesn't load, or shows a certificate warning**
