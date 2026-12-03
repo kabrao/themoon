@@ -54,30 +54,6 @@ function Stars() {
   );
 }
 
-/** Lets someone paste the invite link (or just its code) and takes them to the invite page. */
-function InviteCodeForm() {
-  const navigate = useNavigate();
-  const [value, setValue] = useState('');
-  const code = value.trim().replace(/^.*\/invite\//, '').replace(/[/?#].*$/, '');
-  return (
-    <form
-      className="mt-3 space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (code) navigate(`/invite/${encodeURIComponent(code)}`);
-      }}
-    >
-      <p className="text-dust text-[15px]">Sign-up here is by invite. Paste the invite link a friend sent you.</p>
-      <Field label="Invite link">
-        <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="https://…/invite/abc123" autoFocus spellCheck={false} />
-      </Field>
-      <Button type="submit" size="lg" className="w-full" disabled={!code}>
-        Continue
-      </Button>
-    </form>
-  );
-}
-
 export function RegisterForm({ invite, onDone, submitLabel = 'Create account' }: { invite?: string; onDone: (u: SelfUser, guildId: string | null) => void; submitLabel?: string }) {
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
@@ -198,7 +174,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'setup' }) {
           config?.registration === 'closed' ? (
             <p className="text-dust mt-3 text-[15px]">Sign-ups are closed here. Ask the person who runs this server to make you an account.</p>
           ) : (
-            <InviteCodeForm />
+            <p className="text-dust mt-3 text-[15px]">You can only join with a server invite. Ask a friend to send you one, then open the link to make your account.</p>
           )
         )}
         <p className="text-sm text-dust mt-6">
@@ -223,9 +199,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'setup' }) {
             Create an account
           </Link>
         ) : config?.registration === 'invite' ? (
-          <Link to="/register" className="text-sky hover:underline">
-            I have an invite link
-          </Link>
+          <span>Ask a friend for a server invite and open the link.</span>
         ) : (
           <span>Ask the person who runs this server for an account.</span>
         )}
