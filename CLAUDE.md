@@ -9,11 +9,11 @@ Owner: Kabra (GitHub `kabrao`). He prefers plain, everyday English and step-by-s
 | What | Where |
 | --- | --- |
 | Code | GitHub `kabrao/themoon` (private), branch `main` |
-| Live site | https://themoon-kabra.duckdns.org |
+| Live site | https://themooon.duckdns.org |
 | Server | Contabo Cloud VPS 4 (4 vCPU, 8 GB RAM, 100 GB SSD), EU region (Germany), Ubuntu 24.04, monthly plan |
 | Server IP | `77.216.190.79` (log in as `root`) |
 | App folder on the server | `/root/themoon` (settings in `/root/themoon/.env`, never commit it) |
-| Domain | DuckDNS subdomain `themoon-kabra` (free; Kabra signs in to duckdns.org with Google). It points at the server IP. If the IP ever changes, update it there. |
+| Domain | DuckDNS subdomain `themooon` (was `themoon-kabra` until Dec 2026) (free; Kabra signs in to duckdns.org with Google). It points at the server IP. If the IP ever changes, update it there. |
 | SSH key | On Kabra's Windows PC: `C:\Users\kabra\.ssh\themoon` (private) and `themoon.pub` |
 | Desktop app | Portable Windows build at `C:\Users\kabra\Downloads\TheMoon\TheMoon.exe` |
 | Admin account | `kabra` (first account, so it's the admin) |
@@ -50,7 +50,7 @@ scp -i ~/.ssh/themoon themoon-server.tar.gz root@77.216.190.79:/root/
 ssh -i ~/.ssh/themoon root@77.216.190.79 "tar -xzf themoon-server.tar.gz && cd themoon && docker compose up -d --build"
 ```
 
-That keeps the server's `.env`, `deploy/livekit.yaml`, database and uploads. The rebuild takes about 2 to 4 minutes. Check https://themoon-kabra.duckdns.org/api/health afterwards (should say `{"ok":true}`).
+That keeps the server's `.env`, `deploy/livekit.yaml`, database and uploads. The rebuild takes about 2 to 4 minutes. Check https://themooon.duckdns.org/api/health afterwards (should say `{"ok":true}`).
 
 From Windows PowerShell, the key path is `"$HOME\.ssh\themoon"`.
 
