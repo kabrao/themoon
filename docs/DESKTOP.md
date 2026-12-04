@@ -25,10 +25,14 @@ To publish a new version, run `./scripts/release.sh` from the repo root. It buil
 
 ## Linux (Arch, Hyprland and friends)
 
+Download the newest AppImage from `https://<your-site>/downloads/desktop/latest/linux`, then:
+
 ```bash
-chmod +x TheMoon-1.0.0-linux-x86_64.AppImage
-./TheMoon-1.0.0-linux-x86_64.AppImage
+chmod +x TheMoon-*-linux-x86_64.AppImage
+./TheMoon-*-linux-x86_64.AppImage
 ```
+
+The AppImage updates itself the same way as the Windows app (it replaces its own file).
 
 On Arch, AppImages need FUSE 2: `sudo pacman -S fuse2`.
 

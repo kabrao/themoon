@@ -25,12 +25,14 @@ function setupUpdates({ getWindow, serverOrigin, isServerUrl, beforeQuit }) {
     return origin ? `${origin}/downloads/desktop` : null;
   };
 
-  // Only the installed Windows app can update itself. The zip/portable copy (and dev runs) get a
+  // Only the installed Windows app and the Linux AppImage can update themselves. The zip/portable copy (and dev runs) get a
   // "Download" button instead, which opens the installer in the browser.
+  // On Linux, the AppImage can replace itself (APPIMAGE is set when it runs as one).
   const installed =
     app.isPackaged &&
-    process.platform === 'win32' &&
-    fs.existsSync(path.join(path.dirname(process.execPath), `Uninstall ${app.getName()}.exe`));
+    ((process.platform === 'win32' &&
+      fs.existsSync(path.join(path.dirname(process.execPath), `Uninstall ${app.getName()}.exe`))) ||
+      (process.platform === 'linux' && Boolean(process.env.APPIMAGE)));
 
   let updater = null;
   if (installed) {

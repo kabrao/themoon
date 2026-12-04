@@ -15,7 +15,7 @@ Owner: Kabra (GitHub `kabrao`). He prefers plain, everyday English and step-by-s
 | App folder on the server | `/root/themoon` (settings in `/root/themoon/.env`, never commit it) |
 | Domain | DuckDNS subdomain `themooon` (was `themoon-kabra` until Dec 2026) (free; Kabra signs in to duckdns.org with Google). It points at the server IP. If the IP ever changes, update it there. |
 | SSH key | On Kabra's Windows PC: `C:\Users\kabra\.ssh\themoon` (private) and `themoon.pub` |
-| Desktop app | Windows installer, always the newest: https://themooon.duckdns.org/downloads/desktop/latest . Installed copies update themselves. Old portable copies (`C:\Users\kabra\Downloads\TheMoon-1.1.0\TheMoon.exe`) show a "Download and install" bar instead. |
+| Desktop app | Windows installer, always the newest: https://themooon.duckdns.org/downloads/desktop/latest (Linux AppImage: `/downloads/desktop/latest/linux`). Installed copies update themselves. Old portable copies (`C:\Users\kabra\Downloads\TheMoon-1.1.0\TheMoon.exe`) show a "Download and install" bar instead. |
 | Admin account | `kabra` (first account, so it's the admin) |
 | First server | "kabra's server" with #general and a General voice channel |
 
@@ -87,13 +87,14 @@ On the server, inside `/root/themoon`:
 ## Still to do
 
 - [ ] GIF search: get a free key at partner.klipy.com, put it in `KLIPY_API_KEY` in the server's `.env`, run `docker compose up -d`.
-- [ ] Nightly backups: add the cron line from `docs/DEPLOY.md`, and copy backups off the server now and then.
-- [ ] Harden SSH: key login works, so turn off password login for root.
-- [ ] Clean up extra invite links (Server settings → Invites). Several unused 7-day links were made during setup.
+- [x] Nightly backups: cron runs `scripts/backup.sh` at 03:30 server time (log in `/var/log/themoon-backup.log`, keeps 14). Still copy backups off the server now and then.
+- [x] Harden SSH: password login is off (`/etc/ssh/sshd_config.d/00-themoon.conf`), root is key-only, fail2ban guards sshd.
+- [ ] Clean up extra invite links (Server settings → Invites). They all expire Dec 10 to 11, 2026 anyway.
 - [ ] Optional: a TURN server, for friends on networks that block voice (school/work Wi-Fi).
 
 ## Known limits
 
+- Sign-ups are open (`REGISTRATION=open`). Each person gets 2 GB of attachments (`UPLOAD_QUOTA_MB`), admins have no limit.
 - Messages aren't end-to-end encrypted. The server can read them, same as Discord.
 - Push to talk works outside the window only in the desktop app (Windows, or Linux on X11). In the browser, and on Wayland, it only works while focused.
 - Sharing system audio with screen share works on Windows only.

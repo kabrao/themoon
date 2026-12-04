@@ -91,8 +91,10 @@ export function createApp() {
   app.use(filesRouter);
 
   // A link that always points at the newest Windows installer, handy for sending to friends.
-  app.get('/downloads/desktop/latest', (_req, res, next) => {
-    fs.readFile(path.join(config.downloadsDir, 'desktop', 'latest.yml'), 'utf8', (err, yml) => {
+  // /latest is the Windows installer, /latest/linux the Linux AppImage.
+  app.get(['/downloads/desktop/latest', '/downloads/desktop/latest/linux'], (req, res, next) => {
+    const feed = req.path.endsWith('/linux') ? 'latest-linux.yml' : 'latest.yml';
+    fs.readFile(path.join(config.downloadsDir, 'desktop', feed), 'utf8', (err, yml) => {
       const file = !err && /^path:\s*['"]?([^'"\n]+?)['"]?\s*$/m.exec(yml)?.[1];
       if (!file) return next(notFound('No desktop app has been published yet.'));
       res.setHeader('Cache-Control', 'no-cache');

@@ -62,7 +62,7 @@ git archive --format=tar.gz --prefix=themoon/ -o "$tmp/themoon-server.tar.gz" HE
 scp -q -i "$KEY" "$tmp/themoon-server.tar.gz" "$SERVER:/root/themoon-server.tar.gz"
 rm -rf "$tmp"
 
-echo "==> Building on the server (website + Windows installer, about 5 minutes)"
+echo "==> Building on the server (website, Windows installer and Linux app, about 6 minutes)"
 "${SSH[@]}" "VERSION=$next bash -s" <<'REMOTE'
 set -euo pipefail
 cd /root
@@ -78,7 +78,7 @@ docker run --rm \
   -v themoon-electron-builder-cache:/root/.cache/electron-builder \
   -v themoon-npm-cache:/root/.npm \
   electronuserland/builder:wine \
-  bash -c "npm ci --no-audit --no-fund --loglevel=error && npm run dist:win --silent" >/root/themoon-build/build.log 2>&1 \
+  bash -c "npm ci --no-audit --no-fund --loglevel=error && npm run dist:win --silent && npm run dist:linux --silent" >/root/themoon-build/build.log 2>&1 \
   || { tail -30 /root/themoon-build/build.log; echo "The installer build failed (full log: /root/themoon-build/build.log)."; exit 1; }
 
 # Publish it. latest.yml goes last, so apps never see a version whose installer isn't there yet.
@@ -86,9 +86,12 @@ out=/root/themoon/downloads/desktop
 mkdir -p "$out"
 dist=/root/themoon-build/desktop/dist
 cp "$dist/TheMoon-Setup-$VERSION.exe" "$dist/TheMoon-Setup-$VERSION.exe.blockmap" "$out/"
+cp "$dist"/TheMoon-"$VERSION"-linux-*.AppImage "$out/"
+cp "$dist/latest-linux.yml" "$out/latest-linux.yml.tmp" && mv "$out/latest-linux.yml.tmp" "$out/latest-linux.yml"
 cp "$dist/latest.yml" "$out/latest.yml.tmp" && mv "$out/latest.yml.tmp" "$out/latest.yml"
-# Keep the three newest installers.
+# Keep the three newest installers of each kind.
 ls -t "$out"/TheMoon-Setup-*.exe | tail -n +4 | while read -r old; do rm -f "$old" "$old.blockmap"; done
+ls -t "$out"/TheMoon-*-linux-*.AppImage 2>/dev/null | tail -n +4 | while read -r old; do rm -f "$old"; done
 rm -rf /root/themoon-build
 
 # Rebuild and restart the website/API.
@@ -106,7 +109,8 @@ curl -fsS "$SITE/api/health" && echo
 live=$(curl -fsS "$SITE/downloads/desktop/latest.yml" | sed -n 's/^version: *//p')
 if [[ "$live" == "$next" ]]; then
   echo "Done. TheMoon $next is live. Desktop apps will show \"Restart to update\" within a couple of hours (or right away from the tray: Check for updates)."
-  echo "Installer link for friends: $SITE/downloads/desktop/TheMoon-Setup-$next.exe"
+  echo "Installer link for friends: $SITE/downloads/desktop/latest"
+  echo "Linux app (AppImage): $SITE/downloads/desktop/latest/linux"
 else
   echo "Hmm, the server says the latest desktop version is '$live', not $next. Check: ssh -i $KEY $SERVER \"ls /root/themoon/downloads/desktop\""
   exit 1
