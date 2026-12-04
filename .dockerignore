@@ -1,6 +1,7 @@
 **/node_modules
 **/dist
-desktop
+desktop/*
+!desktop/package.json
 docs
 backups
 data

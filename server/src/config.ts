@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,13 +31,24 @@ if (env.GIF_PROVIDER === 'klipy' && klipyKey) gifProvider = 'klipy';
 else if (env.GIF_PROVIDER === 'giphy' && giphyKey) gifProvider = 'giphy';
 else if (!env.GIF_PROVIDER || env.GIF_PROVIDER === 'auto') gifProvider = klipyKey ? 'klipy' : giphyKey ? 'giphy' : null;
 
+/** The release version: the desktop app's version, bumped by scripts/release.sh. */
+function readVersion(): string {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(here, '../../desktop/package.json'), 'utf8'));
+    if (typeof pkg.version === 'string') return pkg.version;
+  } catch {
+    /* fall through */
+  }
+  return 'dev';
+}
+
 const livekitApiKey = env.LIVEKIT_API_KEY || '';
 const livekitApiSecret = env.LIVEKIT_API_SECRET || '';
 
 export const config = {
   isProd,
   appName: (env.APP_NAME || 'TheMoon').slice(0, 40),
-  version: '1.0.0',
+  version: readVersion(),
   host: env.HOST || '0.0.0.0',
   port,
   publicUrl,
@@ -54,6 +66,8 @@ export const config = {
   migrationsDir: path.resolve(env.MIGRATIONS_DIR || path.join(here, '../migrations')),
   maxUploadMb: num(env.MAX_UPLOAD_MB, 50),
   maxImageUploadMb: num(env.MAX_IMAGE_UPLOAD_MB, 10),
+  /** Total attachment storage per person, in MB (0 = no limit). Admins have no limit. */
+  uploadQuotaMb: num(env.UPLOAD_QUOTA_MB, 2048),
   registration,
   secureCookies: publicUrl.startsWith('https://'),
   sessionDays: num(env.SESSION_DAYS, 30),

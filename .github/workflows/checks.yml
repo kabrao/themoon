@@ -1,0 +1,35 @@
+# Runs the type check and tests on every push and pull request.
+name: Checks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: themoon
+          POSTGRES_PASSWORD: themoon
+          POSTGRES_DB: themoon
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U themoon -d themoon"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+        env:
+          DATABASE_URL: postgres://themoon:themoon@localhost:5432/themoon
+      - run: npx tsx client/scripts/test-markdown.ts
+      - run: npm run build

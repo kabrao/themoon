@@ -31,6 +31,8 @@ COPY --from=build /app/server/node_modules ./server/node_modules
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/server/migrations ./server/migrations
 COPY --from=build /app/client/dist ./client/dist
+# Only for the version number shown by the API.
+COPY desktop/package.json ./desktop/package.json
 RUN mkdir -p /data/uploads /data/downloads && chown -R node:node /data
 USER node
 EXPOSE 3000

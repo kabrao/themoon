@@ -2,6 +2,7 @@ import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { setMoonFavicon } from './lib/moon';
 import { usePrefs } from './lib/prefs';
 
@@ -13,7 +14,9 @@ applyFontSize(usePrefs.getState().chatFontSize);
 usePrefs.subscribe((p, prev) => p.chatFontSize !== prev.chatFontSize && applyFontSize(p.chatFontSize));
 
 createRoot(document.getElementById('root')!).render(
-  <BrowserRouter>
-    <App />
-  </BrowserRouter>,
+  <ErrorBoundary>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </ErrorBoundary>,
 );

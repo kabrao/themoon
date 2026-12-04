@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Limits, Permissions, type GifResult } from '../../../shared/types';
 import { areConnected, channelAccess, requirePerm, type ChannelAccess } from '../access';
 import { me } from '../auth';
+import { config } from '../config';
 import { one, q } from '../db';
 import { toGifEmbed } from '../gifs';
 import { badRequest, forbidden, notFound, parse, tooMany } from '../lib/errors';
@@ -185,6 +186,24 @@ channelsRouter.get('/channels/:channelId/search', async (req, res) => {
 
 // ------------------------------------------------------------------ messages: send
 
+/** Sign-ups are open, so each person gets a storage allowance for attachments (admins don't). */
+async function checkUploadQuota(userId: string, incoming: number) {
+  if (!config.uploadQuotaMb) return;
+  const row = await one<{ used: string; is_admin: boolean }>(
+    `select coalesce((select sum(a.size) from attachments a join messages m on m.id = a.message_id where m.author_id = $1), 0)::text as used,
+            (select is_admin from users where id = $1) as is_admin`,
+    [userId],
+  );
+  if (row?.is_admin) return;
+  const limit = config.uploadQuotaMb * 1024 * 1024;
+  if (Number(row?.used ?? 0) + incoming > limit) {
+    throw badRequest(
+      `You've used your ${config.uploadQuotaMb >= 1024 ? `${+(config.uploadQuotaMb / 1024).toFixed(1)} GB` : `${config.uploadQuotaMb} MB`} of uploads. Delete some old files or ask the admin for more space.`,
+      'upload_quota',
+    );
+  }
+}
+
 const gifSchema = z.object({
   provider: z.enum(['klipy', 'giphy']),
   id: z.string().min(1).max(100),
@@ -244,6 +263,7 @@ channelsRouter.post('/channels/:channelId/messages', messageUpload, async (req, 
       if (b.replyPing) replyPing = target.author_id;
     }
 
+    if (files.length) await checkUploadQuota(userId, files.reduce((n, f) => n + f.size, 0));
     for (const f of files) {
       const id = snowflake();
       const info = await storeAttachment(f.path, Buffer.from(f.originalname, 'latin1').toString('utf8'), a.channel.id, id);
