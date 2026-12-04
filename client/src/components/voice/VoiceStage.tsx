@@ -67,6 +67,8 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
   const user = useStore((s) => s.users[tile.identity]);
   const name = useStore((s) => displayName(s, tile.identity, guildId));
   const deaf = useStore((s) => !!s.voice[tile.identity]?.selfDeaf);
+  // Their own mute button, not the mic track: push-to-talk users aren't "muted" between key presses.
+  const muted = useStore((s) => !!s.voice[tile.identity]?.selfMute);
   const box = useRef<HTMLDivElement>(null);
   const accent = user?.accentColor != null ? '#' + user.accentColor.toString(16).padStart(6, '0') : idColor(tile.identity);
   const banner = bannerUrl(user, false);
@@ -111,7 +113,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
         <span className="truncate">{tile.kind === 'screen' ? `${name}’s screen` : name}</span>
         {tile.kind === 'user' && deaf ? (
           <HeadphoneOff size={14} className="text-rose shrink-0" />
-        ) : tile.kind === 'user' && tile.micMuted ? (
+        ) : tile.kind === 'user' && muted ? (
           <MicOff size={14} className="text-rose shrink-0" />
         ) : null}
       </div>

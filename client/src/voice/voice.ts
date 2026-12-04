@@ -4,9 +4,11 @@ import {
   Room,
   RoomEvent,
   Track,
+  TrackEvent,
   VideoPreset,
   VideoPresets,
   createLocalAudioTrack,
+  type LocalAudioTrack,
   type LocalTrackPublication,
   type Participant,
   type RemoteTrack,
@@ -20,6 +22,7 @@ import { getSocket, setVoiceHooks } from '../lib/socket';
 import { ring, sounds, unlockAudio } from '../lib/sounds';
 import { getState } from '../lib/store';
 import { toast } from '../lib/ui';
+import { MicProcessor, chainNeeded } from './micProcessor';
 
 export type ScreenQuality = '720p30' | '1080p30' | '1080p60' | '1440p30';
 
@@ -41,6 +44,10 @@ interface VoiceUI {
   camera: boolean;
   screen: boolean;
   pttDown: boolean;
+  /** how loud your mic is right now, 0..1 (only while it's sending) */
+  micLevel: number;
+  /** we've heard nothing from your mic for a while although it should be sending */
+  micSilent: boolean;
   needsAudioUnlock: boolean;
   joinedAt: number | null;
   /** bumps whenever participants/tracks change so views re-render */
@@ -59,6 +66,8 @@ export const useVoice = createWithEqualityFn<VoiceUI>()(() => ({
   camera: false,
   screen: false,
   pttDown: false,
+  micLevel: 0,
+  micSilent: false,
   needsAudioUnlock: false,
   joinedAt: null,
   version: 0,
@@ -133,14 +142,118 @@ function emitFlags() {
   getSocket()?.emit('voice:update', { selfMute: s.selfMute, selfDeaf: s.selfDeaf, selfVideo: s.camera, selfStream: s.screen });
 }
 
-function micConstraints() {
+export function micConstraints() {
   const p = getPrefs();
   return {
     deviceId: p.inputDeviceId && p.inputDeviceId !== 'default' ? p.inputDeviceId : undefined,
     echoCancellation: p.echoCancellation,
-    noiseSuppression: p.noiseSuppression,
+    // With strong noise suppression on, RNNoise does the job; doing both makes voices sound watery.
+    noiseSuppression: p.strongNoise ? false : p.noiseSuppression,
     autoGainControl: p.autoGainControl,
+    channelCount: 1,
+    sampleRate: 48000,
   };
+}
+
+/** 64 kbps Opus (LiveKit's default is 48). Clear voice, still tiny next to video. */
+const MIC_PUBLISH = { audioPreset: { maxBitrate: 64_000 }, dtx: false, red: true };
+
+// ---- mic clean-up (RNNoise + volume) and a level meter
+let audioCtx: AudioContext | null = null;
+export function sharedAudioContext(): AudioContext {
+  if (!audioCtx || audioCtx.state === 'closed') audioCtx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+  if (audioCtx.state === 'suspended') void audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+
+function micChainOptions() {
+  const p = getPrefs();
+  return { strongNoise: p.strongNoise, gain: p.inputGain };
+}
+
+async function setupMicTrack(track: LocalAudioTrack) {
+  const opts = micChainOptions();
+  try {
+    if (chainNeeded(opts)) {
+      track.setAudioContext(sharedAudioContext());
+      await track.setProcessor(new MicProcessor(opts));
+    } else if (track.getProcessor()) {
+      await track.stopProcessor();
+    }
+  } catch (err) {
+    console.warn('mic clean-up failed, sending the plain mic', err);
+    toast('Strong noise suppression couldn’t start, so your mic is sent as is.', 'error');
+  }
+  startMicMeter(track);
+  // Switching mics swaps the underlying track: point the meter at the new one.
+  if (!meteredTracks.has(track)) {
+    meteredTracks.add(track);
+    track.on(TrackEvent.Restarted, () => {
+      // give the clean-up a moment to rebuild on the new mic first
+      setTimeout(() => {
+        if (room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.track === track) startMicMeter(track);
+      }, 300);
+    });
+  }
+}
+const meteredTracks = new WeakSet<LocalAudioTrack>();
+
+let meter: { stop: () => void } | null = null;
+let silentWarned = false;
+function startMicMeter(track: LocalAudioTrack) {
+  meter?.stop();
+  const ctx = sharedAudioContext();
+  // Measure the raw mic (before clean-up): it tells us whether the device is giving us any sound at all.
+  const proc = track.getProcessor();
+  const raw = proc instanceof MicProcessor && proc.inputTrack ? proc.inputTrack : track.mediaStreamTrack;
+  const src = ctx.createMediaStreamSource(new MediaStream([raw]));
+  const an = ctx.createAnalyser();
+  an.fftSize = 1024;
+  src.connect(an);
+  const buf = new Float32Array(an.fftSize);
+  // Some mics (and gated virtual mics like Elgato Wave Link) go fully silent between words, so we only
+  // warn when a mic hasn't given us a single sound since it started.
+  let heardAny = false;
+  let sendingMs = 0;
+  const timer = setInterval(() => {
+    const s = useVoice.getState();
+    if (s.status !== 'connected') return;
+    const sending = micShouldSend();
+    an.getFloatTimeDomainData(buf);
+    let sum = 0;
+    let peak = 0;
+    for (const v of buf) {
+      sum += v * v;
+      peak = Math.max(peak, Math.abs(v));
+    }
+    const rms = Math.sqrt(sum / buf.length);
+    // Map -60..0 dB to 0..1
+    const level = sending && rms > 0 ? Math.max(0, Math.min(1, (20 * Math.log10(rms) + 60) / 60)) : 0;
+    if (Math.abs(level - s.micLevel) > 0.04 || (level === 0) !== (s.micLevel === 0)) vset({ micLevel: level });
+    if (peak > 1e-4) heardAny = true;
+    if (sending) sendingMs += 100;
+    const silent = !heardAny && sending && sendingMs > 8000;
+    if (silent !== s.micSilent) vset({ micSilent: silent });
+    if (silent && !silentWarned) {
+      silentWarned = true;
+      toast('We can’t hear anything from your mic. Open Settings → Voice & video and pick another input, or use “Find my mic” there.', 'error');
+    }
+  }, 100);
+  meter = {
+    stop: () => {
+      clearInterval(timer);
+      try {
+        src.disconnect();
+      } catch {
+        /* gone */
+      }
+    },
+  };
+}
+function stopMicMeter() {
+  meter?.stop();
+  meter = null;
+  vset({ micLevel: 0, micSilent: false });
 }
 
 /** Is the mic actually sending right now? (voice activity mode: not muted; PTT: key held) */
@@ -188,10 +301,13 @@ async function applyMic() {
         return;
       }
       await track.mute();
-      await r.localParticipant.publishTrack(track, { source: Track.Source.Microphone, dtx: true, red: true });
+      await r.localParticipant.publishTrack(track, { source: Track.Source.Microphone, ...MIC_PUBLISH });
+      await setupMicTrack(track);
       return;
     }
-    await r.localParticipant.setMicrophoneEnabled(send, micConstraints());
+    const had = !!pub;
+    const res = await r.localParticipant.setMicrophoneEnabled(send, micConstraints(), MIC_PUBLISH);
+    if (!had && res?.track && room === r) await setupMicTrack(res.track as LocalAudioTrack);
   } catch (err) {
     if (room !== r) return;
     vset({ selfMute: true });
@@ -269,6 +385,8 @@ function cleanup(emitLeave: boolean) {
   if (emitLeave && wasConnected) getSocket()?.emit('voice:leave');
   for (const el of audioEls.values()) el.remove();
   audioEls.clear();
+  stopMicMeter();
+  silentWarned = false;
   const r = room;
   room = null;
   if (r) {
@@ -317,8 +435,9 @@ export async function joinVoice(channelId: string): Promise<boolean> {
       audioOutput: p.outputDeviceId && p.outputDeviceId !== 'default' ? { deviceId: p.outputDeviceId } : undefined,
       publishDefaults: {
         simulcast: true,
-        dtx: true,
+        dtx: false,
         red: true,
+        audioPreset: MIC_PUBLISH.audioPreset,
         videoCodec: 'vp8',
         // Camera: 720p at up to 2.5 Mbps (the default is lower and smears on movement), plus
         // 180p/360p copies for small tiles and slow connections.

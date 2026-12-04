@@ -8,6 +8,10 @@ export interface Prefs {
   noiseSuppression: boolean;
   echoCancellation: boolean;
   autoGainControl: boolean;
+  /** RNNoise: strong noise removal on top of (instead of) the browser's own */
+  strongNoise: boolean;
+  /** mic volume multiplier, 0..2 */
+  inputGain: number;
   inputMode: 'voice' | 'ptt';
   pttKey: string; // KeyboardEvent.code
   pttReleaseDelay: number;
@@ -34,6 +38,8 @@ const DEFAULTS: Prefs = {
   noiseSuppression: true,
   echoCancellation: true,
   autoGainControl: true,
+  strongNoise: true,
+  inputGain: 1,
   inputMode: 'voice',
   pttKey: 'Backquote',
   pttReleaseDelay: 200,

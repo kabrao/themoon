@@ -19,6 +19,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { patch } from '../../lib/api';
+import { usePrefs } from '../../lib/prefs';
 import { cn } from '../../lib/format';
 import { useGlide } from '../../lib/glide';
 import { dmName, shallow, useStore } from '../../lib/store';
@@ -197,9 +198,7 @@ function VoiceCapsule() {
           Turn on sound
         </button>
       ) : null}
-      <CapsuleButton label={v.mute ? 'Unmute' : 'Mute'} on={v.mute} onClick={() => void toggleMute()}>
-        {v.mute ? <MicOff size={17} /> : <Mic size={17} />}
-      </CapsuleButton>
+      <MicButton />
       <CapsuleButton label={v.deaf ? 'Undeafen' : 'Deafen'} on={v.deaf} onClick={() => void toggleDeafen()}>
         {v.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
       </CapsuleButton>
@@ -221,6 +220,26 @@ function VoiceCapsule() {
       </Tooltip>
       {share ? <ScreenShareMenu anchor={share} onClose={() => setShare(null)} /> : null}
     </div>
+  );
+}
+
+/** Mute button that glows while your mic picks you up, and warns when it hears nothing at all. */
+function MicButton() {
+  const m = useVoice((s) => ({ mute: s.selfMute, level: s.micLevel, silent: s.micSilent, ptt: s.pttDown }), shallow);
+  const ptt = usePrefs((p) => p.inputMode === 'ptt');
+  const label = m.mute ? 'Unmute' : m.silent ? 'Your mic is silent. Check Settings → Voice & video' : ptt && !m.ptt ? 'Mute (push to talk: hold your key to talk)' : 'Mute';
+  return (
+    <CapsuleButton label={label} on={m.mute} onClick={() => void toggleMute()} className="relative">
+      {m.mute ? <MicOff size={17} /> : <Mic size={17} className={m.silent ? 'text-amber' : m.level > 0.35 ? 'text-mint' : undefined} />}
+      {!m.mute && m.level > 0 ? (
+        <span
+          aria-hidden
+          className="absolute inset-0 rounded-xl ring-2 ring-mint pointer-events-none transition-opacity duration-100"
+          style={{ opacity: Math.min(1, Math.max(0, (m.level - 0.3) * 2.2)) }}
+        />
+      ) : null}
+      {!m.mute && m.silent ? <span aria-hidden className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber" /> : null}
+    </CapsuleButton>
   );
 }
 

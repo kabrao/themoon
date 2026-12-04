@@ -10,6 +10,7 @@ import { isUnread, jsonEq, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 import { confirmDialog, openModal, openSheet, toastError } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
+import { VoiceAvatar } from '../voice/VoiceAvatar';
 import { Avatar, GuildIcon } from '../Avatar';
 import { MenuList, Popover, Tooltip, openContextMenu, type MenuItem } from '../ui';
 import { CountBadge, sortChannels } from '../layout/bits';
@@ -283,7 +284,7 @@ function Tab({ channel, active }: { channel: Channel; active: boolean }) {
       {voiceUsers.length ? (
         <span className="flex -space-x-1.5 ml-0.5">
           {voiceUsers.slice(0, 3).map((id) => (
-            <Avatar key={id} userId={id} size={20} className="ring-2 ring-night-2" />
+            <VoiceAvatar key={id} userId={id} size={20} className="ring-2 ring-night-2" />
           ))}
           {voiceUsers.length > 3 ? <span className="text-[11px] pl-2.5">+{voiceUsers.length - 3}</span> : null}
         </span>

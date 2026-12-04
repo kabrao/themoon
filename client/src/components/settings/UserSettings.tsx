@@ -14,6 +14,7 @@ import { Avatar } from '../Avatar';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
 import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { MicFinder, MicTest } from './MicTools';
 import { TwoStepSettings } from './TwoStepSettings';
 
 export function UserSettings({ section }: { section?: string }) {
@@ -403,63 +404,6 @@ function useDevices() {
   return { devices, refresh };
 }
 
-function MicTest() {
-  const [on, setOn] = useState(false);
-  const [level, setLevel] = useState(0);
-  const prefs = usePrefs();
-  useEffect(() => {
-    if (!on) return;
-    let stream: MediaStream | null = null;
-    let raf = 0;
-    let ctx: AudioContext | null = null;
-    (async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            deviceId: prefs.inputDeviceId !== 'default' ? { exact: prefs.inputDeviceId } : undefined,
-            noiseSuppression: prefs.noiseSuppression,
-            echoCancellation: prefs.echoCancellation,
-            autoGainControl: prefs.autoGainControl,
-          },
-        });
-        ctx = new AudioContext();
-        const src = ctx.createMediaStreamSource(stream);
-        const an = ctx.createAnalyser();
-        an.fftSize = 512;
-        src.connect(an);
-        const data = new Uint8Array(an.fftSize);
-        const tick = () => {
-          an.getByteTimeDomainData(data);
-          let sum = 0;
-          for (const v of data) sum += ((v - 128) / 128) ** 2;
-          setLevel(Math.min(1, Math.sqrt(sum / data.length) * 4));
-          raf = requestAnimationFrame(tick);
-        };
-        tick();
-      } catch (err) {
-        toast((err as any)?.name === 'NotAllowedError' ? 'Microphone access is blocked in your browser.' : 'Couldn’t open the microphone.', 'error');
-        setOn(false);
-      }
-    })();
-    return () => {
-      cancelAnimationFrame(raf);
-      stream?.getTracks().forEach((t) => t.stop());
-      void ctx?.close();
-      setLevel(0);
-    };
-  }, [on, prefs.inputDeviceId, prefs.noiseSuppression, prefs.echoCancellation, prefs.autoGainControl]);
-  return (
-    <div className="flex items-center gap-4">
-      <Button variant={on ? 'secondary' : 'primary'} size="sm" onClick={() => setOn(!on)}>
-        {on ? 'Stop test' : 'Test my mic'}
-      </Button>
-      <div className="flex-1 h-2.5 rounded-full bg-night-0 overflow-hidden" aria-label="Mic level">
-        <div className="h-full bg-mint transition-[width] duration-75" style={{ width: `${Math.round(level * 100)}%` }} />
-      </div>
-    </div>
-  );
-}
-
 function CameraPreview() {
   const [on, setOn] = useState(false);
   const ref = useRef<HTMLVideoElement>(null);
@@ -542,6 +486,12 @@ function VoiceSettings() {
     setPrefs(patchP);
     void restartMic();
   };
+  const gainTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setGain = (g: number) => {
+    setPrefs({ inputGain: g });
+    if (gainTimer.current) clearTimeout(gainTimer.current);
+    gainTimer.current = setTimeout(() => void restartMic(), 400);
+  };
 
   return (
     <>
@@ -580,8 +530,22 @@ function VoiceSettings() {
           </Select>
         </Field>
       </div>
+      <div className="mt-4">
+      <Field label={`Input volume: ${Math.round(prefs.inputGain * 100)}%`} hint="Turn it up if friends say you’re quiet, down if you sound crackly.">
+        <input
+          type="range"
+          min={0}
+          max={2}
+          step={0.05}
+          value={prefs.inputGain}
+          onChange={(e) => setGain(Number(e.target.value))}
+          className="w-full accent-[var(--color-moon)]"
+        />
+      </Field>
+      </div>
       <div className="mt-5">
         <MicTest />
+        <MicFinder />
       </div>
 
       <h3 className="text-base font-semibold mt-10 mb-2">Input mode</h3>
@@ -612,8 +576,22 @@ function VoiceSettings() {
       ) : null}
 
       <h3 className="text-base font-semibold mt-10 mb-1">Voice processing</h3>
-      <div className="divide-y divide-white/5">
-        <SwitchRow title="Noise suppression" description="Filters out background noise like fans and keyboards." checked={prefs.noiseSuppression} onChange={(v) => toggleProcessing({ noiseSuppression: v })} />
+      <div className="mt-3">
+      <Field label="Noise suppression">
+        <Select
+          value={prefs.strongNoise ? 'strong' : prefs.noiseSuppression ? 'standard' : 'off'}
+          onChange={(e) => {
+            const v = e.target.value;
+            toggleProcessing({ strongNoise: v === 'strong', noiseSuppression: v !== 'off' });
+          }}
+        >
+          <option value="strong">Strong (recommended): removes fans, keyboards, music and background talk</option>
+          <option value="standard">Standard: your browser’s built-in filter</option>
+          <option value="off">Off: for music or a studio mic</option>
+        </Select>
+      </Field>
+      </div>
+      <div className="divide-y divide-white/5 mt-2">
         <SwitchRow title="Echo cancellation" description="Stops others from hearing themselves through your speakers." checked={prefs.echoCancellation} onChange={(v) => toggleProcessing({ echoCancellation: v })} />
         <SwitchRow title="Automatic gain control" description="Evens out your mic volume." checked={prefs.autoGainControl} onChange={(v) => toggleProcessing({ autoGainControl: v })} />
       </div>

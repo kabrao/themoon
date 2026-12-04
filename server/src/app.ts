@@ -48,7 +48,8 @@ export function createApp() {
         useDefaults: false,
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'"],
+          // wasm-unsafe-eval only lets WebAssembly compile (for mic noise suppression); JS eval stays blocked.
+          scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:', 'blob:', ...GIF_MEDIA_SOURCES, 'https://i.ytimg.com'],
           mediaSrc: ["'self'", 'blob:', ...GIF_MEDIA_SOURCES],

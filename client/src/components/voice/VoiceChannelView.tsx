@@ -3,8 +3,8 @@ import { can, Permissions, useGuildPerms } from '../../lib/perms';
 import { jsonEq, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 import { joinVoice, useVoice } from '../../voice/voice';
-import { Avatar } from '../Avatar';
 import { Button } from '../ui';
+import { VoiceAvatar } from './VoiceAvatar';
 import { VoiceStage } from './VoiceStage';
 
 export function VoiceChannelView({ channel }: { channel: Channel }) {
@@ -25,7 +25,7 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
         <>
           <div className="flex -space-x-2 mt-4 stagger">
             {people.slice(0, 8).map((id) => (
-              <Avatar key={id} userId={id} size={40} className="ring-4 ring-night-0" />
+              <VoiceAvatar key={id} userId={id} size={40} className="ring-4 ring-night-0" />
             ))}
           </div>
           <p className="text-dust mt-3">{people.length === 1 ? '1 person is hanging out' : `${people.length} people are hanging out`}</p>
