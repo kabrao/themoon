@@ -37,7 +37,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   const sub = useStore((s) => {
-    if (channel.guildId) return channel.topic || (channel.type === 'voice' ? 'Room' : 'Topic');
+    if (channel.guildId) return channel.topic || '';
     if (channel.type === 'dm') {
       const u = other ? s.users[other] : null;
       return u?.customStatus || (u ? `@${u.username}` : '');
@@ -45,7 +45,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
     return `${channel.recipientIds?.length ?? 0} people`;
   });
   return (
-    <header className={cn('shrink-0 flex items-center gap-3 px-4 sm:px-6', isGuild ? 'h-12' : 'h-16 border-b border-white/[0.05]')}>
+    <header className={cn('shrink-0 flex items-center gap-3 px-4 sm:px-6', isGuild ? 'h-14' : 'h-16 border-b border-white/[0.05]')}>
       {channel.type === 'dm' ? (
         <Avatar userId={other} size={38} status cutout="var(--color-night-2)" />
       ) : channel.type === 'group_dm' ? (
@@ -166,7 +166,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
-            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-12 max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
+            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-14 max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
               <ChatPane channel={channel} perms={perms} />
             </div>
           ) : null}

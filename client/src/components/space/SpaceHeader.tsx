@@ -85,10 +85,12 @@ export function SpaceHeader({ guildId, channelId }: { guildId: string; channelId
 
   const categories = channels.filter((c) => c.type === 'category').sort((a, b) => a.position - b.position);
   const loose = sortChannels(channels.filter((c) => c.type !== 'category' && (!c.parentId || !categories.some((k) => k.id === c.parentId))));
-  const groups: { id: string; name: string | null; list: Channel[]; cat?: Channel }[] = [
+  type Group = { id: string; name: string | null; list: Channel[]; cat?: Channel };
+  const all: Group[] = [
     { id: 'loose', name: null, list: loose },
-    ...categories.map((cat) => ({ id: cat.id, name: cat.name, cat, list: sortChannels(channels.filter((c) => c.parentId === cat.id && c.type !== 'category')) })),
-  ].filter((g) => g.list.length || (g.cat && canManageChannels));
+    ...categories.map((cat): Group => ({ id: cat.id, name: cat.name, cat, list: sortChannels(channels.filter((c) => c.parentId === cat.id && c.type !== 'category')) })),
+  ];
+  const groups = all.filter((g) => g.list.length || (g.cat && canManageChannels));
 
   return (
     <div className="shrink-0 relative">

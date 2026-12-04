@@ -59,8 +59,8 @@ export async function createGuild(ownerId: string, name: string) {
     const textCat = snowflake();
     const voiceCat = snowflake();
     const ins = `insert into channels (id, guild_id, type, name, parent_id, position) values ($1, $2, $3, $4, $5, $6)`;
-    await c.query(ins, [textCat, guildId, 'category', 'Text Channels', null, 0]);
-    await c.query(ins, [voiceCat, guildId, 'category', 'Voice Channels', null, 1]);
+    await c.query(ins, [textCat, guildId, 'category', 'Talk', null, 0]);
+    await c.query(ins, [voiceCat, guildId, 'category', 'Hang out', null, 1]);
     await c.query(ins, [snowflake(), guildId, 'text', 'general', textCat, 0]);
     await c.query(ins, [snowflake(), guildId, 'voice', 'General', voiceCat, 0]);
   });
