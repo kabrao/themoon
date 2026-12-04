@@ -147,6 +147,8 @@ interface InternalVoice extends VoiceState {
   socketId: string;
   /** DM calls: everyone in the conversation */
   recipientIds: string[] | null;
+  /** Whether this person may turn on camera / screen share here */
+  canVideo: boolean;
 }
 
 const voice = new Map<string, InternalVoice>();
@@ -336,6 +338,7 @@ async function handleVoiceJoin(socket: Sock, p: any, ack: (r: { ok: boolean; err
     joinedAt: prev && prev.channelId === p.channelId ? prev.joinedAt : new Date().toISOString(),
     socketId: socket.id,
     recipientIds: access.isDm ? access.recipientIds : null,
+    canVideo: hasPermission(access.perms, Permissions.VIDEO),
   };
   voice.set(userId, v);
   emitVoice(v, 'voice:state', publicVoice(v));
@@ -348,8 +351,8 @@ function handleVoiceUpdate(socket: Sock, p: any) {
   if (!v || v.socketId !== socket.id || !p) return;
   v.selfMute = bool(p.selfMute);
   v.selfDeaf = bool(p.selfDeaf);
-  v.selfVideo = bool(p.selfVideo);
-  v.selfStream = bool(p.selfStream);
+  v.selfVideo = bool(p.selfVideo) && v.canVideo;
+  v.selfStream = bool(p.selfStream) && v.canVideo;
   emitVoice(v, 'voice:state', publicVoice(v));
 }
 
