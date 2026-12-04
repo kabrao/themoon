@@ -1,7 +1,7 @@
 {
   "name": "themoon-desktop",
   "productName": "TheMoon",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Desktop app for TheMoon",
   "main": "main.js",
   "author": "TheMoon",
@@ -9,13 +9,14 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win --x64",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
     "dist:win-zip": "electron-builder --win zip --x64 -c.win.signAndEditExecutable=false",
     "dist:linux": "electron-builder --linux --x64",
     "dist:mac": "electron-builder --mac"
   },
   "dependencies": {
-    "uiohook-napi": "^1.5.5"
+    "uiohook-napi": "^1.5.5",
+    "electron-updater": "^6.6.2"
   },
   "devDependencies": {
     "electron": "^45.5.0",
@@ -34,6 +35,7 @@
       "main.js",
       "preload.js",
       "ptt.js",
+      "updates.js",
       "picker-preload.js",
       "setup.html",
       "picker.html",
@@ -52,7 +54,8 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "TheMoon"
+      "shortcutName": "TheMoon",
+      "artifactName": "TheMoon-Setup-${version}.${ext}"
     },
     "linux": {
       "target": [
@@ -74,7 +77,12 @@
       "category": "public.app-category.social-networking",
       "icon": "build/icon.png"
     },
-    "publish": null,
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://themooon.duckdns.org/downloads/desktop"
+      }
+    ],
     "afterPack": "scripts/after-pack.cjs"
   },
   "desktopName": "themoon.desktop"

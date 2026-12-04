@@ -90,6 +90,20 @@ export function createApp() {
 
   app.use(filesRouter);
 
+  // Desktop app installers and update info. The app checks latest.yml to know if there's a new version,
+  // so that one file is never cached; the installers have the version in their name.
+  app.use(
+    '/downloads',
+    express.static(config.downloadsDir, {
+      index: false,
+      fallthrough: false,
+      dotfiles: 'deny',
+      setHeaders: (res, file) => {
+        res.setHeader('Cache-Control', file.endsWith('.yml') ? 'no-cache' : 'public, max-age=3600');
+      },
+    }),
+  );
+
   // The built React app (in production). In development Vite serves it instead.
   const indexFile = path.join(config.clientDist, 'index.html');
   if (fs.existsSync(indexFile)) {
@@ -98,7 +112,7 @@ export function createApp() {
       express.static(path.join(config.clientDist, 'assets'), { immutable: true, maxAge: '365d', index: false, fallthrough: false }),
     );
     app.use(express.static(config.clientDist, { index: false, maxAge: '1h' }));
-    app.get(/^\/(?!api\/|files\/|socket\.io\/|rtc).*/, (_req, res) => {
+    app.get(/^\/(?!api\/|files\/|downloads\/|socket\.io\/|rtc).*/, (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(indexFile);
     });

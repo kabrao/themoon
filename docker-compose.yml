@@ -47,6 +47,8 @@ services:
       LIVEKIT_URL: http://livekit:7880
     volumes:
       - uploads:/data/uploads
+      # Desktop app installers and updates (put there by scripts/release.sh).
+      - ./downloads:/data/downloads:ro
     depends_on:
       db:
         condition: service_healthy

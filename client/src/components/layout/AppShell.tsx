@@ -17,6 +17,7 @@ import { Toasts } from './Toasts';
 import { GuildRail } from './GuildRail';
 import { GuildSidebar } from './GuildSidebar';
 import { DmSidebar } from './DmSidebar';
+import { UpdateBanner } from './UpdateBanner';
 import { UserPanel } from './UserPanel';
 import { VoicePanel } from './VoicePanel';
 
@@ -119,6 +120,7 @@ function Layout() {
             <WifiOff size={15} /> Reconnecting to the server…
           </div>
         ) : null}
+        <UpdateBanner />
         {main}
       </main>
     </div>

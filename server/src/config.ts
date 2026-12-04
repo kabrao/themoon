@@ -48,6 +48,8 @@ export const config = {
   ],
   databaseUrl: env.DATABASE_URL || 'postgres://themoon:themoon@localhost:5432/themoon',
   uploadDir: path.resolve(env.UPLOAD_DIR || path.join(here, '../../data/uploads')),
+  /** Desktop app installers and update files (latest.yml), served at /downloads/desktop. */
+  downloadsDir: path.resolve(env.DOWNLOADS_DIR || path.join(here, '../../data/downloads')),
   clientDist: path.resolve(env.CLIENT_DIST || path.join(here, '../../client/dist')),
   migrationsDir: path.resolve(env.MIGRATIONS_DIR || path.join(here, '../migrations')),
   maxUploadMb: num(env.MAX_UPLOAD_MB, 50),

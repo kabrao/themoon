@@ -4,6 +4,7 @@ const { app, BrowserWindow, Menu, Tray, desktopCapturer, ipcMain, nativeImage, n
 const fs = require('node:fs');
 const path = require('node:path');
 const { setupGlobalPtt } = require('./ptt');
+const { setupUpdates } = require('./updates');
 
 const APP_ID = 'app.themoon.desktop';
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
@@ -45,6 +46,7 @@ let win = null;
 let tray = null;
 let quitting = false;
 let globalPtt = null;
+let updates = null;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -288,6 +290,9 @@ function buildTrayMenu() {
         ]
       : []),
     { label: 'Change server…', click: () => ipcMain.emit('app:change-server') },
+    updates && updates.status().state === 'ready'
+      ? { label: `Restart to update (${updates.status().version})`, click: () => updates.install() }
+      : { label: `Check for updates (you have ${app.getVersion()})`, click: () => updates && updates.check() },
     { label: 'Reload', click: () => win && win.webContents.reload() },
     { type: 'separator' },
     {
@@ -314,6 +319,15 @@ function createTray() {
 app.whenReady().then(() => {
   setupPermissions();
   globalPtt = setupGlobalPtt(ipcMain, () => win, isServerUrl);
+  updates = setupUpdates({
+    getWindow: () => win,
+    serverOrigin,
+    isServerUrl,
+    beforeQuit: () => {
+      quitting = true;
+      if (globalPtt) globalPtt.stop();
+    },
+  });
   Menu.setApplicationMenu(null);
   createWindow();
   if (process.argv.includes('--hidden') && win) win.once('ready-to-show', () => win.hide());

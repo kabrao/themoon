@@ -8,6 +8,17 @@ contextBridge.exposeInMainWorld('themoonDesktop', {
   changeServer: () => ipcRenderer.send('app:change-server'),
   // Push to talk outside the window: tell the app which key to watch (null = stop watching),
   // and get told when that one key goes down or up. Nothing else you type is ever sent here.
+  // App updates: the app downloads new versions in the background; the page shows "Restart to update".
+  updates: {
+    get: () => ipcRenderer.invoke('update:get'),
+    check: () => ipcRenderer.send('update:check'),
+    install: () => ipcRenderer.send('update:install'),
+    onChange: (cb) => {
+      const listener = (_e, status) => cb(status);
+      ipcRenderer.on('update:status', listener);
+      return () => ipcRenderer.removeListener('update:status', listener);
+    },
+  },
   globalPtt: {
     watch: (code) => ipcRenderer.send('ptt:watch', code == null ? null : String(code)),
     onChange: (cb) => {

@@ -7,3 +7,4 @@ deploy/livekit.yaml
 *.log
 desktop/dist/
 .DS_Store
+/downloads/
