@@ -51,10 +51,10 @@ function RoleMention({ id, guildId }: { id: string; guildId: string | null }) {
 function ChannelMention({ id }: { id: string }) {
   const ch = useStore((s) => s.channels[id]);
   const navigate = useNavigate();
-  if (!ch || !ch.guildId) return <span className="mention">#unknown</span>;
+  if (!ch || !ch.guildId) return <span className="mention">a missing topic</span>;
   return (
     <span className="mention" onClick={() => navigate(`/channels/${ch.guildId}/${ch.id}`)}>
-      {ch.type === 'voice' ? '🔊 ' : '#'}
+      {ch.type === 'voice' ? '🎧 ' : '💬 '}
       {ch.name}
     </span>
   );

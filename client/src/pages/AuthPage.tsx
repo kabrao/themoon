@@ -194,7 +194,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'setup' }) {
           config?.registration === 'closed' ? (
             <p className="text-dust mt-3 text-[15px]">Sign-ups are closed here. Ask the person who runs this server to make you an account.</p>
           ) : (
-            <p className="text-dust mt-3 text-[15px]">You can only join with a server invite. Ask a friend to send you one, then open the link to make your account.</p>
+            <p className="text-dust mt-3 text-[15px]">You can only join with an invite. Ask a friend to send you one, then open the link to make your account.</p>
           )
         )}
         <p className="text-sm text-dust mt-6">
@@ -219,7 +219,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'setup' }) {
             Create an account
           </Link>
         ) : config?.registration === 'invite' ? (
-          <span>Ask a friend for a server invite and open the link.</span>
+          <span>Ask a friend for an invite and open the link.</span>
         ) : (
           <span>Ask the person who runs this server for an account.</span>
         )}

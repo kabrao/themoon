@@ -76,7 +76,7 @@ function createWindow() {
     y: bounds.y,
     minWidth: 940,
     minHeight: 560,
-    backgroundColor: '#050505',
+    backgroundColor: '#05060c',
     title: 'TheMoon',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
@@ -182,7 +182,7 @@ function pickSource(sources) {
       minimizable: false,
       maximizable: false,
       title: 'Share your screen',
-      backgroundColor: '#121212',
+      backgroundColor: '#0e1120',
       autoHideMenuBar: true,
       webPreferences: { preload: path.join(__dirname, 'picker-preload.js'), contextIsolation: true, sandbox: true },
     });

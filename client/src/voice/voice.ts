@@ -257,7 +257,7 @@ function wireRoom(r: Room, channelId: string) {
       let msg: string | null = null;
       if (reason === DisconnectReason.DUPLICATE_IDENTITY) msg = 'You joined voice from somewhere else.';
       else if (reason === DisconnectReason.PARTICIPANT_REMOVED) msg = 'You were disconnected from voice.';
-      else if (reason === DisconnectReason.ROOM_DELETED) msg = 'The voice channel was closed.';
+      else if (reason === DisconnectReason.ROOM_DELETED) msg = 'The room was closed.';
       else if (reason !== DisconnectReason.CLIENT_INITIATED) msg = 'Lost the voice connection.';
       cleanup(true);
       if (msg) toast(msg);

@@ -3,7 +3,7 @@ import { cn } from '../../lib/format';
 import { displayName, jsonEq, roleColor, useStore, type State } from '../../lib/store';
 import type { Channel, PresenceStatus } from '../../lib/types';
 import { openProfile } from '../../lib/ui';
-import { Avatar } from '../Avatar';
+import { Avatar, statusLabel } from '../Avatar';
 import { Tooltip } from '../ui';
 
 interface Row {
@@ -53,48 +53,60 @@ function buildSections(s: State, guildId: string): Section[] {
   return out;
 }
 
-function MemberRow({ row, guildId }: { row: Row; guildId: string | null }) {
+function MemberCard({ row, guildId }: { row: Row; guildId: string | null }) {
   return (
     <button
-      className={cn('press w-full flex items-center gap-3 h-11 px-2 rounded-xl hover:bg-white/[0.04] text-left', row.status === 'offline' && 'opacity-45 hover:opacity-100')}
+      className={cn(
+        'lift press w-full flex items-center gap-3 p-2.5 rounded-2xl card text-left hover:border-white/15',
+        row.status === 'offline' && 'opacity-50 hover:opacity-100',
+      )}
       onClick={(e) => openProfile({ userId: row.id, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'left' })}
     >
-      <Avatar userId={row.id} size={32} status={row.status} cutout="var(--color-night-2)" />
+      <Avatar userId={row.id} size={40} status={row.status} cutout="var(--color-night-1)" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1">
           <span className="truncate text-[15px] font-medium" style={{ color: row.color }}>
             {row.name}
           </span>
           {row.owner ? (
-            <Tooltip label="Server owner">
+            <Tooltip label="Started this space">
               <Crown size={14} className="text-amber shrink-0" />
             </Tooltip>
           ) : null}
         </span>
-        {row.custom ? <span className="block text-xs text-shade truncate">{row.custom}</span> : null}
+        {row.custom ? (
+          <span className="mt-0.5 inline-block max-w-full truncate text-xs text-lilac bg-lilac/10 rounded-full px-2 py-px">{row.custom}</span>
+        ) : (
+          <span className="block text-xs text-shade">{statusLabel(row.status)}</span>
+        )}
       </span>
     </button>
   );
 }
 
-export function MemberList({ guildId }: { guildId: string }) {
-  const sections = useStore((s) => buildSections(s, guildId), jsonEq);
+function Grid({ sections, guildId }: { sections: Section[]; guildId: string | null }) {
   return (
-    <aside className="slide-in-right w-64 shrink-0 border-l border-white/[0.05] overflow-y-auto scroll-thin px-2 pb-4 max-lg:hidden" aria-label="Members">
+    <div className="space-y-5">
       {sections.map((sec) => (
         <section key={sec.key}>
-          <h3 className="px-2 pt-5 pb-1.5 text-[12.5px] font-medium text-shade truncate">
-            {sec.title} <span className="text-shade/70 tabular-nums">{sec.rows.length}</span>
+          <h3 className="px-1 pb-2 text-[12.5px] font-medium text-shade truncate">
+            {sec.title} <span className="tabular-nums">{sec.rows.length}</span>
           </h3>
-          <div className="stagger">
+          <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(220px,1fr))] stagger">
             {sec.rows.map((r) => (
-              <MemberRow key={r.id} row={r} guildId={guildId} />
+              <MemberCard key={r.id} row={r} guildId={guildId} />
             ))}
           </div>
         </section>
       ))}
-    </aside>
+    </div>
   );
+}
+
+/** Everyone in a space, as cards. */
+export function MemberList({ guildId }: { guildId: string }) {
+  const sections = useStore((s) => buildSections(s, guildId), jsonEq);
+  return <Grid sections={sections} guildId={guildId} />;
 }
 
 export function RecipientList({ channel }: { channel: Channel }) {
@@ -111,14 +123,5 @@ export function RecipientList({ channel }: { channel: Channel }) {
         .sort((a, b) => a.name.localeCompare(b.name)),
     jsonEq,
   );
-  return (
-    <aside className="slide-in-right w-64 shrink-0 border-l border-white/[0.05] overflow-y-auto scroll-thin px-2 pb-4 max-lg:hidden" aria-label="Group members">
-      <h3 className="px-2 pt-5 pb-1.5 text-[13px] font-medium text-shade">
-        Members <span className="tabular-nums">{rows.length}</span>
-      </h3>
-      {rows.map((r) => (
-        <MemberRow key={r.id} row={r as Row} guildId={null} />
-      ))}
-    </aside>
-  );
+  return <Grid sections={[{ key: 'all', title: 'In this group', rows: rows as Row[] }]} guildId={null} />;
 }

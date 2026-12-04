@@ -6,7 +6,7 @@ import { useStore } from '../lib/store';
 import type { Guild, PresenceStatus, PublicUser } from '../lib/types';
 import { avatarUrl, guildIconUrl, idColor } from '../lib/urls';
 
-const STATUS_LABEL: Record<PresenceStatus, string> = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', offline: 'Offline' };
+const STATUS_LABEL: Record<PresenceStatus, string> = { online: 'Online', idle: 'Away', dnd: 'Do not disturb', offline: 'Offline' };
 export const statusLabel = (s: PresenceStatus) => STATUS_LABEL[s];
 
 export function StatusDot({ status, size = 10, cutout = 'var(--color-night-1)', className }: { status: PresenceStatus; size?: number; cutout?: string; className?: string }) {

@@ -139,7 +139,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
         onClick: () =>
           confirmDialog({
             title: `Ban ${name}?`,
-            body: `They’ll be removed from ${guildName} and can’t rejoin until you unban them in Server settings.`,
+            body: `They’ll be removed from ${guildName} and can’t rejoin until you unban them in Space settings.`,
             confirmLabel: 'Ban',
             danger: true,
             onConfirm: async () => {
@@ -306,7 +306,7 @@ function NicknameModal({ guildId, userId, current, onClose }: { guildId: string;
   return (
     <Modal onClose={onClose} title="Change nickname">
       <div className="px-6 pb-6 pt-3 space-y-4">
-        <p className="text-sm text-dust">Nicknames only show in this server. Leave it empty to use {isMe ? 'your' : 'their'} display name.</p>
+        <p className="text-sm text-dust">Nicknames only show in this space. Leave it empty to use {isMe ? 'your' : 'their'} display name.</p>
         <Input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={32} placeholder={displayName(getState(), userId, null)} autoFocus onKeyDown={(e) => e.key === 'Enter' && void save()} />
         {error ? <p className="text-sm text-rose">{error}</p> : null}
         <div className="flex justify-end gap-2">

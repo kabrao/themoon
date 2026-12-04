@@ -21,6 +21,8 @@ export type ModalSpec =
       onConfirm: () => Promise<void> | void;
     };
 
+export type SheetSpec = { type: 'spaces' } | { type: 'chats' } | { type: 'friends' } | { type: 'people'; guildId: string | null; channelId?: string };
+
 export interface Toast {
   id: number;
   text: string;
@@ -43,6 +45,8 @@ interface UIState {
   mobileNav: boolean;
   /** the "jump to anything" box (Ctrl+K) */
   switcher: boolean;
+  /** slide-up panels opened from the dock */
+  sheet: SheetSpec | null;
   showMembers: boolean;
   voiceChatOpen: boolean;
   /** channel to jump to + highlight */
@@ -57,6 +61,7 @@ export const useUI = create<UIState>(() => ({
   editing: null,
   mobileNav: false,
   switcher: false,
+  sheet: null,
   showMembers: true,
   voiceChatOpen: false,
   jumpTo: null,
@@ -65,7 +70,7 @@ export const useUI = create<UIState>(() => ({
 const set = useUI.setState;
 
 export function openModal(m: ModalSpec) {
-  set({ modal: m, profile: null });
+  set({ modal: m, profile: null, sheet: null });
 }
 
 export function closeModal() {
@@ -98,6 +103,10 @@ export function setEditing(id: string | null) {
 
 export function setMobileNav(open: boolean) {
   set({ mobileNav: open });
+}
+
+export function openSheet(sheet: SheetSpec | null) {
+  set({ sheet, profile: null });
 }
 
 export function openSwitcher(open = true) {

@@ -23,15 +23,15 @@ export function GuildSettings({ guildId, section }: { guildId: string; section?:
     ...(can(perms, Permissions.MANAGE_GUILD) ? [{ key: 'overview', label: 'Overview' }] : []),
     ...(can(perms, Permissions.MANAGE_ROLES) ? [{ key: 'roles', label: 'Roles' }] : []),
     ...(can(perms, Permissions.MANAGE_EMOJIS) ? [{ key: 'emoji', label: 'Emoji' }] : []),
-    { key: 'members', label: 'Members' },
+    { key: 'members', label: 'People' },
     ...(can(perms, Permissions.MANAGE_GUILD) ? [{ key: 'invites', label: 'Invites' }] : []),
     ...(can(perms, Permissions.BAN_MEMBERS) ? [{ key: 'bans', label: 'Bans' }] : []),
-    { key: 'myprofile', label: 'My server profile' },
+    { key: 'myprofile', label: 'My profile here' },
   ];
   const current = items.some((i) => i.key === active) ? active : items[0].key;
   const groups = [
     { title: guild.name, items },
-    ...(isOwner ? [{ items: [{ key: 'delete', label: 'Delete server', danger: true }] }] : []),
+    ...(isOwner ? [{ items: [{ key: 'delete', label: 'Delete space', danger: true }] }] : []),
   ];
   return (
     <SettingsShell groups={groups} active={active === 'delete' ? 'delete' : current} onSelect={setActive} onClose={closeModal}>
@@ -76,7 +76,7 @@ function Overview({ guildId }: { guildId: string }) {
   };
   return (
     <>
-      <SectionTitle>Server overview</SectionTitle>
+      <SectionTitle>Space overview</SectionTitle>
       <div className="flex flex-col sm:flex-row gap-6">
         <div className="flex flex-col items-center gap-2">
           <GuildIcon guild={guild} size={96} animate />
@@ -241,7 +241,7 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
   const remove = () =>
     confirmDialog({
       title: `Delete the ${role.name} role?`,
-      body: 'Members with it will lose its color and permissions.',
+      body: 'People with it will lose its color and permissions.',
       confirmLabel: 'Delete role',
       danger: true,
       onConfirm: async () => {
@@ -265,8 +265,8 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
           <div className="divide-y divide-white/5">
             <div className="flex items-center justify-between py-3">
               <div>
-                <div className="text-[15px]">Show separately in the member list</div>
-                <div className="text-[13px] text-dust">Online members with this role get their own group.</div>
+                <div className="text-[15px]">Show as their own group in People</div>
+                <div className="text-[13px] text-dust">Online people with this role get their own group.</div>
               </div>
               <Switch checked={hoist} onChange={setHoist} disabled={!canEdit} label="Show separately" />
             </div>
@@ -280,7 +280,7 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
           </div>
         </>
       ) : (
-        <p className="text-sm text-dust">These are the permissions everybody in the server gets.</p>
+        <p className="text-sm text-dust">These are the permissions everybody in the space gets.</p>
       )}
       <div>
         <h3 className="text-base font-semibold mb-1">Permissions</h3>
@@ -357,7 +357,7 @@ function Emojis({ guildId }: { guildId: string }) {
   };
   return (
     <>
-      <SectionTitle sub={`Up to ${Limits.MAX_GUILD_EMOJIS} emojis. Square images look best. Animated GIFs work too. Everyone in your servers can use them.`}>Emoji</SectionTitle>
+      <SectionTitle sub={`Up to ${Limits.MAX_GUILD_EMOJIS} emojis. Square images look best. Animated GIFs work too. Everyone in your spaces can use them.`}>Emoji</SectionTitle>
       <Card className="flex flex-col sm:flex-row gap-4 sm:items-end">
         <button onClick={() => ref.current?.click()} className="w-16 h-16 shrink-0 rounded-lg border-2 border-dashed border-night-6 flex items-center justify-center text-dust hover:text-moon hover:border-moon overflow-hidden" aria-label="Choose emoji image">
           {preview ? <img src={preview} alt="" className="w-12 h-12 object-contain" /> : <ImagePlus size={22} />}
@@ -423,10 +423,10 @@ function Members({ guildId }: { guildId: string }) {
 
   return (
     <>
-      <SectionTitle sub={plural(rows.length, 'member')}>Members</SectionTitle>
+      <SectionTitle sub={plural(rows.length, 'person', 'people')}>People</SectionTitle>
       <div className="relative mb-4">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-shade" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members" className="pl-9" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" className="pl-9" />
       </div>
       <div className="space-y-1">
         {shown.map((m) => {
@@ -498,11 +498,11 @@ function Members({ guildId }: { guildId: string }) {
               ...(ownerId === meId
                 ? [
                     {
-                      label: 'Make server owner',
+                      label: 'Make space owner',
                       onClick: () =>
                         confirmDialog({
                           title: 'Transfer ownership?',
-                          body: `${displayName(getState(), menu.userId, guildId)} will own this server. You can’t undo this yourself.`,
+                          body: `${displayName(getState(), menu.userId, guildId)} will own this space. You can’t undo this yourself.`,
                           confirmLabel: 'Transfer',
                           danger: true,
                           onConfirm: () => post(`/guilds/${guildId}/transfer`, { userId: menu.userId }),
@@ -630,7 +630,7 @@ function MyServerProfile({ guildId }: { guildId: string }) {
   const allowed = can(perms, Permissions.CHANGE_NICKNAME);
   return (
     <>
-      <SectionTitle sub="A nickname only shows up in this server.">My server profile</SectionTitle>
+      <SectionTitle sub="A nickname only shows up in this space.">My profile here</SectionTitle>
       <div className="max-w-md space-y-3">
         <Field label="Nickname" hint={allowed ? 'Leave empty to use your display name.' : 'You don’t have permission to change your nickname here.'}>
           <Input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={Limits.NICKNAME_MAX} disabled={!allowed} />
@@ -664,12 +664,12 @@ function DeleteGuild({ guildId }: { guildId: string }) {
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <SectionTitle>Delete server</SectionTitle>
+      <SectionTitle>Delete space</SectionTitle>
       <Card className="border-rose/30">
         <p className="text-[15px]">
-          This deletes <strong>{guild.name}</strong> for everyone: every channel, message, file and emoji. It can’t be undone.
+          This deletes <strong>{guild.name}</strong> for everyone: every topic, room, message, file and emoji. It can’t be undone.
         </p>
-        <Field label={`Type the server name to confirm`}>
+        <Field label={`Type the space name to confirm`}>
           <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={guild.name} className="mt-4" />
         </Field>
         <Button

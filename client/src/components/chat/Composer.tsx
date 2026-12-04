@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowUp, AtSign, CirclePlus, EyeOff, FileText, Hash, Smile, Sticker, X } from 'lucide-react';
+import { ArrowUp, AtSign, CirclePlus, EyeOff, FileText, MessagesSquare, Smile, Sticker, X } from 'lucide-react';
 import { sendMessage } from '../../lib/chat';
 import { loadEmoji, searchEmoji } from '../../lib/emoji';
 import { cn, formatBytes } from '../../lib/format';
@@ -75,7 +75,7 @@ function TypingBar({ channelId, guildId }: { channelId: string; guildId: string 
 
 export function Composer({ channel, perms }: { channel: Channel; perms: number }) {
   const config = useStore((s) => s.config);
-  const placeholderName = useStore((s) => (channel.guildId ? `#${channel.name}` : channel.type === 'dm' ? `@${dmName(s, channel)}` : dmName(s, channel)));
+  const placeholderName = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const [text, setText] = useState(() => drafts.get(channel.id) ?? '');
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [picker, setPicker] = useState<null | 'emoji' | 'gif'>(null);
@@ -210,7 +210,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
                   <>
                     <AtSign size={18} className="text-dust" />
                     <span className="font-medium">@{k}</span>
-                    <span className="text-shade text-sm">{k === 'everyone' ? 'Notify everyone in the server' : 'Notify everyone online'}</span>
+                    <span className="text-shade text-sm">{k === 'everyone' ? 'Notify everyone in the space' : 'Notify everyone online'}</span>
                   </>
                 ),
               });
@@ -254,7 +254,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           insert: `#${c.name} `,
           node: (
             <>
-              <Hash size={18} className="text-dust" />
+              <MessagesSquare size={18} className="text-dust" />
               <span>{c.name}</span>
             </>
           ),
@@ -402,7 +402,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
   if (!canSend) {
     return (
       <div className="px-3 sm:px-5 pb-6 pt-1">
-        <div className="h-11 rounded-[22px] bg-night-3/60 flex items-center px-4 text-sm text-shade">You can’t send messages in this channel.</div>
+        <div className="h-11 rounded-[22px] bg-night-3/60 flex items-center px-4 text-sm text-shade">You can’t send messages here.</div>
       </div>
     );
   }
@@ -412,7 +412,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
     <div className="px-3 sm:px-5 shrink-0 relative" ref={box}>
       {ac ? (
         <div className="pop-in absolute bottom-full left-4 right-4 mb-2 rounded-2xl glass shadow-2xl p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
-          <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'Members' : ac.kind === ':' ? 'Emoji matching' : 'Channels'}</div>
+          <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'Members' : ac.kind === ':' ? 'Emoji matching' : 'Topics'}</div>
           {ac.items.map((it, i) => (
             <button
               key={it.key}

@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
-import { CornerDownLeft, Hash, Search, Users, Volume2 } from 'lucide-react';
+import { CornerDownLeft, Headphones, MessagesSquare, Search, Users } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { dmName, displayName, getState, isUnread, useStore } from '../../lib/store';
 import { openSwitcher, useUI } from '../../lib/ui';
 import { joinVoice } from '../../voice/voice';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
-import { GroupIcon } from './DmSidebar';
-import { lastChannelKey } from './AppShell';
+import { GroupIcon } from './bits';
+import { lastChannelKey } from './bits';
 
 interface Item {
   key: string;
@@ -67,7 +67,7 @@ function QuickSwitcher() {
         out.push({
           key: c.id,
           label: dmName(s, c),
-          sub: c.type === 'group_dm' ? 'Group' : 'Direct message',
+          sub: c.type === 'group_dm' ? 'Group chat' : 'Chat',
           icon: c.type === 'group_dm' ? <GroupIcon size={26} /> : <Avatar userId={other} size={26} />,
           unread: isUnread(s, c.id),
           recent: c.lastMessageId ?? '',
@@ -79,7 +79,7 @@ function QuickSwitcher() {
           key: c.id,
           label: c.name,
           sub: s.guilds[guildId]?.name,
-          icon: c.type === 'voice' ? <Volume2 size={18} className="text-dust" /> : <Hash size={18} className="text-dust" />,
+          icon: c.type === 'voice' ? <Headphones size={18} className="text-dust" /> : <MessagesSquare size={18} className="text-dust" />,
           unread: c.type === 'text' && isUnread(s, c.id),
           recent: c.lastMessageId ?? '',
           go: () => {
@@ -95,7 +95,7 @@ function QuickSwitcher() {
       out.push({
         key: `g-${id}`,
         label: g.name,
-        sub: 'Server',
+        sub: 'Space',
         icon: <GuildIcon guild={g} size={26} className="!rounded-lg" />,
         recent: '',
         go: () => {
@@ -183,7 +183,7 @@ function QuickSwitcher() {
                 close();
               }
             }}
-            placeholder="Where to? Type a channel, friend or server"
+            placeholder="Where to? Type a topic, room, friend or space"
             className="flex-1 bg-transparent outline-none text-[17px] placeholder:text-shade"
             aria-label="Search places"
           />

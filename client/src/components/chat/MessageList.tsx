@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, Hash, Volume2 } from 'lucide-react';
+import { ArrowDown, Headphones, MessagesSquare } from 'lucide-react';
 import { ack, loadLatest, loadOlder, loadUntil } from '../../lib/chat';
 import { cn, formatDate, isSameDay, snowGt, snowflakeTime } from '../../lib/format';
 import { windowFocused } from '../../lib/notify';
@@ -7,7 +7,7 @@ import { dmName, getState, useStore, type ChatMessage } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 import { toast } from '../../lib/ui';
 import { Avatar } from '../Avatar';
-import { GroupIcon } from '../layout/DmSidebar';
+import { GroupIcon } from '../layout/bits';
 import { Spinner } from '../ui';
 import { MessageItem } from './MessageItem';
 
@@ -43,10 +43,10 @@ function Intro({ channel }: { channel: Channel }) {
   return (
     <div className="view-in px-5 pt-16 pb-6">
       <span className="w-[72px] h-[72px] rounded-2xl bg-moon/10 ring-1 ring-moon/25 text-moon flex items-center justify-center">
-        {channel.type === 'voice' ? <Volume2 size={38} /> : <Hash size={40} />}
+        {channel.type === 'voice' ? <Headphones size={36} /> : <MessagesSquare size={36} />}
       </span>
-      <h2 className="text-3xl font-semibold mt-4 tracking-tight">Welcome to {channel.type === 'voice' ? '' : '#'}{channel.name}</h2>
-      <p className="text-dust mt-2">{channel.topic || `This is the start of the ${channel.type === 'voice' ? '' : '#'}${channel.name} channel.`}</p>
+      <h2 className="text-3xl font-semibold mt-4 tracking-tight">Welcome to {channel.name}</h2>
+      <p className="text-dust mt-2">{channel.topic || `This is the very beginning of ${channel.name}. Say something nice.`}</p>
     </div>
   );
 }

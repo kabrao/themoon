@@ -1,0 +1,66 @@
+import { Users } from 'lucide-react';
+import { cn } from '../../lib/format';
+import { isUnread, type State } from '../../lib/store';
+import type { Channel } from '../../lib/types';
+
+export function lastChannelKey(guildId: string) {
+  return `themoon:last:${guildId}`;
+}
+
+/** Where to go when opening a space: the topic you were last in, else the space itself. */
+export function spacePath(guildId: string) {
+  const last = localStorage.getItem(lastChannelKey(guildId));
+  return last ? `/channels/${guildId}/${last}` : `/channels/${guildId}`;
+}
+
+export function sortChannels(list: Channel[]): Channel[] {
+  const typeRank = (c: Channel) => (c.type === 'voice' ? 1 : 0);
+  return [...list].sort((a, b) => typeRank(a) - typeRank(b) || a.position - b.position || a.id.length - b.id.length || (a.id < b.id ? -1 : 1));
+}
+
+export function spaceBadge(s: State, guildId: string): { unread: boolean; mentions: number } {
+  let unread = false;
+  let mentions = 0;
+  for (const c of Object.values(s.channels)) {
+    if (c.guildId !== guildId || c.type === 'category') continue;
+    if (c.type === 'text' && isUnread(s, c.id)) unread = true;
+    mentions += s.readStates[c.id]?.mentionCount ?? 0;
+  }
+  return { unread, mentions };
+}
+
+export function dmMentions(s: State): number {
+  let n = 0;
+  for (const c of Object.values(s.channels)) if (c.type === 'dm' || c.type === 'group_dm') n += s.readStates[c.id]?.mentionCount ?? 0;
+  return n;
+}
+
+export function CountBadge({ count, className }: { count: number; className?: string }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      className={cn(
+        'pop-in min-w-[18px] h-[18px] px-1 rounded-full bg-rose text-white text-[10.5px] font-semibold flex items-center justify-center tabular-nums',
+        className,
+      )}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+export function GroupIcon({ size = 32 }: { size?: number }) {
+  return (
+    <span className="rounded-full bg-gradient-to-br from-lilac/40 to-night-5 text-regolith flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+      <Users size={size * 0.5} />
+    </span>
+  );
+}
+
+export function timeGreeting(d = new Date()) {
+  const h = d.getHours();
+  if (h < 5) return 'Up late';
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
+}

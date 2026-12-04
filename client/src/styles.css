@@ -7,24 +7,25 @@
   --font-sans: 'Readex Pro Variable', ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
 
-  --color-night-0: #050505; /* server rail */
-  --color-night-1: #0c0c0c; /* sidebars */
-  --color-night-2: #121212; /* chat */
-  --color-night-3: #1a1a1a; /* raised: inputs, popovers */
-  --color-night-4: #232323; /* hover, selected rows */
-  --color-night-5: #2e2e2e; /* strong hover, scrollbars */
-  --color-night-6: #3d3d3d;
+  --color-night-0: #05060c; /* deepest sky */
+  --color-night-1: #0a0c17; /* cards */
+  --color-night-2: #0e1120; /* pages */
+  --color-night-3: #161a2c; /* raised: inputs, bubbles */
+  --color-night-4: #1e2338; /* hover, selected */
+  --color-night-5: #2a3049; /* strong hover, scrollbars */
+  --color-night-6: #3b4262;
 
-  --color-ink: #141414; /* text on moonlight */
-  --color-regolith: #ececec;
-  --color-dust: #a3a3a3;
-  --color-shade: #757575;
+  --color-ink: #12131c; /* text on moonlight */
+  --color-regolith: #eef0f8;
+  --color-dust: #a5abc6;
+  --color-shade: #6c7393;
 
   --color-moon: #f1dca7;
   --color-moon-hi: #f8eac7;
   --color-moon-lo: #e2c886;
 
-  --color-sky: #d4d4d4;
+  --color-sky: #9fc2ff;
+  --color-lilac: #b7a6ff;
   --color-mint: #5ed3a2;
   --color-amber: #f2b45c;
   --color-rose: #ef6474;
@@ -52,7 +53,7 @@ body,
 
 body {
   margin: 0;
-  background: var(--color-night-2);
+  background: var(--color-night-0);
   color: var(--color-regolith);
   font-family: var(--font-sans);
   font-size: 15px;
@@ -65,6 +66,12 @@ body {
 
 ::selection {
   background: rgb(241 220 167 / 0.28);
+}
+
+/* Soft card used across the pages */
+.card {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.015));
+  border: 1px solid rgb(255 255 255 / 0.06);
 }
 
 :focus-visible {
@@ -200,15 +207,15 @@ button:disabled {
   visibility: visible;
 }
 .msg-text .mention {
-  background: rgb(212 212 212 / 0.16);
-  color: #f2f2f2;
+  background: rgb(183 166 255 / 0.18);
+  color: #e4ddff;
   border-radius: 4px;
   padding: 0 0.15em;
   font-weight: 500;
   cursor: pointer;
 }
 .msg-text .mention:hover {
-  background: rgb(212 212 212 / 0.32);
+  background: rgb(183 166 255 / 0.32);
 }
 .msg-text .emoji {
   width: 1.375em;
@@ -243,8 +250,9 @@ button:disabled {
 .sky {
   background-color: var(--color-night-0);
   background-image:
-    radial-gradient(1200px 600px at 100% -10%, rgb(241 220 167 / 0.07), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgb(255 255 255 / 0.025), transparent 60%),
+    radial-gradient(1100px 620px at 92% -12%, rgb(241 220 167 / 0.09), transparent 60%),
+    radial-gradient(900px 600px at -8% 108%, rgb(120 110 255 / 0.08), transparent 60%),
+    radial-gradient(700px 500px at 40% 120%, rgb(80 160 255 / 0.05), transparent 60%),
     radial-gradient(1px 1px at 12% 18%, rgb(255 255 255 / 0.35), transparent 60%),
     radial-gradient(1px 1px at 72% 8%, rgb(255 255 255 / 0.3), transparent 60%),
     radial-gradient(1.5px 1.5px at 88% 46%, rgb(255 255 255 / 0.25), transparent 60%),
@@ -262,7 +270,7 @@ button:disabled {
 }
 
 .glass {
-  background: rgb(18 18 18 / 0.78);
+  background: rgb(14 17 32 / 0.74);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   backdrop-filter: blur(16px) saturate(140%);
   border: 1px solid rgb(255 255 255 / 0.07);
@@ -274,8 +282,8 @@ button:disabled {
   border: 1px solid rgb(255 255 255 / 0.04);
 }
 .bubble-mine {
-  background: linear-gradient(180deg, rgb(241 220 167 / 0.14), rgb(241 220 167 / 0.09));
-  border: 1px solid rgb(241 220 167 / 0.16);
+  background: linear-gradient(160deg, rgb(241 220 167 / 0.2), rgb(183 166 255 / 0.12));
+  border: 1px solid rgb(241 220 167 / 0.18);
 }
 .bubble-mention {
   box-shadow: 0 0 0 1.5px rgb(241 220 167 / 0.55);

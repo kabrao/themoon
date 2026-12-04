@@ -1,12 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { Check, Menu, MessageCircle, Search, UserMinus, Users, X } from 'lucide-react';
+import { Check, MessageCircle, Search, UserMinus, X } from 'lucide-react';
 import { del, errorMessage, post, put } from '../../lib/api';
 import { cn } from '../../lib/format';
 import { useGlide } from '../../lib/glide';
 import { displayName, jsonEq, useStore } from '../../lib/store';
 import type { RelationshipType } from '../../lib/types';
-import { confirmDialog, setMobileNav, toastError } from '../../lib/ui';
+import { confirmDialog, openSheet, toastError } from '../../lib/ui';
 import { Avatar, statusLabel } from '../Avatar';
 import { MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
@@ -14,7 +14,7 @@ import { Button, IconButton, Input } from '../ui';
 
 type Tab = 'online' | 'all' | 'pending' | 'add';
 
-export function FriendsView() {
+export function FriendsView({ onClose }: { onClose?: () => void }) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('online');
   const [q, setQ] = useState('');
@@ -51,17 +51,9 @@ export function FriendsView() {
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <header className="h-16 shrink-0 flex items-center gap-3 px-4 border-b border-white/[0.05] overflow-x-auto scroll-none">
-        <button className="md:hidden press w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-dust hover:text-regolith hover:bg-white/[0.05]" aria-label="Open navigation" onClick={() => setMobileNav(true)}>
-          <Menu size={22} />
-        </button>
-        <span className="flex items-center gap-2.5 font-semibold shrink-0">
-          <span className="w-9 h-9 rounded-xl bg-moon/10 text-moon flex items-center justify-center">
-            <Users size={19} />
-          </span>
-          Friends
-        </span>
-        <nav ref={tabRow} className="relative flex items-center gap-1 shrink-0 ml-2 p-1 rounded-xl bg-night-0/50 border border-white/[0.04]">
+      <header className="shrink-0 flex items-center gap-3 px-5 pt-4 pb-3 overflow-x-auto scroll-none">
+        <h2 className="text-lg font-semibold tracking-tight shrink-0">Friends</h2>
+        <nav ref={tabRow} className="relative flex items-center gap-1 shrink-0 p-1 rounded-xl bg-night-0/50 border border-white/[0.04]">
           {glide ? <span style={glide} className="rounded-lg bg-white/[0.09]" aria-hidden /> : null}
           {tabs.map((t) => (
             <button
@@ -82,6 +74,11 @@ export function FriendsView() {
             Add friend
           </button>
         </nav>
+        {onClose ? (
+          <button onClick={onClose} aria-label="Close" className="press ml-auto shrink-0 w-9 h-9 rounded-xl text-dust hover:text-regolith hover:bg-white/[0.07] flex items-center justify-center">
+            <X size={18} />
+          </button>
+        ) : null}
       </header>
 
       {tab === 'add' ? (
@@ -99,8 +96,8 @@ export function FriendsView() {
             {list.map((r) => (
               <div
                 key={r.id}
-                className="lift group flex items-center gap-3 p-3 rounded-2xl bg-night-1 border border-white/[0.05] hover:border-white/10 hover:shadow-[0_12px_30px_-14px_rgb(0_0_0/0.8)] cursor-pointer"
-                onClick={() => r.type === 'friend' && void openDm(r.id, navigate)}
+                className="lift group flex items-center gap-3 p-3 rounded-2xl card hover:border-white/15 cursor-pointer"
+                onClick={() => r.type === 'friend' && void openDm(r.id, (p) => { openSheet(null); navigate(p); })}
               >
                 <Avatar userId={r.id} size={44} status={r.status} cutout="var(--color-night-1)" />
                 <div className="flex-1 min-w-0">
@@ -108,14 +105,14 @@ export function FriendsView() {
                     {r.name}
                   </div>
                   <div className="text-xs text-shade truncate">@{r.username}</div>
-                  <div className="text-xs text-dust truncate">
+                  <div className={cn('text-xs truncate', r.custom && r.type === 'friend' ? 'text-lilac' : 'text-dust')}>
                     {r.type === 'incoming' ? 'Wants to be your friend' : r.type === 'outgoing' ? 'Friend request sent' : r.custom || statusLabel(r.status)}
                   </div>
                 </div>
                 <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
                   {r.type === 'friend' ? (
                     <>
-                      <IconButton label="Message" onClick={() => void openDm(r.id, navigate)} className="bg-night-3 w-9 h-9 rounded-full">
+                      <IconButton label="Message" onClick={() => void openDm(r.id, (p) => { openSheet(null); navigate(p); })} className="bg-night-3 w-9 h-9 rounded-full">
                         <MessageCircle size={18} />
                       </IconButton>
                       <IconButton
@@ -124,7 +121,7 @@ export function FriendsView() {
                         onClick={() =>
                           confirmDialog({
                             title: `Remove ${r.name}?`,
-                            body: 'You can still message each other if you share a server.',
+                            body: 'You can still message each other if you share a space.',
                             confirmLabel: 'Remove friend',
                             danger: true,
                             onConfirm: () => del(`/users/@me/relationships/${r.id}`),

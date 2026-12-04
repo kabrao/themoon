@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Check, Copy, ExternalLink, Hash, ImagePlus, Link2, Pin, Search, Volume2, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, Headphones, ImagePlus, Link2, MessagesSquare, Pin, Search, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put, upload } from '../../lib/api';
 import { cn, formatStamp, plural } from '../../lib/format';
 import { can, Permissions, useGuildPerms } from '../../lib/perms';
@@ -86,7 +86,7 @@ function CreateGuildModal() {
   const navigate = useNavigate();
   const me = useStore((s) => s.me);
   const [mode, setMode] = useState<'create' | 'join'>('create');
-  const [name, setName] = useState(`${me?.displayName || me?.username}'s server`);
+  const [name, setName] = useState(`${me?.displayName || me?.username}'s space`);
   const [icon, setIcon] = useState<File | null>(null);
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
@@ -128,7 +128,7 @@ function CreateGuildModal() {
   };
 
   return (
-    <Modal onClose={closeModal} title={mode === 'create' ? 'Create a server' : 'Join a server'}>
+    <Modal onClose={closeModal} title={mode === 'create' ? 'Start a space' : 'Join a space'}>
       <div className="px-6 pb-6 pt-2">
         <div className="flex gap-1 p-1 rounded-lg bg-night-0 mb-5">
           {(['create', 'join'] as const).map((m) => (
@@ -221,7 +221,7 @@ function InviteModal({ guildId }: { guildId: string }) {
 
   const url = invite ? inviteUrl(invite.code) : '';
   return (
-    <Modal onClose={closeModal} title={`Invite friends to ${guild?.name ?? 'the server'}`}>
+    <Modal onClose={closeModal} title={`Invite friends to ${guild?.name ?? 'the space'}`}>
       <div className="px-6 pb-6 pt-2 space-y-4">
         <p className="text-sm text-dust">Send this link to a friend. They can make an account and join in one step.</p>
         <div className="flex gap-2 items-stretch">
@@ -311,10 +311,10 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
     }
   };
   return (
-    <Modal onClose={closeModal} title={isCat ? 'Create category' : 'Create channel'}>
+    <Modal onClose={closeModal} title={isCat ? 'New group of tabs' : 'New topic or room'}>
       <div className="px-6 pb-6 pt-2 space-y-4">
         {!isCat ? (
-          <div className="space-y-2" role="radiogroup" aria-label="Channel type">
+          <div className="space-y-2" role="radiogroup" aria-label="Kind">
             {(['text', 'voice'] as const).map((t) => (
               <button
                 key={t}
@@ -323,30 +323,30 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
                 onClick={() => setType(t)}
                 className={cn('w-full flex items-center gap-3 p-3 rounded-lg text-left border', type === t ? 'bg-night-4 border-moon/40' : 'bg-night-3 border-transparent hover:bg-night-4')}
               >
-                {t === 'text' ? <Hash size={22} className="text-dust" /> : <Volume2 size={22} className="text-dust" />}
+                {t === 'text' ? <MessagesSquare size={22} className="text-dust" /> : <Headphones size={22} className="text-dust" />}
                 <span className="flex-1">
-                  <span className="block font-medium">{t === 'text' ? 'Text' : 'Voice'}</span>
-                  <span className="block text-xs text-dust">{t === 'text' ? 'Messages, pictures, GIFs, links' : 'Talk, video, and share your screen'}</span>
+                  <span className="block font-medium">{t === 'text' ? 'Topic' : 'Room'}</span>
+                  <span className="block text-xs text-dust">{t === 'text' ? 'A place to chat: messages, pictures, GIFs, links' : 'Hang out: talk, video, share your screen'}</span>
                 </span>
                 <span className={cn('w-4 h-4 rounded-full border-2', type === t ? 'border-moon bg-moon' : 'border-shade')} />
               </button>
             ))}
           </div>
         ) : null}
-        <Field label={isCat ? 'Category name' : 'Channel name'}>
+        <Field label={isCat ? 'Group name' : 'Name'}>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={Limits.CHANNEL_NAME_MAX}
-            placeholder={isCat ? 'Games' : type === 'text' ? 'new-channel' : 'Hangout'}
+            placeholder={isCat ? 'Games' : type === 'text' ? 'new-topic' : 'Hangout'}
             autoFocus
             onKeyDown={(e) => e.key === 'Enter' && name.trim() && void create()}
           />
         </Field>
         {!isCat && categories.length ? (
-          <Field label="Category">
+          <Field label="Group">
             <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-              <option value="">No category</option>
+              <option value="">No group</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -361,7 +361,7 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
             Cancel
           </Button>
           <Button onClick={() => void create()} loading={busy} disabled={!name.trim()}>
-            {isCat ? 'Create category' : 'Create channel'}
+            {isCat ? 'New group of tabs' : 'New topic or room'}
           </Button>
         </div>
       </div>
@@ -399,8 +399,8 @@ function ChannelSettingsModal({ channelId }: { channelId: string }) {
     useUI.setState({
       modal: {
         type: 'confirm',
-        title: `Delete ${isCat ? 'category' : channel.type === 'voice' ? channel.name : '#' + channel.name}?`,
-        body: isCat ? 'The channels inside will stay, just without a category.' : 'Every message in it will be gone for good.',
+        title: `Delete ${isCat ? 'this group' : channel.name}?`,
+        body: isCat ? 'The topics and rooms inside will stay, just without a group.' : 'Every message in it will be gone for good.',
         confirmLabel: 'Delete',
         danger: true,
         onConfirm: async () => {
@@ -410,20 +410,20 @@ function ChannelSettingsModal({ channelId }: { channelId: string }) {
       },
     });
   return (
-    <Modal onClose={closeModal} title={isCat ? 'Edit category' : 'Edit channel'}>
+    <Modal onClose={closeModal} title={isCat ? 'Edit group' : 'Edit topic or room'}>
       <div className="px-6 pb-6 pt-2 space-y-4">
         <Field label="Name">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.CHANNEL_NAME_MAX} autoFocus />
         </Field>
         {channel.type === 'text' ? (
-          <Field label="Topic" hint="Shows at the top of the channel.">
+          <Field label="Description" hint="A short line about what this is for.">
             <Textarea value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={Limits.TOPIC_MAX} rows={3} />
           </Field>
         ) : null}
         {!isCat ? (
-          <Field label="Category">
+          <Field label="Group">
             <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-              <option value="">No category</option>
+              <option value="">No group</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -502,7 +502,7 @@ function NewDmModal({ addTo }: { addTo?: string }) {
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" className="pl-9" autoFocus />
         </div>
         <div className="max-h-72 overflow-y-auto scroll-thin -mx-2">
-          {shown.length === 0 ? <p className="text-sm text-shade text-center py-6">Nobody here yet. Add friends or join a server first.</p> : null}
+          {shown.length === 0 ? <p className="text-sm text-shade text-center py-6">Nobody here yet. Add friends or join a space first.</p> : null}
           {shown.map((p) => {
             const on = picked.includes(p.id);
             return (
