@@ -4,7 +4,9 @@ import {
   Room,
   RoomEvent,
   Track,
+  VideoPreset,
   VideoPresets,
+  createLocalAudioTrack,
   type LocalTrackPublication,
   type Participant,
   type RemoteTrack,
@@ -20,6 +22,8 @@ import { getState } from '../lib/store';
 import { toast } from '../lib/ui';
 
 export type ScreenQuality = '720p30' | '1080p30' | '1080p60' | '1440p30';
+
+const CAMERA_ENCODING = { maxBitrate: 2_500_000, maxFramerate: 30 };
 
 export const SCREEN_PRESETS: Record<ScreenQuality, { label: string; width: number; height: number; fps: number; bitrate: number }> = {
   '720p30': { label: '720p, 30 fps', width: 1280, height: 720, fps: 30, bitrate: 1_800_000 },
@@ -147,12 +151,49 @@ function micShouldSend(): boolean {
   return true;
 }
 
-async function syncMic() {
-  if (!room || useVoice.getState().status === 'idle') return;
+/**
+ * Make the mic match what it should be doing. Calls are queued so a fast press-and-release of the
+ * push-to-talk key can't finish out of order and leave the mic stuck on (or off).
+ */
+let micBusy: Promise<void> | null = null;
+let micAgain = false;
+function syncMic(): Promise<void> {
+  if (micBusy) {
+    micAgain = true;
+    return micBusy;
+  }
+  micBusy = (async () => {
+    do {
+      micAgain = false;
+      await applyMic();
+    } while (micAgain);
+  })().finally(() => {
+    micBusy = null;
+  });
+  return micBusy;
+}
+
+async function applyMic() {
+  const r = room;
+  if (!r || useVoice.getState().status === 'idle') return;
   const send = micShouldSend();
   try {
-    await room.localParticipant.setMicrophoneEnabled(send, micConstraints());
+    const pub = r.localParticipant.getTrackPublication(Track.Source.Microphone);
+    if (!send && !pub && getPrefs().inputMode === 'ptt' && !useVoice.getState().selfMute) {
+      // Push to talk: get the mic ready now (published but muted), so pressing the key only has to
+      // unmute it. Otherwise the first press waits for the mic to start and your first words get cut.
+      const track = await createLocalAudioTrack(micConstraints());
+      if (room !== r) {
+        track.stop();
+        return;
+      }
+      await track.mute();
+      await r.localParticipant.publishTrack(track, { source: Track.Source.Microphone, dtx: true, red: true });
+      return;
+    }
+    await r.localParticipant.setMicrophoneEnabled(send, micConstraints());
   } catch (err) {
+    if (room !== r) return;
     vset({ selfMute: true });
     emitFlags();
     toast(micError(err), 'error');
@@ -262,7 +303,9 @@ export async function joinVoice(channelId: string): Promise<boolean> {
     if (seq !== joinSeq) return false;
     const p = getPrefs();
     const r = new Room({
-      adaptiveStream: true,
+      // Pick the video quality that fits the tile on screen. 'screen' counts real pixels (Windows
+      // display scaling, HiDPI laptops), so a big tile gets the sharp layer instead of a blurry one.
+      adaptiveStream: { pixelDensity: 'screen' },
       dynacast: true,
       disconnectOnPageLeave: true,
       stopLocalTrackOnUnpublish: true,
@@ -277,6 +320,10 @@ export async function joinVoice(channelId: string): Promise<boolean> {
         dtx: true,
         red: true,
         videoCodec: 'vp8',
+        // Camera: 720p at up to 2.5 Mbps (the default is lower and smears on movement), plus
+        // 180p/360p copies for small tiles and slow connections.
+        videoEncoding: CAMERA_ENCODING,
+        videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
       },
     });
     room = r;
@@ -359,10 +406,14 @@ export async function toggleCamera() {
   if (!room) return;
   const on = !useVoice.getState().camera;
   try {
-    await room.localParticipant.setCameraEnabled(on, {
-      resolution: VideoPresets.h720.resolution,
-      deviceId: getPrefs().videoDeviceId || undefined,
-    });
+    await room.localParticipant.setCameraEnabled(
+      on,
+      {
+        resolution: VideoPresets.h720.resolution,
+        deviceId: getPrefs().videoDeviceId || undefined,
+      },
+      { videoEncoding: CAMERA_ENCODING, videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360] },
+    );
     vset({ camera: on });
     emitFlags();
     bump();
@@ -389,13 +440,19 @@ export async function startScreenShare(quality: ScreenQuality = getPrefs().scree
       {
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
         resolution: { width: q.width, height: q.height, frameRate: q.fps },
+        // 'detail' keeps text sharp. 'motion' is for games, where smoothness matters more.
         contentHint: q.fps >= 60 ? 'motion' : 'detail',
         selfBrowserSurface: 'exclude',
         surfaceSwitching: 'include',
         systemAudio: 'include',
       },
       {
-        screenShareEncoding: { maxBitrate: q.bitrate, maxFramerate: q.fps },
+        screenShareEncoding: { maxBitrate: q.bitrate, maxFramerate: q.fps, priority: 'high' },
+        // One extra copy at 720p for friends on slow connections (instead of the default half size,
+        // which is only 540p for a 1080p stream and looks blurry when it gets picked).
+        screenShareSimulcastLayers: [screenLowLayer(q)],
+        // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games).
+        degradationPreference: q.fps >= 60 ? 'balanced' : 'maintain-resolution',
         videoCodec: 'vp8',
       },
     );
@@ -408,6 +465,11 @@ export async function startScreenShare(quality: ScreenQuality = getPrefs().scree
     if (name === 'NotAllowedError' || name === 'AbortError') return; // user cancelled the picker
     toast(`Couldn’t share your screen: ${errorMessage(err)}`, 'error');
   }
+}
+
+function screenLowLayer(q: (typeof SCREEN_PRESETS)[ScreenQuality]) {
+  if (q.height <= 720) return new VideoPreset(854, 480, 900_000, Math.min(q.fps, 30));
+  return new VideoPreset(1280, 720, Math.round(q.bitrate * 0.4), Math.min(q.fps, 30));
 }
 
 export async function stopScreenShare() {
@@ -458,7 +520,12 @@ export async function restartMic() {
   await syncMic();
 }
 
-// ---- push to talk (works while the app window is focused)
+// ---- push to talk
+// In the browser it works while the TheMoon tab is focused. In the desktop app it also works while
+// you're in another window (a game, say): the app watches just that one key for us.
+type GlobalPtt = { watch: (code: string | null) => void; onChange: (cb: (down: boolean) => void) => () => void };
+const globalPtt: GlobalPtt | undefined = (window as any).themoonDesktop?.globalPtt;
+
 function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
@@ -469,15 +536,17 @@ function pttHandler(down: boolean, code: string, target: EventTarget | null) {
   if (p.inputMode !== 'ptt' || useVoice.getState().status === 'idle') return false;
   if (code !== p.pttKey) return false;
   const printable = /^(Key|Digit|Backquote|Minus|Equal|Bracket|Semicolon|Quote|Comma|Period|Slash|Backslash|Space)/.test(code);
-  if (printable && isTyping(target)) return false;
+  if (down && printable && isTyping(target)) return false;
   if (pttRelease) clearTimeout(pttRelease);
+  pttRelease = null;
   if (down) {
     if (!useVoice.getState().pttDown) {
       vset({ pttDown: true });
       void syncMic();
     }
-  } else {
+  } else if (useVoice.getState().pttDown) {
     pttRelease = setTimeout(() => {
+      pttRelease = null;
       vset({ pttDown: false });
       void syncMic();
     }, p.pttReleaseDelay);
@@ -494,14 +563,37 @@ window.addEventListener('mousedown', (e) => {
   if (e.button >= 3) pttHandler(true, `Mouse${e.button}`, null);
 });
 window.addEventListener('mouseup', (e) => {
-  if (e.button >= 3) pttHandler(false, `Mouse${e.button}`, null);
+  // preventDefault stops the browser's "back"/"forward" on the side mouse buttons
+  if (e.button >= 3 && pttHandler(false, `Mouse${e.button}`, null)) e.preventDefault();
 });
 window.addEventListener('blur', () => {
+  // The desktop app keeps hearing the key outside the window, so only the browser lets go here.
+  if (globalPtt) return;
+  if (pttRelease) clearTimeout(pttRelease);
+  pttRelease = null;
   if (useVoice.getState().pttDown) {
     vset({ pttDown: false });
     void syncMic();
   }
 });
+if (globalPtt) {
+  globalPtt.onChange((down) => {
+    // While the window is focused the page hears the key itself; this also skips it while you type.
+    const target = document.hasFocus() ? document.activeElement : null;
+    pttHandler(down, getPrefs().pttKey, target);
+  });
+  // Only watch the key while it matters: in voice, with push to talk on.
+  let watching: string | null = null;
+  const updateWatch = () => {
+    const p = getPrefs();
+    const want = p.inputMode === 'ptt' && useVoice.getState().status !== 'idle' ? p.pttKey : null;
+    if (want === watching) return;
+    watching = want;
+    globalPtt.watch(want);
+  };
+  useVoice.subscribe(updateWatch);
+  usePrefs.subscribe(updateWatch);
+}
 usePrefs.subscribe((p, prev) => {
   if (p.inputMode !== prev.inputMode) void syncMic();
 });

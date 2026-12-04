@@ -556,7 +556,7 @@ function VoiceSettings() {
             className={cn('flex-1 p-3 rounded-lg border text-left', prefs.inputMode === m ? 'bg-night-4 border-moon/40' : 'bg-night-1 border-transparent hover:bg-night-3')}
           >
             <div className="font-medium">{m === 'voice' ? 'Voice activity' : 'Push to talk'}</div>
-            <div className="text-xs text-dust">{m === 'voice' ? 'Your mic is on while you’re unmuted.' : 'Hold a key to talk. Works while the app is focused.'}</div>
+            <div className="text-xs text-dust">{m === 'voice' ? 'Your mic is on while you’re unmuted.' : (window as any).themoonDesktop?.globalPtt ? 'Hold a key to talk. Works even while you’re in another app or game.' : 'Hold a key to talk. Works while this tab is focused (the desktop app works everywhere).'}</div>
           </button>
         ))}
       </div>

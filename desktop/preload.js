@@ -6,6 +6,16 @@ contextBridge.exposeInMainWorld('themoonDesktop', {
   platform: process.platform,
   setBadge: (count) => ipcRenderer.send('app:badge', Number(count) || 0),
   changeServer: () => ipcRenderer.send('app:change-server'),
+  // Push to talk outside the window: tell the app which key to watch (null = stop watching),
+  // and get told when that one key goes down or up. Nothing else you type is ever sent here.
+  globalPtt: {
+    watch: (code) => ipcRenderer.send('ptt:watch', code == null ? null : String(code)),
+    onChange: (cb) => {
+      const listener = (_e, down) => cb(!!down);
+      ipcRenderer.on('ptt:state', listener);
+      return () => ipcRenderer.removeListener('ptt:state', listener);
+    },
+  },
 });
 
 // Only the local setup page (file://) gets the "pick a server" API.

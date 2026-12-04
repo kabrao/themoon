@@ -3,6 +3,7 @@
 const { app, BrowserWindow, Menu, Tray, desktopCapturer, ipcMain, nativeImage, net, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { setupGlobalPtt } = require('./ptt');
 
 const APP_ID = 'app.themoon.desktop';
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
@@ -43,6 +44,7 @@ app.setAppUserModelId(APP_ID);
 let win = null;
 let tray = null;
 let quitting = false;
+let globalPtt = null;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -116,7 +118,13 @@ function createWindow() {
       win.hide();
     }
   });
+  // A reload or a new page means nobody is listening for push to talk any more.
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument && globalPtt) globalPtt.stop();
+  });
+  win.webContents.on('render-process-gone', () => globalPtt && globalPtt.stop());
   win.on('closed', () => {
+    if (globalPtt) globalPtt.stop();
     win = null;
   });
 }
@@ -305,6 +313,7 @@ function createTray() {
 
 app.whenReady().then(() => {
   setupPermissions();
+  globalPtt = setupGlobalPtt(ipcMain, () => win, isServerUrl);
   Menu.setApplicationMenu(null);
   createWindow();
   if (process.argv.includes('--hidden') && win) win.once('ready-to-show', () => win.hide());
@@ -318,6 +327,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   quitting = true;
+  if (globalPtt) globalPtt.stop();
 });
 
 app.on('window-all-closed', () => {

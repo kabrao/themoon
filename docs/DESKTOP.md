@@ -40,7 +40,7 @@ To build it yourself: `cd desktop && npm ci && npm run dist:linux`.
 
 ## Good to know
 
-- **Push to talk** only works while the TheMoon window is focused (the browser has the same limit). If you need it while gaming, use voice activity instead, or keep TheMoon in the foreground on a second monitor.
+- **Push to talk** works even when TheMoon isn't the focused window (in a game, for example). The app only watches your push-to-talk key, and only while you're in a voice channel with push to talk on. In the browser it only works while the tab is focused. On Linux under Wayland (Hyprland, GNOME), apps can't see keys pressed in other windows, so there it only works while the window is focused.
 - **Sharing your computer's sound** with screen share works on Windows only. On Linux and Mac, Electron can't capture system audio.
 - The app only gives mic, camera and screen permissions to your TheMoon server, not to any other site.
 - **Friends on Mac** can use the website in Chrome or Safari, which does everything the app does except the tray and badge.

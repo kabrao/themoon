@@ -77,7 +77,7 @@ On the server, inside `/root/themoon`:
 ## Known limits
 
 - Messages aren't end-to-end encrypted. The server can read them, same as Discord.
-- Push to talk only works while the app window is focused.
+- Push to talk works outside the window only in the desktop app (Windows, or Linux on X11). In the browser, and on Wayland, it only works while focused.
 - Sharing system audio with screen share works on Windows only.
 - The desktop app isn't code-signed, so Windows shows a SmartScreen warning the first time.
 - The browser built into the Claude app blocks the clipboard, mic and camera. Use Chrome or the desktop app to test voice.
