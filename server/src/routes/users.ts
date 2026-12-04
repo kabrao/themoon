@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Limits, type Relationship, type SessionInfo } from '../../../shared/types';
 import { areConnected } from '../access';
 import { forgetSession, forgetUserSessions, hashPassword, me, verifyPassword } from '../auth';
+import { config } from '../config';
 import { one, q, tx } from '../db';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors';
 import { limit } from '../lib/rateLimit';
@@ -127,6 +128,17 @@ for (const kind of ['avatar', 'banner'] as const) {
 }
 
 // ---- sessions (devices) ----
+
+/** How much attachment space this person has used, and their allowance (null = no limit). */
+usersRouter.get('/users/@me/storage', async (req, res) => {
+  const row = await one<{ used: string; is_admin: boolean }>(
+    `select coalesce((select sum(a.size) from attachments a join messages m on m.id = a.message_id where m.author_id = $1), 0)::text as used,
+            (select is_admin from users where id = $1) as is_admin`,
+    [me(req)],
+  );
+  const limitBytes = !config.uploadQuotaMb || row?.is_admin ? null : config.uploadQuotaMb * 1024 * 1024;
+  res.json({ used: Number(row?.used ?? 0), limit: limitBytes });
+});
 
 usersRouter.get('/users/@me/sessions', async (req, res) => {
   const rows = await q('select * from sessions where user_id = $1 and expires_at > now() order by last_used_at desc', [me(req)]);

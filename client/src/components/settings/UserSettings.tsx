@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Copy, ImagePlus, LogOut, Monitor, Shield, Smartphone } from 'lucide-react';
 import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
-import { cn, colorHex, formatStamp, hexToInt } from '../../lib/format';
+import { cn, colorHex, formatBytes, formatStamp, hexToInt } from '../../lib/format';
 import { requestNotificationPermission } from '../../lib/notify';
 import { setPrefs, usePrefs } from '../../lib/prefs';
 import { logout } from '../../lib/session';
@@ -110,6 +110,7 @@ function Account({ me }: { me: SelfUser }) {
           {me.isAdmin ? <div className="text-xs text-moon mt-1 flex items-center gap-1"><Shield size={12} /> Server admin</div> : null}
         </div>
       </Card>
+      <StorageMeter />
 
       <h3 className="text-base font-semibold mt-10 mb-3">Username</h3>
       <form onSubmit={saveUsername} className="space-y-3 max-w-md">
@@ -148,6 +149,39 @@ function Account({ me }: { me: SelfUser }) {
         </Button>
       </div>
     </>
+  );
+}
+
+/** How much of your upload space you've used. */
+function StorageMeter() {
+  const [usage, setUsage] = useState<{ used: number; limit: number | null } | null>(null);
+  useEffect(() => {
+    get<{ used: number; limit: number | null }>('/users/@me/storage').then(setUsage).catch(() => setUsage(null));
+  }, []);
+  if (!usage) return null;
+  const pct = usage.limit ? Math.min(1, usage.used / usage.limit) : 0;
+  return (
+    <Card className="mt-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="font-medium">Storage</span>
+        <span className="text-sm text-dust tabular-nums">
+          {formatBytes(usage.used)} {usage.limit ? `of ${formatBytes(usage.limit)} used` : 'used, no limit'}
+        </span>
+      </div>
+      {usage.limit ? (
+        <>
+          <div className="h-2 rounded-full bg-night-0 mt-3 overflow-hidden">
+            <div
+              className={cn('h-full rounded-full transition-[width] duration-700 ease-[var(--ease-glide)]', pct > 0.9 ? 'bg-rose' : pct > 0.7 ? 'bg-amber' : 'bg-moon')}
+              style={{ width: `${Math.max(pct * 100, usage.used ? 1.5 : 0)}%` }}
+            />
+          </div>
+          <p className="text-xs text-shade mt-2">
+            Files you send count toward this. Deleting your old messages with attachments frees up space.
+          </p>
+        </>
+      ) : null}
+    </Card>
   );
 }
 
@@ -660,6 +694,7 @@ interface AdminUser extends PublicUser {
   isAdmin: boolean;
   disabled: boolean;
   lastSeen: string | null;
+  storageUsed?: number;
 }
 
 function Admin() {
@@ -696,7 +731,10 @@ function Admin() {
                   {u.isAdmin ? <span className="ml-2 text-xs text-moon">Admin</span> : null}
                   {u.disabled ? <span className="ml-2 text-xs text-rose">Disabled</span> : null}
                 </div>
-                <div className="text-xs text-shade">{u.lastSeen ? `Last seen ${formatStamp(u.lastSeen)}` : 'Never logged in'}</div>
+                <div className="text-xs text-shade">
+                  {u.lastSeen ? `Last seen ${formatStamp(u.lastSeen)}` : 'Never logged in'}
+                  {u.storageUsed !== undefined ? ` · ${formatBytes(u.storageUsed)} of files` : ''}
+                </div>
               </div>
               <div className="flex gap-1.5 flex-wrap justify-end">
                 <Button size="sm" variant="secondary" onClick={() => void resetLink(u)}>

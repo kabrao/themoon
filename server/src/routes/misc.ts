@@ -89,7 +89,8 @@ async function requireAdmin(userId: string) {
 miscRouter.get('/admin/users', async (req, res) => {
   await requireAdmin(me(req));
   const rows = await q(
-    `select u.*, (select max(last_used_at) from sessions s where s.user_id = u.id) as last_seen
+    `select u.*, (select max(last_used_at) from sessions s where s.user_id = u.id) as last_seen,
+            coalesce((select sum(a.size) from attachments a join messages m on m.id = a.message_id where m.author_id = u.id), 0)::text as storage_used
        from users u order by u.created_at`,
   );
   res.json(
@@ -98,6 +99,7 @@ miscRouter.get('/admin/users', async (req, res) => {
       isAdmin: r.is_admin,
       disabled: r.disabled,
       lastSeen: r.last_seen ? r.last_seen.toISOString() : null,
+      storageUsed: Number(r.storage_used ?? 0),
     })),
   );
 });
