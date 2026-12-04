@@ -108,7 +108,7 @@ miscRouter.patch('/admin/users/:id', async (req, res) => {
   const actor = me(req);
   await requireAdmin(actor);
   const id = idParam(req, 'id');
-  const b = parse(z.object({ disabled: z.boolean().optional(), isAdmin: z.boolean().optional() }), req.body);
+  const b = parse(z.object({ disabled: z.boolean().optional(), isAdmin: z.boolean().optional(), disableMfa: z.literal(true).optional() }), req.body);
   if (id === actor && (b.disabled === true || b.isAdmin === false)) throw badRequest("You can't lock yourself out.");
   const row = await one('select * from users where id = $1', [id]);
   if (!row) throw notFound('User not found.');
@@ -117,6 +117,11 @@ miscRouter.patch('/admin/users/:id', async (req, res) => {
     b.disabled ?? null,
     b.isAdmin ?? null,
   ]);
+  // For someone who lost their phone and their backup codes.
+  if (b.disableMfa) {
+    await q('update users set totp_secret = null, totp_pending_secret = null, totp_last_step = 0 where id = $1', [id]);
+    await q('delete from mfa_backup_codes where user_id = $1', [id]);
+  }
   if (b.disabled) {
     await q('delete from sessions where user_id = $1', [id]);
     forgetUserSessions(id);

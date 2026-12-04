@@ -25,7 +25,14 @@ export interface PublicUser {
 export interface SelfUser extends PublicUser {
   status: StatusSetting;
   isAdmin: boolean;
+  /** two-step login with an authenticator app is on */
+  mfaEnabled: boolean;
 }
+
+/** POST /auth/login (and /auth/reset): either logged in, or a code is needed next. */
+export type LoginResponse =
+  | { user: SelfUser; mfaRequired?: undefined }
+  | { mfaRequired: true; ticket: string };
 
 export interface Guild {
   id: Snowflake;

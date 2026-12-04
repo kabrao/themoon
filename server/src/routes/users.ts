@@ -17,6 +17,9 @@ import {
 } from '../realtime';
 import { toChannel, toPublicUser, toSelfUser } from '../serialize';
 import { cleanupTmp, processProfileImage, removeKeyFiles } from '../storage';
+import { backupCodesLeft, checkMfaCode, makeBackupCodes, mfaIssuer } from '../mfa';
+import { newTotpSecret, otpauthUrl, verifyTotp } from '../totp';
+import QRCode from 'qrcode';
 import { passwordSchema, usernameSchema } from './auth';
 import { imageUpload, idParam } from './util';
 
@@ -97,6 +100,67 @@ usersRouter.post('/users/@me/password', limit({ bucket: 'password', max: 10, win
   forgetUserSessions(userId);
   await disconnectUserExcept(userId, req.sessionHash);
   res.json({ ok: true });
+});
+
+// ---- two-step login (authenticator app) ----
+
+usersRouter.get('/users/@me/mfa', async (req, res) => {
+  const row = await selfRow(me(req));
+  res.json({ enabled: Boolean(row.totp_secret), backupCodesLeft: row.totp_secret ? await backupCodesLeft(row.id) : 0 });
+});
+
+/** Step 1: check the password, make a new secret and show it as a QR code. Not on until /enable. */
+usersRouter.post('/users/@me/mfa/setup', limit({ bucket: 'mfa-setup', max: 10, windowMs: 600_000 }), async (req, res) => {
+  const userId = me(req);
+  const b = parse(z.object({ password: z.string().max(Limits.PASSWORD_MAX) }), req.body);
+  const row = await selfRow(userId);
+  if (row.totp_secret) throw conflict('Two-step login is already on.', 'mfa_enabled');
+  if (!(await verifyPassword(row.password_hash, b.password))) throw badRequest('Your password is wrong.', 'invalid_password');
+  const secret = newTotpSecret();
+  await q('update users set totp_pending_secret = $2 where id = $1', [userId, secret]);
+  const url = otpauthUrl(secret, row.username, mfaIssuer());
+  const qrSvg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+  res.json({ secret, otpauthUrl: url, qrSvg });
+});
+
+/** Step 2: the first code from the app turns it on. Returns 10 one-time backup codes (shown once). */
+usersRouter.post('/users/@me/mfa/enable', limit({ bucket: 'mfa-setup', max: 10, windowMs: 600_000 }), async (req, res) => {
+  const userId = me(req);
+  const b = parse(z.object({ code: z.string().max(20) }), req.body);
+  const row = await selfRow(userId);
+  if (row.totp_secret) throw conflict('Two-step login is already on.', 'mfa_enabled');
+  if (!row.totp_pending_secret) throw badRequest('Start the setup again.', 'mfa_no_setup');
+  const step = verifyTotp(row.totp_pending_secret, b.code);
+  if (step === null) throw badRequest("That code didn't work. Check your phone's clock and try the newest code.", 'invalid_code');
+  const backupCodes = await tx(async (c) => {
+    await c.query('update users set totp_secret = totp_pending_secret, totp_pending_secret = null, totp_last_step = $2 where id = $1', [userId, step]);
+    return makeBackupCodes(userId, c);
+  });
+  res.json({ enabled: true, backupCodes });
+});
+
+const passwordAndCode = z.object({ password: z.string().max(Limits.PASSWORD_MAX), code: z.string().max(20) });
+
+async function checkPasswordAndCode(userId: string, body: unknown) {
+  const b = parse(passwordAndCode, body);
+  const row = await selfRow(userId);
+  if (!row.totp_secret) throw badRequest('Two-step login is off.', 'mfa_disabled');
+  if (!(await verifyPassword(row.password_hash, b.password))) throw badRequest('Your password is wrong.', 'invalid_password');
+  if (!(await checkMfaCode(userId, b.code))) throw badRequest("That code didn't work.", 'invalid_code');
+}
+
+usersRouter.post('/users/@me/mfa/disable', limit({ bucket: 'mfa-change', max: 10, windowMs: 600_000 }), async (req, res) => {
+  const userId = me(req);
+  await checkPasswordAndCode(userId, req.body);
+  await q('update users set totp_secret = null, totp_pending_secret = null, totp_last_step = 0 where id = $1', [userId]);
+  await q('delete from mfa_backup_codes where user_id = $1', [userId]);
+  res.json({ enabled: false });
+});
+
+usersRouter.post('/users/@me/mfa/backup-codes', limit({ bucket: 'mfa-change', max: 10, windowMs: 600_000 }), async (req, res) => {
+  const userId = me(req);
+  await checkPasswordAndCode(userId, req.body);
+  res.json({ backupCodes: await makeBackupCodes(userId) });
 });
 
 // ---- avatar / banner ----

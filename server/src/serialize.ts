@@ -35,7 +35,7 @@ export function toPublicUser(r: any): PublicUser {
 }
 
 export function toSelfUser(r: any): SelfUser {
-  return { ...toPublicUser(r), status: r.status, isAdmin: !!r.is_admin };
+  return { ...toPublicUser(r), status: r.status, isAdmin: !!r.is_admin, mfaEnabled: !!r.totp_secret };
 }
 
 export function toGuild(r: any): Guild {

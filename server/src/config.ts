@@ -71,7 +71,8 @@ export const config = {
   registration,
   secureCookies: publicUrl.startsWith('https://'),
   sessionDays: num(env.SESSION_DAYS, 30),
-  trustProxy: env.TRUST_PROXY ?? 'loopback, linklocal, uniquelocal',
+  /** Which proxies to trust for the client IP: a list of addresses/ranges, or true/false. */
+  trustProxy: ((v) => (v === 'true' ? true : v === 'false' ? false : v))(env.TRUST_PROXY || 'loopback, linklocal, uniquelocal') as string | boolean,
   processVideos: bool(env.PROCESS_VIDEOS, true),
   livekit: {
     enabled: Boolean(livekitApiKey && livekitApiSecret),

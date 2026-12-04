@@ -19,6 +19,7 @@ import { snowflake } from '../lib/snowflake';
 import { disconnectSession, disconnectUserExcept } from '../realtime';
 import { toSelfUser } from '../serialize';
 import { findUsableInvite, joinGuild } from '../services/guilds';
+import { checkMfaCode, finishMfaTicket, issueMfaTicket, useMfaTicket } from '../mfa';
 
 export const authRouter = Router();
 
@@ -132,8 +133,28 @@ authRouter.post(
     }
     if (row.disabled) throw forbidden('This account has been disabled by the server admin.');
     resetBucket('login-user', body.username);
+    // Two-step login: no session yet, just a ticket for /auth/login/mfa.
+    if (row.totp_secret) return res.json({ mfaRequired: true, ticket: issueMfaTicket(row.id) });
     await createSession(row.id, req, res);
     res.json({ user: toSelfUser(row) });
+  },
+);
+
+/** Second step of logging in: the ticket from /auth/login plus a 6-digit code or a backup code. */
+authRouter.post(
+  '/auth/login/mfa',
+  limit({ bucket: 'login-ip', max: 30, windowMs: 15 * 60_000, key: (r) => r.ip || '?', message: 'Too many login attempts. Wait a few minutes.' }),
+  async (req, res) => {
+    const body = parse(z.object({ ticket: z.string().min(10).max(100), code: z.string().min(1).max(20) }), req.body);
+    const userId = useMfaTicket(body.ticket);
+    if (!userId) throw badRequest('That took too long. Log in again.', 'mfa_ticket_expired');
+    const kind = await checkMfaCode(userId, body.code);
+    if (!kind) throw badRequest("That code didn't work. Try the newest one from your app, or a backup code.", 'invalid_code');
+    finishMfaTicket(body.ticket);
+    const row = await one('select * from users where id = $1', [userId]);
+    if (!row || row.disabled) throw forbidden('This account has been disabled by the server admin.');
+    await createSession(row.id, req, res);
+    res.json({ user: toSelfUser(row), usedBackupCode: kind === 'backup' });
   },
 );
 
@@ -181,6 +202,8 @@ authRouter.post(
     forgetUserSessions(user.id);
     await disconnectUserExcept(user.id);
     if (user.disabled) throw forbidden('This account has been disabled by the server admin.');
+    // A new password doesn't skip two-step login.
+    if (user.totp_secret) return res.json({ mfaRequired: true, ticket: issueMfaTicket(user.id) });
     await createSession(user.id, req, res);
     res.json({ user: toSelfUser(user) });
   },

@@ -450,3 +450,45 @@ describe('web push', () => {
     }
   });
 });
+
+describe('two-step login', () => {
+  it('sets up, asks for a code at login, accepts a backup code once, and turns off', async () => {
+    const { totpAt, currentStep } = await import('../src/totp');
+    const F = new Client('frank');
+    const inv = await A.post(`/api/guilds/${guild.guild.id}/invites`, {});
+    expect((await F.post('/api/auth/register', { username: 'frank', password: 'password123', invite: inv.body.code })).status).toBe(201);
+    expect((await F.post('/api/users/@me/mfa/setup', { password: 'wrong-password' })).status).toBe(400);
+    const setup = await F.post('/api/users/@me/mfa/setup', { password: 'password123' });
+    expect(setup.status).toBe(200);
+    expect(setup.body.otpauthUrl).toContain('otpauth://totp/');
+    expect(setup.body.qrSvg).toContain('<svg');
+    const secret = setup.body.secret;
+    expect((await F.post('/api/users/@me/mfa/enable', { code: '000000' })).status).toBe(400);
+    const on = await F.post('/api/users/@me/mfa/enable', { code: totpAt(secret, currentStep()) });
+    expect(on.status).toBe(200);
+    expect(on.body.backupCodes).toHaveLength(10);
+    expect((await F.get('/api/users/@me')).body.mfaEnabled).toBe(true);
+
+    // Logging in now needs a code.
+    const G = new Client('frank-2');
+    const first = await G.post('/api/auth/login', { username: 'frank', password: 'password123' });
+    expect(first.body.mfaRequired).toBe(true);
+    expect(G.cookie).toBe('');
+    expect((await G.post('/api/auth/login/mfa', { ticket: first.body.ticket, code: '123456' })).status).toBe(400);
+    const ok = await G.post('/api/auth/login/mfa', { ticket: first.body.ticket, code: on.body.backupCodes[0] });
+    expect(ok.status).toBe(200);
+    expect(ok.body.usedBackupCode).toBe(true);
+    expect((await G.get('/api/users/@me')).status).toBe(200);
+    // The same ticket and the same backup code don't work twice.
+    expect((await G.post('/api/auth/login/mfa', { ticket: first.body.ticket, code: on.body.backupCodes[0] })).status).toBe(400);
+    const again = await new Client('frank-3').post('/api/auth/login', { username: 'frank', password: 'password123' });
+    expect((await G.post('/api/auth/login/mfa', { ticket: again.body.ticket, code: on.body.backupCodes[0] })).status).toBe(400);
+
+    // Turning it off needs the password and a code.
+    expect((await F.post('/api/users/@me/mfa/disable', { password: 'password123', code: '000000' })).status).toBe(400);
+    expect((await F.post('/api/users/@me/mfa/disable', { password: 'password123', code: on.body.backupCodes[1] })).status).toBe(200);
+    expect((await F.get('/api/users/@me')).body.mfaEnabled).toBe(false);
+    const plain = await new Client('frank-4').post('/api/auth/login', { username: 'frank', password: 'password123' });
+    expect(plain.body.user?.username).toBe('frank');
+  });
+});
