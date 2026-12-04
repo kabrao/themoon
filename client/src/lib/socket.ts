@@ -1,5 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { avatarUrl } from './urls';
+import { checkForNewVersion, setLoadedVersion } from './freshness';
 import { syncPush, startPush } from './push';
 import { desktopNotify, isLookingAt, updateTitle, windowFocused } from './notify';
 import { getPrefs } from './prefs';
@@ -169,6 +170,8 @@ export function connectSocket(onUnauthorized: () => void) {
     updateTitle();
     voiceHooks.onReady?.();
     void syncPush();
+    setLoadedVersion(S.getState().config?.version);
+    void checkForNewVersion();
   });
   socket.onAny((event: string, ...args: any[]) => {
     if (event === 'ready') return;
