@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { config } from './config';
 import { one, q } from './db';
 import { log } from './lib/log';
