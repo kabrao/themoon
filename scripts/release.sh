@@ -111,7 +111,7 @@ for i in $(seq 1 30); do
   sleep 4
 done
 curl -fsS "$SITE/api/health" && echo
-running=$(curl -fsS "$SITE/api/config" | sed -n 's/.*"version":"\([^"]*\)".*//p')
+running=$(curl -fsS "$SITE/api/config" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
 if [[ "$running" != "$next" ]]; then
   echo "Hmm, the live website/API still says version '$running', not $next. Check: ssh -i $KEY $SERVER \"cd /root/themoon && docker compose ps\""
   exit 1
