@@ -97,11 +97,12 @@ rm -rf /root/themoon-build
 # Back up first (database changes run when the new version starts), then rebuild and restart.
 # --pull and the image pulls pick up security fixes for Node, Postgres, Caddy and LiveKit.
 cd /root/themoon
-./scripts/backup.sh pre-release >/dev/null || { echo "The backup before updating failed, so the live site wasn't changed."; exit 1; }
-docker compose pull --quiet caddy db livekit
-# (No --quiet here: with it, compose skipped rebuilding the app and kept the old version running.)
-docker compose build --pull app >/root/themoon-app-build.log 2>&1   || { tail -30 /root/themoon-app-build.log; echo "The website/API build failed, so the live site wasn't changed."; exit 1; }
-docker compose up -d 2>&1 | tail -5
+# </dev/null matters: this script itself arrives on stdin, and "docker compose exec" in the
+# backup would otherwise swallow the rest of it (that's why 1.2.7 to 1.2.9 never rebuilt the app).
+./scripts/backup.sh pre-release </dev/null >/dev/null || { echo "The backup before updating failed, so the live site wasn't changed."; exit 1; }
+docker compose pull --quiet caddy db livekit </dev/null
+docker compose build --pull app </dev/null >/root/themoon-app-build.log 2>&1   || { tail -30 /root/themoon-app-build.log; echo "The website/API build failed, so the live site wasn't changed."; exit 1; }
+docker compose up -d </dev/null 2>&1 | tail -5
 docker image prune -f >/dev/null
 REMOTE
 
