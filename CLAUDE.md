@@ -87,7 +87,7 @@ On the server, inside `/root/themoon`:
 ## Still to do
 
 - [ ] GIF search: get a free key at partner.klipy.com, put it in `KLIPY_API_KEY` in the server's `.env`, run `docker compose up -d`.
-- [x] Nightly backups: cron runs `scripts/backup.sh` at 03:30 server time (log in `/var/log/themoon-backup.log`, keeps 14). Still copy backups off the server now and then.
+- [x] Nightly backups: cron runs `scripts/backup.sh` at 03:30 server time (log in `/var/log/themoon-backup.log`, keeps 14). Kabra's PC copies the newest one daily to `C:\Users\kabra\TheMoon-backups` (scheduled task "TheMoon backup copy", `scripts/pull-backups.ps1`).
 - [x] Harden SSH: password login is off (`/etc/ssh/sshd_config.d/00-themoon.conf`), root is key-only, fail2ban guards sshd.
 - [ ] Clean up extra invite links (Server settings → Invites). They all expire Dec 10 to 11, 2026 anyway.
 - [ ] Optional: a TURN server, for friends on networks that block voice (school/work Wi-Fi).

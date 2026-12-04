@@ -199,6 +199,12 @@ A backup on the same server won't help if the server dies, so copy them to your 
 scp 'root@YOUR_VPS_IP:/root/themoon/backups/*.tar.gz' ~/themoon-backups/
 ```
 
+On Windows, `scripts\pull-backups.ps1` copies the newest backup to `%USERPROFILE%\TheMoon-backups` (keeps 10). Run it once with `-Schedule` and Windows does it every day by itself:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\pull-backups.ps1 -Schedule
+```
+
 Backups contain your `.env` (passwords and keys), so keep them private.
 
 To restore one (this replaces everything currently on the server):
