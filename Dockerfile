@@ -22,7 +22,8 @@ RUN apt-get update \
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
-    UPLOAD_DIR=/data/uploads \n    DOWNLOADS_DIR=/data/downloads
+    UPLOAD_DIR=/data/uploads \
+    DOWNLOADS_DIR=/data/downloads
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/server/package.json ./server/
