@@ -48,13 +48,15 @@ Every change gets pushed to GitHub and released as a new desktop app version, so
 ./scripts/release.sh          # patch bump: 1.2.0 -> 1.2.1 (or "minor", "major", or a number like 2.0.0)
 ```
 
-It bumps `desktop/package.json`, commits "Desktop app X.Y.Z", tags `vX.Y.Z`, pushes the branch and tag, sends the code to the server, builds the Windows installer there (Docker image `electronuserland/builder:wine`, about 5 minutes), publishes it to `/root/themoon/downloads/desktop` (served at `/downloads/desktop`), and rebuilds the website/API. It ends by checking `/api/health` and that `latest.yml` shows the new version. No Node is needed on the PC.
+It bumps `desktop/package.json`, commits "Desktop app X.Y.Z", tags `vX.Y.Z`, pushes the branch and tag, sends the code to the server, builds the Windows installer there (Docker image `electronuserland/builder:wine`, about 5 minutes), publishes it to `/root/themoon/downloads/desktop` (served at `/downloads/desktop`), and rebuilds the website/API. Before restarting it takes a `pre-release` backup and pulls fresh Caddy/Postgres/LiveKit/Node images. It ends by checking `/api/health` and that `latest.yml` shows the new version. The PC has no Node or Docker, so run the checks on the VPS in throwaway containers (or rely on GitHub Actions `checks.yml`). No Node is needed on the PC.
 
 How updates reach people:
 
 - Installed desktop app (1.2.0+): checks `<server>/downloads/desktop/latest.yml` at start and every 2 hours, downloads in the background, then shows a "Restart to update" bar (also in the tray menu). Code: `desktop/updates.js` (electron-updater, generic provider) and `client/src/components/layout/UpdateBanner.tsx`.
 - Older or portable desktop copies (1.1.0, zips): a "Download and install" bar that opens the newest installer.
 - Website on Windows: a one-time, dismissible "TheMoon for Windows X is out" bar.
+- Open tabs and the desktop app's page reload themselves to the new website code the next time they're in the background (never during a call or with unsent text). Code: `client/src/lib/freshness.ts`.
+- Phones/browsers with notifications on get web push for DMs, mentions and calls while TheMoon is closed (`server/src/push.ts`, `client/src/lib/push.ts`, `client/public/sw.js`). VAPID keys are made automatically and stored in the `app_settings` table.
 - Link for friends: https://themooon.duckdns.org/downloads/desktop/latest
 
 The installer isn't code-signed, so Windows SmartScreen asks once at install ("More info" → "Run anyway"). Updates after that install quietly.
