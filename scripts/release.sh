@@ -94,9 +94,13 @@ ls -t "$out"/TheMoon-Setup-*.exe | tail -n +4 | while read -r old; do rm -f "$ol
 ls -t "$out"/TheMoon-*-linux-*.AppImage 2>/dev/null | tail -n +4 | while read -r old; do rm -f "$old"; done
 rm -rf /root/themoon-build
 
-# Rebuild and restart the website/API.
+# Back up first (database changes run when the new version starts), then rebuild and restart.
+# --pull and the image pulls pick up security fixes for Node, Postgres, Caddy and LiveKit.
 cd /root/themoon
-docker compose up -d --build --quiet-pull 2>&1 | tail -5
+./scripts/backup.sh pre-release >/dev/null || { echo "The backup before updating failed, so the live site wasn't changed."; exit 1; }
+docker compose pull --quiet caddy db livekit
+docker compose build --pull --quiet app
+docker compose up -d 2>&1 | tail -5
 docker image prune -f >/dev/null
 REMOTE
 
