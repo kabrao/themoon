@@ -20,5 +20,17 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,
+    // Libraries go in their own files, which barely change between releases, so browsers and the
+    // desktop app keep them cached and only download TheMoon's own code after an update.
+    rolldownOptions: {
+      output: {
+        advancedChunks: {
+          groups: [
+            { name: 'livekit', test: /node_modules[\/](livekit-client|@livekit)[\/]/, priority: 2 },
+            { name: 'vendor', test: /node_modules[\/]/, priority: 1 },
+          ],
+        },
+      },
+    },
   },
 });
