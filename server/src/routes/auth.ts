@@ -66,6 +66,8 @@ authRouter.post(
   limit({ bucket: 'register', max: 10, windowMs: 3_600_000, key: (r) => r.ip || '?', message: 'Too many sign-ups from here. Try again later.' }),
   async (req, res) => {
     const body = parse(registerSchema, req.body);
+    // Sign-ups are open: cap them server-wide too, so a bot hopping between IPs can't make hundreds.
+    if (!hit('register-all', 'all', 30, 3_600_000)) throw tooMany('Lots of people are signing up right now. Try again in a little while.');
     const inviteCode = body.invite ? body.invite.replace(/^.*\/invite\//, '').trim() : undefined;
     const passwordHash = await hashPassword(body.password);
     const id = snowflake();

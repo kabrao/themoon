@@ -18,6 +18,7 @@ Postgres and the app server sit on Docker's internal network and can't be reache
 - Changing your password logs out your other sessions.
 - Login, sign-up, password reset, messages, typing and uploads are rate limited.
 - Sign-up is **invite-only by default**. Invite links can expire and have a use limit.
+- If sign-ups are open (`REGISTRATION=open`), there's also a server-wide cap of 30 new accounts an hour, and each person gets a storage allowance for attachments (`UPLOAD_QUOTA_MB`, 2 GB by default; admins have no limit).
 - Password resets are one-time links that an admin makes (there's no email). They expire after 24 hours.
 
 ## Requests
@@ -40,6 +41,13 @@ Postgres and the app server sit on Docker's internal network and can't be reache
 
 - To join a voice channel or call, the server gives you a token for **that one room**, valid for 6 hours. Whether it allows talking, camera or screen share depends on your role's permissions.
 - Kicking someone from voice also removes them from the media server right away.
+
+## Notifications while TheMoon is closed (web push)
+
+- If you turn on notifications in the browser, it registers with your browser's push service (Google, Mozilla or Apple run these). The server sends DMs, mentions and calls there only while you're not connected.
+- The message preview (who sent it and up to 200 characters) is encrypted end to end between your server and your browser, so the push service can't read it.
+- The key pair is made on the server's first start and kept in the database. A subscription belongs to one login, so logging out (or logging out a device in **Devices**) stops it.
+- The desktop app doesn't use this; it shows its own notifications.
 
 ## GIFs and YouTube
 

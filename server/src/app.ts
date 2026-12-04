@@ -4,6 +4,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import helmet from 'helmet';
 import { requireAuth, sessionMiddleware } from './auth';
 import { config } from './config';
+import { pool } from './db';
 import { GIF_MEDIA_SOURCES } from './gifs';
 import { errorHandler, forbidden, notFound } from './lib/errors';
 import { isAllowedOrigin } from './realtime';
@@ -83,7 +84,15 @@ export function createApp() {
     next();
   });
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  // Also checks the database, so Docker and the release script notice if it's gone.
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await pool.query('select 1');
+      res.json({ ok: true });
+    } catch {
+      res.status(503).json({ ok: false, error: 'database unavailable' });
+    }
+  });
   app.use('/api', (req, res, next) => (isPublic(req) ? next() : requireAuth(req, res, next)));
   app.use('/api', authRouter, usersRouter, guildsRouter, channelsRouter, miscRouter);
   app.use('/api', (_req, _res, next) => next(notFound('Unknown API route.')));
