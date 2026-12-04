@@ -99,7 +99,8 @@ rm -rf /root/themoon-build
 cd /root/themoon
 ./scripts/backup.sh pre-release >/dev/null || { echo "The backup before updating failed, so the live site wasn't changed."; exit 1; }
 docker compose pull --quiet caddy db livekit
-docker compose build --pull --quiet app
+# (No --quiet here: with it, compose skipped rebuilding the app and kept the old version running.)
+docker compose build --pull app >/root/themoon-app-build.log 2>&1   || { tail -30 /root/themoon-app-build.log; echo "The website/API build failed, so the live site wasn't changed."; exit 1; }
 docker compose up -d 2>&1 | tail -5
 docker image prune -f >/dev/null
 REMOTE
@@ -110,6 +111,11 @@ for i in $(seq 1 30); do
   sleep 4
 done
 curl -fsS "$SITE/api/health" && echo
+running=$(curl -fsS "$SITE/api/config" | sed -n 's/.*"version":"\([^"]*\)".*//p')
+if [[ "$running" != "$next" ]]; then
+  echo "Hmm, the live website/API still says version '$running', not $next. Check: ssh -i $KEY $SERVER \"cd /root/themoon && docker compose ps\""
+  exit 1
+fi
 live=$(curl -fsS "$SITE/downloads/desktop/latest.yml" | sed -n 's/^version: *//p')
 if [[ "$live" == "$next" ]]; then
   echo "Done. TheMoon $next is live. Desktop apps will show \"Restart to update\" within a couple of hours (or right away from the tray: Check for updates)."
