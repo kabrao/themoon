@@ -24,10 +24,13 @@ async function loadKeys(): Promise<string | null> {
       pub = (await one<{ value: string }>("select value from app_settings where key = 'vapid_public'"))!.value;
       priv = (await one<{ value: string }>("select value from app_settings where key = 'vapid_private'"))!.value;
     }
-    webpush.setVapidDetails(config.publicUrl, pub, priv);
+    // The subject must be https: or mailto: (only local development runs on plain http).
+    const subject = config.publicUrl.startsWith('https://') ? config.publicUrl : 'mailto:admin@themoon.invalid';
+    webpush.setVapidDetails(subject, pub, priv);
     return pub;
   } catch (err) {
     log.warn('web push unavailable', err);
+    ready = null; // try again next time
     return null;
   }
 }
