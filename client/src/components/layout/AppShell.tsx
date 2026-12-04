@@ -121,7 +121,7 @@ function Layout() {
           >
             <Search size={15} />
             <span className="flex-1 text-left">Jump to…</span>
-            <kbd className="text-[10.5px] border border-white/10 rounded px-1 font-sans">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+            <kbd className="max-md:hidden text-[10.5px] border border-white/10 rounded px-1 font-sans">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
           </button>
         </div>
         <div key={guildId ?? '@me'} className="fade-in flex-1 min-h-0 flex flex-col">
