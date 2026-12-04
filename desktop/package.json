@@ -1,7 +1,7 @@
 {
   "name": "themoon-desktop",
   "productName": "TheMoon",
-  "version": "1.2.12",
+  "version": "1.3.0",
   "description": "Desktop app for TheMoon",
   "main": "main.js",
   "author": "TheMoon",
