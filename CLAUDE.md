@@ -15,7 +15,7 @@ Owner: Kabra (GitHub `kabrao`). He prefers plain, everyday English and step-by-s
 | App folder on the server | `/root/themoon` (settings in `/root/themoon/.env`, never commit it) |
 | Domain | DuckDNS subdomain `themooon` (was `themoon-kabra` until Dec 2026) (free; Kabra signs in to duckdns.org with Google). It points at the server IP. If the IP ever changes, update it there. |
 | SSH key | On Kabra's Windows PC: `C:\Users\kabra\.ssh\themoon` (private) and `themoon.pub` |
-| Desktop app | Portable Windows build at `C:\Users\kabra\Downloads\TheMoon\TheMoon.exe` |
+| Desktop app | Windows installer, always the newest: https://themooon.duckdns.org/downloads/desktop/latest . Installed copies update themselves. Old portable copies (`C:\Users\kabra\Downloads\TheMoon-1.1.0\TheMoon.exe`) show a "Download and install" bar instead. |
 | Admin account | `kabra` (first account, so it's the admin) |
 | First server | "kabra's server" with #general and a General voice channel |
 
@@ -40,7 +40,26 @@ npm test                 # needs Postgres: docker compose -f docker-compose.dev.
 npx tsx client/scripts/test-markdown.ts
 ```
 
-## Deploying an update to the live server
+## Shipping a change (do this after every change)
+
+Every change gets pushed to GitHub and released as a new desktop app version, so everyone gets the in-app update prompt. Commit the change, then from the repo root in Git Bash (Windows) or a Linux terminal:
+
+```bash
+./scripts/release.sh          # patch bump: 1.2.0 -> 1.2.1 (or "minor", "major", or a number like 2.0.0)
+```
+
+It bumps `desktop/package.json`, commits "Desktop app X.Y.Z", tags `vX.Y.Z`, pushes the branch and tag, sends the code to the server, builds the Windows installer there (Docker image `electronuserland/builder:wine`, about 5 minutes), publishes it to `/root/themoon/downloads/desktop` (served at `/downloads/desktop`), and rebuilds the website/API. It ends by checking `/api/health` and that `latest.yml` shows the new version. No Node is needed on the PC.
+
+How updates reach people:
+
+- Installed desktop app (1.2.0+): checks `<server>/downloads/desktop/latest.yml` at start and every 2 hours, downloads in the background, then shows a "Restart to update" bar (also in the tray menu). Code: `desktop/updates.js` (electron-updater, generic provider) and `client/src/components/layout/UpdateBanner.tsx`.
+- Older or portable desktop copies (1.1.0, zips): a "Download and install" bar that opens the newest installer.
+- Website on Windows: a one-time, dismissible "TheMoon for Windows X is out" bar.
+- Link for friends: https://themooon.duckdns.org/downloads/desktop/latest
+
+The installer isn't code-signed, so Windows SmartScreen asks once at install ("More info" → "Run anyway"). Updates after that install quietly.
+
+## Deploying only the server (no new app version)
 
 The server can't pull from the private repo, so push the code to it. From the repo root (Git Bash, WSL or Linux):
 
@@ -71,7 +90,6 @@ On the server, inside `/root/themoon`:
 - [ ] Nightly backups: add the cron line from `docs/DEPLOY.md`, and copy backups off the server now and then.
 - [ ] Harden SSH: key login works, so turn off password login for root.
 - [ ] Clean up extra invite links (Server settings → Invites). Several unused 7-day links were made during setup.
-- [ ] Optional: a proper Windows installer (run the "Desktop app" GitHub Actions workflow, or `npm run dist:win` in `desktop/` on Windows).
 - [ ] Optional: a TURN server, for friends on networks that block voice (school/work Wi-Fi).
 
 ## Known limits

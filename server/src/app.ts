@@ -90,6 +90,16 @@ export function createApp() {
 
   app.use(filesRouter);
 
+  // A link that always points at the newest Windows installer, handy for sending to friends.
+  app.get('/downloads/desktop/latest', (_req, res, next) => {
+    fs.readFile(path.join(config.downloadsDir, 'desktop', 'latest.yml'), 'utf8', (err, yml) => {
+      const file = !err && /^path:\s*['"]?([^'"\n]+?)['"]?\s*$/m.exec(yml)?.[1];
+      if (!file) return next(notFound('No desktop app has been published yet.'));
+      res.setHeader('Cache-Control', 'no-cache');
+      res.redirect(302, `/downloads/desktop/${encodeURIComponent(file)}`);
+    });
+  });
+
   // Desktop app installers and update info. The app checks latest.yml to know if there's a new version,
   // so that one file is never cached; the installers have the version in their name.
   app.use(

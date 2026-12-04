@@ -11,19 +11,17 @@ It doesn't contain any server. The first time you open it, it asks for your serv
 
 ## Windows
 
-**The quick way:** unzip `TheMoon-1.0.0-win-x64.zip` somewhere that stays put (like `Documents\TheMoon`) and run `TheMoon.exe`. Right-click it → **Send to → Desktop (create shortcut)** if you want a shortcut.
+Download the installer from your server at `https://<your server>/downloads/desktop/latest` (for us: https://themooon.duckdns.org/downloads/desktop/latest) and run it. You get a Start menu entry, a desktop shortcut and an uninstaller.
 
 Windows may say **"Windows protected your PC"** the first time. That's because the app isn't signed with a paid certificate. Click **More info → Run anyway**.
 
-**A real installer (.exe)**, if you want one with a Start menu entry and an uninstaller. You need Node.js 22 or newer on Windows:
+### Updates
 
-```powershell
-cd themoon\desktop
-npm ci
-npm run dist:win
-```
+The installed app keeps itself up to date, like Discord. It checks your server when it starts and every 2 hours, downloads a new version in the background, then shows **Restart to update** at the top of the app (and in the tray menu). You can also right-click the tray icon → **Check for updates**.
 
-The installer ends up in `desktop\dist\`. You can also let GitHub build it for you: push the project to a GitHub repo, open the **Actions** tab, pick **Desktop app** and click **Run workflow**. The installer and the Linux AppImage show up under **Artifacts** when it's done.
+Copies from before 1.2.0, and copies unzipped from a .zip, can't update themselves. They show **Download and install** instead, which grabs the new installer.
+
+To publish a new version, run `./scripts/release.sh` from the repo root. It builds the installer on the server (in Docker) and puts it in `downloads/desktop/` there. To build an installer yourself on Windows with Node.js 22+: `cd desktop`, `npm ci`, `npm run dist:win`. It ends up in `desktop\dist\`.
 
 ## Linux (Arch, Hyprland and friends)
 
