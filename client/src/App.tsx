@@ -53,15 +53,17 @@ export default function App() {
 
   if (status === 'loading') {
     return (
-      <div className="h-full flex flex-col items-center justify-center gap-6 bg-night-0">
-        <MoonMark size={72} glow />
+      <div className="sky h-full flex flex-col items-center justify-center gap-6">
+        <span className="drift">
+          <MoonMark size={72} glow />
+        </span>
         <Spinner className="text-shade" />
       </div>
     );
   }
   if (status === 'error') {
     return (
-      <div className="h-full flex flex-col items-center justify-center gap-4 bg-night-0 text-center px-6">
+      <div className="sky h-full flex flex-col items-center justify-center gap-4 text-center px-6">
         <MoonMark size={72} />
         <h1 className="text-xl font-semibold">Can’t reach the server</h1>
         <p className="text-dust max-w-sm">The app couldn’t connect. It keeps trying on its own every few seconds. If it doesn’t come back, check your internet, or ask whoever runs the server if it’s up.</p>

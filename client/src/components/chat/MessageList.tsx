@@ -23,8 +23,8 @@ function Intro({ channel }: { channel: Channel }) {
   const username = useStore((s) => (other ? s.users[other]?.username : null));
   if (channel.type === 'dm') {
     return (
-      <div className="px-4 pt-16 pb-4">
-        <Avatar userId={other} size={80} />
+      <div className="view-in px-5 pt-16 pb-6">
+        <Avatar userId={other} size={88} className="ring-4 ring-moon/20" />
         <h2 className="text-3xl font-semibold mt-4 tracking-tight">{name}</h2>
         {username ? <p className="text-lg text-dust">@{username}</p> : null}
         <p className="text-dust mt-3">This is the start of your conversation with {name}.</p>
@@ -33,16 +33,16 @@ function Intro({ channel }: { channel: Channel }) {
   }
   if (channel.type === 'group_dm') {
     return (
-      <div className="px-4 pt-16 pb-4">
-        <GroupIcon size={80} />
+      <div className="view-in px-5 pt-16 pb-6">
+        <GroupIcon size={88} />
         <h2 className="text-3xl font-semibold mt-4 tracking-tight">{name}</h2>
         <p className="text-dust mt-3">This is the start of the group.</p>
       </div>
     );
   }
   return (
-    <div className="px-4 pt-16 pb-4">
-      <span className="w-[68px] h-[68px] rounded-full bg-night-4 flex items-center justify-center">
+    <div className="view-in px-5 pt-16 pb-6">
+      <span className="w-[72px] h-[72px] rounded-2xl bg-moon/10 ring-1 ring-moon/25 text-moon flex items-center justify-center">
         {channel.type === 'voice' ? <Volume2 size={38} /> : <Hash size={40} />}
       </span>
       <h2 className="text-3xl font-semibold mt-4 tracking-tight">Welcome to {channel.type === 'voice' ? '' : '#'}{channel.name}</h2>
@@ -65,6 +65,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   const stick = useRef(true);
   const anchor = useRef<{ height: number; top: number } | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
+  const [openedAt] = useState(() => Date.now() + 1500);
   const [farFromBottom, setFarFromBottom] = useState(false);
   const items = cm?.items ?? [];
 
@@ -181,10 +182,8 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     const newDay = !prev || !isSameDay(prev.createdAt, m.createdAt);
     if (newDay) {
       rows.push(
-        <div key={`d-${m.id}`} className="flex items-center gap-2 mx-4 mt-6 mb-1" role="separator">
-          <span className="flex-1 h-px bg-white/[0.07]" />
-          <span className="text-xs font-medium text-shade">{formatDate(m.createdAt)}</span>
-          <span className="flex-1 h-px bg-white/[0.07]" />
+        <div key={`d-${m.id}`} className="sticky top-2 z-[5] flex justify-center mt-6 mb-1 pointer-events-none" role="separator">
+          <span className="bg-night-1 border border-white/[0.08] px-3 py-1 rounded-full text-xs font-medium text-dust shadow-md">{formatDate(m.createdAt)}</span>
         </div>,
       );
     }
@@ -192,9 +191,10 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
       unreadFrom && !m.pending && snowGt(m.id, unreadFrom) && (!prev || prev.pending || !snowGt(prev.id, unreadFrom)) && m.authorId !== meId;
     if (showUnread) {
       rows.push(
-        <div key={`u-${m.id}`} className="flex items-center gap-2 mx-4 mt-3 -mb-2" role="separator" aria-label="New messages">
-          <span className="flex-1 h-px bg-rose/70" />
-          <span className="text-[11px] font-semibold text-white bg-rose rounded px-1.5 leading-4">New</span>
+        <div key={`u-${m.id}`} className="flex items-center gap-2 mx-5 mt-4 -mb-1" role="separator" aria-label="New messages">
+          <span className="flex-1 h-px bg-gradient-to-r from-transparent to-rose/70" />
+          <span className="text-[11px] font-semibold text-white bg-rose rounded-full px-2 leading-[18px]">New messages</span>
+          <span className="flex-1 h-px bg-gradient-to-l from-transparent to-rose/70" />
         </div>,
       );
     }
@@ -207,7 +207,19 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
       isNormal(m) &&
       !m.replyToId &&
       (m.pending || prev.pending ? true : snowflakeTime(m.id) - snowflakeTime(prev.id) < GROUP_MS);
-    rows.push(<MessageItem key={m.nonce && (m.pending || m.failed) ? `n-${m.nonce}` : m.id} m={m} channel={channel} grouped={grouped} perms={perms} highlight={highlight === m.id} onJump={jumpTo} />);
+    const fresh = m.pending ? !m.failed : m.authorId !== meId && new Date(m.createdAt).getTime() > openedAt;
+    rows.push(
+      <MessageItem
+        key={m.nonce && (m.pending || m.failed) ? `n-${m.nonce}` : m.id}
+        m={m}
+        channel={channel}
+        grouped={grouped}
+        perms={perms}
+        highlight={highlight === m.id}
+        fresh={fresh}
+        onJump={jumpTo}
+      />,
+    );
     prev = m;
   }
 
@@ -227,7 +239,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
       {farFromBottom ? (
         <button
           onClick={toBottom}
-          className={cn('absolute bottom-3 left-1/2 -translate-x-1/2 z-10 h-8 px-3.5 rounded-full bg-night-0/95 border border-white/10 text-sm text-regolith flex items-center gap-2 shadow-lg hover:bg-night-3')}
+          className={cn('slide-up press absolute bottom-3 left-1/2 -translate-x-1/2 z-10 h-9 px-4 rounded-full glass text-sm text-regolith flex items-center gap-2 shadow-lg hover:bg-night-3')}
         >
           <ArrowDown size={15} /> Jump to present
         </button>

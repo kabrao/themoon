@@ -41,6 +41,8 @@ interface UIState {
   replying: Record<string, { messageId: string; ping: boolean } | undefined>;
   editing: string | null;
   mobileNav: boolean;
+  /** the "jump to anything" box (Ctrl+K) */
+  switcher: boolean;
   showMembers: boolean;
   voiceChatOpen: boolean;
   /** channel to jump to + highlight */
@@ -54,6 +56,7 @@ export const useUI = create<UIState>(() => ({
   replying: {},
   editing: null,
   mobileNav: false,
+  switcher: false,
   showMembers: true,
   voiceChatOpen: false,
   jumpTo: null,
@@ -95,6 +98,10 @@ export function setEditing(id: string | null) {
 
 export function setMobileNav(open: boolean) {
   set({ mobileNav: open });
+}
+
+export function openSwitcher(open = true) {
+  set({ switcher: open, profile: null });
 }
 
 export function confirmDialog(opts: Omit<Extract<ModalSpec, { type: 'confirm' }>, 'type'>) {

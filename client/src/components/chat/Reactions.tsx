@@ -26,7 +26,7 @@ function ReactionPill({ m, emoji, userIds, guildId }: { m: Message; emoji: strin
         onClick={() => void toggleReaction(m, emoji)}
         aria-pressed={mine}
         className={cn(
-          'h-7 px-2 rounded-lg flex items-center gap-1.5 border text-sm transition-colors',
+          'press pop-in h-7 px-2.5 rounded-full flex items-center gap-1.5 border text-sm',
           mine ? 'bg-moon/12 border-moon/50 text-moon-hi' : 'bg-night-3 border-transparent text-dust hover:border-night-6',
         )}
       >
@@ -41,7 +41,7 @@ export function Reactions({ m, guildId, canReact }: { m: Message; guildId: strin
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   if (!m.reactions.length) return null;
   return (
-    <div className="flex flex-wrap gap-1 mt-1">
+    <div className="flex flex-wrap gap-1 mt-1.5">
       {m.reactions.map((r) => (
         <ReactionPill key={r.emoji} m={m} emoji={r.emoji} userIds={r.userIds} guildId={guildId} />
       ))}
@@ -50,7 +50,7 @@ export function Reactions({ m, guildId, canReact }: { m: Message; guildId: strin
           <button
             aria-label="Add reaction"
             onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
-            className="h-7 px-2 rounded-lg bg-night-3 text-shade hover:text-regolith opacity-0 group-hover/msg:opacity-100 focus:opacity-100"
+            className="press h-7 px-2 rounded-full bg-night-3 text-shade hover:text-regolith opacity-0 group-hover/msg:opacity-100 focus:opacity-100"
           >
             <SmilePlus size={16} />
           </button>

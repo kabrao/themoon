@@ -10,8 +10,8 @@ export function Toasts() {
         <div
           key={t.id}
           className={cn(
-            'pop-in pointer-events-auto max-w-sm flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-sm',
-            t.kind === 'error' ? 'bg-[#2a1520] border-rose/30 text-regolith' : 'bg-night-0 border-white/8 text-regolith',
+            'slide-in-right pointer-events-auto max-w-sm flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-sm',
+            t.kind === 'error' ? 'bg-[#2a1520] border-rose/30 text-regolith' : 'glass text-regolith',
           )}
         >
           {t.kind === 'error' ? (

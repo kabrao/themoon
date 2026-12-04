@@ -27,7 +27,7 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' | 'lg'; loading?: boolean }) {
   const styles: Record<Variant, string> = {
-    primary: 'bg-moon text-ink hover:bg-moon-hi active:bg-moon-lo',
+    primary: 'bg-moon text-ink hover:bg-moon-hi active:bg-moon-lo shadow-[0_6px_20px_-8px_rgb(241_220_167/0.55)]',
     secondary: 'bg-night-5 text-regolith hover:bg-night-6',
     danger: 'bg-rose text-white hover:bg-rose-lo',
     success: 'bg-mint text-ink hover:brightness-110',
@@ -40,7 +40,7 @@ export function Button({
       {...rest}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-colors disabled:opacity-50 select-none whitespace-nowrap',
+        'press inline-flex items-center justify-center gap-2 rounded-xl font-medium disabled:opacity-50 select-none whitespace-nowrap',
         styles[variant],
         variant !== 'link' && sizes[size],
         className,
@@ -68,8 +68,8 @@ export function IconButton({
         aria-pressed={active}
         {...rest}
         className={cn(
-          'inline-flex items-center justify-center rounded-lg w-8 h-8 transition-colors',
-          danger ? 'text-rose hover:bg-rose/15' : active ? 'text-regolith bg-night-4' : 'text-dust hover:text-regolith hover:bg-night-4',
+          'press inline-flex items-center justify-center rounded-lg w-8 h-8',
+          danger ? 'text-rose hover:bg-rose/15' : active ? 'text-moon bg-moon/10' : 'text-dust hover:text-regolith hover:bg-white/[0.06]',
           className,
         )}
       >
@@ -105,7 +105,7 @@ export function Input({ className, ...rest }: React.ComponentProps<'input'>) {
     <input
       {...rest}
       className={cn(
-        'w-full h-10 px-3 rounded-[10px] bg-night-0 border border-night-4 text-regolith placeholder:text-shade outline-none focus:border-moon/60 transition-colors',
+        'w-full h-10 px-3 rounded-xl bg-night-0 border border-night-4 text-regolith placeholder:text-shade outline-none focus:border-moon/60 focus:shadow-[0_0_0_4px_rgb(241_220_167/0.07)] transition-[border-color,box-shadow] duration-200',
         className,
       )}
     />
@@ -117,7 +117,7 @@ export function Textarea({ className, ...rest }: React.ComponentProps<'textarea'
     <textarea
       {...rest}
       className={cn(
-        'w-full px-3 py-2 rounded-[10px] bg-night-0 border border-night-4 text-regolith placeholder:text-shade outline-none focus:border-moon/60 resize-none transition-colors',
+        'w-full px-3 py-2 rounded-xl bg-night-0 border border-night-4 text-regolith placeholder:text-shade outline-none focus:border-moon/60 resize-none transition-colors',
         className,
       )}
     />
@@ -128,7 +128,7 @@ export function Select({ className, children, ...rest }: React.SelectHTMLAttribu
   return (
     <select
       {...rest}
-      className={cn('w-full h-10 px-3 rounded-[10px] bg-night-0 border border-night-4 text-regolith outline-none focus:border-moon/60', className)}
+      className={cn('w-full h-10 px-3 rounded-xl bg-night-0 border border-night-4 text-regolith outline-none focus:border-moon/60', className)}
     >
       {children}
     </select>
@@ -144,9 +144,9 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cn('relative w-10 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50', checked ? 'bg-mint' : 'bg-night-6')}
+      className={cn('relative w-10 h-6 rounded-full transition-colors duration-300 shrink-0 disabled:opacity-50', checked ? 'bg-mint' : 'bg-night-6')}
     >
-      <span className={cn('absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform', checked && 'translate-x-4')} />
+      <span className={cn('absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow transition-transform duration-300 ease-[var(--ease-spring)]', checked && 'translate-x-4')} />
     </button>
   );
 }
@@ -199,7 +199,7 @@ export function Modal({
   }, [onClose]);
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/75 p-4"
+      className="fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-[3px] p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -210,7 +210,7 @@ export function Modal({
         aria-modal="true"
         className={cn(
           'pop-in relative max-h-[calc(100vh-2rem)] overflow-y-auto scroll-thin',
-          !bare && 'bg-night-2 rounded-2xl border border-white/5 shadow-[0_24px_80px_rgba(0,0,0,0.55)] w-full',
+          !bare && 'bg-night-2 rounded-3xl border border-white/[0.07] shadow-[0_24px_80px_rgba(0,0,0,0.55)] w-full',
           !bare && (wide ? 'max-w-2xl' : 'max-w-md'),
           className,
         )}
@@ -308,7 +308,7 @@ function TooltipBubble({ rect, side, label }: { rect: DOMRect; side: Side; label
       ref={ref}
       role="tooltip"
       style={{ left: pos.left, top: pos.top }}
-      className="fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-lg bg-night-0 border border-white/8 text-[13px] font-medium text-regolith shadow-lg max-w-xs"
+      className="fade-in fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-lg bg-night-0/95 border border-white/10 text-[13px] font-medium text-regolith shadow-lg max-w-xs"
     >
       {label}
     </div>,
@@ -407,7 +407,7 @@ export interface MenuItem {
 export function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
   const visible = items.filter((it, i) => !(it.separator && (i === 0 || items[i - 1]?.separator)));
   return (
-    <div role="menu" className="min-w-[200px] max-w-[280px] rounded-xl bg-night-0 border border-white/8 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.5)]">
+    <div role="menu" className="min-w-[200px] max-w-[280px] rounded-2xl glass p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.5)]">
       {visible.map((it, i) =>
         it.separator ? (
           <div key={i} className="h-px bg-white/6 my-1 mx-1" />
@@ -421,8 +421,8 @@ export function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () =>
               it.onClick?.();
             }}
             className={cn(
-              'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-sm disabled:opacity-40',
-              it.danger ? 'text-rose hover:bg-rose hover:text-white' : 'text-dust hover:bg-night-4 hover:text-regolith',
+              'w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-left text-sm disabled:opacity-40 transition-colors duration-100',
+              it.danger ? 'text-rose hover:bg-rose hover:text-white' : 'text-dust hover:bg-white/[0.07] hover:text-regolith',
             )}
           >
             <span className="flex-1 truncate">{it.label}</span>

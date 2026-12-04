@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
-import { WifiOff } from 'lucide-react';
+import { Search, WifiOff } from 'lucide-react';
 import { loggedOut } from '../../lib/session';
 import { connectSocket, setNavigate, startIdleWatch } from '../../lib/socket';
 import { useStore } from '../../lib/store';
-import { setMobileNav, useUI } from '../../lib/ui';
+import { openSwitcher, setMobileNav, useUI } from '../../lib/ui';
 import { cn } from '../../lib/format';
 import { MoonMark } from '../Avatar';
 import { ContextMenuHost, Spinner } from '../ui';
@@ -20,6 +20,7 @@ import { DmSidebar } from './DmSidebar';
 import { UpdateBanner } from './UpdateBanner';
 import { UserPanel } from './UserPanel';
 import { VoicePanel } from './VoicePanel';
+import { QuickSwitcherHost } from './QuickSwitcher';
 
 export function AppShell() {
   const navigate = useNavigate();
@@ -33,9 +34,11 @@ export function AppShell() {
 
   if (!ready) {
     return (
-      <div className="h-full flex flex-col items-center justify-center gap-6 bg-night-0">
-        <MoonMark size={72} glow />
-        <div className="flex items-center gap-3 text-dust">
+      <div className="sky h-full flex flex-col items-center justify-center gap-6">
+        <span className="drift">
+          <MoonMark size={72} glow />
+        </span>
+        <div className="fade-in flex items-center gap-3 text-dust">
           <Spinner size={18} /> Connecting
         </div>
       </div>
@@ -55,6 +58,7 @@ export function AppShell() {
       <ProfilePopoutHost />
       <IncomingCallHost />
       <ContextMenuHost />
+      <QuickSwitcherHost />
       <Toasts />
     </>
   );
@@ -96,32 +100,51 @@ function Layout() {
     return <FriendsView />;
   }, [guildId, guild, channelId, channel, firstChannel]);
 
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   return (
-    <div className="h-full flex overflow-hidden bg-night-0">
-      {/* Navigation: rail + sidebar. On phones it slides in as a drawer. */}
-      <div
+    <div className="sky h-full flex md:gap-2 md:p-2 overflow-hidden">
+      {/* Navigation: one floating sidebar. On phones it slides in as a drawer. */}
+      <aside
+        aria-label="Navigation"
         className={cn(
-          'flex h-full shrink-0 z-40 transition-transform duration-200',
-          'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:shadow-2xl',
-          mobileNav ? 'max-md:translate-x-0' : 'max-md:-translate-x-full',
+          'panel w-[292px] h-full shrink-0 flex flex-col overflow-hidden md:rounded-2xl z-40',
+          'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:w-[min(88vw,320px)] max-md:rounded-r-2xl',
+          'max-md:transition-transform max-md:duration-300 max-md:ease-[var(--ease-glide)]',
+          mobileNav ? 'max-md:translate-x-0' : 'max-md:-translate-x-[105%]',
         )}
       >
         <GuildRail activeGuildId={guildId} />
-        <div className="w-60 h-full flex flex-col bg-night-1 border-r border-white/[0.03]">
-          {guildId ? <GuildSidebar guildId={guildId} channelId={channelId} /> : <DmSidebar channelId={channelId} />}
-          <VoicePanel />
-          <UserPanel />
+        <div className="px-3 pt-2 pb-1 shrink-0">
+          <button
+            onClick={() => openSwitcher()}
+            className="press w-full h-9 px-3 rounded-xl bg-night-0/70 border border-white/[0.05] text-shade text-sm flex items-center gap-2 hover:text-dust hover:border-white/10"
+          >
+            <Search size={15} />
+            <span className="flex-1 text-left">Jump to…</span>
+            <kbd className="text-[10.5px] border border-white/10 rounded px-1 font-sans">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>
         </div>
-      </div>
-      {mobileNav ? <div className="md:hidden fixed inset-0 z-30 bg-black/50" onClick={() => setMobileNav(false)} /> : null}
-      <main className="flex-1 min-w-0 h-full flex flex-col bg-night-2 relative">
+        <div key={guildId ?? '@me'} className="fade-in flex-1 min-h-0 flex flex-col">
+          {guildId ? <GuildSidebar guildId={guildId} channelId={channelId} /> : <DmSidebar channelId={channelId} />}
+        </div>
+        <VoicePanel />
+        <UserPanel />
+      </aside>
+      <div
+        className={cn('md:hidden fixed inset-0 z-30 bg-black/55 transition-opacity duration-300', mobileNav ? 'opacity-100' : 'opacity-0 pointer-events-none')}
+        onClick={() => setMobileNav(false)}
+        aria-hidden
+      />
+      <main className="panel flex-1 min-w-0 h-full flex flex-col !bg-night-2 relative md:rounded-2xl overflow-hidden max-md:border-0">
         {!connected ? (
-          <div className="shrink-0 flex items-center justify-center gap-2 bg-amber/15 text-amber text-sm py-1.5">
+          <div className="slide-up shrink-0 flex items-center justify-center gap-2 bg-amber/15 text-amber text-sm py-1.5">
             <WifiOff size={15} /> Reconnecting to the server…
           </div>
         ) : null}
         <UpdateBanner />
-        {main}
+        <div key={channelId ?? guildId ?? '@me'} className="view-in flex-1 min-h-0 flex flex-col">
+          {main}
+        </div>
       </main>
     </div>
   );
@@ -130,7 +153,9 @@ function Layout() {
 function EmptyGuild() {
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-      <MoonMark size={64} />
+      <span className="drift">
+        <MoonMark size={64} />
+      </span>
       <h2 className="mt-5 text-lg font-semibold">No text channels yet</h2>
       <p className="text-dust mt-1 max-w-sm">Create one from the server menu at the top left.</p>
     </div>

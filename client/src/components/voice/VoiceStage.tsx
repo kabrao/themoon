@@ -89,8 +89,8 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
         openProfile({ userId: tile.identity, guildId, rect: new DOMRect(e.clientX, e.clientY, 0, 0), side: 'right' });
       }}
       className={cn(
-        'group relative rounded-xl overflow-hidden cursor-pointer bg-night-3 select-none w-full h-full',
-        speaking && 'outline outline-[3px] outline-mint -outline-offset-[3px]',
+        'pop-in group relative rounded-2xl overflow-hidden cursor-pointer bg-night-3 select-none w-full h-full transition-shadow duration-200',
+        speaking && 'shadow-[inset_0_0_0_3px_var(--color-mint),0_0_30px_-6px_rgb(94_211_162/0.5)]',
       )}
       style={!tile.track ? { background: `linear-gradient(160deg, ${accent}33, var(--color-night-3) 70%)` } : undefined}
     >
@@ -106,7 +106,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
           </div>
         </>
       )}
-      <div className="absolute left-2 bottom-2 max-w-[calc(100%-1rem)] flex items-center gap-1.5 px-2 h-7 rounded-md bg-night-0/75 text-sm">
+      <div className="absolute left-2 bottom-2 max-w-[calc(100%-1rem)] flex items-center gap-1.5 px-2 h-7 rounded-full glass text-sm">
         {tile.kind === 'screen' ? <span className="px-1.5 rounded bg-rose text-white text-[10px] font-semibold leading-4">Live</span> : null}
         <span className="truncate">{tile.kind === 'screen' ? `${name}’s screen` : name}</span>
         {tile.kind === 'user' && deaf ? (
@@ -144,7 +144,7 @@ function CircleButton({ label, onClick, active, danger, children }: { label: str
         aria-pressed={active}
         onClick={onClick}
         className={cn(
-          'w-12 h-12 rounded-full flex items-center justify-center transition-colors',
+          'press w-12 h-12 rounded-full flex items-center justify-center',
           danger ? 'bg-rose text-white hover:bg-rose-lo' : active ? 'bg-regolith text-ink' : 'bg-night-4 text-regolith hover:bg-night-5',
         )}
       >
@@ -158,7 +158,8 @@ export function VoiceControls() {
   const v = useVoice((s) => ({ mute: s.selfMute, deaf: s.selfDeaf, camera: s.camera, screen: s.screen }), (a, b) => a.mute === b.mute && a.deaf === b.deaf && a.camera === b.camera && a.screen === b.screen);
   const [share, setShare] = useState<DOMRect | null>(null);
   return (
-    <div className="flex items-center justify-center gap-3 py-3">
+    <div className="flex justify-center py-3">
+     <div className="slide-up flex items-center justify-center gap-2.5 p-2 rounded-full glass shadow-xl">
       <CircleButton label={v.camera ? 'Turn off camera' : 'Turn on camera'} active={v.camera} onClick={() => void toggleCamera()}>
         {v.camera ? <Video size={21} /> : <VideoOff size={21} />}
       </CircleButton>
@@ -179,6 +180,7 @@ export function VoiceControls() {
         <PhoneOff size={21} />
       </CircleButton>
       {share ? <ScreenShareMenu anchor={share} onClose={() => setShare(null)} /> : null}
+     </div>
     </div>
   );
 }
@@ -213,7 +215,7 @@ export function VoiceStage({ guildId, compact }: { guildId: string | null; compa
   const others = focused ? tiles.filter((t) => t.key !== focused.key) : tiles;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-night-0">
+    <div className="flex-1 min-h-0 flex flex-col bg-night-0 sky">
       <div ref={wrap} className={cn('flex-1 min-h-0 p-3', compact && 'p-2')}>
         {focused ? (
           <div className="h-full flex flex-col gap-2">

@@ -18,16 +18,16 @@ export function MoonFrame({ children }: { children: ReactNode }) {
       <Stars />
       <div className="relative min-h-full flex flex-col lg:flex-row">
         <div className="lg:flex-1 flex flex-col items-center justify-center pt-12 pb-6 lg:py-16 px-6">
-          <div className="w-32 h-32 sm:w-44 sm:h-44 lg:w-64 lg:h-64">
+          <div className="drift w-32 h-32 sm:w-44 sm:h-44 lg:w-64 lg:h-64">
             <MoonMark size={256} glow craters />
           </div>
-          <h1 className="mt-6 lg:mt-10 text-4xl lg:text-6xl font-semibold tracking-[-0.03em] text-regolith">{appName}</h1>
+          <h1 className="view-in mt-6 lg:mt-10 text-4xl lg:text-6xl font-semibold tracking-[-0.03em] text-regolith">{appName}</h1>
           <p className="mt-3 text-dust text-[15px]">
             Tonight: {moonPhaseName(p).toLowerCase()}, {Math.round(moonIllumination(p) * 100)}% lit
           </p>
         </div>
         <div className="lg:flex-1 flex items-start lg:items-center justify-center px-4 pb-12 lg:py-16">
-          <div className="w-full max-w-[420px] bg-night-2 border border-white/5 rounded-2xl p-6 sm:p-8 shadow-[0_30px_90px_rgba(0,0,0,0.45)]">
+          <div className="slide-up w-full max-w-[420px] glass rounded-3xl p-6 sm:p-8 shadow-[0_30px_90px_rgba(0,0,0,0.45)]">
             {children}
           </div>
         </div>

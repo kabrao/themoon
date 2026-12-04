@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   ChevronDown,
@@ -16,13 +16,15 @@ import {
 } from 'lucide-react';
 import { del, errorMessage, post } from '../../lib/api';
 import { cn } from '../../lib/format';
+import { useGlide } from '../../lib/glide';
 import { can, Permissions, useGuildPerms } from '../../lib/perms';
 import { getPrefs, setPrefs, usePrefs } from '../../lib/prefs';
 import { displayName, isUnread, jsonEq, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 import { confirmDialog, openModal, openProfile, setMobileNav, toastError } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
-import { Avatar } from '../Avatar';
+import { Avatar, GuildIcon } from '../Avatar';
+import { CountBadge } from './GuildRail';
 import { MenuList, Popover, Tooltip, openContextMenu, type MenuItem } from '../ui';
 
 export function sortChannels(list: Channel[]): Channel[] {
@@ -38,6 +40,8 @@ export function GuildSidebar({ guildId, channelId }: { guildId: string; channelI
   const collapsed = usePrefs((p) => p.collapsedCategories);
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const navigate = useNavigate();
+  const listRef = useRef<HTMLDivElement>(null);
+  const glide = useGlide(listRef, channelId);
 
   if (!guild) return null;
   const categories = channels.filter((c) => c.type === 'category').sort((a, b) => a.position - b.position);
@@ -90,13 +94,20 @@ export function GuildSidebar({ guildId, channelId }: { guildId: string; channelI
 
   return (
     <>
-      <button
-        onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}
-        className="h-12 shrink-0 px-4 flex items-center gap-2 border-b border-black/30 hover:bg-night-3 transition-colors text-left"
-      >
-        <span className="flex-1 font-semibold truncate">{guild.name}</span>
-        <ChevronDown size={18} className={cn('text-dust transition-transform', menu && 'rotate-180')} />
-      </button>
+      <div className="px-3 pt-2 shrink-0">
+        <button
+          onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}
+          className={cn('press w-full h-14 px-2.5 rounded-xl flex items-center gap-3 text-left hover:bg-white/[0.04]', menu && 'bg-white/[0.05]')}
+          aria-haspopup="menu"
+        >
+          <GuildIcon guild={guild} size={36} className="!rounded-xl" />
+          <span className="flex-1 min-w-0">
+            <span className="block font-semibold truncate leading-tight">{guild.name}</span>
+            <span className="block text-xs text-shade leading-tight mt-0.5">Server menu</span>
+          </span>
+          <ChevronDown size={18} className={cn('text-dust transition-transform duration-300', menu && 'rotate-180')} />
+        </button>
+      </div>
       {menu ? (
         <Popover anchor={menu} onClose={() => setMenu(null)} align="center">
           <div className="w-[220px]">
@@ -105,7 +116,8 @@ export function GuildSidebar({ guildId, channelId }: { guildId: string; channelI
         </Popover>
       ) : null}
 
-      <div className="flex-1 overflow-y-auto scroll-thin px-2 py-3 space-y-0.5">
+      <div ref={listRef} className="relative flex-1 overflow-y-auto scroll-thin px-2 py-2 space-y-0.5">
+        {glide ? <span style={glide} className="rounded-xl bg-white/[0.075] ring-1 ring-white/[0.06]" aria-hidden /> : null}
         {loose.map((c) => (
           <ChannelRow key={c.id} channel={c} active={c.id === channelId} />
         ))}
@@ -125,11 +137,11 @@ export function GuildSidebar({ guildId, channelId }: { guildId: string; channelI
                 }
               >
                 <button
-                  className="flex-1 flex items-center gap-1 text-[13px] font-medium text-shade hover:text-dust min-w-0"
+                  className="flex-1 flex items-center gap-1 text-[12.5px] font-medium text-shade hover:text-dust min-w-0"
                   onClick={() => setPrefs((p) => ({ collapsedCategories: { ...p.collapsedCategories, [cat.id]: !isCollapsed } }))}
                   aria-expanded={!isCollapsed}
                 >
-                  {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                  <ChevronRight size={13} className={cn('transition-transform duration-200', !isCollapsed && 'rotate-90')} />
                   <span className="truncate">{cat.name}</span>
                 </button>
                 {canManageChannels ? (
@@ -222,11 +234,12 @@ function ChannelRow({ channel, active, hidden }: { channel: Channel; active: boo
   ];
 
   return (
-    <div>
+    <div className="relative">
       <div
+        data-glide={channel.id}
         className={cn(
-          'group relative flex items-center gap-1.5 h-[34px] px-2 rounded-md cursor-pointer select-none',
-          active ? 'bg-night-4 text-regolith' : unread && !isVoice ? 'text-regolith hover:bg-night-3' : 'text-shade hover:bg-night-3 hover:text-dust',
+          'press group relative flex items-center gap-2 h-9 px-2.5 rounded-xl cursor-pointer select-none',
+          active ? 'text-regolith' : unread && !isVoice ? 'text-regolith hover:bg-white/[0.035]' : 'text-shade hover:bg-white/[0.035] hover:text-dust',
         )}
         onClick={open}
         onContextMenu={(e) => ctx.length && openContextMenu(e, ctx)}
@@ -235,12 +248,11 @@ function ChannelRow({ channel, active, hidden }: { channel: Channel; active: boo
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open())}
         aria-current={active ? 'page' : undefined}
       >
-        {unread && !active && !isVoice ? <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-1 h-2 rounded-r-full bg-regolith" /> : null}
-        {isVoice ? <Volume2 size={18} className={cn('shrink-0', inThis && 'text-mint')} /> : <Hash size={18} className="shrink-0 opacity-80" />}
+        {unread && !active && !isVoice ? <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-1 h-3 rounded-full bg-moon" /> : null}
+        {isVoice ? <Volume2 size={17} className={cn('shrink-0', inThis && 'text-mint')} /> : <Hash size={17} className={cn('shrink-0', active ? 'text-moon' : 'opacity-80')} />}
         <span className={cn('flex-1 truncate text-[15px]', unread && !isVoice && 'font-medium')}>{channel.name}</span>
-        {mentions > 0 ? (
-          <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose text-white text-[11px] font-semibold flex items-center justify-center">{mentions}</span>
-        ) : null}
+        <CountBadge count={mentions} />
+        {voiceUsers.length && isVoice ? <span className="text-[11px] text-shade tabular-nums">{voiceUsers.length}</span> : null}
         {canManage ? (
           <Tooltip label="Edit channel">
             <button
@@ -257,7 +269,7 @@ function ChannelRow({ channel, active, hidden }: { channel: Channel; active: boo
         ) : null}
       </div>
       {voiceUsers.length ? (
-        <div className="pl-7 pb-1 space-y-px">
+        <div className="ml-[18px] pl-3 border-l border-white/[0.06] pb-1 mb-1 space-y-px stagger">
           {voiceUsers.map((v) => (
             <VoiceUserRow key={v.userId} userId={v.userId} guildId={channel.guildId} mute={v.selfMute} deaf={v.selfDeaf} video={v.selfVideo} stream={v.selfStream} />
           ))}
@@ -272,10 +284,10 @@ function VoiceUserRow({ userId, guildId, mute, deaf, video, stream }: { userId: 
   const speaking = useVoice((s) => !!s.speaking[userId]);
   return (
     <div
-      className="flex items-center gap-2 h-7 px-1.5 rounded-md text-dust hover:bg-night-3 cursor-pointer"
+      className="press flex items-center gap-2 h-8 px-1.5 rounded-lg text-dust hover:bg-white/[0.04] cursor-pointer"
       onClick={(e) => openProfile({ userId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
     >
-      <Avatar userId={userId} size={22} speaking={speaking} />
+      <Avatar userId={userId} size={24} speaking={speaking} />
       <span className={cn('flex-1 truncate text-sm', speaking && 'text-regolith')}>{name}</span>
       {stream ? <span className="px-1.5 rounded bg-rose text-white text-[10px] font-semibold leading-4">Live</span> : null}
       {video ? <Video size={14} className="text-shade" /> : null}

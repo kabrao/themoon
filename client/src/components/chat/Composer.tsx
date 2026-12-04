@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AtSign, CirclePlus, EyeOff, FileText, Hash, Smile, Sticker, X } from 'lucide-react';
+import { ArrowUp, AtSign, CirclePlus, EyeOff, FileText, Hash, Smile, Sticker, X } from 'lucide-react';
 import { sendMessage } from '../../lib/chat';
 import { loadEmoji, searchEmoji } from '../../lib/emoji';
 import { cn, formatBytes } from '../../lib/format';
@@ -401,17 +401,17 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
 
   if (!canSend) {
     return (
-      <div className="px-4 pb-6 pt-1">
-        <div className="h-11 rounded-xl bg-night-3/60 flex items-center px-4 text-sm text-shade">You can’t send messages in this channel.</div>
+      <div className="px-3 sm:px-5 pb-6 pt-1">
+        <div className="h-11 rounded-[22px] bg-night-3/60 flex items-center px-4 text-sm text-shade">You can’t send messages in this channel.</div>
       </div>
     );
   }
 
   const over = text.length > Limits.MESSAGE_MAX - 200;
   return (
-    <div className="px-4 shrink-0 relative" ref={box}>
+    <div className="px-3 sm:px-5 shrink-0 relative" ref={box}>
       {ac ? (
-        <div className="absolute bottom-full left-4 right-4 mb-1 rounded-xl bg-night-1 border border-white/8 shadow-2xl p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
+        <div className="pop-in absolute bottom-full left-4 right-4 mb-2 rounded-2xl glass shadow-2xl p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
           <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'Members' : ac.kind === ':' ? 'Emoji matching' : 'Channels'}</div>
           {ac.items.map((it, i) => (
             <button
@@ -423,16 +423,16 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
                 e.preventDefault();
                 choose(it);
               }}
-              className={cn('w-full flex items-center gap-2.5 px-2 h-9 rounded-md text-left text-[15px]', i === ac.index ? 'bg-night-4' : '')}
+              className={cn('w-full flex items-center gap-2.5 px-2 h-9 rounded-lg text-left text-[15px]', i === ac.index ? 'bg-white/[0.08]' : '')}
             >
               {it.node}
             </button>
           ))}
         </div>
       ) : null}
-      <div className="rounded-xl bg-night-3 border border-white/[0.04]">
+      <div className="rounded-[22px] bg-night-3 border border-white/[0.06] shadow-[0_10px_30px_-12px_rgb(0_0_0/0.6)] transition-[border-color,box-shadow] duration-300 focus-within:border-moon/30 focus-within:shadow-[0_0_0_4px_rgb(241_220_167/0.06),0_10px_30px_-12px_rgb(0_0_0/0.6)]">
         {replying ? (
-          <div className="flex items-center gap-2 px-4 h-9 bg-night-4/60 rounded-t-xl text-sm text-dust border-b border-white/5">
+          <div className="slide-up flex items-center gap-2 px-4 h-9 bg-night-4/60 rounded-t-[22px] text-sm text-dust border-b border-white/5">
             <span className="flex-1 truncate">
               Replying to <span className="font-medium text-regolith">{replyAuthor ?? 'a message'}</span>
             </span>
@@ -452,7 +452,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
         <div className="flex items-end gap-1 pl-1.5 pr-2">
           {canAttach ? (
             <Tooltip label="Upload a file">
-              <button aria-label="Upload a file" className="w-10 h-11 flex items-center justify-center text-dust hover:text-regolith shrink-0" onClick={() => fileInput.current?.click()}>
+              <button aria-label="Upload a file" className="press w-10 h-11 flex items-center justify-center text-dust hover:text-moon shrink-0" onClick={() => fileInput.current?.click()}>
                 <CirclePlus size={22} />
               </button>
             </Tooltip>
@@ -492,13 +492,13 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
             dir="auto"
             className="flex-1 min-w-0 bg-transparent resize-none outline-none py-[11px] text-[15px] leading-[22px] placeholder:text-shade max-h-[40vh] scroll-thin"
           />
-          <div className="flex items-center h-11 shrink-0">
+          <div className="flex items-center h-11 shrink-0 gap-0.5">
             {config?.gifProvider ? (
               <Tooltip label="GIFs">
                 <button
                   aria-label="Send a GIF"
                   onClick={() => setPicker(picker === 'gif' ? null : 'gif')}
-                  className={cn('w-10 h-10 flex items-center justify-center rounded-lg hover:text-regolith', picker === 'gif' ? 'text-moon' : 'text-dust')}
+                  className={cn('press w-10 h-10 flex items-center justify-center rounded-full hover:text-regolith hover:bg-white/[0.05]', picker === 'gif' ? 'text-moon' : 'text-dust')}
                 >
                   <Sticker size={21} />
                 </button>
@@ -508,11 +508,22 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               <button
                 aria-label="Add emoji"
                 onClick={() => setPicker(picker === 'emoji' ? null : 'emoji')}
-                className={cn('w-10 h-10 flex items-center justify-center rounded-lg hover:text-regolith', picker === 'emoji' ? 'text-moon' : 'text-dust')}
+                className={cn('press w-10 h-10 flex items-center justify-center rounded-full hover:text-regolith hover:bg-white/[0.05]', picker === 'emoji' ? 'text-moon' : 'text-dust')}
               >
                 <Smile size={21} />
               </button>
             </Tooltip>
+            <button
+              aria-label="Send"
+              onClick={() => void send()}
+              disabled={!text.trim() && !files.length}
+              className={cn(
+                'press w-9 h-9 ml-0.5 rounded-full flex items-center justify-center transition-all duration-300',
+                text.trim() || files.length ? 'bg-moon text-ink scale-100 opacity-100' : 'bg-night-5 text-shade scale-90 opacity-0 max-md:opacity-60 pointer-events-none',
+              )}
+            >
+              <ArrowUp size={19} strokeWidth={2.4} />
+            </button>
           </div>
         </div>
       </div>

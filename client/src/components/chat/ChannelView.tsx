@@ -39,30 +39,37 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
   const isGuild = !!channel.guildId;
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
+  const sub = useStore((s) => {
+    if (channel.guildId) return channel.topic || s.guilds[channel.guildId]?.name || '';
+    if (channel.type === 'dm') {
+      const u = other ? s.users[other] : null;
+      return u?.customStatus || (u ? `@${u.username}` : '');
+    }
+    return `${channel.recipientIds?.length ?? 0} members`;
+  });
   return (
-    <header className="h-12 shrink-0 flex items-center gap-2 px-3 border-b border-black/30 bg-night-2">
-      <button className="md:hidden p-1.5 -ml-1 text-dust hover:text-regolith" aria-label="Open navigation" onClick={() => setMobileNav(true)}>
+    <header className="h-16 shrink-0 flex items-center gap-3 px-4 border-b border-white/[0.05] bg-night-2/80">
+      <button className="md:hidden press w-9 h-9 -ml-1 rounded-xl flex items-center justify-center text-dust hover:text-regolith hover:bg-white/[0.05]" aria-label="Open navigation" onClick={() => setMobileNav(true)}>
         <Menu size={22} />
       </button>
       {channel.type === 'dm' ? (
-        <Avatar userId={other} size={24} status cutout="var(--color-night-2)" />
+        <Avatar userId={other} size={36} status cutout="var(--color-night-2)" />
       ) : channel.type === 'group_dm' ? (
-        <GroupIcon size={24} />
-      ) : channel.type === 'voice' ? (
-        <Volume2 size={22} className="text-shade shrink-0" />
+        <GroupIcon size={36} />
       ) : (
-        <Hash size={22} className="text-shade shrink-0" />
+        <span className="w-9 h-9 rounded-xl bg-night-4 flex items-center justify-center shrink-0 text-moon">
+          {channel.type === 'voice' ? <Volume2 size={19} /> : <Hash size={19} />}
+        </span>
       )}
-      <h1 className="font-semibold truncate shrink-0 max-w-[45%]">{name}</h1>
-      {channel.topic && isGuild ? (
-        <>
-          <span className="w-px h-6 bg-white/10 mx-1 hidden sm:block" />
-          <Tooltip label={channel.topic}>
-            <p className="text-sm text-dust truncate hidden sm:block">{channel.topic}</p>
+      <div className="min-w-0 flex-1">
+        <h1 className="font-semibold truncate leading-tight">{name}</h1>
+        {sub ? (
+          <Tooltip label={sub}>
+            <p className="text-[12.5px] text-shade truncate leading-tight mt-0.5 max-w-[60ch]">{sub}</p>
           </Tooltip>
-        </>
-      ) : null}
-      <div className="ml-auto flex items-center gap-0.5 shrink-0">
+        ) : null}
+      </div>
+      <div className="ml-auto flex items-center gap-0.5 shrink-0 rounded-xl bg-night-0/50 border border-white/[0.04] p-1">
         {extra}
         {isDm && !inCall ? (
           <>
@@ -137,7 +144,7 @@ export function ChatPane({ channel, perms, showMembers }: { channel: Channel; pe
         <MessageList channel={channel} perms={perms} />
         <Composer channel={channel} perms={perms} />
         {drag ? (
-          <div className="absolute inset-3 z-30 rounded-2xl border-2 border-dashed border-moon/70 bg-night-0/85 flex flex-col items-center justify-center pointer-events-none">
+          <div className="pop-in absolute inset-3 z-30 rounded-2xl border-2 border-dashed border-moon/70 bg-night-0/85 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none">
             <p className="text-lg font-semibold">Drop to upload</p>
             <p className="text-dust text-sm mt-1">Files go to {channel.guildId ? `#${channel.name}` : 'this conversation'}</p>
           </div>
@@ -178,7 +185,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
-            <div className={cn('w-[380px] max-lg:absolute max-lg:inset-y-12 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-black/30 bg-night-2')}>
+            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-16 max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
               <ChatPane channel={channel} perms={perms} showMembers={false} />
             </div>
           ) : null}

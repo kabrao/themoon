@@ -56,10 +56,10 @@ function buildSections(s: State, guildId: string): Section[] {
 function MemberRow({ row, guildId }: { row: Row; guildId: string | null }) {
   return (
     <button
-      className={cn('w-full flex items-center gap-3 h-11 px-2 rounded-md hover:bg-night-3 text-left', row.status === 'offline' && 'opacity-45 hover:opacity-100')}
+      className={cn('press w-full flex items-center gap-3 h-11 px-2 rounded-xl hover:bg-white/[0.04] text-left', row.status === 'offline' && 'opacity-45 hover:opacity-100')}
       onClick={(e) => openProfile({ userId: row.id, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'left' })}
     >
-      <Avatar userId={row.id} size={32} status={row.status} cutout="var(--color-night-1)" />
+      <Avatar userId={row.id} size={32} status={row.status} cutout="var(--color-night-2)" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1">
           <span className="truncate text-[15px] font-medium" style={{ color: row.color }}>
@@ -80,15 +80,17 @@ function MemberRow({ row, guildId }: { row: Row; guildId: string | null }) {
 export function MemberList({ guildId }: { guildId: string }) {
   const sections = useStore((s) => buildSections(s, guildId), jsonEq);
   return (
-    <aside className="w-60 shrink-0 bg-night-1 overflow-y-auto scroll-thin px-2 pb-4 max-lg:hidden" aria-label="Members">
+    <aside className="slide-in-right w-64 shrink-0 border-l border-white/[0.05] overflow-y-auto scroll-thin px-2 pb-4 max-lg:hidden" aria-label="Members">
       {sections.map((sec) => (
         <section key={sec.key}>
-          <h3 className="px-2 pt-5 pb-1.5 text-[13px] font-medium text-shade truncate">
+          <h3 className="px-2 pt-5 pb-1.5 text-[12.5px] font-medium text-shade truncate">
             {sec.title} <span className="text-shade/70 tabular-nums">{sec.rows.length}</span>
           </h3>
-          {sec.rows.map((r) => (
-            <MemberRow key={r.id} row={r} guildId={guildId} />
-          ))}
+          <div className="stagger">
+            {sec.rows.map((r) => (
+              <MemberRow key={r.id} row={r} guildId={guildId} />
+            ))}
+          </div>
         </section>
       ))}
     </aside>
@@ -110,7 +112,7 @@ export function RecipientList({ channel }: { channel: Channel }) {
     jsonEq,
   );
   return (
-    <aside className="w-60 shrink-0 bg-night-1 overflow-y-auto scroll-thin px-2 pb-4 max-lg:hidden" aria-label="Group members">
+    <aside className="slide-in-right w-64 shrink-0 border-l border-white/[0.05] overflow-y-auto scroll-thin px-2 pb-4 max-lg:hidden" aria-label="Group members">
       <h3 className="px-2 pt-5 pb-1.5 text-[13px] font-medium text-shade">
         Members <span className="tabular-nums">{rows.length}</span>
       </h3>

@@ -33,8 +33,8 @@ export function SettingsShell({
 
   const all = groups.flatMap((g) => g.items);
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-night-2 flex pop-in" role="dialog" aria-modal="true" data-settings>
-      <aside className="hidden md:flex w-[32%] min-w-[220px] max-w-[320px] bg-night-1 justify-end overflow-y-auto scroll-thin">
+    <div className="fixed inset-0 z-50 bg-night-2 flex fade-in" role="dialog" aria-modal="true" data-settings>
+      <aside className="hidden md:flex w-[32%] min-w-[220px] max-w-[320px] sky justify-end overflow-y-auto scroll-thin">
         <nav className="w-[220px] py-14 pr-3 pl-4">
           {groups.map((g, i) => (
             <div key={i} className="mb-4">
@@ -44,8 +44,8 @@ export function SettingsShell({
                   key={it.key}
                   onClick={() => (it.onClick ? it.onClick() : onSelect(it.key))}
                   className={cn(
-                    'w-full text-left h-9 px-2.5 rounded-md text-[15px] mb-0.5',
-                    it.danger ? 'text-rose hover:bg-rose/10' : active === it.key ? 'bg-night-4 text-regolith' : 'text-dust hover:bg-night-3 hover:text-regolith',
+                    'press w-full text-left h-9 px-3 rounded-xl text-[15px] mb-0.5',
+                    it.danger ? 'text-rose hover:bg-rose/10' : active === it.key ? 'bg-moon/10 text-moon' : 'text-dust hover:bg-white/[0.04] hover:text-regolith',
                   )}
                 >
                   {it.label}
@@ -77,7 +77,7 @@ export function SettingsShell({
             <X size={20} />
           </button>
         </div>
-        <div className="max-w-[760px] px-4 md:px-10 py-6 md:py-14">{children}</div>
+        <div key={active} className="view-in max-w-[760px] px-4 md:px-10 py-6 md:py-14">{children}</div>
       </main>
       <div className="hidden md:flex flex-col items-center gap-1 pt-14 pr-6 shrink-0">
         <button onClick={onClose} className="w-9 h-9 rounded-full border-2 border-shade text-dust hover:text-regolith hover:border-regolith flex items-center justify-center" aria-label="Close settings">
@@ -100,7 +100,7 @@ export function SectionTitle({ children, sub }: { children: ReactNode; sub?: Rea
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('rounded-xl bg-night-1 border border-white/[0.04] p-5', className)}>{children}</div>;
+  return <div className={cn('rounded-2xl bg-night-1 border border-white/[0.05] p-5', className)}>{children}</div>;
 }
 
 export const SWATCHES = [0xf1dca7, 0xef6474, 0xf2b45c, 0x5ed3a2, 0x5cc6f2, 0x8fb4ff, 0xb58cff, 0xe98fd0, 0x9fd35e, 0xa7aecb, 0x7d8cff, 0xff8a5c];

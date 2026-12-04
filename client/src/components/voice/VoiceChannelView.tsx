@@ -16,14 +16,14 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
   if (status === 'connected' || status === 'reconnecting') return <VoiceStage guildId={channel.guildId} />;
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center bg-night-0 px-6 text-center">
-      <span className="w-20 h-20 rounded-full bg-night-3 flex items-center justify-center">
-        <Volume2 size={38} className="text-dust" />
+    <div className="sky flex-1 flex flex-col items-center justify-center px-6 text-center">
+      <span className="drift relative w-24 h-24 rounded-full bg-moon/10 ring-1 ring-moon/25 shadow-[0_0_60px_-10px_rgb(241_220_167/0.35)] flex items-center justify-center">
+        <Volume2 size={40} className="text-moon" />
       </span>
       <h2 className="text-2xl font-semibold mt-5 tracking-tight">{channel.name}</h2>
       {people.length ? (
         <>
-          <div className="flex -space-x-2 mt-4">
+          <div className="flex -space-x-2 mt-4 stagger">
             {people.slice(0, 8).map((id) => (
               <Avatar key={id} userId={id} size={40} className="ring-4 ring-night-0" />
             ))}

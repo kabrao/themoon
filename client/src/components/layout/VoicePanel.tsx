@@ -30,10 +30,18 @@ export function VoicePanel() {
   const label =
     v.status === 'connecting' ? 'Connecting…' : v.status === 'reconnecting' ? 'Reconnecting…' : 'Voice connected';
   return (
-    <div className="shrink-0 border-t border-white/[0.04] bg-night-0/40 px-2.5 pt-2 pb-2">
+    <div className="slide-up shrink-0 mx-2 mb-1 rounded-xl px-2.5 pt-2.5 pb-2 border border-mint/15 bg-[linear-gradient(180deg,rgb(94_211_162/0.10),rgb(94_211_162/0.03))]">
       <div className="flex items-center gap-2">
         <Tooltip label={ping ? `${ping} ms to the voice server` : 'Connection'}>
-          <Signal size={16} className={cn(v.status === 'connected' ? 'text-mint' : 'text-amber')} />
+          {v.status === 'connected' ? (
+            <span className="wave flex items-end gap-[2px] h-4 w-4 justify-center" aria-label="Connected">
+              <span className="w-[3px] h-full bg-mint rounded-full" />
+              <span className="w-[3px] h-full bg-mint rounded-full" />
+              <span className="w-[3px] h-full bg-mint rounded-full" />
+            </span>
+          ) : (
+            <Signal size={16} className="text-amber" />
+          )}
         </Tooltip>
         <div className="flex-1 min-w-0">
           <div className={cn('text-sm font-semibold leading-tight', v.status === 'connected' ? 'text-mint' : 'text-amber')}>{label}</div>
@@ -53,14 +61,14 @@ export function VoicePanel() {
       <div className="flex gap-1.5 mt-2">
         <button
           onClick={() => void toggleCamera()}
-          className={cn('flex-1 h-8 rounded-md flex items-center justify-center', v.camera ? 'bg-regolith text-ink' : 'bg-night-3 text-dust hover:text-regolith hover:bg-night-4')}
+          className={cn('press flex-1 h-8 rounded-lg flex items-center justify-center', v.camera ? 'bg-regolith text-ink' : 'bg-night-0/60 text-dust hover:text-regolith hover:bg-night-4')}
           aria-label={v.camera ? 'Turn off camera' : 'Turn on camera'}
         >
           {v.camera ? <VideoOff size={17} /> : <Video size={17} />}
         </button>
         <button
           onClick={(e) => (v.screen ? void stopScreenShare() : setShareMenu(e.currentTarget.getBoundingClientRect()))}
-          className={cn('flex-1 h-8 rounded-md flex items-center justify-center', v.screen ? 'bg-regolith text-ink' : 'bg-night-3 text-dust hover:text-regolith hover:bg-night-4')}
+          className={cn('press flex-1 h-8 rounded-lg flex items-center justify-center', v.screen ? 'bg-regolith text-ink' : 'bg-night-0/60 text-dust hover:text-regolith hover:bg-night-4')}
           aria-label={v.screen ? 'Stop sharing' : 'Share your screen'}
         >
           {v.screen ? <MonitorOff size={17} /> : <MonitorUp size={17} />}
