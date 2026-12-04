@@ -10,6 +10,7 @@ import { badRequest, forbidden, notFound, parse } from '../lib/errors';
 import { limit } from '../lib/rateLimit';
 import { isSnowflake } from '../lib/snowflake';
 import { createVoiceToken } from '../livekit';
+import { pushPublicKey } from '../push';
 import { disconnectUserExcept, dropVoice } from '../realtime';
 import { toPublicUser } from '../serialize';
 import { idParam } from './util';
@@ -33,6 +34,37 @@ miscRouter.post('/voice/token', limit({ bucket: 'voice-token', max: 30, windowMs
     perms: a.perms,
   });
   res.json({ url: config.livekit.publicUrl, token });
+});
+
+// ------------------------------------------------------------------ web push (notifications while closed)
+
+miscRouter.get('/push/key', async (_req, res) => {
+  res.json({ publicKey: await pushPublicKey() });
+});
+
+const pushSubSchema = z.object({
+  endpoint: z.string().url().max(1000).startsWith('https://'),
+  keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(4).max(100) }),
+  guildNotify: z.record(z.string().regex(/^\d{1,20}$/), z.enum(['all', 'mentions', 'none'])).default({}),
+});
+
+miscRouter.post('/push/subscribe', limit({ bucket: 'push-sub', max: 30, windowMs: 600_000 }), async (req, res) => {
+  const userId = me(req);
+  const b = parse(pushSubSchema, req.body);
+  const count = await one<{ n: number }>('select count(*)::int as n from push_subscriptions where user_id = $1', [userId]);
+  if ((count?.n ?? 0) >= 20) await q('delete from push_subscriptions where endpoint = (select endpoint from push_subscriptions where user_id = $1 order by created_at limit 1)', [userId]);
+  await q(
+    `insert into push_subscriptions (endpoint, user_id, session_hash, p256dh, auth, guild_notify) values ($1, $2, $3, $4, $5, $6)
+     on conflict (endpoint) do update set user_id = $2, session_hash = $3, p256dh = $4, auth = $5, guild_notify = $6`,
+    [b.endpoint, userId, req.sessionHash, b.keys.p256dh, b.keys.auth, JSON.stringify(b.guildNotify)],
+  );
+  res.json({ ok: true });
+});
+
+miscRouter.post('/push/unsubscribe', async (req, res) => {
+  const b = parse(z.object({ endpoint: z.string().max(1000) }), req.body);
+  await q('delete from push_subscriptions where endpoint = $1 and user_id = $2', [b.endpoint, me(req)]);
+  res.json({ ok: true });
 });
 
 // ------------------------------------------------------------------ GIFs

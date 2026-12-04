@@ -17,6 +17,7 @@ import { log } from './lib/log';
 import { hit } from './lib/rateLimit';
 import { isSnowflake, snowflake } from './lib/snowflake';
 import { buildReady } from './ready';
+import { pushToUsers } from './push';
 import { loadMessage } from './serialize';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, { userId: string; sessionHash: string }>;
@@ -121,6 +122,11 @@ export function presenceOf(userId: string): PresenceStatus {
   if (setting === 'idle') return 'idle';
   for (const s of socks) if (!idleSockets.has(s)) return 'online';
   return 'idle';
+}
+
+/** Has at least one live connection (an open tab or the desktop app). */
+export function isOnline(userId: string): boolean {
+  return (userSockets.get(userId)?.size ?? 0) > 0;
 }
 
 export function presencesFor(userIds: Iterable<string>): Record<string, PresenceStatus> {
@@ -274,11 +280,25 @@ async function callJoin(v: InternalVoice) {
     const msg = await loadMessage(messageId, null);
     if (msg) emitToUsers(recipients, 'message:create', msg);
     startRing(call);
+    void pushCall(call, v.userId).catch((e) => log.warn('call push failed', e));
   } else {
     call.participants.add(v.userId);
     call.ringing = call.ringing.filter((id) => id !== v.userId);
   }
   emitToUsers(call.recipientIds, 'call:update', publicCall(call));
+}
+
+/** Ring people's phones too if they don't have TheMoon open. */
+async function pushCall(call: InternalCall, callerId: string) {
+  if (!call.ringing.length) return;
+  const caller = await one<{ username: string; display_name: string | null }>('select username, display_name from users where id = $1', [callerId]);
+  await pushToUsers(call.ringing, {
+    title: `${caller?.display_name || caller?.username || 'Someone'} is calling you`,
+    body: 'Tap to open TheMoon and join the call.',
+    url: `/channels/@me/${call.channelId}`,
+    tag: `call${call.channelId}`,
+    urgent: true,
+  });
 }
 
 async function callMaybeEnd(channelId: string) {

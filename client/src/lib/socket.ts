@@ -1,5 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { avatarUrl } from './urls';
+import { syncPush, startPush } from './push';
 import { desktopNotify, isLookingAt, updateTitle, windowFocused } from './notify';
 import { getPrefs } from './prefs';
 import { sounds } from './sounds';
@@ -17,6 +18,7 @@ let voiceHooks: { onReady?: () => void; onForceLeave?: (reason: string) => void 
 
 export function setNavigate(fn: (path: string) => void) {
   navigateFn = fn;
+  startPush((path) => navigateFn?.(path));
 }
 
 export function setVoiceHooks(h: typeof voiceHooks) {
@@ -69,6 +71,7 @@ function onMessageCreate(m: Message) {
         body: text.replace(/<a?:(\w+):\d+>/g, ':$1:').replace(/<@!?(\d+)>/g, (_, id) => '@' + S.displayName(s, id, ch?.guildId)),
         icon: avatarUrl(s.users[m.authorId ?? '']),
         tag: m.channelId,
+        url: ch?.guildId ? `/channels/${ch.guildId}/${ch.id}` : `/channels/@me/${m.channelId}`,
         onClick: () => navigateFn?.(ch?.guildId ? `/channels/${ch.guildId}/${ch.id}` : `/channels/@me/${m.channelId}`),
       });
     }
@@ -165,6 +168,7 @@ export function connectSocket(onUnauthorized: () => void) {
     for (const [e, a] of q) dispatch(e, a);
     updateTitle();
     voiceHooks.onReady?.();
+    void syncPush();
   });
   socket.onAny((event: string, ...args: any[]) => {
     if (event === 'ready') return;

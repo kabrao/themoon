@@ -1,4 +1,5 @@
 import { getPrefs } from './prefs';
+import { serviceWorker } from './push';
 import { getState, isUnread } from './store';
 
 // Which channel the user is looking at right now (set by ChannelView).
@@ -25,7 +26,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
   return (await Notification.requestPermission()) === 'granted';
 }
 
-export function desktopNotify(opts: { title: string; body: string; icon?: string | null; tag?: string; onClick?: () => void }) {
+export function desktopNotify(opts: { title: string; body: string; icon?: string | null; tag?: string; url?: string; onClick?: () => void }) {
   if (!getPrefs().desktopNotifications) return;
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
@@ -41,7 +42,16 @@ export function desktopNotify(opts: { title: string; body: string; icon?: string
       n.close();
     };
   } catch {
-    /* some browsers only allow notifications from a service worker */
+    // Phones only allow notifications from the service worker (tapping it opens opts.url).
+    void serviceWorker().then((reg) =>
+      reg?.showNotification(opts.title, {
+        body: opts.body.slice(0, 200),
+        icon: opts.icon ?? '/icon-192.png',
+        tag: opts.tag,
+        silent: true,
+        data: { url: opts.url ?? '/channels/@me' },
+      }),
+    ).catch(() => {});
   }
 }
 

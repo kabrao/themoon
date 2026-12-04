@@ -1,7 +1,9 @@
 import type { Embed, Message, MessageType } from '../../../shared/types';
 import { Permissions, hasPermission } from '../../../shared/types';
-import type { ChannelAccess } from '../access';
-import { q, tx } from '../db';
+import { channelAccess, type ChannelAccess } from '../access';
+import { one, q, tx } from '../db';
+import { log } from '../lib/log';
+import { allLevelSubscribers, pushToUsers } from '../push';
 import { snowflake } from '../lib/snowflake';
 import { emitToChannel, emitToUsers, presenceOf } from '../realtime';
 import { hydrateMessages, toChannel } from '../serialize';
@@ -153,5 +155,65 @@ export async function createMessage(opts: {
     emitToUsers(unhidden, 'channel:update', c);
   }
   emitToChannel(channel, access.recipientIds, 'message:create', message);
+  const system = message.type !== 'default' && message.type !== 'reply';
+  if (!system) void pushNewMessage(access, opts.authorId, message, m.notify).catch((e) => log.warn('push failed', e));
   return message;
+}
+
+/** Phone/browser notification for people who aren't online: DMs, mentions, and "all messages" servers. */
+async function pushNewMessage(access: ChannelAccess, authorId: string, message: Message, notify: string[]) {
+  const channel = access.channel;
+  const guildId: string | null = channel.guild_id ?? null;
+  const mentioned = new Set(notify);
+  const targets = new Set(notify);
+  if (guildId) {
+    for (const id of await allLevelSubscribers(guildId)) {
+      if (targets.has(id) || id === authorId) continue;
+      try {
+        await channelAccess(channel.id, id); // still a member who can see this channel?
+        targets.add(id);
+      } catch {
+        /* can't see it */
+      }
+    }
+  }
+  if (!targets.size) return;
+
+  const author = await one<{ username: string; display_name: string | null; nickname: string | null }>(
+    `select u.username, u.display_name,
+            (select nickname from guild_members where guild_id = $2 and user_id = u.id) as nickname
+       from users u where u.id = $1`,
+    [authorId, guildId],
+  );
+  const name = author?.nickname || author?.display_name || author?.username || 'Someone';
+
+  // Turn <@id> into @name and <:emoji:id> into :emoji:
+  let text = message.content;
+  const ids = [...new Set([...text.matchAll(/<@!?(\d{1,20})>/g)].map((x) => x[1]))];
+  if (ids.length) {
+    const users = await q<{ id: string; username: string; display_name: string | null }>(
+      'select id, username, display_name from users where id = any($1::bigint[])',
+      [ids],
+    );
+    const names = new Map(users.map((u) => [String(u.id), u.display_name || u.username]));
+    text = text.replace(/<@!?(\d{1,20})>/g, (_, id) => '@' + (names.get(id) ?? 'someone'));
+  }
+  text = text.replace(/<a?:(\w+):\d+>/g, ':$1:').replace(/<@&\d+>/g, '@role');
+  if (!text.trim()) text = message.attachments.length ? 'Sent an attachment' : message.embeds.length ? 'Sent a GIF' : 'New message';
+
+  let title = name;
+  if (guildId) title = `${name} in #${channel.name}${access.guild?.guild?.name ? ` (${access.guild.guild.name})` : ''}`;
+  else if (channel.type === 'group_dm' && channel.name) title = `${name} in ${channel.name}`;
+
+  await pushToUsers(
+    [...targets],
+    {
+      title,
+      body: text,
+      url: guildId ? `/channels/${guildId}/${channel.id}` : `/channels/@me/${channel.id}`,
+      tag: `ch${channel.id}`,
+      
+    },
+    { guildId, authorId, mentioned: guildId ? mentioned : undefined },
+  );
 }

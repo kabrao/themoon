@@ -421,3 +421,32 @@ describe('voice channels', () => {
     expect((await B.get(`/api/channels/${general.id}/messages`)).status).toBe(404);
   });
 });
+
+describe('web push', () => {
+  it('stores a subscription and drops it on logout', async () => {
+    const E = new Client('erin');
+    const inv = await A.post(`/api/guilds/${guild.guild.id}/invites`, {});
+    expect((await E.post('/api/auth/register', { username: 'erin', password: 'password123', invite: inv.body.code })).status).toBe(201);
+    const key = await E.get('/api/push/key');
+    expect(typeof key.body.publicKey).toBe('string');
+    expect(key.body.publicKey.length).toBeGreaterThan(40);
+    const sub = {
+      endpoint: 'https://push.example.invalid/abc123',
+      keys: { p256dh: 'BOr3Z2qQ7Hs8fFJ9sE6m0', auth: 'c2VjcmV0MTIz' },
+      guildNotify: { [guild.guild.id]: 'all' },
+    };
+    expect((await E.post('/api/push/subscribe', sub)).status).toBe(200);
+    expect((await E.post('/api/push/subscribe', { ...sub, endpoint: 'http://insecure.invalid/x' })).status).toBe(400);
+    const db = new pg.Client({ connectionString: DB });
+    await db.connect();
+    try {
+      expect((await db.query('select guild_notify from push_subscriptions')).rows[0].guild_notify[guild.guild.id]).toBe('all');
+      // A message while erin is offline tries to push (the fake endpoint fails quietly) and still sends.
+      expect((await A.post(`/api/channels/${general.id}/messages`, { content: 'hello erin' })).status).toBe(201);
+      await E.post('/api/auth/logout');
+      expect((await db.query('select count(*)::int as n from push_subscriptions')).rows[0].n).toBe(0);
+    } finally {
+      await db.end();
+    }
+  });
+});

@@ -123,6 +123,12 @@ export function createApp() {
       '/assets',
       express.static(path.join(config.clientDist, 'assets'), { immutable: true, maxAge: '365d', index: false, fallthrough: false }),
     );
+    // The service worker must update quickly when the app changes.
+    app.get('/sw.js', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Service-Worker-Allowed', '/');
+      res.sendFile(path.join(config.clientDist, 'sw.js'));
+    });
     app.use(express.static(config.clientDist, { index: false, maxAge: '1h' }));
     app.get(/^\/(?!api\/|files\/|downloads\/|socket\.io\/|rtc).*/, (_req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
