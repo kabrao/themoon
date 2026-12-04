@@ -100,6 +100,7 @@ miscRouter.get('/admin/users', async (req, res) => {
       disabled: r.disabled,
       lastSeen: r.last_seen ? r.last_seen.toISOString() : null,
       storageUsed: Number(r.storage_used ?? 0),
+      mfaEnabled: !!r.totp_secret,
     })),
   );
 });

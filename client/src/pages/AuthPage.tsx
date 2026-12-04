@@ -6,7 +6,8 @@ import { errorMessage, post } from '../lib/api';
 import { moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
 import { loggedIn } from '../lib/session';
 import { setConfig, useStore } from '../lib/store';
-import type { SelfUser } from '../lib/types';
+import type { LoginResponse, SelfUser } from '../lib/types';
+import { MfaStep } from '../components/auth/MfaStep';
 import { Limits } from '../lib/types';
 
 /** Night-sky frame with tonight's moon. Shared by login, sign-up, invite and reset pages. */
@@ -111,12 +112,18 @@ export function LoginForm({ onDone }: { onDone: (u: SelfUser) => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ticket, setTicket] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setBusy(true);
     try {
-      const r = await post<{ user: SelfUser }>('/auth/login', { username, password });
+      const r = await post<LoginResponse>('/auth/login', { username, password });
+      if (r.mfaRequired) {
+        setTicket(r.ticket);
+        setBusy(false);
+        return;
+      }
       onDone(r.user);
     } catch (err) {
       setError(errorMessage(err));
@@ -124,6 +131,19 @@ export function LoginForm({ onDone }: { onDone: (u: SelfUser) => void }) {
       setBusy(false);
     }
   };
+  if (ticket) {
+    return (
+      <MfaStep
+        ticket={ticket}
+        onDone={onDone}
+        onBack={(msg) => {
+          setTicket(null);
+          setPassword('');
+          setError(msg ?? null);
+        }}
+      />
+    );
+  }
   return (
     <form onSubmit={submit} className="space-y-4">
       <Field label="Username">

@@ -14,6 +14,7 @@ import { Avatar } from '../Avatar';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
 import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { TwoStepSettings } from './TwoStepSettings';
 
 export function UserSettings({ section }: { section?: string }) {
   const me = useStore((s) => s.me);
@@ -25,6 +26,7 @@ export function UserSettings({ section }: { section?: string }) {
       items: [
         { key: 'account', label: 'My account' },
         { key: 'profile', label: 'Profile' },
+        { key: 'security', label: 'Two-step login' },
         { key: 'devices', label: 'Devices' },
       ],
     },
@@ -43,6 +45,7 @@ export function UserSettings({ section }: { section?: string }) {
     <SettingsShell groups={groups} active={active} onSelect={setActive} onClose={closeModal}>
       {active === 'account' ? <Account me={me} /> : null}
       {active === 'profile' ? <ProfileEditor me={me} /> : null}
+      {active === 'security' ? <TwoStepSettings /> : null}
       {active === 'devices' ? <Devices /> : null}
       {active === 'voice' ? <VoiceSettings /> : null}
       {active === 'notifications' ? <NotificationSettings /> : null}
@@ -695,6 +698,7 @@ interface AdminUser extends PublicUser {
   disabled: boolean;
   lastSeen: string | null;
   storageUsed?: number;
+  mfaEnabled?: boolean;
 }
 
 function Admin() {
@@ -702,6 +706,7 @@ function Admin() {
   const me = useStore((s) => s.me);
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
+  const [mfaOff, setMfaOff] = useState<string | null>(null);
   const load = () => get<AdminUser[]>('/admin/users').then(setUsers).catch(toastError);
   useEffect(() => {
     void load();
@@ -730,6 +735,7 @@ function Admin() {
                   {u.displayName || u.username} <span className="text-sm text-shade font-normal">@{u.username}</span>
                   {u.isAdmin ? <span className="ml-2 text-xs text-moon">Admin</span> : null}
                   {u.disabled ? <span className="ml-2 text-xs text-rose">Disabled</span> : null}
+                  {u.mfaEnabled ? <span className="ml-2 text-xs text-mint">Two-step on</span> : null}
                 </div>
                 <div className="text-xs text-shade">
                   {u.lastSeen ? `Last seen ${formatStamp(u.lastSeen)}` : 'Never logged in'}
@@ -740,6 +746,27 @@ function Admin() {
                 <Button size="sm" variant="secondary" onClick={() => void resetLink(u)}>
                   Reset link
                 </Button>
+                {u.mfaEnabled && u.id !== me?.id ? (
+                  <Button
+                    size="sm"
+                    variant={mfaOff === u.id ? 'danger' : 'ghost'}
+                    title="Only for someone who lost their phone and their backup codes"
+                    onClick={() => {
+                      if (mfaOff !== u.id) {
+                        setMfaOff(u.id);
+                        return;
+                      }
+                      setMfaOff(null);
+                      patch(`/admin/users/${u.id}`, { disableMfa: true })
+                        .then(() => toast('Two-step login turned off for them', 'success'))
+                        .then(load)
+                        .catch(toastError);
+                    }}
+                    onBlur={() => setMfaOff((x) => (x === u.id ? null : x))}
+                  >
+                    {mfaOff === u.id ? 'Sure? Click again' : 'Turn off two-step'}
+                  </Button>
+                ) : null}
                 {u.id !== me?.id ? (
                   <>
                     <Button size="sm" variant="ghost" onClick={() => patch(`/admin/users/${u.id}`, { isAdmin: !u.isAdmin }).then(load).catch(toastError)}>

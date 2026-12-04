@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Button, Field, Input, Spinner } from '../components/ui';
 import { errorMessage, get, post } from '../lib/api';
 import { loggedIn } from '../lib/session';
-import type { SelfUser } from '../lib/types';
+import type { LoginResponse, SelfUser } from '../lib/types';
+import { MfaStep } from '../components/auth/MfaStep';
 import { Limits } from '../lib/types';
 import { MoonFrame } from './AuthPage';
 
@@ -16,6 +17,7 @@ export function ResetPage() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ticket, setTicket] = useState<string | null>(null);
 
   useEffect(() => {
     get<{ username: string }>(`/auth/reset/${encodeURIComponent(token)}`)
@@ -32,7 +34,12 @@ export function ResetPage() {
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ user: SelfUser }>('/auth/reset', { token, password });
+      const r = await post<LoginResponse>('/auth/reset', { token, password });
+      if (r.mfaRequired) {
+        setTicket(r.ticket);
+        setBusy(false);
+        return;
+      }
       loggedIn(r.user);
       navigate('/channels/@me', { replace: true });
     } catch (err) {
@@ -43,7 +50,16 @@ export function ResetPage() {
 
   return (
     <MoonFrame>
-      {invalid ? (
+      {ticket ? (
+        <MfaStep
+          ticket={ticket}
+          onDone={(u: SelfUser) => {
+            loggedIn(u);
+            navigate('/channels/@me', { replace: true });
+          }}
+          onBack={() => navigate('/login', { replace: true })}
+        />
+      ) : invalid ? (
         <>
           <h2 className="text-2xl font-semibold tracking-tight">Reset link expired</h2>
           <p className="text-dust mt-2 text-[15px]">{invalid} Ask the server admin for a new one.</p>
