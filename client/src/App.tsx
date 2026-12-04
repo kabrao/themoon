@@ -44,6 +44,13 @@ export default function App() {
     };
   }, []);
 
+  // When the server is briefly down (like during an update), keep retrying on our own.
+  useEffect(() => {
+    if (status !== 'error') return;
+    const timer = window.setTimeout(() => window.location.reload(), 5000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
   if (status === 'loading') {
     return (
       <div className="h-full flex flex-col items-center justify-center gap-6 bg-night-0">
@@ -57,7 +64,7 @@ export default function App() {
       <div className="h-full flex flex-col items-center justify-center gap-4 bg-night-0 text-center px-6">
         <MoonMark size={72} />
         <h1 className="text-xl font-semibold">Can’t reach the server</h1>
-        <p className="text-dust max-w-sm">The app couldn’t connect. Check your internet, or ask whoever runs the server if it’s up.</p>
+        <p className="text-dust max-w-sm">The app couldn’t connect. It keeps trying on its own every few seconds. If it doesn’t come back, check your internet, or ask whoever runs the server if it’s up.</p>
         <button className="text-sky hover:underline" onClick={() => location && window.location.reload()}>
           Try again
         </button>
