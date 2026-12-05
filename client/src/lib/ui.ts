@@ -50,7 +50,7 @@ interface UIState {
   lens: Lens;
   /** the "jump to anything" box (Ctrl+K) */
   switcher: boolean;
-  /** side panels: friends, people
+  /** side panels: friends, people */
   sheet: SheetSpec | null;
   showMembers: boolean;
   voiceChatOpen: boolean;

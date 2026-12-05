@@ -4,6 +4,7 @@ import { litPath, moonIllumination, moonPhase, moonPhaseName } from '../lib/moon
 import { usePrefs } from '../lib/prefs';
 import { useStore } from '../lib/store';
 import type { Guild, PresenceStatus, PublicUser } from '../lib/types';
+import { sigStyle } from '../lib/signature';
 import { avatarUrl, guildIconUrl, idColor } from '../lib/urls';
 
 const STATUS_LABEL: Record<PresenceStatus, string> = { online: 'Online', idle: 'Away', dnd: 'Do not disturb', offline: 'Offline' };
@@ -91,18 +92,21 @@ export function Avatar({
 export function GuildIcon({ guild, size = 48, className, animate }: { guild: Pick<Guild, 'id' | 'name' | 'icon' | 'iconAnimated'>; size?: number; className?: string; animate?: boolean }) {
   const [hover, setHover] = useState(false);
   const src = guildIconUrl(guild, animate ?? hover);
+  // tiny badges get one letter on the space's own color; two letters there read like a word
+  const small = size < 28;
+  const label = small ? (Array.from(guild.name.trim())[0] ?? '?').toUpperCase() : initials(guild.name);
   return (
     <span
-      className={cn('relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden bg-night-3 text-regolith', className)}
-      style={{ width: size, height: size }}
+      className={cn('relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden', small && !src ? 'sig-bg text-ink' : 'bg-night-3 text-regolith', className)}
+      style={sigStyle(guild.id, { width: size, height: size })}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
       {src ? (
         <img src={src} alt="" draggable={false} className="w-full h-full object-cover" />
       ) : (
-        <span className="font-semibold select-none" style={{ fontSize: Math.max(11, size * (initials(guild.name).length > 2 ? 0.28 : 0.34)) }}>
-          {initials(guild.name)}
+        <span className="font-semibold select-none" style={{ fontSize: small ? Math.max(10, size * 0.55) : Math.max(11, size * (label.length > 2 ? 0.28 : 0.34)) }}>
+          {label}
         </span>
       )}
     </span>
