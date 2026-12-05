@@ -14,6 +14,7 @@ import { Avatar } from '../Avatar';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
 import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { AppUpdates } from './AppUpdates';
 import { MicFinder, MicTest } from './MicTools';
 import { TwoStepSettings } from './TwoStepSettings';
 
@@ -36,7 +37,7 @@ export function UserSettings({ section }: { section?: string }) {
       items: [
         { key: 'voice', label: 'Voice & video' },
         { key: 'notifications', label: 'Notifications' },
-        { key: 'appearance', label: 'Appearance' },
+        { key: 'appearance', label: 'Appearance & updates' },
       ],
     },
     ...(me.isAdmin ? [{ title: 'Server admin', items: [{ key: 'admin', label: 'Accounts' }] }] : []),
@@ -665,6 +666,7 @@ function Appearance() {
       <div className="divide-y divide-white/5 mt-4">
         <SwitchRow title="Always animate avatars" description="Otherwise animated avatars only move when you hover them." checked={prefs.animateAlways} onChange={(v) => setPrefs({ animateAlways: v })} />
       </div>
+      <AppUpdates />
     </>
   );
 }

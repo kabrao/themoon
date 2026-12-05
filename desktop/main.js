@@ -120,6 +120,23 @@ function createWindow() {
       win.hide();
     }
   });
+  // The app has no menu bar, so wire the usual browser reload keys by hand:
+  // F5 / Ctrl+R reload, Ctrl+F5 / Ctrl+Shift+R reload and clear the cache (gets the newest website).
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    const key = String(input.key || '').toLowerCase();
+    const ctrl = input.control || input.meta;
+    const hard = (key === 'f5' && ctrl) || (key === 'r' && ctrl && input.shift);
+    const soft = !hard && ((key === 'f5' && !input.alt) || (key === 'r' && ctrl && !input.alt));
+    if (!hard && !soft) return;
+    e.preventDefault();
+    if (hard) {
+      void win.webContents.session.clearCache().finally(() => win && !win.isDestroyed() && win.webContents.reloadIgnoringCache());
+    } else {
+      win.webContents.reload();
+    }
+  });
+
   // A reload or a new page means nobody is listening for push to talk any more.
   win.webContents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument && globalPtt) globalPtt.stop();
