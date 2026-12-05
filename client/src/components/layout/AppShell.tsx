@@ -99,14 +99,14 @@ function Layout() {
   }, [guildId, guild, channelId, channel, firstChannel]);
 
   return (
-    <div className="sky h-full flex flex-col overflow-hidden">
+    <div className="h-full flex flex-col overflow-hidden bg-night-2">
       {!connected ? (
         <div className="slide-up shrink-0 flex items-center justify-center gap-2 bg-amber/15 text-amber text-sm py-1.5">
           <WifiOff size={15} /> Reconnecting to the server…
         </div>
       ) : null}
       <UpdateBanner />
-      <main className="flex-1 min-h-0 flex flex-col md:mx-3 md:mt-3 md:rounded-[28px] bg-night-2/90 md:border md:border-white/[0.06] md:shadow-[0_30px_80px_-30px_rgb(0_0_0/0.9)] overflow-hidden relative">
+      <main className="sky flex-1 min-h-0 flex flex-col overflow-hidden relative">
         {guildId ? <SpaceHeader guildId={guildId} channelId={channelId} /> : channelId ? <ChatsStrip activeId={channelId} /> : null}
         <div key={channelId ?? guildId ?? '@home'} className="view-in flex-1 min-h-0 flex flex-col">
           {main}

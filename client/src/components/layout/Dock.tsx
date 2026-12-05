@@ -104,10 +104,10 @@ export function Dock() {
   const glide = useGlide(row, active);
 
   return (
-    <div className="shrink-0 flex justify-center px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pb-3 relative z-40">
+    <div className="shrink-0 flex justify-center px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] bg-night-1 border-t border-white/[0.06] relative z-40">
       <nav
         aria-label="Main"
-        className="slide-up glass rounded-[26px] shadow-[0_20px_60px_-18px_rgb(0_0_0/0.9)] p-1.5 flex items-center gap-1 max-w-full overflow-x-auto scroll-none"
+        className="flex items-center gap-1 max-w-full overflow-x-auto scroll-none"
       >
         <div ref={row} className="relative flex items-center gap-1">
           {glide ? <span style={glide} className="rounded-2xl bg-moon shadow-[0_6px_24px_-6px_rgb(241_220_167/0.7)]" aria-hidden /> : null}

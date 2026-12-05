@@ -34,8 +34,8 @@ function Sheet({ spec }: { spec: SheetSpec }) {
         role="region"
         aria-label={title}
         className={cn(
-          'slide-up fixed z-30 left-1/2 -translate-x-1/2 bottom-[84px] md:bottom-[92px] w-[min(980px,calc(100vw-1rem))]',
-          'max-h-[min(72vh,760px)] flex flex-col rounded-[28px] glass shadow-[0_30px_100px_-20px_rgb(0_0_0/0.9)] overflow-hidden',
+          'slide-up fixed z-30 left-1/2 -translate-x-1/2 bottom-[calc(61px+env(safe-area-inset-bottom))] w-[min(980px,100vw)]',
+          'max-h-[min(72vh,760px)] flex flex-col rounded-t-[22px] bg-night-1 border border-b-0 border-white/[0.07] shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.8)] overflow-hidden',
         )}
       >
         {spec.type !== 'friends' ? (
