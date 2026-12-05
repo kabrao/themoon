@@ -193,7 +193,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
       rows.push(
         <div key={`u-${m.id}`} className="flex items-center gap-2 mx-5 mt-4 -mb-1" role="separator" aria-label="New messages">
           <span className="flex-1 h-px bg-gradient-to-r from-transparent to-rose/70" />
-          <span className="text-[11px] font-semibold text-white bg-rose rounded-full px-2 leading-[18px]">New messages</span>
+          <span className="text-[11px] font-semibold text-snow bg-rose rounded-full px-2 leading-[18px]">New messages</span>
           <span className="flex-1 h-px bg-gradient-to-l from-transparent to-rose/70" />
         </div>,
       );

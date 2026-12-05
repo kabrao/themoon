@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { ArrowRight, Headphones, MessageSquarePlus, Plus, UserPlus } from 'lucide-react';
+import { ArrowRight, Headphones, MessageSquarePlus, UserPlus } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { moonIllumination, moonPhase, moonPhaseName } from '../../lib/moon';
 import { dmName, displayName, jsonEq, useStore } from '../../lib/store';
@@ -7,8 +7,8 @@ import { openModal, openSheet } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
-import { ChatCard, SpaceCard } from '../layout/Sheets';
-import { spacePath, timeGreeting } from '../layout/bits';
+import { sigStyle } from '../../lib/signature';
+import { timeGreeting } from '../layout/bits';
 
 function Section({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
@@ -64,20 +64,7 @@ export function HomeView() {
     }
     return [...rooms.values()].sort((a, b) => b.people.length - a.people.length);
   }, jsonEq);
-  const recent = useStore(
-    (s) =>
-      Object.values(s.channels)
-        .filter((c) => (c.type === 'dm' || c.type === 'group_dm') && !c.hidden)
-        .sort((a, b) => {
-          const ka = a.lastMessageId ?? a.id;
-          const kb = b.lastMessageId ?? b.id;
-          return ka.length !== kb.length ? kb.length - ka.length : kb < ka ? -1 : kb > ka ? 1 : 0;
-        })
-        .slice(0, 6)
-        .map((c) => c.id),
-    jsonEq,
-  );
-  const spaces = useStore((s) => s.guildOrder);
+  const spaces = useStore((s) => s.guildOrder.length);
   const inRoom = useVoice((s) => (s.status !== 'idle' ? s.channelId : null));
   const phase = moonPhase();
   const around = friends.filter((f) => f.status !== 'offline');
@@ -88,7 +75,7 @@ export function HomeView() {
         {/* Hello */}
         <div className="view-in relative flex items-center gap-6">
           <span className="drift shrink-0 max-sm:hidden">
-            <MoonMark size={88} glow craters />
+            <MoonMark size={112} glow craters />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm text-shade">
@@ -102,7 +89,7 @@ export function HomeView() {
             </p>
           </div>
           <div className="hidden md:flex gap-2 shrink-0">
-            <button onClick={() => openModal({ type: 'newDm' })} className="press h-10 px-4 rounded-2xl bg-moon text-ink font-medium flex items-center gap-2 shadow-[0_8px_24px_-10px_rgb(241_220_167/0.7)]">
+            <button onClick={() => openModal({ type: 'newDm' })} className="press h-10 px-4 rounded-2xl bg-moon text-ink font-medium flex items-center gap-2 shadow-[0_8px_24px_-10px_var(--accent-glow)]">
               <MessageSquarePlus size={17} /> New chat
             </button>
             <button onClick={() => openSheet({ type: 'friends' })} className="press h-10 px-4 rounded-2xl card text-regolith font-medium flex items-center gap-2 hover:border-white/15">
@@ -154,8 +141,10 @@ export function HomeView() {
                     f.status === 'offline' && 'opacity-55 hover:opacity-100',
                   )}
                 >
-                  <Avatar userId={f.id} size={64} status={f.status} cutout="var(--color-night-1)" />
-                  <span className="mt-3 font-medium truncate max-w-full">{f.name}</span>
+                  <span className={cn('rounded-full', (f.room || f.custom) && f.status !== 'offline' && 'orbit')} style={sigStyle(f.id)}>
+                    <Avatar userId={f.id} size={64} status={f.status} cutout="var(--color-night-1)" />
+                  </span>
+                  <span className="mt-3 font-medium truncate max-w-full sig-text" style={sigStyle(f.id)}>{f.name}</span>
                   {f.room ? (
                     <span className="mt-1.5 max-w-full truncate text-[11.5px] text-mint bg-mint/10 rounded-full px-2 py-0.5 flex items-center gap-1">
                       <Headphones size={11} className="shrink-0" /> <span className="truncate">In {f.room}</span>
@@ -207,43 +196,9 @@ export function HomeView() {
           </Section>
         ) : null}
 
-        {/* Spaces */}
-        <Section title="Your spaces">
-          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(200px,1fr))] stagger">
-            {spaces.map((id) => (
-              <SpaceCard key={id} guildId={id} onOpen={() => navigate(spacePath(id))} />
-            ))}
-            <button
-              onClick={() => openModal({ type: 'createGuild' })}
-              className="lift press rounded-3xl border border-dashed border-white/15 p-4 flex flex-col items-center justify-center gap-2 text-dust hover:text-moon hover:border-moon/40 min-h-[150px]"
-            >
-              <Plus size={24} />
-              <span className="text-sm font-medium">Start or join a space</span>
-            </button>
-          </div>
-        </Section>
-
-        {/* Chats */}
-        {recent.length ? (
-          <Section
-            title="Recent chats"
-            action={
-              <button onClick={() => openSheet({ type: 'chats' })} className="text-sm text-dust hover:text-regolith">
-                All chats
-              </button>
-            }
-          >
-            <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(260px,1fr))] stagger">
-              {recent.map((id) => (
-                <ChatCard key={id} id={id} />
-              ))}
-            </div>
-          </Section>
-        ) : null}
-
-        {spaces.length === 0 && friends.length === 0 ? (
+        {spaces === 0 && friends.length === 0 ? (
           <div className="text-center text-sm text-shade pt-4 flex items-center justify-center gap-2">
-            Tip: press Ctrl+K anytime to jump anywhere.
+            Tip: press Ctrl+K anytime to jump anywhere, or pick a chat on the left.
           </div>
         ) : null}
       </div>

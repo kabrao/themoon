@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { ArrowLeft, Headphones, MessageSquare, MessagesSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { setViewingChannel } from '../../lib/notify';
 import { guildPerms, Permissions } from '../../lib/perms';
@@ -7,7 +8,8 @@ import { dmName, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 import { openModal, openSheet, useUI } from '../../lib/ui';
 import { joinVoice, toggleCamera, useVoice } from '../../voice/voice';
-import { Avatar } from '../Avatar';
+import { sigStyle } from '../../lib/signature';
+import { Avatar, GuildIcon } from '../Avatar';
 import { GroupIcon } from '../layout/bits';
 import { IconButton, Tooltip } from '../ui';
 import { CallArea } from '../voice/CallArea';
@@ -33,11 +35,12 @@ function useChannelPerms(channel: Channel) {
 export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
-  const isGuild = !!channel.guildId;
+  const guild = useStore((s) => (channel.guildId ? s.guilds[channel.guildId] : null));
+  const navigate = useNavigate();
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   const sub = useStore((s) => {
-    if (channel.guildId) return channel.topic || '';
+    if (channel.guildId) return channel.topic || (s.guilds[channel.guildId]?.name ?? '');
     if (channel.type === 'dm') {
       const u = other ? s.users[other] : null;
       return u?.customStatus || (u ? `@${u.username}` : '');
@@ -45,14 +48,24 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
     return `${channel.recipientIds?.length ?? 0} people`;
   });
   return (
-    <header className={cn('shrink-0 flex items-center gap-3 px-4 sm:px-6', isGuild ? 'h-14' : 'h-16 border-b border-white/[0.05]')}>
+    <header className="shrink-0 flex items-center gap-3 pl-2 pr-3 md:px-5 h-16 border-b border-white/[0.06]">
+      <button onClick={() => navigate('/channels/@me')} aria-label="Back to the list" className="press md:hidden w-10 h-10 -mr-1 rounded-xl text-dust hover:text-regolith flex items-center justify-center shrink-0">
+        <ArrowLeft size={20} />
+      </button>
       {channel.type === 'dm' ? (
-        <Avatar userId={other} size={38} status cutout="var(--color-night-2)" />
+        <span className="orbit still rounded-full" style={sigStyle(other)}>
+          <Avatar userId={other} size={38} status cutout="var(--color-night-2)" />
+        </span>
       ) : channel.type === 'group_dm' ? (
         <GroupIcon size={38} />
-      ) : null}
+      ) : (
+        <span className="relative shrink-0 w-[38px] h-[38px] rounded-[13px] bg-night-3 text-dust flex items-center justify-center">
+          {channel.type === 'voice' ? <Headphones size={18} /> : <MessagesSquare size={17} />}
+          {guild ? <GuildIcon guild={guild} size={16} className="!absolute -bottom-1 -right-1 !rounded-md ring-2 ring-night-2" /> : null}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
-        <h1 className={cn('font-semibold truncate leading-tight', isGuild && 'text-[15px]')}>{name}</h1>
+        <h1 className="font-semibold truncate leading-tight">{name}</h1>
         {sub ? (
           <Tooltip label={sub}>
             <p className="text-[12.5px] text-shade truncate leading-tight mt-0.5 max-w-[60ch]">{sub}</p>
@@ -90,6 +103,11 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
         {channel.type === 'group_dm' ? (
           <IconButton label="Add friends to the group" onClick={() => openModal({ type: 'newDm', addToChannelId: channel.id })} tooltipSide="bottom">
             <UserPlus size={20} />
+          </IconButton>
+        ) : null}
+        {channel.guildId ? (
+          <IconButton label="Everyone in this space" onClick={() => openSheet({ type: 'people', guildId: channel.guildId })} tooltipSide="bottom">
+            <Users size={20} />
           </IconButton>
         ) : null}
         {channel.type === 'group_dm' ? (
@@ -166,7 +184,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
-            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-14 max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
+            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-16 max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
               <ChatPane channel={channel} perms={perms} />
             </div>
           ) : null}

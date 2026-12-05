@@ -6,8 +6,10 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { startFreshness } from './lib/freshness';
 import { setMoonFavicon } from './lib/moon';
 import { usePrefs } from './lib/prefs';
+import { startTheme } from './lib/theme';
 import { useVoice } from './voice/voice';
 
+startTheme();
 setMoonFavicon();
 startFreshness(() => useVoice.getState().status !== 'idle');
 setInterval(setMoonFavicon, 3_600_000);

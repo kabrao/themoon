@@ -29,6 +29,12 @@ export interface Prefs {
   recentEmoji: string[];
   skinTone: number; // 0 = default, 1..5
   animateAlways: boolean;
+  /** look of the whole app */
+  theme: 'signal' | 'simple';
+  /** taps, panels and the soft notes when friends talk or come online */
+  uiSounds: boolean;
+  /** 0..1, for every sound the app makes */
+  soundVolume: number;
 }
 
 const DEFAULTS: Prefs = {
@@ -55,6 +61,9 @@ const DEFAULTS: Prefs = {
   recentEmoji: [],
   skinTone: 0,
   animateAlways: false,
+  theme: 'signal',
+  uiSounds: true,
+  soundVolume: 0.6,
 };
 
 const KEY = 'themoon:prefs';

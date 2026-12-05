@@ -174,7 +174,7 @@ export function YouTubeEmbed({ id, compact }: { id: string; compact?: boolean })
           <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" className="w-full h-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
           <span className="absolute inset-0 flex items-center justify-center">
             <span className="w-14 h-14 rounded-full bg-night-0/80 group-hover:bg-rose flex items-center justify-center transition-colors">
-              <Play size={26} className="text-white translate-x-0.5" fill="currentColor" />
+              <Play size={26} className="text-snow translate-x-0.5" fill="currentColor" />
             </span>
           </span>
         </button>

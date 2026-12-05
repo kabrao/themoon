@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/format';
+import { sounds } from '../../lib/sounds';
 
 // ------------------------------------------------------------------ Button
 
@@ -27,9 +28,9 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' | 'lg'; loading?: boolean }) {
   const styles: Record<Variant, string> = {
-    primary: 'bg-moon text-ink hover:bg-moon-hi active:bg-moon-lo shadow-[0_6px_20px_-8px_rgb(241_220_167/0.55)]',
+    primary: 'bg-moon text-ink hover:bg-moon-hi active:bg-moon-lo shadow-[0_6px_20px_-8px_var(--accent-glow)]',
     secondary: 'bg-night-5 text-regolith hover:bg-night-6',
-    danger: 'bg-rose text-white hover:bg-rose-lo',
+    danger: 'bg-rose text-snow hover:bg-rose-lo',
     success: 'bg-mint text-ink hover:brightness-110',
     ghost: 'bg-transparent text-dust hover:text-regolith hover:bg-night-4',
     link: 'bg-transparent text-sky hover:underline px-0',
@@ -143,10 +144,13 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       aria-checked={checked}
       aria-label={label}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
+      onClick={() => {
+        sounds.toggle(!checked);
+        onChange(!checked);
+      }}
       className={cn('relative w-10 h-6 rounded-full transition-colors duration-300 shrink-0 disabled:opacity-50', checked ? 'bg-mint' : 'bg-night-6')}
     >
-      <span className={cn('absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow transition-transform duration-300 ease-[var(--ease-spring)]', checked && 'translate-x-4')} />
+      <span className={cn('absolute top-1 left-1 w-4 h-4 rounded-full bg-snow shadow transition-transform duration-300 ease-[var(--ease-spring)]', checked && 'translate-x-4')} />
     </button>
   );
 }
@@ -422,7 +426,7 @@ export function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () =>
             }}
             className={cn(
               'w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-lg text-left text-sm disabled:opacity-40 transition-colors duration-100',
-              it.danger ? 'text-rose hover:bg-rose hover:text-white' : 'text-dust hover:bg-white/[0.07] hover:text-regolith',
+              it.danger ? 'text-rose hover:bg-rose hover:text-snow' : 'text-dust hover:bg-white/[0.07] hover:text-regolith',
             )}
           >
             <span className="flex-1 truncate">{it.label}</span>

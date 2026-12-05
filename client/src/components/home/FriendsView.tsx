@@ -63,7 +63,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
               className={cn('press relative h-8 px-3 rounded-lg text-sm flex items-center gap-1.5', tab === t.key ? 'text-regolith' : 'text-dust hover:text-regolith')}
             >
               {t.label}
-              {t.key === 'pending' && pendingCount ? <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose text-white text-[11px] font-semibold flex items-center justify-center">{pendingCount}</span> : null}
+              {t.key === 'pending' && pendingCount ? <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose text-snow text-[11px] font-semibold flex items-center justify-center">{pendingCount}</span> : null}
             </button>
           ))}
           <button

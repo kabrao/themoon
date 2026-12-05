@@ -92,7 +92,7 @@ function Grid({ sections, guildId }: { sections: Section[]; guildId: string | nu
           <h3 className="px-1 pb-2 text-[12.5px] font-medium text-shade truncate">
             {sec.title} <span className="tabular-nums">{sec.rows.length}</span>
           </h3>
-          <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(220px,1fr))] stagger">
+          <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(180px,1fr))] stagger">
             {sec.rows.map((r) => (
               <MemberCard key={r.id} row={r} guildId={guildId} />
             ))}

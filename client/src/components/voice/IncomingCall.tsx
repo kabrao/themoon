@@ -54,7 +54,7 @@ export function IncomingCallHost() {
       <div className="text-sm text-dust truncate max-w-full">{where !== caller ? `Calling in ${where}` : 'Incoming call'}</div>
       <div className="flex gap-4 mt-5">
         <Tooltip label="Decline">
-          <button aria-label="Decline" onClick={decline} className="w-12 h-12 rounded-full bg-rose text-white flex items-center justify-center hover:bg-rose-lo">
+          <button aria-label="Decline" onClick={decline} className="w-12 h-12 rounded-full bg-rose text-snow flex items-center justify-center hover:bg-rose-lo">
             <PhoneOff size={22} />
           </button>
         </Tooltip>

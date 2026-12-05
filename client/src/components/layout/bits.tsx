@@ -40,7 +40,7 @@ export function CountBadge({ count, className }: { count: number; className?: st
   return (
     <span
       className={cn(
-        'pop-in min-w-[18px] h-[18px] px-1 rounded-full bg-rose text-white text-[10.5px] font-semibold flex items-center justify-center tabular-nums',
+        'pop-in min-w-[18px] h-[18px] px-1 rounded-full bg-rose text-snow text-[10.5px] font-semibold flex items-center justify-center tabular-nums',
         className,
       )}
     >

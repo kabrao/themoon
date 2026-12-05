@@ -14,6 +14,7 @@ import {
   type ChatMessage,
 } from './store';
 import type { Channel, GifResult, Message } from './types';
+import { sounds } from './sounds';
 import { toast } from './ui';
 
 const PAGE = 50;
@@ -183,6 +184,7 @@ export async function sendMessage(
     localFiles: files.map((f) => ({ name: f.name, size: f.size })),
   };
   addPendingMessage(pending);
+  sounds.send();
 
   const body = { content, nonce: n, replyToId: opts.replyToId ?? null, replyPing: opts.replyPing ?? true, gif: opts.gif ? { provider, ...opts.gif } : null };
   const attempt = async () => {

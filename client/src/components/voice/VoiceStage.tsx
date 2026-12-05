@@ -109,7 +109,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
         </>
       )}
       <div className="absolute left-2 bottom-2 max-w-[calc(100%-1rem)] flex items-center gap-1.5 px-2 h-7 rounded-full glass text-sm">
-        {tile.kind === 'screen' ? <span className="px-1.5 rounded bg-rose text-white text-[10px] font-semibold leading-4">Live</span> : null}
+        {tile.kind === 'screen' ? <span className="px-1.5 rounded bg-rose text-snow text-[10px] font-semibold leading-4">Live</span> : null}
         <span className="truncate">{tile.kind === 'screen' ? `${name}’s screen` : name}</span>
         {tile.kind === 'user' && deaf ? (
           <HeadphoneOff size={14} className="text-rose shrink-0" />
@@ -147,7 +147,7 @@ function CircleButton({ label, onClick, active, danger, children }: { label: str
         onClick={onClick}
         className={cn(
           'press w-12 h-12 rounded-full flex items-center justify-center',
-          danger ? 'bg-rose text-white hover:bg-rose-lo' : active ? 'bg-regolith text-ink' : 'bg-night-4 text-regolith hover:bg-night-5',
+          danger ? 'bg-rose text-snow hover:bg-rose-lo' : active ? 'bg-regolith text-ink' : 'bg-night-4 text-regolith hover:bg-night-5',
         )}
       >
         {children}

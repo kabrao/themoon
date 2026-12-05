@@ -1,24 +1,24 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import { WifiOff } from 'lucide-react';
 import { loggedOut } from '../../lib/session';
 import { connectSocket, setNavigate, startIdleWatch } from '../../lib/socket';
+import { sounds } from '../../lib/sounds';
 import { useStore } from '../../lib/store';
 import { openSheet } from '../../lib/ui';
 import { MoonMark } from '../Avatar';
 import { ContextMenuHost, Spinner } from '../ui';
 import { ChannelView } from '../chat/ChannelView';
-import { ChatsStrip } from '../chat/ChatsStrip';
 import { HomeView } from '../home/HomeView';
 import { ModalHost } from '../modals/ModalHost';
 import { ProfilePopoutHost } from '../profile/ProfilePopout';
-import { SpaceHeader } from '../space/SpaceHeader';
 import { IncomingCallHost } from '../voice/IncomingCall';
 import { Toasts } from './Toasts';
 import { UpdateBanner } from './UpdateBanner';
 import { QuickSwitcherHost } from './QuickSwitcher';
-import { Dock } from './Dock';
+import { Stream } from './Stream';
 import { SheetHost } from './Sheets';
+import { cn } from '../../lib/format';
 import { lastChannelKey } from './bits';
 
 export { lastChannelKey };
@@ -85,8 +85,13 @@ function Layout() {
   useEffect(() => {
     if (guildId && channelId && channel) localStorage.setItem(lastChannelKey(guildId), channelId);
   }, [guildId, channelId, channel]);
-  // going somewhere closes any open panel
-  useEffect(() => openSheet(null), [guildId, channelId]);
+  // going somewhere closes any open panel, with a tiny tick so moving around has a feel
+  const first = useRef(true);
+  useEffect(() => {
+    openSheet(null);
+    if (first.current) first.current = false;
+    else sounds.nav();
+  }, [guildId, channelId]);
 
   const main = useMemo(() => {
     if (guildId && !guild) return <Navigate to="/channels/@me" replace />;
@@ -98,21 +103,28 @@ function Layout() {
     return <HomeView />;
   }, [guildId, guild, channelId, channel, firstChannel]);
 
+  // On phones the stream is the home screen and a conversation covers it; on wider screens they sit side by side.
+  const focused = !!channelId || !!guildId;
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-night-2">
+    <div className="h-full flex flex-col overflow-hidden bg-night-1">
       {!connected ? (
         <div className="slide-up shrink-0 flex items-center justify-center gap-2 bg-amber/15 text-amber text-sm py-1.5">
           <WifiOff size={15} /> Reconnecting to the server…
         </div>
       ) : null}
       <UpdateBanner />
-      <main className="sky flex-1 min-h-0 flex flex-col overflow-hidden relative">
-        {guildId ? <SpaceHeader guildId={guildId} channelId={channelId} /> : channelId ? <ChatsStrip activeId={channelId} /> : null}
-        <div key={channelId ?? guildId ?? '@home'} className="view-in flex-1 min-h-0 flex flex-col">
-          {main}
-        </div>
-      </main>
-      <Dock />
+      <div className="flex-1 min-h-0 flex">
+        <Stream
+          activeId={channelId}
+          routeGuildId={guildId}
+          className={cn('w-full md:w-[340px] lg:w-[370px] shrink-0 md:border-r md:border-white/[0.06]', focused && 'max-md:hidden')}
+        />
+        <main className={cn('sky flex-1 min-w-0 flex flex-col overflow-hidden relative', !focused && 'max-md:hidden')}>
+          <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
+            {main}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
@@ -124,7 +136,7 @@ function EmptyGuild() {
         <MoonMark size={64} />
       </span>
       <h2 className="mt-5 text-lg font-semibold">No topics yet</h2>
-      <p className="text-dust mt-1 max-w-sm">Make one with the + button above, or from the space menu.</p>
+      <p className="text-dust mt-1 max-w-sm">Make one from the space’s menu in the list.</p>
     </div>
   );
 }

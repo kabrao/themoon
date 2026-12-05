@@ -60,11 +60,13 @@ function onMessageCreate(m: Message) {
   const { notify, mention } = shouldNotify(m);
   const looking = isLookingAt(m.channelId);
   if (mention && !looking) S.bumpMention(m.channelId);
+  if (looking && m.authorId && m.authorId !== s.me?.id && windowFocused()) sounds.murmur(m.authorId);
   if (notify && !looking) {
     const ch = s.channels[m.channelId];
     const author = S.displayName(s, m.authorId, ch?.guildId);
-    const where = ch?.guildId ? `#${ch.name} (${s.guilds[ch.guildId]?.name ?? ''})` : null;
-    sounds.message();
+    const where = ch?.guildId ? `${ch.name} (${s.guilds[ch.guildId]?.name ?? ''})` : null;
+    if (mention) sounds.mention(m.authorId);
+    else sounds.message(m.authorId);
     if (!windowFocused()) {
       const text = m.content || (m.attachments.length ? 'Sent an attachment' : m.embeds.length ? 'Sent a GIF' : '');
       desktopNotify({
@@ -119,7 +121,12 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
   typing: ({ channelId, userId }) => {
     if (userId !== S.getState().me?.id) S.setTyping(channelId, userId, Date.now() + 9000);
   },
-  presence: ({ userId, status }) => S.setPresence(userId, status),
+  presence: ({ userId, status }) => {
+    const st = S.getState();
+    const was = st.presences[userId] ?? 'offline';
+    S.setPresence(userId, status);
+    if (was === 'offline' && status !== 'offline' && st.relationships[userId]?.type === 'friend') sounds.arrive(userId);
+  },
   'voice:state': (v) => S.setVoiceState(v),
   'voice:remove': ({ userId, channelId }) => S.removeVoiceState(userId, channelId),
   'voice:force-leave': ({ reason }) => voiceHooks.onForceLeave?.(reason),

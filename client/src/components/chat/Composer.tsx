@@ -384,7 +384,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
             <Tooltip label="Remove">
               <button
                 aria-label={`Remove ${f.file.name}`}
-                className="p-1.5 text-rose hover:text-white hover:bg-rose rounded-r-md"
+                className="p-1.5 text-rose hover:text-snow hover:bg-rose rounded-r-md"
                 onClick={() => {
                   if (f.url) URL.revokeObjectURL(f.url);
                   setFiles((all) => all.filter((x) => x.id !== f.id));

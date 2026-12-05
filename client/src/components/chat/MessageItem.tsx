@@ -17,6 +17,7 @@ import {
 import { decodeContent, deleteMessageApi, editMessage, forgetRetry, retrySend, toggleReaction, togglePin } from '../../lib/chat';
 import { cn, formatDuration, formatFull, formatStamp, formatTime } from '../../lib/format';
 import { can, Permissions } from '../../lib/perms';
+import { sigStyle } from '../../lib/signature';
 import { dropPending, displayName, roleColor, useStore, type ChatMessage } from '../../lib/store';
 import type { Channel, Message } from '../../lib/types';
 import { confirmDialog, copyText, openModal, openProfile, setEditing, setReplying, useUI } from '../../lib/ui';
@@ -60,8 +61,8 @@ function NameButton({ userId, guildId, className }: { userId: string | null; gui
   const color = useStore((s) => roleColor(s, guildId, userId));
   return (
     <button
-      className={cn('font-medium hover:underline', className)}
-      style={color ? { color } : undefined}
+      className={cn('font-medium hover:underline', !color && 'sig-text', className)}
+      style={color ? { color } : sigStyle(userId)}
       onClick={(e) => userId && openProfile({ userId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
     >
       {name}

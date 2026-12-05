@@ -2,47 +2,103 @@
 @import '@fontsource-variable/readex-pro';
 @import '@fontsource-variable/jetbrains-mono';
 
-/* TheMoon design tokens. Night surfaces, regolith text, one warm light: the moon. */
+/* TheMoon design tokens. These are the Signal theme's values; the Simple theme swaps them below.
+   Surfaces are night-0 (deepest) to night-6, text is regolith > dust > shade, the accent is "moon". */
 @theme {
   --font-sans: 'Readex Pro Variable', ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
 
-  --color-night-0: #05060c; /* deepest sky */
-  --color-night-1: #0a0c17; /* cards */
-  --color-night-2: #0e1120; /* pages */
-  --color-night-3: #161a2c; /* raised: inputs, bubbles */
-  --color-night-4: #1e2338; /* hover, selected */
-  --color-night-5: #2a3049; /* strong hover, scrollbars */
-  --color-night-6: #3b4262;
+  --color-night-0: #06070b;
+  --color-night-1: #0b0d13;
+  --color-night-2: #0f1218;
+  --color-night-3: #161a23;
+  --color-night-4: #1e232e;
+  --color-night-5: #2a303d;
+  --color-night-6: #3c4353;
 
-  --color-ink: #12131c; /* text on moonlight */
-  --color-regolith: #eef0f8;
-  --color-dust: #a5abc6;
-  --color-shade: #6c7393;
+  --color-ink: #12131a; /* text on the accent */
+  --color-regolith: #eceef3;
+  --color-dust: #a0a6b4;
+  --color-shade: #677084;
 
-  --color-moon: #f1dca7;
-  --color-moon-hi: #f8eac7;
-  --color-moon-lo: #e2c886;
+  --color-moon: #f0d9a0;
+  --color-moon-hi: #f7e8c4;
+  --color-moon-lo: #e0c47f;
 
-  --color-sky: #9fc2ff;
-  --color-lilac: #b7a6ff;
-  --color-mint: #5ed3a2;
+  --color-sky: #93b8ff;
+  --color-lilac: #b4a5ff;
+  --color-mint: #63d6a6;
   --color-amber: #f2b45c;
   --color-rose: #ef6474;
   --color-rose-lo: #d64d5e;
+  /* always white, in every theme (white/[x] overlays turn dark in Simple) */
+  --color-snow: #ffffff;
 
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
 
-  /* Motion: one calm curve for most things, a soft spring for things that "land". */
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* Theme values that aren't Tailwind colors */
+:root {
+  --accent-rgb: 240 217 160;
+  --accent-glow: rgb(240 217 160 / 0.5);
+  --glass-bg: rgb(12 14 20 / 0.8);
+  --mention-fg: #e6e0ff;
+  --mention-bg: rgb(180 165 255 / 0.18);
+  /* a person's signature color is oklch(var(--sig-l) var(--sig-c) var(--h)), with --h from lib/signature.ts */
+  --sig-l: 0.8;
+  --sig-c: 0.12;
+  /* the real sky, kept up to date by lib/theme.ts */
+  --sky-top: #0a0b14;
+  --sky-glow: rgb(150 140 255 / 0.09);
+  --moon-light: rgb(240 217 160 / 0.08);
+  --moon-x: 70%;
+}
+
+/* Simple: light, plain, quiet */
+[data-theme='simple'] {
+  color-scheme: light;
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Noto Sans Arabic', sans-serif;
+  --color-night-0: #e8ebf0;
+  --color-night-1: #f4f5f8;
+  --color-night-2: #ffffff;
+  --color-night-3: #eef0f4;
+  --color-night-4: #e2e6ed;
+  --color-night-5: #cdd3dc;
+  --color-night-6: #aab2c0;
+  --color-ink: #ffffff;
+  --color-regolith: #15181f;
+  --color-dust: #4a5163;
+  --color-shade: #747b8e;
+  --color-moon: #2f55d4;
+  --color-moon-hi: #4166e0;
+  --color-moon-lo: #2445b6;
+  --color-sky: #1d5fd8;
+  --color-lilac: #5f44cf;
+  --color-mint: #0e8a5b;
+  --color-amber: #b2620a;
+  --color-rose: #d23a4d;
+  --color-rose-lo: #b52d40;
+  --color-white: #0b0e16;
+  --accent-rgb: 47 85 212;
+  --accent-glow: rgb(47 85 212 / 0.3);
+  --glass-bg: rgb(255 255 255 / 0.92);
+  --mention-fg: #3a2a9c;
+  --mention-bg: rgb(95 68 207 / 0.12);
+  --sig-l: 0.56;
+  --sig-c: 0.15;
 }
 
 @layer base {
 :root {
   --chat-font-size: 15px;
   color-scheme: dark;
+}
+[data-theme='simple'] {
+  color-scheme: light;
 }
 
 html,
@@ -65,13 +121,17 @@ body {
 }
 
 ::selection {
-  background: rgb(241 220 167 / 0.28);
+  background: rgb(var(--accent-rgb) / 0.28);
 }
 
 /* Soft card used across the pages */
 .card {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.015));
-  border: 1px solid rgb(255 255 255 / 0.06);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-white) 3.5%, transparent), color-mix(in oklab, var(--color-white) 1.5%, transparent));
+  border: 1px solid color-mix(in oklab, var(--color-white) 6%, transparent);
+}
+[data-theme='simple'] .card {
+  background: var(--color-night-2);
+  border-color: var(--color-night-4);
 }
 
 :focus-visible {
@@ -130,7 +190,7 @@ button:disabled {
   font-family: var(--font-mono);
   font-size: 0.85em;
   background: var(--color-night-0);
-  border: 1px solid rgb(200 200 200 / 0.1);
+  border: 1px solid color-mix(in oklab, var(--color-white) 10%, transparent);
   padding: 0.1em 0.35em;
   border-radius: 5px;
 }
@@ -138,7 +198,7 @@ button:disabled {
   font-family: var(--font-mono);
   font-size: 0.85em;
   background: var(--color-night-0);
-  border: 1px solid rgb(200 200 200 / 0.1);
+  border: 1px solid color-mix(in oklab, var(--color-white) 10%, transparent);
   padding: 0.6em 0.8em;
   border-radius: 8px;
   margin: 0.3em 0;
@@ -199,7 +259,7 @@ button:disabled {
   visibility: hidden;
 }
 .msg-text .spoiler.revealed {
-  background: rgb(200 200 200 / 0.14);
+  background: color-mix(in oklab, var(--color-white) 14%, transparent);
   color: inherit;
   cursor: text;
 }
@@ -207,15 +267,15 @@ button:disabled {
   visibility: visible;
 }
 .msg-text .mention {
-  background: rgb(183 166 255 / 0.18);
-  color: #e4ddff;
+  background: var(--mention-bg);
+  color: var(--mention-fg);
   border-radius: 4px;
   padding: 0 0.15em;
   font-weight: 500;
   cursor: pointer;
 }
 .msg-text .mention:hover {
-  background: rgb(183 166 255 / 0.32);
+  background: color-mix(in oklab, var(--mention-bg), var(--color-lilac) 18%);
 }
 .msg-text .emoji {
   width: 1.375em;
@@ -243,50 +303,127 @@ button:disabled {
 }
 
 
-/* ------------------------------------------------------------------ Orbit layout
-   The app floats on a quiet night sky: a few stars and the glow of the moon in a corner.
-   Panels are separate rounded cards with gaps between them, not columns glued together. */
+/* ------------------------------------------------------------------ Surfaces */
 @layer components {
+/* Behind a conversation: the sky over you right now. In Signal it follows your clock and the
+   real moon phase (lib/theme.ts); in Simple it's just the page. */
 .sky {
-  background-color: var(--color-night-0);
+  background-color: var(--color-night-2);
   background-image:
-    radial-gradient(1100px 620px at 92% -12%, rgb(241 220 167 / 0.09), transparent 60%),
-    radial-gradient(900px 600px at -8% 108%, rgb(120 110 255 / 0.08), transparent 60%),
-    radial-gradient(700px 500px at 40% 120%, rgb(80 160 255 / 0.05), transparent 60%),
-    radial-gradient(1px 1px at 12% 18%, rgb(255 255 255 / 0.35), transparent 60%),
-    radial-gradient(1px 1px at 72% 8%, rgb(255 255 255 / 0.3), transparent 60%),
-    radial-gradient(1.5px 1.5px at 88% 46%, rgb(255 255 255 / 0.25), transparent 60%),
-    radial-gradient(1px 1px at 34% 82%, rgb(255 255 255 / 0.25), transparent 60%),
-    radial-gradient(1px 1px at 56% 64%, rgb(255 255 255 / 0.18), transparent 60%),
-    radial-gradient(1.5px 1.5px at 6% 58%, rgb(255 255 255 / 0.2), transparent 60%),
-    radial-gradient(1px 1px at 94% 88%, rgb(255 255 255 / 0.22), transparent 60%);
-  background-attachment: fixed;
+    radial-gradient(900px 560px at var(--moon-x) -14%, var(--moon-light), transparent 65%),
+    radial-gradient(900px 620px at -10% 115%, var(--sky-glow), transparent 60%),
+    radial-gradient(1px 1px at 12% 18%, rgb(255 255 255 / 0.28), transparent 60%),
+    radial-gradient(1px 1px at 72% 9%, rgb(255 255 255 / 0.22), transparent 60%),
+    radial-gradient(1.5px 1.5px at 88% 46%, rgb(255 255 255 / 0.18), transparent 60%),
+    radial-gradient(1px 1px at 34% 80%, rgb(255 255 255 / 0.16), transparent 60%),
+    radial-gradient(1px 1px at 57% 63%, rgb(255 255 255 / 0.12), transparent 60%),
+    linear-gradient(180deg, var(--sky-top), var(--color-night-2) 75%);
+  transition: background-color 1s;
+}
+[data-theme='simple'] .sky {
+  background-image: none;
 }
 
 .panel {
   background: var(--color-night-1);
-  border: 1px solid rgb(255 255 255 / 0.045);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 18px 50px -20px rgb(0 0 0 / 0.7);
+  border: 1px solid color-mix(in oklab, var(--color-white) 5%, transparent);
 }
 
 .glass {
-  background: rgb(14 17 32 / 0.74);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgb(255 255 255 / 0.07);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid color-mix(in oklab, var(--color-white) 8%, transparent);
 }
 
 /* Chat bubbles */
 .bubble {
   background: var(--color-night-3);
-  border: 1px solid rgb(255 255 255 / 0.04);
+  border: 1px solid color-mix(in oklab, var(--color-white) 4%, transparent);
 }
 .bubble-mine {
-  background: linear-gradient(160deg, rgb(241 220 167 / 0.2), rgb(183 166 255 / 0.12));
-  border: 1px solid rgb(241 220 167 / 0.18);
+  background: linear-gradient(160deg, rgb(var(--accent-rgb) / 0.2), rgb(var(--accent-rgb) / 0.08));
+  border: 1px solid rgb(var(--accent-rgb) / 0.2);
+}
+[data-theme='simple'] .bubble-mine {
+  background: rgb(var(--accent-rgb) / 0.1);
+  border-color: rgb(var(--accent-rgb) / 0.16);
 }
 .bubble-mention {
-  box-shadow: 0 0 0 1.5px rgb(241 220 167 / 0.55);
+  box-shadow: 0 0 0 1.5px rgb(var(--accent-rgb) / 0.55);
+}
+
+/* A person's signature color (style="--h: <hue>" from lib/signature.ts) */
+.sig-text {
+  color: oklch(var(--sig-l) var(--sig-c) var(--h, 60));
+}
+.sig-bg {
+  background-color: oklch(var(--sig-l) var(--sig-c) var(--h, 60));
+}
+
+/* A ring that slowly circles someone who's up to something (an activity, or talking in a room).
+   Simple shows a still ring instead. */
+.orbit {
+  position: relative;
+  border-radius: 9999px;
+}
+.orbit::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  background: conic-gradient(from 0deg, oklch(var(--sig-l) var(--sig-c) var(--h, 60)), transparent 35%, oklch(var(--sig-l) var(--sig-c) var(--h, 60)) 55%, transparent 90%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: spin 7s linear infinite;
+}
+.orbit.still::before,
+[data-theme='simple'] .orbit::before {
+  background: oklch(var(--sig-l) var(--sig-c) var(--h, 60));
+  animation: none;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* How warm a conversation is: a glow on its edge that fades as it goes quiet (--warm 0..1) */
+.warm::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: oklch(var(--sig-l) var(--sig-c) var(--h, 60));
+  box-shadow: 0 0 14px oklch(var(--sig-l) var(--sig-c) var(--h, 60));
+  opacity: var(--warm, 0);
+  transition: opacity 0.6s;
+}
+[data-theme='simple'] .warm::before {
+  display: none;
+}
+
+/* Someone typing: three dots in their color */
+.typing-dots {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+.typing-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: typing 1.2s ease-in-out infinite;
+}
+.typing-dots > span:nth-child(2) { animation-delay: 0.15s; }
+.typing-dots > span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-3px); opacity: 1; }
 }
 
 /* Small pressable feel for buttons and rows */
@@ -307,6 +444,9 @@ button:disabled {
 .lift:hover {
   transform: translateY(-2px);
 }
+[data-theme='simple'] .lift:hover {
+  transform: none;
+}
 }
 
 /* ------------------------------------------------------------------ Motion */
@@ -314,10 +454,10 @@ button:disabled {
 @keyframes moon-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(94 211 162 / 0.55);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-mint) 55%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 14px rgb(94 211 162 / 0);
+    box-shadow: 0 0 0 14px transparent;
   }
 }
 .ring-pulse {
@@ -361,8 +501,31 @@ button:disabled {
     transform: none;
   }
 }
+/* Signal: a conversation comes into focus (blur to sharp) as you turn your attention to it */
+@keyframes tune-in {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
 .view-in {
   animation: view-in 0.32s var(--ease-glide) both;
+}
+.tune-in {
+  animation: tune-in 0.42s var(--ease-glide) both;
+}
+[data-theme='simple'] .tune-in,
+[data-theme='simple'] .view-in {
+  animation: fade-in 0.16s ease-out both;
+}
+[data-theme='simple'] .drift {
+  animation: none;
 }
 
 /* A new message arriving */
@@ -455,7 +618,7 @@ button:disabled {
 
 @keyframes flash {
   0% {
-    background: rgb(241 220 167 / 0.18);
+    background: rgb(var(--accent-rgb) / 0.18);
   }
   100% {
     background: transparent;

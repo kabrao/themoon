@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
+import { sounds } from './sounds';
 
 export type ModalSpec =
   | { type: 'createGuild' }
@@ -21,7 +22,10 @@ export type ModalSpec =
       onConfirm: () => Promise<void> | void;
     };
 
-export type SheetSpec = { type: 'spaces' } | { type: 'chats' } | { type: 'friends' } | { type: 'people'; guildId: string | null; channelId?: string };
+export type SheetSpec = { type: 'friends' } | { type: 'people'; guildId: string | null; channelId?: string };
+
+/** What the stream shows: everything, only chats, or one space (its id). */
+export type Lens = 'all' | 'chats' | string;
 
 export interface Toast {
   id: number;
@@ -42,10 +46,11 @@ interface UIState {
   profile: ProfileAnchor | null;
   replying: Record<string, { messageId: string; ping: boolean } | undefined>;
   editing: string | null;
-  mobileNav: boolean;
+  /** the stream's filter */
+  lens: Lens;
   /** the "jump to anything" box (Ctrl+K) */
   switcher: boolean;
-  /** slide-up panels opened from the dock */
+  /** side panels: friends, people
   sheet: SheetSpec | null;
   showMembers: boolean;
   voiceChatOpen: boolean;
@@ -59,7 +64,7 @@ export const useUI = create<UIState>(() => ({
   profile: null,
   replying: {},
   editing: null,
-  mobileNav: false,
+  lens: localStorage.getItem('themoon:lens') || 'all',
   switcher: false,
   sheet: null,
   showMembers: true,
@@ -70,10 +75,12 @@ export const useUI = create<UIState>(() => ({
 const set = useUI.setState;
 
 export function openModal(m: ModalSpec) {
+  if (!useUI.getState().modal) sounds.open();
   set({ modal: m, profile: null, sheet: null });
 }
 
 export function closeModal() {
+  if (useUI.getState().modal) sounds.close();
   set({ modal: null });
 }
 
@@ -101,15 +108,25 @@ export function setEditing(id: string | null) {
   set({ editing: id });
 }
 
-export function setMobileNav(open: boolean) {
-  set({ mobileNav: open });
+export function setLens(lens: Lens) {
+  if (useUI.getState().lens !== lens) sounds.nav();
+  try {
+    localStorage.setItem('themoon:lens', lens);
+  } catch {
+    /* ignore */
+  }
+  set({ lens });
 }
 
 export function openSheet(sheet: SheetSpec | null) {
+  const had = !!useUI.getState().sheet;
+  if (sheet && !had) sounds.open();
+  else if (!sheet && had) sounds.close();
   set({ sheet, profile: null });
 }
 
 export function openSwitcher(open = true) {
+  if (open !== useUI.getState().switcher) (open ? sounds.open : sounds.close)();
   set({ switcher: open, profile: null });
 }
 

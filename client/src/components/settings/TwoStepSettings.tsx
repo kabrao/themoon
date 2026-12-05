@@ -232,7 +232,7 @@ export function TwoStepSettings() {
 
           {step === 'scan' && setup ? (
             <div className="slide-up mt-5 grid gap-6 sm:grid-cols-[auto_1fr] items-start">
-              <div className="w-[184px] h-[184px] p-3 rounded-2xl bg-white mx-auto [&_svg]:w-full [&_svg]:h-full" dangerouslySetInnerHTML={{ __html: setup.qrSvg }} aria-label="QR code for your authenticator app" />
+              <div className="w-[184px] h-[184px] p-3 rounded-2xl bg-snow mx-auto [&_svg]:w-full [&_svg]:h-full" dangerouslySetInnerHTML={{ __html: setup.qrSvg }} aria-label="QR code for your authenticator app" />
               <div className="min-w-0 space-y-3">
                 <div>
                   <div className="font-medium">1. Scan this with your authenticator app</div>

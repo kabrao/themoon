@@ -14,6 +14,7 @@ import { Avatar } from '../Avatar';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
 import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { SoundSettings, ThemePicker } from './LookAndSound';
 import { AppUpdates } from './AppUpdates';
 import { MicFinder, MicTest } from './MicTools';
 import { TwoStepSettings } from './TwoStepSettings';
@@ -37,7 +38,7 @@ export function UserSettings({ section }: { section?: string }) {
       items: [
         { key: 'voice', label: 'Voice & video' },
         { key: 'notifications', label: 'Notifications' },
-        { key: 'appearance', label: 'Appearance & updates' },
+        { key: 'appearance', label: 'Look, sound & updates' },
       ],
     },
     ...(me.isAdmin ? [{ title: 'Server admin', items: [{ key: 'admin', label: 'Accounts' }] }] : []),
@@ -633,7 +634,7 @@ function NotificationSettings() {
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
   return (
     <>
-      <SectionTitle sub="Per-server settings are in each server’s menu.">Notifications</SectionTitle>
+      <SectionTitle sub="Each space has its own notify setting in its menu. Sounds are under Look, sound & updates.">Notifications</SectionTitle>
       <div className="divide-y divide-white/5">
         <SwitchRow
           title="Desktop notifications"
@@ -649,7 +650,6 @@ function NotificationSettings() {
             setPrefs({ desktopNotifications: v });
           }}
         />
-        <SwitchRow title="Sounds" description="Message pings, join/leave sounds and ringing." checked={prefs.sounds} onChange={(v) => setPrefs({ sounds: v })} />
       </div>
     </>
   );
@@ -659,7 +659,14 @@ function Appearance() {
   const prefs = usePrefs();
   return (
     <>
-      <SectionTitle>Appearance</SectionTitle>
+      <SectionTitle sub="Changes right away, on this device only.">Theme</SectionTitle>
+      <ThemePicker />
+      <div className="mt-8">
+        <SectionTitle>Sound</SectionTitle>
+        <SoundSettings />
+      </div>
+      <div className="mt-8" />
+      <SectionTitle>Text and avatars</SectionTitle>
       <Field label={`Chat text size: ${prefs.chatFontSize}px`}>
         <input type="range" min={13} max={20} value={prefs.chatFontSize} onChange={(e) => setPrefs({ chatFontSize: Number(e.target.value) })} className="w-full max-w-md accent-[var(--color-moon)]" />
       </Field>
