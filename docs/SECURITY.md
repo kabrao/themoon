@@ -7,6 +7,7 @@ TheMoon is built for a group of friends on a server you control. This page expla
 Only two things listen publicly:
 
 - **Caddy** on 80/443: the website, the API, Socket.IO, and `/rtc` (LiveKit's signaling). LiveKit's admin API is *not* forwarded.
+  Connections to `turn.<domain>` on 443 go to LiveKit's built-in TURN relay instead (Caddy handles the TLS). The relay needs the per-call credentials LiveKit hands out, and it only relays to LiveKit's own media port, so it can't be used as an open proxy.
 - **LiveKit** on 7881/TCP and 7882/UDP: encrypted voice and video packets (WebRTC, DTLS-SRTP).
 
 Postgres and the app server sit on Docker's internal network and can't be reached from outside. The app runs as a non-root user inside its container.

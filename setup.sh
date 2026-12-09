@@ -149,6 +149,9 @@ for i in $(seq 1 60); do
   [[ $i -eq 60 ]] && warn "Still starting. Check logs with: docker compose logs -f app"
 done
 
+# Voice relay on port 443 for friends on strict networks (needs turn.<domain> to point here too).
+./scripts/turn.sh || warn "The voice relay didn't turn on. Voice still works; see docs/DEPLOY.md."
+
 echo
 bold "All set! Open https://$DOMAIN"
 echo "  • The first account you create becomes the admin."

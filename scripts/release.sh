@@ -100,8 +100,10 @@ cd /root/themoon
 # </dev/null matters: this script itself arrives on stdin, and "docker compose exec" in the
 # backup would otherwise swallow the rest of it (that's why 1.2.7 to 1.2.9 never rebuilt the app).
 ./scripts/backup.sh pre-release </dev/null >/dev/null || { echo "The backup before updating failed, so the live site wasn't changed."; exit 1; }
-docker compose pull --quiet caddy db livekit </dev/null
-docker compose build --pull app </dev/null >/root/themoon-app-build.log 2>&1   || { tail -30 /root/themoon-app-build.log; echo "The website/API build failed, so the live site wasn't changed."; exit 1; }
+docker compose pull --quiet db livekit </dev/null
+docker compose build --pull app caddy </dev/null >/root/themoon-app-build.log 2>&1   || { tail -30 /root/themoon-app-build.log; echo "The website/API build failed, so the live site wasn't changed."; exit 1; }
+# Voice relay on port 443 for strict networks: turns itself on once, then does nothing.
+./scripts/turn.sh </dev/null || echo "(The voice relay couldn't be turned on. Voice still works as before.)"
 docker compose up -d </dev/null 2>&1 | tail -5
 docker image prune -f >/dev/null
 REMOTE

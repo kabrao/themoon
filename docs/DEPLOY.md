@@ -177,6 +177,18 @@ All of these run on the VPS from the `themoon` folder.
 | Back up now | `./scripts/backup.sh` |
 | Update to a new version | `./scripts/update.sh` |
 
+### Voice relay for strict networks
+
+Some school, work and hotel Wi-Fi only lets normal web traffic out, so voice can't reach ports 7881/7882. For them, LiveKit's built-in relay (TURN) runs on port 443 under the name `turn.<your domain>`. Caddy looks at the name each connection asks for and hands relay traffic to LiveKit, so no new firewall ports are needed. Voice tries the direct way first and only uses the relay when that fails.
+
+`setup.sh`, `update.sh` and `release.sh` turn it on by themselves once `turn.<your domain>` points at the server. DuckDNS does that automatically for every name under your subdomain. With your own domain, add a DNS record for `turn.<domain>` first.
+
+| What | Command |
+| --- | --- |
+| Is it on? | `./scripts/turn.sh status` |
+| Turn it on | `./scripts/turn.sh` |
+| Turn it off | `./scripts/turn.sh off` |
+
 ### Backups
 
 `./scripts/backup.sh` saves the database, all uploads and your settings into `backups/themoon-<date>.tar.gz`. It keeps the 14 newest.
@@ -246,6 +258,7 @@ The same page lets you make someone else an admin, or disable an account.
 1. Add the new name on DuckDNS and point it at your VPS IP (same as step 2). Keep the old name too.
 2. On the server, edit `.env`: put the new name in `DOMAIN=` and the old one in `OLD_DOMAINS=` (comma separated if there are several).
 3. Run `docker compose up -d`. Caddy gets a certificate for the new name, and the old name now redirects to it, so old links and invites still work.
+4. Move the voice relay to the new name: `./scripts/turn.sh off && ./scripts/turn.sh`.
 
 Everyone has to log in again on the new address (logins are tied to the domain). Desktop app users should right-click the tray icon, pick **Change server…** and enter the new address, so mic and camera keep working.
 

@@ -18,7 +18,9 @@ x-logging: &logging
 services:
   caddy:
     logging: *logging
-    image: caddy:2
+    # Caddy plus the layer4 plugin (deploy/caddy/Dockerfile), for the voice relay on port 443.
+    build: deploy/caddy
+    image: themoon-caddy:latest
     restart: unless-stopped
     ports:
       - "80:80"
@@ -27,6 +29,8 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?Run ./setup.sh first}
       OLD_DOMAINS: ${OLD_DOMAINS:-http://old-domain.invalid}
+      # Voice relay name (turn.<domain>), set by scripts/turn.sh. Empty = relay off.
+      TURN_DOMAIN: ${TURN_DOMAIN:-http://turn.invalid}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

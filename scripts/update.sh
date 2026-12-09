@@ -14,7 +14,9 @@ if [[ "${1:-}" != "--no-backup" ]]; then
 fi
 
 echo "Rebuilding…"
-docker compose pull caddy db livekit
-docker compose up -d --build
+docker compose pull db livekit
+docker compose build --pull app caddy
+./scripts/turn.sh || echo "(The voice relay couldn't be turned on. Voice still works as before.)"
+docker compose up -d
 docker image prune -f >/dev/null
 echo "Updated. Database changes are applied automatically when the app starts."

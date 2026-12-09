@@ -28,7 +28,7 @@ Kabra's machines: a Windows gaming desktop (where the desktop app and SSH key ar
 - `shared/types.ts`: API and realtime types plus permission bits, used by both sides.
 - `desktop/`: Electron app (loads the server's website; tray, badges, screen picker with system audio on Windows).
 - Voice/video: LiveKit (self-hosted SFU). Caddy handles HTTPS and forwards `/rtc` to LiveKit.
-- Everything runs with Docker Compose: `caddy`, `app`, `db` (Postgres 17), `livekit`.
+- Everything runs with Docker Compose: `caddy` (built locally with the layer4 plugin), `app`, `db` (Postgres 17), `livekit`.
 - Docs: `docs/DEPLOY.md`, `docs/DEVELOPMENT.md`, `docs/DESKTOP.md`, `docs/SECURITY.md`.
 
 ## Checks before shipping a change
@@ -92,7 +92,7 @@ On the server, inside `/root/themoon`:
 - [x] Nightly backups: cron runs `scripts/backup.sh` at 03:30 server time (log in `/var/log/themoon-backup.log`, keeps 14). Kabra's PC copies the newest one daily to `C:\Users\kabra\TheMoon-backups` (scheduled task "TheMoon backup copy", `scripts/pull-backups.ps1`).
 - [x] Harden SSH: password login is off (`/etc/ssh/sshd_config.d/00-themoon.conf`), root is key-only, fail2ban guards sshd.
 - [ ] Clean up extra invite links (Server settings → Invites). They all expire Dec 10 to 11, 2026 anyway.
-- [ ] Optional: a TURN server, for friends on networks that block voice (school/work Wi-Fi).
+- [x] Voice relay (TURN) for friends on networks that block voice: LiveKit's built-in TURN on port 443 as `turn.themooon.duckdns.org`. Caddy (custom build with the layer4 plugin, `deploy/caddy/Dockerfile`) routes it by name. `scripts/turn.sh [on|off|status]` on the server; release/update turn it on automatically.
 
 ## Known limits
 

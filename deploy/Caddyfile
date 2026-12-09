@@ -1,6 +1,29 @@
 # Caddy gets a free HTTPS certificate for your domain automatically.
 # /rtc goes to LiveKit (voice/video signaling); everything else goes to TheMoon.
 
+{
+	# Voice relay for strict networks (school/work Wi-Fi that only allows normal web traffic).
+	# Connections on port 443 asking for TURN_DOMAIN (turn.<your domain>) are unwrapped here
+	# and handed to LiveKit's built-in TURN server. Everything else is normal HTTPS.
+	# When TURN_DOMAIN isn't set, the name below never matches and nothing changes.
+	servers :443 {
+		listener_wrappers {
+			layer4 {
+				@turn tls sni {$TURN_DOMAIN:http://turn.invalid}
+				route @turn {
+					tls
+					proxy {
+						# tells LiveKit the friend's real address (it needs it for the relay)
+						proxy_protocol v2
+						upstream tcp/livekit:5349
+					}
+				}
+			}
+			tls
+		}
+	}
+}
+
 {$DOMAIN} {
 	handle /rtc* {
 		reverse_proxy livekit:7880
@@ -10,6 +33,11 @@
 		encode zstd gzip
 		reverse_proxy app:3000
 	}
+}
+
+# The voice relay's name only needs a certificate (the relay itself is handled above).
+{$TURN_DOMAIN:http://turn.invalid} {
+	respond "TheMoon voice relay" 200
 }
 
 # Old domains (OLD_DOMAINS in .env, comma separated) send visitors to the
