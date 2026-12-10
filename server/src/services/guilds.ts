@@ -17,6 +17,7 @@ import {
   voiceStateOf,
   voiceStatesFor,
 } from '../realtime';
+import { forgetChannelAccess } from '../access';
 import { buildGuildBundle } from '../ready';
 import { loadMessage, toMember, toPublicUser } from '../serialize';
 import { removeChannelFiles, removeDir, removeKeyFiles } from '../storage';
@@ -131,6 +132,7 @@ export async function joinGuild(guildId: string, userId: string, inviteCode?: st
 /** Remove a member (leave / kick / ban). */
 export async function removeMember(guildId: string, userId: string, reason: string) {
   await q('delete from guild_members where guild_id = $1 and user_id = $2', [guildId, userId]);
+  forgetChannelAccess(userId);
   await q(
     'delete from read_states where user_id = $1 and channel_id in (select id from channels where guild_id = $2)',
     [userId, guildId],

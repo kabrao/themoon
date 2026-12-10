@@ -10,7 +10,11 @@ function roomService(): RoomServiceClient | null {
   return rooms;
 }
 
-/** A short-lived token that lets one user join exactly one voice room. */
+/**
+ * A short-lived token that lets one user join exactly one voice room. It only has to be valid when
+ * they connect: LiveKit hands connected people fresh tokens by itself. Keeping it short means someone
+ * who is kicked, banned or removed from a group can't reuse it to get back into the call.
+ */
 export async function createVoiceToken(opts: { userId: string; name: string; channelId: string; perms: number }) {
   const sources: TrackSource[] = [];
   if (hasPermission(opts.perms, Permissions.SPEAK)) sources.push(TrackSource.MICROPHONE);
@@ -20,7 +24,7 @@ export async function createVoiceToken(opts: { userId: string; name: string; cha
   const at = new AccessToken(config.livekit.apiKey, config.livekit.apiSecret, {
     identity: opts.userId,
     name: opts.name,
-    ttl: '6h',
+    ttl: '10m',
   });
   at.addGrant({
     room: opts.channelId,
@@ -28,7 +32,8 @@ export async function createVoiceToken(opts: { userId: string; name: string; cha
     canSubscribe: true,
     canPublish: sources.length > 0,
     canPublishSources: sources,
-    canPublishData: true,
+    // The app sends nothing over LiveKit data messages, so nobody gets to.
+    canPublishData: false,
     canUpdateOwnMetadata: false,
   });
   return at.toJwt();

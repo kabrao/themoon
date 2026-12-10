@@ -1,7 +1,7 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { Limits, Permissions, type GifResult } from '../../../shared/types';
-import { areConnected, channelAccess, requirePerm, type ChannelAccess } from '../access';
+import { areConnected, channelAccess, forgetChannelAccess, requirePerm, type ChannelAccess } from '../access';
 import { me } from '../auth';
 import { config } from '../config';
 import { one, q } from '../db';
@@ -9,6 +9,7 @@ import { toGifEmbed } from '../gifs';
 import { badRequest, forbidden, notFound, parse, tooMany } from '../lib/errors';
 import { hit } from '../lib/rateLimit';
 import { isSnowflake, snowflake } from '../lib/snowflake';
+import { removeFromVoiceRoom } from '../livekit';
 import { dropVoice, emitToChannel, emitToUsers, voiceStateOf } from '../realtime';
 import { hydrateMessages, loadMessage, toChannel } from '../serialize';
 import { createMessage, resolveMentions, type NewAttachment } from '../services/messages';
@@ -71,10 +72,14 @@ channelsRouter.patch('/channels/:channelId', async (req, res) => {
 async function leaveGroupDm(a: ChannelAccess, userId: string, removedBy?: string) {
   const ch = a.channel;
   await q('delete from channel_recipients where channel_id = $1 and user_id = $2', [ch.id, userId]);
+  forgetChannelAccess(userId);
   const remaining = a.recipientIds.filter((id) => id !== userId);
   emitToUsers([userId], 'channel:delete', { id: ch.id, guildId: null });
   const v = voiceStateOf(userId);
-  if (v?.channelId === ch.id) await dropVoice(userId, { forceLeave: 'You left the group.' });
+  if (v?.channelId === ch.id) {
+    await dropVoice(userId, { forceLeave: removedBy && removedBy !== userId ? 'You were removed from the group.' : 'You left the group.' });
+    await removeFromVoiceRoom(ch.id, userId); // also cut the media connection, not just the app's view of it
+  }
   if (!remaining.length) {
     await q('delete from channels where id = $1', [ch.id]);
     return;
@@ -186,8 +191,51 @@ channelsRouter.get('/channels/:channelId/search', async (req, res) => {
 
 // ------------------------------------------------------------------ messages: send
 
+// Uploads that are still coming in, per person: how many and how many bytes (by Content-Length).
+// Counting them stops someone from beating their allowance by sending many files at the same time,
+// and lets a too-big upload be refused before it's written to the server's disk.
+const inflight = new Map<string, { count: number; bytes: number }>();
+const MAX_PARALLEL_UPLOADS = 3;
+
+function release(userId: string, bytes: number) {
+  const f = inflight.get(userId);
+  if (!f) return;
+  f.count--;
+  f.bytes -= bytes;
+  if (f.count <= 0) inflight.delete(userId);
+}
+
+/** Runs before the files are read: limits parallel uploads and checks the allowance up front. */
+const uploadGate: RequestHandler = (req, res, next) => {
+  if (!req.is('multipart/form-data')) return next();
+  const userId = me(req);
+  const size = Number(req.headers['content-length']);
+  if (!Number.isFinite(size) || size <= 0) return next(badRequest('Upload size missing. Try again.'));
+  const f = inflight.get(userId) ?? { count: 0, bytes: 0 };
+  if (f.count >= MAX_PARALLEL_UPLOADS) return next(tooMany('Wait for your other uploads to finish.'));
+  // Reserve first (no await in between), so uploads sent at the same moment all see each other.
+  f.count++;
+  f.bytes += size;
+  inflight.set(userId, f);
+  let done = false;
+  const free = () => {
+    if (done) return;
+    done = true;
+    release(userId, size);
+  };
+  res.on('close', free);
+  res.on('finish', free);
+  checkUploadQuota(userId, 0, f.bytes).then(
+    () => next(),
+    (err) => {
+      free();
+      next(err);
+    },
+  );
+};
+
 /** Sign-ups are open, so each person gets a storage allowance for attachments (admins don't). */
-async function checkUploadQuota(userId: string, incoming: number) {
+async function checkUploadQuota(userId: string, incoming: number, pending = 0) {
   if (!config.uploadQuotaMb) return;
   const row = await one<{ used: string; is_admin: boolean }>(
     `select coalesce((select sum(a.size) from attachments a join messages m on m.id = a.message_id where m.author_id = $1), 0)::text as used,
@@ -196,7 +244,7 @@ async function checkUploadQuota(userId: string, incoming: number) {
   );
   if (row?.is_admin) return;
   const limit = config.uploadQuotaMb * 1024 * 1024;
-  if (Number(row?.used ?? 0) + incoming > limit) {
+  if (Number(row?.used ?? 0) + incoming + pending > limit) {
     throw badRequest(
       `You've used your ${config.uploadQuotaMb >= 1024 ? `${+(config.uploadQuotaMb / 1024).toFixed(1)} GB` : `${config.uploadQuotaMb} MB`} of uploads. Delete some old files or ask the admin for more space.`,
       'upload_quota',
@@ -224,7 +272,7 @@ const sendSchema = z.object({
   gif: gifSchema.nullable().optional(),
 });
 
-channelsRouter.post('/channels/:channelId/messages', messageUpload, async (req, res) => {
+channelsRouter.post('/channels/:channelId/messages', uploadGate, messageUpload, async (req, res) => {
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
   const stored: NewAttachment[] = [];
   let cid: string | null = null;

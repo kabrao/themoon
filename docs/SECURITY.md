@@ -37,11 +37,14 @@ Postgres and the app server sit on Docker's internal network and can't be reache
 - SVG is never displayed as an image (it can contain scripts).
 - Files are served with `X-Content-Type-Options: nosniff` and a sandboxing CSP. Anything that isn't a safe image/video/audio type is served as a download.
 - Every file needs you to be logged in, and attachments also need access to the channel they were posted in. Others get a 404.
+- Each person can have at most 3 uploads going at once, and an upload that would go over their allowance is refused before it reaches the disk (sending many files at the same moment can't beat the limit).
+- When a ban deletes someone's recent messages, their files are deleted from the disk too.
 
 ## Voice and video
 
-- To join a voice channel or call, the server gives you a token for **that one room**, valid for 6 hours. Whether it allows talking, camera or screen share depends on your role's permissions.
-- Kicking someone from voice also removes them from the media server right away.
+- To join a voice channel or call, the server gives you a token for **that one room**, valid for 10 minutes (only needed to connect). It never allows side-channel data messages. Whether it allows talking, camera or screen share depends on your role's permissions.
+- Kicking, banning or disabling someone, or removing them from a group call, also cuts them off the media server right away.
+- Starting calls is limited to 5 a minute, so nobody can ring your phone nonstop.
 
 ## Notifications while TheMoon is closed (web push)
 
@@ -63,7 +66,6 @@ Know these before deciding what to share on it:
 - **Messages aren't end-to-end encrypted.** They're encrypted on the way to the server (HTTPS) but stored readable in the database, the same as Discord. Whoever controls the VPS can read them.
 - **Voice and video** are encrypted between each person and the server, but the server can technically see/hear the media it forwards.
 - Uploads are stored as normal files on the VPS disk.
-- No two-factor authentication yet.
 - Rate limits are kept in memory, so they reset if the app restarts.
 - It's made for a trusted group. There's no spam filtering or abuse reporting like a big public platform would need.
 
@@ -74,3 +76,4 @@ Know these before deciding what to share on it:
 - Keep `REGISTRATION=invite` and delete invite links you don't need anymore (Server settings → Invites).
 - Backups include your `.env` with all the passwords and keys. Store them somewhere private.
 - Testing TheMoon's security yourself is a great exercise. Just do it against your own server.
+- `server/test/security.test.ts` is a set of attacks that must all fail (logged-out access, CSRF, reading other servers and DMs, role escalation, path tricks on `/files`, access that should end on kick, ban, logout or disable). It runs with `npm test`. Add a test there when you find a new one.

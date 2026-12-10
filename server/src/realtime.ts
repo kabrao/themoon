@@ -333,6 +333,10 @@ async function handleVoiceJoin(socket: Sock, p: any, ack: (r: { ok: boolean; err
   }
   if (!access.isDm && access.channel.type !== 'voice') return reply({ ok: false, error: "That isn't a voice channel." });
   if (!hasPermission(access.perms, Permissions.CONNECT)) return reply({ ok: false, error: "You can't join this voice channel." });
+  // Starting a call rings everyone (and their phones), so don't let anyone start them nonstop.
+  if (access.isDm && !calls.has(p.channelId) && !hit('call-start', userId, 5, 60_000)) {
+    return reply({ ok: false, error: "You're starting calls too fast. Wait a minute and try again." });
+  }
 
   clearTimeout(voiceRemoval.get(userId));
   voiceRemoval.delete(userId);
