@@ -9,9 +9,9 @@ import { searchGifs } from '../gifs';
 import { badRequest, forbidden, notFound, parse } from '../lib/errors';
 import { limit } from '../lib/rateLimit';
 import { isSnowflake } from '../lib/snowflake';
-import { createVoiceToken } from '../livekit';
+import { createVoiceToken, removeFromVoiceRoom } from '../livekit';
 import { pushPublicKey } from '../push';
-import { disconnectUserExcept, dropVoice } from '../realtime';
+import { disconnectUserExcept, dropVoice, voiceStateOf } from '../realtime';
 import { toPublicUser } from '../serialize';
 import { idParam } from './util';
 
@@ -127,7 +127,9 @@ miscRouter.patch('/admin/users/:id', async (req, res) => {
     await q('delete from sessions where user_id = $1', [id]);
     forgetUserSessions(id);
     forgetChannelAccess(id);
+    const v = voiceStateOf(id);
     await dropVoice(id, { forceLeave: 'Your account was disabled.' });
+    if (v) await removeFromVoiceRoom(v.channelId, id);
     await disconnectUserExcept(id);
   }
   res.json({ ok: true });

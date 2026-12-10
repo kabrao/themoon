@@ -12,7 +12,7 @@ import { deleteVoiceRoom, removeFromVoiceRoom } from '../livekit';
 import { dropVoice, dropVoiceForChannel, emitToGuild, presenceOf, voiceStateOf } from '../realtime';
 import { toChannel, toEmoji, toGuild, toInvite, toMember, toPublicUser, toRole } from '../serialize';
 import { createGuild, deleteGuild, findUsableInvite, joinGuild, removeMember } from '../services/guilds';
-import { cleanupTmp, processEmoji, processProfileImage, removeChannelFiles, removeKeyFiles } from '../storage';
+import { cleanupTmp, processEmoji, processProfileImage, removeAttachmentFiles, removeChannelFiles, removeKeyFiles } from '../storage';
 import { idParam, imageUpload } from './util';
 
 export const guildsRouter = Router();
@@ -207,12 +207,19 @@ guildsRouter.put('/guilds/:guildId/bans/:userId', async (req, res) => {
   );
   if (isMember) await removeMember(a.guild.id, targetId, 'You were banned from the server.');
   if (b.deleteMessageHours > 0) {
+    const files = await q(
+      `select a.id, a.channel_id from attachments a join messages m on m.id = a.message_id
+        where m.author_id = $1 and m.created_at > now() - make_interval(hours => $3)
+          and m.channel_id in (select id from channels where guild_id = $2)`,
+      [targetId, a.guild.id, b.deleteMessageHours],
+    );
     const deleted = await q(
       `delete from messages where author_id = $1 and created_at > now() - make_interval(hours => $3)
          and channel_id in (select id from channels where guild_id = $2) returning id, channel_id`,
       [targetId, a.guild.id, b.deleteMessageHours],
     );
     for (const d of deleted) emitToGuild(a.guild.id, 'message:delete', { id: d.id, channelId: d.channel_id });
+    for (const f of files) void removeAttachmentFiles(f.channel_id, f.id);
   }
   res.json({ ok: true });
 });

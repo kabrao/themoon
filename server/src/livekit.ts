@@ -32,7 +32,8 @@ export async function createVoiceToken(opts: { userId: string; name: string; cha
     canSubscribe: true,
     canPublish: sources.length > 0,
     canPublishSources: sources,
-    canPublishData: true,
+    // The app sends nothing over LiveKit data messages, so nobody gets to.
+    canPublishData: false,
     canUpdateOwnMetadata: false,
   });
   return at.toJwt();
