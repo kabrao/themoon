@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router, type Response } from 'express';
-import { channelAccess } from '../access';
+import { canSeeChannel as canSee } from '../access';
 import { config } from '../config';
 import { one } from '../db';
 import { notFound, unauthorized } from '../lib/errors';
@@ -20,22 +20,6 @@ function secureHeaders(res: Response) {
   res.setHeader('Content-Security-Policy', FILE_CSP);
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
-}
-
-// Small cache: "can user X see channel Y" so a chat full of images doesn't hammer the DB.
-const accessCache = new Map<string, number>();
-async function canSee(userId: string, channelId: string): Promise<boolean> {
-  const key = `${userId}:${channelId}`;
-  const until = accessCache.get(key);
-  if (until && until > Date.now()) return true;
-  try {
-    await channelAccess(channelId, userId);
-    accessCache.set(key, Date.now() + 60_000);
-    if (accessCache.size > 20_000) accessCache.clear();
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 filesRouter.use('/files', (req, _res, next) => {

@@ -63,7 +63,6 @@ Know these before deciding what to share on it:
 - **Messages aren't end-to-end encrypted.** They're encrypted on the way to the server (HTTPS) but stored readable in the database, the same as Discord. Whoever controls the VPS can read them.
 - **Voice and video** are encrypted between each person and the server, but the server can technically see/hear the media it forwards.
 - Uploads are stored as normal files on the VPS disk.
-- No two-factor authentication yet.
 - Rate limits are kept in memory, so they reset if the app restarts.
 - It's made for a trusted group. There's no spam filtering or abuse reporting like a big public platform would need.
 
@@ -74,3 +73,4 @@ Know these before deciding what to share on it:
 - Keep `REGISTRATION=invite` and delete invite links you don't need anymore (Server settings → Invites).
 - Backups include your `.env` with all the passwords and keys. Store them somewhere private.
 - Testing TheMoon's security yourself is a great exercise. Just do it against your own server.
+- `server/test/security.test.ts` is a set of attacks that must all fail (logged-out access, CSRF, reading other servers and DMs, role escalation, path tricks on `/files`, access that should end on kick, ban, logout or disable). It runs with `npm test`. Add a test there when you find a new one.

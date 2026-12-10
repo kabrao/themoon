@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Limits, Permissions, type GifResult } from '../../../shared/types';
-import { areConnected, channelAccess, requirePerm, type ChannelAccess } from '../access';
+import { areConnected, channelAccess, forgetChannelAccess, requirePerm, type ChannelAccess } from '../access';
 import { me } from '../auth';
 import { config } from '../config';
 import { one, q } from '../db';
@@ -71,6 +71,7 @@ channelsRouter.patch('/channels/:channelId', async (req, res) => {
 async function leaveGroupDm(a: ChannelAccess, userId: string, removedBy?: string) {
   const ch = a.channel;
   await q('delete from channel_recipients where channel_id = $1 and user_id = $2', [ch.id, userId]);
+  forgetChannelAccess(userId);
   const remaining = a.recipientIds.filter((id) => id !== userId);
   emitToUsers([userId], 'channel:delete', { id: ch.id, guildId: null });
   const v = voiceStateOf(userId);

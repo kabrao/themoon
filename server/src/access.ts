@@ -125,3 +125,26 @@ export async function areConnected(a: string, b: string, db: Db = pool): Promise
   );
   return !!row;
 }
+
+// Small cache: "can user X see channel Y" so a chat full of images doesn't hammer the DB.
+// Cleared for a person as soon as they lose access (kicked, banned, left, removed from a group, disabled).
+const seeCache = new Map<string, number>();
+
+export async function canSeeChannel(userId: string, channelId: string): Promise<boolean> {
+  const key = `${userId}:${channelId}`;
+  const until = seeCache.get(key);
+  if (until && until > Date.now()) return true;
+  try {
+    await channelAccess(channelId, userId);
+    if (seeCache.size > 20_000) seeCache.clear();
+    seeCache.set(key, Date.now() + 60_000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function forgetChannelAccess(userId: string) {
+  const prefix = `${userId}:`;
+  for (const k of seeCache.keys()) if (k.startsWith(prefix)) seeCache.delete(k);
+}

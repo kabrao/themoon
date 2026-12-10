@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Permissions, hasPermission } from '../../../shared/types';
-import { channelAccess } from '../access';
+import { channelAccess, forgetChannelAccess } from '../access';
 import { forgetUserSessions, hashToken, me, newToken } from '../auth';
 import { config } from '../config';
 import { one, q } from '../db';
@@ -126,6 +126,7 @@ miscRouter.patch('/admin/users/:id', async (req, res) => {
   if (b.disabled) {
     await q('delete from sessions where user_id = $1', [id]);
     forgetUserSessions(id);
+    forgetChannelAccess(id);
     await dropVoice(id, { forceLeave: 'Your account was disabled.' });
     await disconnectUserExcept(id);
   }
