@@ -18,7 +18,7 @@ export function Rail({ lens, className }: { lens: string; className?: string }) 
   const pending = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'incoming').length);
     const dmUnread = useStore((s) => Object.values(s.channels).some((c) => (c.type === 'dm' || c.type === 'group_dm') && !c.hidden && isUnread(s, c.id)));
   return (
-    <nav aria-label="Places" className={cn('w-[72px] shrink-0 flex flex-col items-center gap-2 py-3 bg-night-0', className)}>
+    <nav aria-label="Places" className={cn('w-[72px] shrink-0 flex flex-col items-center gap-2.5 py-4 bg-night-0 border-r hairline', className)}>
       <RailItem
         label="Home"
         active={lens === 'all'}
@@ -94,17 +94,17 @@ function RailItem({
       >
         <span
           className={cn(
-            'absolute inset-0 rounded-[16px] transition-all duration-200 ease-[var(--ease-glide)]',
+            'absolute inset-0 rounded-full transition-all duration-200 ease-[var(--ease-glide)]',
             active
-              ? 'bg-night-3 ring-1 ring-moon/40 shadow-[0_0_24px_-4px_rgb(var(--accent-rgb)/0.45),inset_0_1px_0_rgb(255_255_255/0.06)]'
+              ? 'ring-1 ring-moon/60 shadow-[0_0_24px_-4px_rgb(var(--accent-rgb)/0.45)]'
               : dashed
                 ? 'border border-dashed border-white/15 group-hover:border-moon/50'
-                : 'bg-white/[0.04] group-hover:bg-white/[0.08] group-hover:rounded-[14px]',
+                : 'ring-1 ring-white/[0.09] group-hover:ring-white/25',
           )}
           aria-hidden
         />
         <span className="relative">{children}</span>
-        {badge ? <CountBadge count={badge} className="absolute -top-1 -right-1 ring-[3px] ring-night-0" /> : dot && !active ? <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-moon ring-[3px] ring-night-0" /> : null}
+        {badge ? <CountBadge count={badge} className="absolute -top-1 -right-1 ring-[3px] ring-night-0" /> : dot && !active ? <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-gold ring-[3px] ring-night-0" /> : null}
       </button>
     </Tooltip>
   );
@@ -119,16 +119,16 @@ function SpaceItem({ id, active, onClick }: { id: string; active: boolean; onCli
       <button aria-label={g.name} aria-current={active ? 'page' : undefined} onClick={onClick} className="press group relative w-12 h-12 shrink-0">
         <span
           className={cn(
-            'absolute -inset-[3px] rounded-[19px] transition-all duration-200',
-            active ? 'ring-2 ring-moon shadow-[0_0_22px_-2px_rgb(var(--accent-rgb)/0.5)]' : 'ring-0 group-hover:ring-2 group-hover:ring-white/15',
+            'absolute -inset-[5px] rounded-full transition-all duration-200',
+            active ? 'ring-1 ring-moon shadow-[0_0_22px_-2px_rgb(var(--accent-rgb)/0.5)]' : 'ring-0 group-hover:ring-1 group-hover:ring-white/25',
           )}
           aria-hidden
         />
-        <GuildIcon guild={g} size={48} className={cn('!rounded-[16px] transition-[border-radius] duration-200', !active && 'group-hover:!rounded-[13px]')} />
+        <GuildIcon guild={g} size={48} className="!rounded-full" />
         {badge.mentions ? (
           <CountBadge count={badge.mentions} className="absolute -top-1 -right-1 ring-[3px] ring-night-0" />
         ) : badge.unread && !active ? (
-          <span className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-moon ring-[3px] ring-night-0" />
+          <span className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-gold ring-[3px] ring-night-0" />
         ) : null}
       </button>
     </Tooltip>

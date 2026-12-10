@@ -119,7 +119,8 @@ function Layout() {
           routeGuildId={guildId}
           className={cn('w-full md:w-[352px] lg:w-[376px] shrink-0', focused && 'max-md:hidden')}
         />
-        <main className={cn('sky panel-main flex-1 min-w-0 flex flex-col overflow-hidden relative md:mt-2 md:rounded-tl-[22px]', !focused && 'max-md:hidden')}>
+        <main className={cn('sky panel-main flex-1 min-w-0 flex flex-col overflow-hidden relative isolate', !focused && 'max-md:hidden')}>
+          <span className="moon-ghost" aria-hidden />
           <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
             {main}
           </div>

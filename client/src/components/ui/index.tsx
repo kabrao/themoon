@@ -29,7 +29,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' | 'lg'; loading?: boolean }) {
   const styles: Record<Variant, string> = {
     primary: 'bg-moon text-ink font-semibold hover:bg-moon-hi active:bg-moon-lo shadow-[0_1px_0_0_rgb(255_255_255/0.35)_inset,0_8px_24px_-10px_var(--accent-glow)] disabled:bg-white/[0.08] disabled:text-shade disabled:shadow-none disabled:opacity-100',
-    secondary: 'bg-white/[0.07] text-regolith hover:bg-white/[0.11] ring-1 ring-inset ring-white/[0.06]',
+    secondary: 'text-regolith hover:bg-white/[0.06] ring-1 ring-inset ring-white/[0.14]',
     danger: 'bg-rose text-snow hover:bg-rose-lo',
     success: 'bg-mint text-ink hover:brightness-110',
     ghost: 'bg-transparent text-dust hover:text-regolith hover:bg-night-4',
@@ -41,7 +41,7 @@ export function Button({
       {...rest}
       disabled={disabled || loading}
       className={cn(
-        'press inline-flex items-center justify-center gap-2 rounded-control font-medium disabled:opacity-50 select-none whitespace-nowrap',
+        'press inline-flex items-center justify-center gap-2 rounded-full font-medium disabled:opacity-50 select-none whitespace-nowrap',
         styles[variant],
         variant !== 'link' && sizes[size],
         className,

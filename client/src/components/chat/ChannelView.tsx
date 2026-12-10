@@ -48,27 +48,27 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
     return `${channel.recipientIds?.length ?? 0} people`;
   });
   return (
-    <header className="shrink-0 relative z-10 flex items-center gap-3 pl-2 pr-3 md:pl-6 md:pr-4 h-16 bg-gradient-to-b from-night-2/80 to-transparent">
+    <header className="shrink-0 relative z-10 flex items-center md:items-end gap-3 pl-2 pr-3 md:pl-8 md:pr-6 h-16 md:h-[92px] md:pb-4 border-b hairline">
       <button onClick={() => navigate('/channels/@me')} aria-label="Back to the list" className="press md:hidden w-10 h-10 -mr-1 rounded-xl text-dust hover:text-regolith flex items-center justify-center shrink-0">
         <ArrowLeft size={20} />
       </button>
       {channel.type === 'dm' ? (
-        <span className="orbit still rounded-full" style={sigStyle(other)}>
+        <span className="orbit still rounded-full md:mb-1" style={sigStyle(other)}>
           <Avatar userId={other} size={38} status cutout="var(--color-night-2)" />
         </span>
       ) : channel.type === 'group_dm' ? (
         <GroupIcon size={38} />
       ) : (
-        <span className="relative shrink-0 w-9 h-9 rounded-control bg-gradient-to-b from-night-4 to-night-3 text-dust ring-1 ring-white/[0.06] flex items-center justify-center">
+        <span className="relative shrink-0 w-9 h-9 rounded-full ring-1 ring-white/[0.1] text-dust flex items-center justify-center md:hidden">
           {channel.type === 'voice' ? <Headphones size={18} /> : <MessagesSquare size={17} />}
           {guild ? <GuildIcon guild={guild} size={16} className="!absolute -bottom-1 -right-1 !rounded-md ring-2 ring-night-2" /> : null}
         </span>
       )}
-      <div className="min-w-0 flex-1">
-        <h1 className="font-display text-[19px] font-semibold truncate leading-tight tracking-[-0.02em]">{name}</h1>
+      <div className="min-w-0 flex-1 md:flex md:items-baseline md:gap-5">
+        <h1 className="font-display text-[26px] md:text-[52px] truncate leading-none pr-1 shrink-0 max-w-full">{name}</h1>
         {sub ? (
           <Tooltip label={sub}>
-            <p className="text-[12.5px] text-shade truncate leading-tight mt-0.5 max-w-[60ch]">{sub}</p>
+            <p className="text-[12.5px] md:text-[14px] text-dust md:text-shade truncate leading-tight mt-0.5 max-w-[48ch] min-w-0">{sub}</p>
           </Tooltip>
         ) : null}
       </div>
@@ -76,13 +76,13 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
         {channel.type !== 'voice' ? (
           <button
             onClick={() => openModal({ type: 'search', channelId: channel.id })}
-            className="press hidden lg:flex items-center gap-2 h-9 w-[220px] mr-2 pl-3 pr-2 rounded-full bg-night-0/60 ring-1 ring-white/[0.07] text-shade text-[13px] hover:text-dust hover:ring-white/15 transition-colors"
+            className="press hidden lg:flex items-center gap-2 h-9 w-[200px] mr-2 pl-3.5 pr-2 rounded-full ring-1 ring-white/[0.1] text-shade text-[13px] hover:text-regolith hover:ring-moon/40 transition-colors"
           >
             <Search size={15} className="shrink-0" />
             <span className="truncate">Search {channel.guildId ? name : 'this chat'}</span>
           </button>
         ) : null}
-        <div className="flex items-center gap-0.5 rounded-full bg-night-0/40 ring-1 ring-white/[0.05] p-1">
+        <div className="flex items-center gap-0.5 rounded-full ring-1 ring-white/[0.1] p-0.5">
         {extra}
         {isDm && !inCall ? (
           <>
@@ -197,7 +197,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
-            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-16 max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
+            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-16 md:max-lg:top-[92px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
               <ChatPane channel={channel} perms={perms} />
             </div>
           ) : null}

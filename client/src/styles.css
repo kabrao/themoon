@@ -1,36 +1,38 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/onest';
-@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/hanken-grotesk';
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
 @import '@fontsource-variable/readex-pro';
 @import '@fontsource-variable/jetbrains-mono';
 
-/* TheMoon design tokens ("Moonrise"). See DESIGN.md. The Simple theme swaps them below.
+/* TheMoon design tokens ("Observatory"). See DESIGN.md. The Simple theme swaps them below.
    Surfaces are night-0 (deepest) to night-6, text is regolith > dust > shade, the accent is "moon". */
 @theme {
-  --font-sans: 'Onest Variable', 'Readex Pro Variable', ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'Onest Variable', 'Readex Pro Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', 'Readex Pro Variable', ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif;
+  --font-display: 'Instrument Serif', Georgia, 'Readex Pro Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
 
-  --color-night-0: #07081a;
-  --color-night-1: #0b0c1f;
-  --color-night-2: #0f1127;
-  --color-night-3: #161830;
-  --color-night-4: #1e2140;
-  --color-night-5: #2a2d52;
-  --color-night-6: #40457a;
+  --color-night-0: #06090f;
+  --color-night-1: #0a0e19;
+  --color-night-2: #0c1120;
+  --color-night-3: #121829;
+  --color-night-4: #1a2236;
+  --color-night-5: #262f47;
+  --color-night-6: #3a4563;
 
-  --color-ink: #1b1300; /* text on the accent */
-  --color-regolith: #f2f1fa;
-  --color-dust: #b1b3d0;
-  --color-shade: #7b7ea3;
+  --color-ink: #0a0e19; /* text on the accent */
+  --color-regolith: #ece7da;
+  --color-dust: #a8adbc;
+  --color-shade: #6e7487;
 
-  --color-moon: #ffc94d;
-  --color-moon-hi: #ffda80;
-  --color-moon-lo: #f0b429;
+  --color-moon: #f3ecd2;
+  --color-moon-hi: #fffaeb;
+  --color-moon-lo: #d9cfa9;
 
-  --color-sky: #7db2ff;
-  --color-lilac: #a898ff;
-  --color-mint: #3ddc97;
+  --color-gold: #f2c75c;
+  --color-sky: #8fb4ff;
+  --color-lilac: #b9a8ff;
+  --color-mint: #7fd8be;
   --color-amber: #ffb547;
   --color-rose: #ff5d78;
   --color-rose-lo: #ec4463;
@@ -55,10 +57,12 @@
 
 /* Theme values that aren't Tailwind colors */
 :root {
-  --accent-rgb: 255 201 77;
-  --accent-glow: rgb(255 201 77 / 0.45);
-  --aurora: rgb(124 108 255 / 0.22);
-  --glass-bg: rgb(19 22 46 / 0.95);
+  --accent-rgb: 243 236 210;
+  --accent-glow: rgb(243 236 210 / 0.35);
+  --aurora: rgb(243 236 210 / 0.05);
+  --glass-bg: rgb(18 24 41 / 0.97);
+  --line: rgb(200 210 235 / 0.09);
+  --gold-rgb: 242 199 92;
   --mention-fg: #e4dfff;
   --mention-bg: rgb(168 152 255 / 0.2);
   /* a person's signature color is oklch(var(--sig-l) var(--sig-c) var(--h)), with --h from lib/signature.ts */
@@ -88,6 +92,9 @@
   --color-moon: #4f46e5;
   --color-moon-hi: #6159f0;
   --color-moon-lo: #4338ca;
+  --color-gold: #b07a06;
+  --gold-rgb: 176 122 6;
+  --line: rgb(20 21 42 / 0.1);
   --color-sky: #2563eb;
   --color-lilac: #6d4fd8;
   --color-mint: #0c8a5b;
@@ -137,8 +144,28 @@ body {
 }
 
 /* Display type (Bricolage Grotesque): page titles, the greeting, empty states. Never body text. */
+/* Instrument Serif has one weight: always regular, always italic, a little tight */
 .font-display {
-  letter-spacing: -0.02em;
+  font-weight: 400 !important;
+  font-style: italic;
+  letter-spacing: -0.015em;
+  line-height: 1.02;
+}
+/* Film grain over the whole app, very faint */
+#root::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-theme='simple'] #root::after {
+  display: none;
+}
+.hairline {
+  border-color: var(--line);
 }
 
 ::selection {
@@ -147,9 +174,8 @@ body {
 
 /* Soft card used across the pages */
 .card {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--color-white) 4.5%, transparent), color-mix(in oklab, var(--color-white) 2%, transparent));
-  border: 1px solid color-mix(in oklab, var(--color-white) 7%, transparent);
-  box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-white) 2.5%, transparent), transparent);
+  border: 1px solid color-mix(in oklab, var(--color-white) 9%, transparent);
 }
 [data-theme='simple'] .card {
   background: var(--color-night-2);
@@ -333,25 +359,28 @@ button:disabled {
 /* Behind a conversation: the sky over you right now. In Signal it follows your clock and the
    real moon phase (lib/theme.ts); in Simple it's just the page. */
 .sky {
-  background-color: var(--color-night-2);
+  background-color: var(--color-night-1);
   background-image:
-    radial-gradient(820px 460px at var(--moon-x) -14%, var(--moon-light), transparent 70%),
+    radial-gradient(900px 500px at var(--moon-x) -14%, var(--moon-light), transparent 65%),
     radial-gradient(900px 600px at 110% 120%, var(--sky-glow), transparent 62%),
+    repeating-linear-gradient(90deg, transparent 0 119px, rgb(200 210 235 / 0.03) 119px 120px),
+    repeating-linear-gradient(0deg, transparent 0 119px, rgb(200 210 235 / 0.03) 119px 120px),
     radial-gradient(1px 1px at 12% 18%, rgb(255 255 255 / 0.3), transparent 60%),
     radial-gradient(1px 1px at 72% 9%, rgb(255 255 255 / 0.24), transparent 60%),
     radial-gradient(1.5px 1.5px at 88% 46%, rgb(255 255 255 / 0.2), transparent 60%),
     radial-gradient(1px 1px at 34% 80%, rgb(255 255 255 / 0.16), transparent 60%),
     radial-gradient(1px 1px at 57% 63%, rgb(255 255 255 / 0.12), transparent 60%),
     radial-gradient(1px 1px at 22% 52%, rgb(255 255 255 / 0.12), transparent 60%),
-    linear-gradient(180deg, var(--sky-top), var(--color-night-2) 70%);
+    linear-gradient(180deg, var(--sky-top), var(--color-night-1) 70%);
   transition: background-color 1s;
 }
 /* The sidebar: the darker edge of the sky, with a faint aurora at the top */
 .aurora {
   background-color: var(--color-night-1);
-  background-image:
-    radial-gradient(420px 260px at 15% -60px, var(--aurora), transparent 70%),
-    radial-gradient(300px 200px at 100% -40px, rgb(var(--accent-rgb) / 0.05), transparent 70%);
+  background-image: linear-gradient(180deg, #0c1120, var(--color-night-1) 40%);
+}
+[data-theme='simple'] .aurora {
+  background-image: none;
 }
 [data-theme='simple'] .sky {
   background-image: none;
@@ -359,9 +388,7 @@ button:disabled {
 
 /* The conversation panel nests into the dark frame: a lit top-left edge and a soft shadow onto the sidebar */
 .panel-main {
-  box-shadow:
-    inset 1px 1px 0 0 color-mix(in oklab, var(--color-white) 8%, transparent),
-    -12px 0 40px -20px rgb(0 0 0 / 0.8);
+  box-shadow: inset 1px 0 0 0 var(--line);
 }
 [data-theme='simple'] .panel-main {
   box-shadow: inset 1px 1px 0 0 var(--color-night-4), -12px 0 40px -24px rgb(20 21 42 / 0.25);
@@ -389,12 +416,11 @@ button:disabled {
   background: color-mix(in oklab, var(--color-white) 3%, transparent);
 }
 .msg-mention {
-  background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.11), rgb(var(--accent-rgb) / 0.02) 70%);
-  box-shadow: inset 2px 0 0 0 var(--color-moon);
+  background: linear-gradient(90deg, rgb(var(--gold-rgb) / 0.1), transparent 70%);
 }
 .msg-mention:hover,
 .msg-mention:focus-within {
-  background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.14), rgb(var(--accent-rgb) / 0.04) 70%);
+  background: linear-gradient(90deg, rgb(var(--gold-rgb) / 0.14), transparent 70%);
 }
 
 /* Chat bubbles (only the edit box uses these now) */
@@ -700,4 +726,23 @@ button:disabled {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* A big, faint crescent hanging over the top right of every page */
+.moon-ghost {
+  position: absolute;
+  z-index: -1;
+  right: 6%;
+  top: -90px;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 38% 40%, #f8f2dc, #d8d0b4 55%, #a39d86);
+  opacity: 0.07;
+  -webkit-mask: radial-gradient(circle at 74% 44%, transparent 0 47%, #000 48%);
+  mask: radial-gradient(circle at 74% 44%, transparent 0 47%, #000 48%);
+}
+[data-theme='simple'] .moon-ghost {
+  display: none;
 }

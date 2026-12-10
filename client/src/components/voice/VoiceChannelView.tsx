@@ -17,7 +17,7 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
-      <span className={people.length ? 'w-14 h-14 rounded-card bg-mint/[0.14] ring-1 ring-mint/30 text-mint flex items-center justify-center shadow-[0_0_50px_-8px_rgb(61_220_151/0.45)]' : 'drift w-14 h-14 rounded-card bg-white/[0.06] ring-1 ring-white/[0.08] text-dust flex items-center justify-center'}>
+      <span className={people.length ? 'w-16 h-16 rounded-full bg-mint/[0.08] ring-1 ring-mint/30 text-mint flex items-center justify-center shadow-[0_0_50px_-8px_rgb(127_216_190/0.45)]' : 'drift w-16 h-16 rounded-full ring-1 ring-white/[0.1] text-dust flex items-center justify-center'}>
         <Headphones size={26} />
       </span>
       <h2 className="font-display text-[34px] leading-tight font-semibold mt-5">{channel.name}</h2>

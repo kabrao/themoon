@@ -90,7 +90,7 @@ function ListHeader({ lens }: { lens: string }) {
   return (
     <div className="shrink-0 px-3 pt-4 pb-2">
       <div className="flex items-center gap-2 px-1">
-        <h2 className="font-display text-[22px] font-semibold leading-none flex-1">{lens === 'chats' ? 'Chats' : 'Home'}</h2>
+        <h2 className="font-display text-[34px] leading-none flex-1">{lens === 'chats' ? 'Chats' : 'Home'}</h2>
         <Tooltip label="New chat">
           <button onClick={() => openModal({ type: 'newDm' })} aria-label="New chat" className="press w-9 h-9 rounded-[10px] text-dust hover:text-ink hover:bg-moon flex items-center justify-center">
             <SquarePen size={17} />
@@ -111,7 +111,7 @@ function ListHeader({ lens }: { lens: string }) {
 
 function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-1 px-3 pt-4 pb-1.5 text-[12px] font-semibold text-shade select-none">
+    <div className="flex items-center gap-1 px-3 pt-5 pb-1.5 font-display text-[17px] text-dust select-none">
       <span className="flex-1 truncate">{children}</span>
       {action}
     </div>
@@ -224,7 +224,7 @@ function Chip({ id, active, badge = 0, dot, children }: { id: string; active: bo
       )}
     >
       {children}
-      {badge ? <CountBadge count={badge} /> : dot && !active ? <span className="w-1.5 h-1.5 rounded-full bg-moon" /> : null}
+      {badge ? <CountBadge count={badge} /> : dot && !active ? <span className="w-1.5 h-1.5 rounded-full bg-gold" /> : null}
     </button>
   );
 }
@@ -258,7 +258,7 @@ function SpaceBar({ guildId }: { guildId: string }) {
   const [menu, setMenu] = useState<DOMRect | null>(null);
   if (!guild) return null;
   return (
-    <div className="fade-in relative shrink-0 px-2 pt-2 pb-2 flex items-center gap-1 border-b border-white/[0.06]" style={{ background: `linear-gradient(180deg, color-mix(in oklab, ${spaceTint(guildId)} 26%, transparent), transparent)` }}>
+    <div className="fade-in relative shrink-0 px-2 pt-2 pb-2 flex items-center gap-1 border-b hairline">
       <button
         onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}
         aria-haspopup="menu"
@@ -267,7 +267,7 @@ function SpaceBar({ guildId }: { guildId: string }) {
         <GuildIcon guild={guild} size={40} className="!rounded-[13px] shadow-rise" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1">
-            <span className="font-display text-[17px] font-semibold truncate">{guild.name}</span>
+            <span className="font-display text-[24px] truncate">{guild.name}</span>
             <ChevronDown size={15} className={cn('text-shade shrink-0 transition-transform duration-300', menu && 'rotate-180')} />
           </span>
           <span className="flex items-center gap-1.5 text-[11.5px] text-dust leading-tight mt-0.5">
@@ -476,19 +476,19 @@ function StreamRow({ id, active, now, showWhere, compact }: { id: string; active
       className={cn(
         'warm press relative w-full flex items-center text-left',
         compact ? 'gap-2.5 px-2 py-1.5 rounded-control' : 'gap-3 px-2.5 py-2 rounded-card',
-        active ? 'bg-gradient-to-r from-white/[0.10] to-white/[0.05] shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_6px_18px_-10px_rgb(0_0_0/0.7)]' : 'hover:bg-white/[0.045]',
+        active ? 'bg-gradient-to-r from-moon/[0.09] to-transparent' : 'hover:bg-white/[0.035]',
       )}
       style={Object.assign(sigStyle(info.lastAuthor ?? id), { '--warm': warm.toFixed(2) })}
     >
-      {active ? <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full bg-moon shadow-[0_0_12px_var(--accent-glow)]" aria-hidden /> : null}
+      {active ? <span className="absolute -left-2 top-2 bottom-2 w-[2px] rounded-r-full bg-moon shadow-[0_0_12px_var(--accent-glow)]" aria-hidden /> : null}
       <span className="relative shrink-0">
         {info.type === 'dm' ? (
           <Avatar userId={info.other} size={42} status cutout={active ? 'var(--color-night-3)' : 'var(--color-night-1)'} />
         ) : info.type === 'group_dm' ? (
           <GroupIcon size={42} />
         ) : (
-          <span className={cn(compact ? 'w-8 h-8 rounded-[10px]' : 'w-[42px] h-[42px] rounded-[14px]', 'flex items-center justify-center ring-1 ring-inset', isRoom && (info.voice.length || inThis) ? 'bg-mint/15 text-mint ring-mint/20' : active ? 'bg-moon/15 text-moon ring-moon/25' : 'bg-white/[0.05] text-dust ring-white/[0.05]')}>
-            {isRoom ? <Headphones size={compact ? 16 : 19} /> : <MessagesSquare size={compact ? 15 : 18} />}
+          <span className={cn(compact ? 'w-8 h-8' : 'w-[42px] h-[42px]', 'rounded-full flex items-center justify-center ring-1 ring-inset', isRoom && (info.voice.length || inThis) ? 'bg-mint/10 text-mint ring-mint/30' : active ? 'text-moon ring-moon/40' : 'text-dust ring-white/[0.1]')}>
+            {isRoom ? <Headphones size={compact ? 15 : 18} /> : <span className={cn('font-display leading-none -mt-0.5', compact ? 'text-[19px]' : 'text-[24px]')}>{(info.name.match(/\p{L}|\p{N}/u)?.[0] ?? '·').toLowerCase()}</span>}
           </span>
         )}
         {showWhere && info.guild ? (
@@ -499,7 +499,7 @@ function StreamRow({ id, active, now, showWhere, compact }: { id: string; active
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
           <span className={cn('truncate', info.unread || info.mentions ? 'font-semibold text-regolith' : 'font-medium text-dust', active && 'text-regolith')}>{info.name}</span>
-          {compact ? <span className="ml-auto flex items-center gap-1 shrink-0"><CountBadge count={info.mentions} />{info.unread && !info.mentions ? <span className="w-2 h-2 rounded-full bg-moon" /> : null}</span> : null}
+          {compact ? <span className="ml-auto flex items-center gap-1 shrink-0"><CountBadge count={info.mentions} />{info.unread && !info.mentions ? <span className="w-2 h-2 rounded-full bg-gold" /> : null}</span> : null}
           {info.lastAt && !isRoom && !compact ? <span className={cn('ml-auto shrink-0 text-[11px] tabular-nums', info.unread ? 'text-moon' : 'text-shade')}>{shortAgo(info.lastAt, now)}</span> : null}
         </span>
         <span className={cn('flex items-center gap-2 mt-0.5', compact && !info.typing.length && !(isRoom && info.voice.length) && 'hidden')}>
@@ -523,7 +523,7 @@ function StreamRow({ id, active, now, showWhere, compact }: { id: string; active
           )}
           <span className="ml-auto flex items-center gap-1 shrink-0">
             <CountBadge count={info.mentions} />
-            {info.unread && !info.mentions ? <span className="w-2 h-2 rounded-full bg-moon" aria-label="New messages" /> : null}
+            {info.unread && !info.mentions ? <span className="w-2 h-2 rounded-full bg-gold" aria-label="New messages" /> : null}
           </span>
         </span>
       </span>
