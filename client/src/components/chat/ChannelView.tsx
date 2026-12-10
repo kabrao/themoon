@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { ArrowLeft, Headphones, MessageSquare, MessagesSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
+import { Headphones, MessageSquare, MessagesSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { setViewingChannel } from '../../lib/notify';
 import { guildPerms, Permissions } from '../../lib/perms';
@@ -36,7 +35,6 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
   const guild = useStore((s) => (channel.guildId ? s.guilds[channel.guildId] : null));
-  const navigate = useNavigate();
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   const sub = useStore((s) => {
@@ -48,10 +46,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
     return `${channel.recipientIds?.length ?? 0} people`;
   });
   return (
-    <header className="shrink-0 relative z-10 flex items-center md:items-end gap-3 pl-2 pr-3 md:pl-8 md:pr-6 h-16 md:h-[92px] md:pb-4 border-b hairline">
-      <button onClick={() => navigate('/channels/@me')} aria-label="Back to the list" className="press md:hidden w-10 h-10 -mr-1 rounded-xl text-dust hover:text-regolith flex items-center justify-center shrink-0">
-        <ArrowLeft size={20} />
-      </button>
+    <header className="shrink-0 relative z-10 flex items-center md:items-end gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 md:h-[76px] md:pb-3 border-b hairline">
       {channel.type === 'dm' ? (
         <span className="orbit still rounded-full md:mb-1" style={sigStyle(other)}>
           <Avatar userId={other} size={38} status cutout="var(--color-night-2)" />
@@ -65,7 +60,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
         </span>
       )}
       <div className="min-w-0 flex-1 md:flex md:items-baseline md:gap-5">
-        <h1 className="font-display text-[26px] md:text-[52px] truncate leading-none pr-1 shrink-0 max-w-full">{name}</h1>
+        <h1 className="font-display text-[26px] md:text-[44px] tracking-[-0.01em] truncate leading-none pr-1 shrink-0 max-w-full">{name}</h1>
         {sub ? (
           <Tooltip label={sub}>
             <p className="text-[12.5px] md:text-[14px] text-dust md:text-shade truncate leading-tight mt-0.5 max-w-[48ch] min-w-0">{sub}</p>
@@ -197,7 +192,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
-            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-16 md:max-lg:top-[92px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
+            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-14 md:max-lg:top-[76px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
               <ChatPane channel={channel} perms={perms} />
             </div>
           ) : null}
@@ -206,8 +201,9 @@ export function ChannelView({ channel }: { channel: Channel }) {
     );
   }
 
+  // one focused column under the horizon, not a full-width wall of text
   return (
-    <div className="flex-1 flex flex-col min-h-0">
+    <div className="flex-1 flex flex-col min-h-0 w-full max-w-[1120px] mx-auto">
       <ChannelHeader channel={channel} />
       {channel.type === 'dm' || channel.type === 'group_dm' ? <CallArea channel={channel} /> : null}
       <ChatPane channel={channel} perms={perms} />

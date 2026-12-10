@@ -16,9 +16,8 @@ import { IncomingCallHost } from '../voice/IncomingCall';
 import { Toasts } from './Toasts';
 import { UpdateBanner } from './UpdateBanner';
 import { QuickSwitcherHost } from './QuickSwitcher';
-import { Stream } from './Stream';
+import { Horizon } from './Horizon';
 import { SheetHost } from './Sheets';
-import { cn } from '../../lib/format';
 import { lastChannelKey } from './bits';
 
 export { lastChannelKey };
@@ -103,8 +102,8 @@ function Layout() {
     return <HomeView />;
   }, [guildId, guild, channelId, channel, firstChannel]);
 
-  // On phones the stream is the home screen and a conversation covers it; on wider screens they sit side by side.
-  const focused = !!channelId || !!guildId;
+  // Home is the whole night sky. Anywhere else, the sky folds into the horizon band above the chat.
+  const home = !channelId && !guildId;
   return (
     <div className="h-full flex flex-col overflow-hidden bg-night-0">
       {!connected ? (
@@ -113,19 +112,23 @@ function Layout() {
         </div>
       ) : null}
       <UpdateBanner />
-      <div className="flex-1 min-h-0 flex bg-night-0">
-        <Stream
-          activeId={channelId}
-          routeGuildId={guildId}
-          className={cn('w-full md:w-[352px] lg:w-[376px] shrink-0', focused && 'max-md:hidden')}
-        />
-        <main className={cn('sky panel-main flex-1 min-w-0 flex flex-col overflow-hidden relative isolate', !focused && 'max-md:hidden')}>
-          <span className="moon-ghost" aria-hidden />
-          <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
+      {home ? (
+        <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative isolate">
+          <div key="@home" className="tune-in flex-1 min-h-0 flex flex-col">
             {main}
           </div>
         </main>
-      </div>
+      ) : (
+        <>
+          <Horizon activeId={channelId} routeGuildId={guildId} />
+          <main className="sky flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative isolate">
+            <span className="moon-ghost" aria-hidden />
+            <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
+              {main}
+            </div>
+          </main>
+        </>
+      )}
     </div>
   );
 }
@@ -137,7 +140,7 @@ function EmptyGuild() {
         <MoonMark size={64} />
       </span>
       <h2 className="font-display mt-5 text-[22px] font-semibold">No topics yet</h2>
-      <p className="text-dust mt-1 max-w-sm">Make one from the space’s menu in the list.</p>
+      <p className="text-dust mt-1 max-w-sm">Make one from the space’s menu: click the space’s name at the top.</p>
     </div>
   );
 }

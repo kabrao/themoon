@@ -78,7 +78,11 @@ Every interactive thing shows a 2px moon-gold ring with 2px offset on keyboard f
 
 ## Components
 
-- **Sidebar ("stream")**: search pill, friends-now row, lens chips (the active chip is filled gold), then rows. The active row is a raised surface with a gold bar on its left edge.
+Polish references (rules only, no brand copied): the Linear, Raycast, Arc and Vercel DESIGN.md files from VoltAgent/awesome-design-md. From them: a 4/8px spacing scale, the accent only on the brand mark, primary actions, focus and the current selection, elevation from the surface ladder instead of heavy shadows, tight negative tracking on display type, and shortcuts shown as keycaps.
+
+
+- **Layout ("Horizon", 1.9.0)**: no sidebars. Home (`home/HomeView.tsx`) is a night sky: the busiest live room is the moon (full when people are talking, tonight's real phase when it's quiet) with its people circling it, friends who are around are stars, and below the horizon line sit "New for you", "Earlier" and "Spaces". Anywhere else the sky folds into the band (`layout/Horizon.tsx`): a top row (Tonight, lens chips for Everything, Chats and each space, search, friends, you) and a row of chat moons along the horizon. Recent chats rise a little higher, a gold crescent on the rim means something new (`.chat-moon[data-new]`), hovering a moon peeks at the last lines, and a live room or your call sits on the right. Clicking the active space chip opens the space menu. The chat itself is one centered column (max 1120px).
+- **Shortcuts**: drawn as keys (`.keycap`).
 - **Header**: 56px, title in Bricolage, subtitle in `shade`, actions as 36px icon buttons.
 - **Message row**: avatar, name in the person's color, time in `shade`; grouped messages hide the header and show the time in the gutter on hover. Hover lights the row (`white/3%`). Mentions of you get a gold left bar and a faint gold tint. The toolbar floats at the top right.
 - **Composer**: a raised `rounded-card` surface with `shadow-rise`; focus brightens its edge.
