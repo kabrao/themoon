@@ -4,8 +4,8 @@ import { litPath, moonIllumination, moonPhase, moonPhaseName } from '../lib/moon
 import { usePrefs } from '../lib/prefs';
 import { useStore } from '../lib/store';
 import type { Guild, PresenceStatus, PublicUser } from '../lib/types';
-import { sigStyle } from '../lib/signature';
-import { avatarUrl, guildIconUrl, idColor } from '../lib/urls';
+import { sigStyle, signatureHue } from '../lib/signature';
+import { avatarUrl, guildIconUrl } from '../lib/urls';
 
 const STATUS_LABEL: Record<PresenceStatus, string> = { online: 'Online', idle: 'Away', dnd: 'Do not disturb', offline: 'Offline' };
 export const statusLabel = (s: PresenceStatus) => STATUS_LABEL[s];
@@ -77,11 +77,11 @@ export function Avatar({
         <img src={src} alt="" draggable={false} className="w-full h-full rounded-full object-cover bg-night-3" loading="lazy" />
       ) : (
         <span
-          className="w-full h-full rounded-full flex items-center justify-center font-semibold text-ink select-none"
-          style={{ background: idColor(id), fontSize: Math.max(10, size * 0.38) }}
+          className="w-full h-full rounded-full flex items-center justify-center font-semibold text-snow select-none [text-shadow:0_1px_2px_rgb(0_0_0/0.25)]"
+          style={{ background: avatarGradient(id), fontSize: Math.max(10, size * 0.42) }}
           aria-hidden
         >
-          {Array.from(initials(name)).slice(0, 2).join('').toUpperCase()}
+          {(Array.from(initials(name))[0] ?? '?').toUpperCase()}
         </span>
       )}
       {dot ? <StatusDot status={dot} size={Math.max(8, Math.round(size * 0.27))} cutout={cutout} /> : null}
@@ -97,8 +97,8 @@ export function GuildIcon({ guild, size = 48, className, animate }: { guild: Pic
   const label = small ? (Array.from(guild.name.trim())[0] ?? '?').toUpperCase() : initials(guild.name);
   return (
     <span
-      className={cn('relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden', small && !src ? 'sig-bg text-ink' : 'bg-night-3 text-regolith', className)}
-      style={sigStyle(guild.id, { width: size, height: size })}
+      className={cn('relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden text-snow', className)}
+      style={sigStyle(guild.id, src ? { width: size, height: size } : { width: size, height: size, background: avatarGradient(guild.id) })}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
@@ -111,6 +111,14 @@ export function GuildIcon({ guild, size = 48, className, animate }: { guild: Pic
       )}
     </span>
   );
+}
+
+/** A picture-less avatar: two tones of the person's (or space's) own hue, lit from the top left. */
+export function avatarGradient(id: string): string {
+  let h = signatureHue(id);
+  // yellow-green hues turn muddy olive when darkened, so nudge them toward a cleaner teal
+  if (h > 70 && h < 130) h += 55;
+  return `linear-gradient(145deg, oklch(0.76 0.13 ${h}), oklch(0.58 0.16 ${(h + 35) % 360}))`;
 }
 
 /** Tonight's moon. The app's mark. */
@@ -134,9 +142,13 @@ export function MoonMark({ size = 40, glow = false, craters = false, phase }: { 
     <svg width={size} height={size} viewBox="0 0 100 100" overflow="visible" style={{ overflow: 'visible' }} role="img" aria-label={`${moonPhaseName(p)}, ${Math.round(illum * 100)}% lit`}>
       <defs>
         <radialGradient id={`lit-${uid}`} cx="40%" cy="35%" r="75%">
-          <stop offset="0%" stopColor="#fbf1d6" />
-          <stop offset="70%" stopColor="#f1dca7" />
-          <stop offset="100%" stopColor="#dcc282" />
+          <stop offset="0%" stopColor="#fff7df" />
+          <stop offset="65%" stopColor="#ffe6a3" />
+          <stop offset="100%" stopColor="#f3c65e" />
+        </radialGradient>
+        <radialGradient id={`dark-${uid}`} cx="38%" cy="32%" r="80%">
+          <stop offset="0%" stopColor="#2c3160" />
+          <stop offset="100%" stopColor="#15183a" />
         </radialGradient>
         <clipPath id={`clip-${uid}`}>
           <path d={lit} />
@@ -147,14 +159,16 @@ export function MoonMark({ size = 40, glow = false, craters = false, phase }: { 
           </filter>
         ) : null}
       </defs>
-      {glow ? <path d={lit} fill="#f1dca7" opacity={0.25 + illum * 0.35} filter={`url(#glow-${uid})`} /> : null}
-      <circle cx={c} cy={c} r={r} fill="#232323" />
-      {craters ? craterList.map(([x, y, cr], i) => <circle key={`d${i}`} cx={x} cy={y} r={cr} fill="#2e2e2e" opacity="0.7" />) : null}
+      {glow ? <circle cx={c} cy={c} r={r} fill="#ffd36b" opacity={0.12 + illum * 0.2} filter={`url(#glow-${uid})`} /> : null}
+      {glow ? <path d={lit} fill="#ffd36b" opacity={0.25 + illum * 0.35} filter={`url(#glow-${uid})`} /> : null}
+      <circle cx={c} cy={c} r={r} fill={`url(#dark-${uid})`} />
+      {craters ? craterList.map(([x, y, cr], i) => <circle key={`d${i}`} cx={x} cy={y} r={cr} fill="#3a4078" opacity="0.28" />) : null}
+      <circle cx={c} cy={c} r={r - 0.5} fill="none" stroke="#ffe6a3" strokeOpacity="0.18" strokeWidth="1" />
       <path d={lit} fill={`url(#lit-${uid})`} />
       {craters ? (
         <g clipPath={`url(#clip-${uid})`}>
           {craterList.map(([x, y, cr], i) => (
-            <circle key={`l${i}`} cx={x} cy={y} r={cr} fill="#d9bf7f" opacity="0.45" />
+            <circle key={`l${i}`} cx={x} cy={y} r={cr} fill="#e9bf5a" opacity="0.4" />
           ))}
         </g>
       ) : null}

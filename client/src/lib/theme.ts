@@ -6,18 +6,18 @@ export type ThemeId = 'signal' | 'simple';
 export const THEMES: { id: ThemeId; name: string; description: string }[] = [
   {
     id: 'signal',
-    name: 'Signal',
+    name: 'Moonrise',
     description:
-      'Everything you see and hear means something. Each friend has their own color and note, the background follows the real sky and moon over you, and busy chats glow warmer.',
+      'Deep night colors with moonlight. Each friend has their own color and note, the background follows the real sky and moon over you, and busy chats glow warmer.',
   },
   {
     id: 'simple',
     name: 'Simple',
-    description: 'Light, plain and quiet. No glow, gentle motion, soft sounds.',
+    description: 'Light and quiet. No glow, gentle motion, soft sounds.',
   },
 ];
 
-const THEME_COLOR: Record<ThemeId, string> = { signal: '#0b0d13', simple: '#f4f5f8' };
+const THEME_COLOR: Record<ThemeId, string> = { signal: '#0c0e22', simple: '#f4f4fa' };
 
 function apply(theme: ThemeId) {
   const root = document.documentElement;
@@ -33,14 +33,14 @@ function mix(a: number[], b: number[], t: number) {
 // a cool blue day, a rose dusk. Not a weather report, just the mood of the hour.
 const SKY: [number, number[], number[]][] = [
   // hour, top color, glow color
-  [0, [7, 9, 16], [150, 140, 255]],
-  [5, [10, 10, 22], [170, 130, 255]],
-  [7, [22, 16, 30], [255, 170, 130]],
-  [10, [12, 18, 32], [130, 180, 255]],
-  [16, [12, 17, 30], [140, 175, 255]],
-  [19, [24, 14, 30], [255, 140, 170]],
-  [21, [10, 10, 20], [160, 140, 255]],
-  [24, [7, 9, 16], [150, 140, 255]],
+  [0, [12, 13, 36], [140, 120, 255]],
+  [5, [16, 14, 42], [180, 130, 255]],
+  [7, [30, 20, 46], [255, 160, 120]],
+  [10, [14, 22, 50], [110, 160, 255]],
+  [16, [15, 21, 48], [130, 165, 255]],
+  [19, [32, 17, 46], [255, 120, 160]],
+  [21, [14, 13, 38], [150, 120, 255]],
+  [24, [12, 13, 36], [140, 120, 255]],
 ];
 
 function updateSky() {
@@ -57,9 +57,9 @@ function updateSky() {
   const lit = moonIllumination(phase);
   const root = document.documentElement.style;
   root.setProperty('--sky-top', `rgb(${top.join(' ')})`);
-  root.setProperty('--sky-glow', `rgb(${glow.join(' ')} / 0.09)`);
+  root.setProperty('--sky-glow', `rgb(${glow.join(' ')} / 0.13)`);
   // the moon's light: brighter near full moon, and it travels across as the phase grows
-  root.setProperty('--moon-light', `rgb(240 217 160 / ${(0.03 + lit * 0.09).toFixed(3)})`);
+  root.setProperty('--moon-light', `rgb(255 201 77 / ${(0.06 + lit * 0.08).toFixed(3)})`);
   root.setProperty('--moon-x', `${Math.round(15 + phase * 70)}%`);
 }
 

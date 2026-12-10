@@ -34,7 +34,7 @@ function Sheet({ spec }: { spec: SheetSpec }) {
       >
         {spec.type === 'people' ? (
           <header className="flex items-center gap-3 px-5 pt-4 pb-3 shrink-0">
-            <h2 className="text-lg font-semibold tracking-tight flex-1">{title}</h2>
+            <h2 className="font-display text-[20px] font-semibold flex-1">{title}</h2>
             <button onClick={close} aria-label="Close" className="press w-9 h-9 rounded-xl text-dust hover:text-regolith hover:bg-white/[0.07] flex items-center justify-center">
               <X size={18} />
             </button>

@@ -62,7 +62,7 @@ function TypingBar({ channelId, guildId }: { channelId: string; guildId: string 
           ? `${list[0]}, ${list[1]} and ${list[2]} are typing…`
           : 'Several people are typing…';
   return (
-    <div className="h-6 flex items-center gap-2 px-4 text-xs text-dust" aria-live="polite">
+    <div className="h-6 flex items-center gap-2 px-4 sm:px-6 text-xs text-dust" aria-live="polite">
       <span className="flex gap-0.5" aria-hidden>
         {[0, 1, 2].map((i) => (
           <span key={i} className="w-1.5 h-1.5 rounded-full bg-dust animate-bounce" style={{ animationDelay: `${i * 140}ms` }} />
@@ -401,17 +401,17 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
 
   if (!canSend) {
     return (
-      <div className="px-3 sm:px-5 pb-6 pt-1">
-        <div className="h-11 rounded-[22px] bg-night-3/60 flex items-center px-4 text-sm text-shade">You can’t send messages here.</div>
+      <div className="px-3 sm:px-6 pb-6 pt-1">
+        <div className="h-12 rounded-card bg-night-3/60 flex items-center px-4 text-sm text-shade">You can’t send messages here.</div>
       </div>
     );
   }
 
   const over = text.length > Limits.MESSAGE_MAX - 200;
   return (
-    <div className="px-3 sm:px-5 shrink-0 relative" ref={box}>
+    <div className="px-3 sm:px-6 shrink-0 relative" ref={box}>
       {ac ? (
-        <div className="pop-in absolute bottom-full left-4 right-4 mb-2 rounded-2xl glass shadow-2xl p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
+        <div className="pop-in absolute bottom-full left-4 right-4 mb-2 rounded-[16px] glass p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
           <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'Members' : ac.kind === ':' ? 'Emoji matching' : 'Topics'}</div>
           {ac.items.map((it, i) => (
             <button
@@ -430,9 +430,9 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           ))}
         </div>
       ) : null}
-      <div className="rounded-[22px] bg-night-3 border border-white/[0.06] shadow-[0_10px_30px_-12px_rgb(0_0_0/0.6)] transition-[border-color,box-shadow] duration-300 focus-within:border-moon/30 focus-within:shadow-[0_0_0_4px_rgb(241_220_167/0.06),0_10px_30px_-12px_rgb(0_0_0/0.6)]">
+      <div className="rounded-card bg-night-3 border border-white/[0.08] shadow-rise transition-[border-color,box-shadow] duration-200 hover:border-white/[0.12] focus-within:border-white/[0.16] focus-within:bg-night-4/70">
         {replying ? (
-          <div className="slide-up flex items-center gap-2 px-4 h-9 bg-night-4/60 rounded-t-[22px] text-sm text-dust border-b border-white/5">
+          <div className="slide-up flex items-center gap-2 px-4 h-9 bg-white/[0.03] rounded-t-card text-[13px] text-dust border-b border-white/[0.06]">
             <span className="flex-1 truncate">
               Replying to <span className="font-medium text-regolith">{replyAuthor ?? 'a message'}</span>
             </span>
@@ -498,7 +498,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
                 <button
                   aria-label="Send a GIF"
                   onClick={() => setPicker(picker === 'gif' ? null : 'gif')}
-                  className={cn('press w-10 h-10 flex items-center justify-center rounded-full hover:text-regolith hover:bg-white/[0.05]', picker === 'gif' ? 'text-moon' : 'text-dust')}
+                  className={cn('press w-9 h-9 flex items-center justify-center rounded-[10px] hover:text-regolith hover:bg-white/[0.07]', picker === 'gif' ? 'text-moon' : 'text-dust')}
                 >
                   <Sticker size={21} />
                 </button>
@@ -508,7 +508,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               <button
                 aria-label="Add emoji"
                 onClick={() => setPicker(picker === 'emoji' ? null : 'emoji')}
-                className={cn('press w-10 h-10 flex items-center justify-center rounded-full hover:text-regolith hover:bg-white/[0.05]', picker === 'emoji' ? 'text-moon' : 'text-dust')}
+                className={cn('press w-9 h-9 flex items-center justify-center rounded-[10px] hover:text-regolith hover:bg-white/[0.07]', picker === 'emoji' ? 'text-moon' : 'text-dust')}
               >
                 <Smile size={21} />
               </button>
@@ -518,8 +518,8 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               onClick={() => void send()}
               disabled={!text.trim() && !files.length}
               className={cn(
-                'press w-9 h-9 ml-0.5 rounded-full flex items-center justify-center transition-all duration-300',
-                text.trim() || files.length ? 'bg-moon text-ink scale-100 opacity-100' : 'bg-night-5 text-shade scale-90 opacity-0 max-md:opacity-60 pointer-events-none',
+                'press w-9 h-9 ml-0.5 rounded-[11px] flex items-center justify-center transition-all duration-200',
+                text.trim() || files.length ? 'bg-moon text-ink scale-100 opacity-100 shadow-[0_6px_18px_-8px_var(--accent-glow)]' : 'bg-white/[0.06] text-shade scale-90 opacity-0 max-md:opacity-60 pointer-events-none',
               )}
             >
               <ArrowUp size={19} strokeWidth={2.4} />

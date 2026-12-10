@@ -93,14 +93,14 @@ export function SettingsShell({
 export function SectionTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-6">
-      <h2 className="text-xl font-semibold tracking-tight">{children}</h2>
+      <h2 className="font-display text-[24px] leading-tight font-semibold">{children}</h2>
       {sub ? <p className="text-sm text-dust mt-1">{sub}</p> : null}
     </div>
   );
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('rounded-2xl bg-night-1 border border-white/[0.05] p-5', className)}>{children}</div>;
+  return <div className={cn('rounded-card bg-night-1 border border-white/[0.05] p-5', className)}>{children}</div>;
 }
 
 export const SWATCHES = [0xf1dca7, 0xef6474, 0xf2b45c, 0x5ed3a2, 0x5cc6f2, 0x8fb4ff, 0xb58cff, 0xe98fd0, 0x9fd35e, 0xa7aecb, 0x7d8cff, 0xff8a5c];

@@ -1,41 +1,53 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/onest';
+@import '@fontsource-variable/bricolage-grotesque';
 @import '@fontsource-variable/readex-pro';
 @import '@fontsource-variable/jetbrains-mono';
 
-/* TheMoon design tokens. These are the Signal theme's values; the Simple theme swaps them below.
+/* TheMoon design tokens ("Moonrise"). See DESIGN.md. The Simple theme swaps them below.
    Surfaces are night-0 (deepest) to night-6, text is regolith > dust > shade, the accent is "moon". */
 @theme {
-  --font-sans: 'Readex Pro Variable', ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif;
+  --font-sans: 'Onest Variable', 'Readex Pro Variable', ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Onest Variable', 'Readex Pro Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
 
-  --color-night-0: #06070b;
-  --color-night-1: #0b0d13;
-  --color-night-2: #0f1218;
-  --color-night-3: #161a23;
-  --color-night-4: #1e232e;
-  --color-night-5: #2a303d;
-  --color-night-6: #3c4353;
+  --color-night-0: #07081a;
+  --color-night-1: #0b0c1f;
+  --color-night-2: #0f1127;
+  --color-night-3: #161830;
+  --color-night-4: #1e2140;
+  --color-night-5: #2a2d52;
+  --color-night-6: #40457a;
 
-  --color-ink: #12131a; /* text on the accent */
-  --color-regolith: #eceef3;
-  --color-dust: #a0a6b4;
-  --color-shade: #677084;
+  --color-ink: #1b1300; /* text on the accent */
+  --color-regolith: #f2f1fa;
+  --color-dust: #b1b3d0;
+  --color-shade: #7b7ea3;
 
-  --color-moon: #f0d9a0;
-  --color-moon-hi: #f7e8c4;
-  --color-moon-lo: #e0c47f;
+  --color-moon: #ffc94d;
+  --color-moon-hi: #ffda80;
+  --color-moon-lo: #f0b429;
 
-  --color-sky: #93b8ff;
-  --color-lilac: #b4a5ff;
-  --color-mint: #63d6a6;
-  --color-amber: #f2b45c;
-  --color-rose: #ef6474;
-  --color-rose-lo: #d64d5e;
+  --color-sky: #7db2ff;
+  --color-lilac: #a898ff;
+  --color-mint: #3ddc97;
+  --color-amber: #ffb547;
+  --color-rose: #ff5d78;
+  --color-rose-lo: #ec4463;
   /* always white, in every theme (white/[x] overlays turn dark in Simple) */
   --color-snow: #ffffff;
 
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
+
+  --radius-chip: 8px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 22px;
+
+  --shadow-rise: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 0 0 1px rgb(255 255 255 / 0.06), 0 16px 40px -12px rgb(0 0 0 / 0.7);
+  --shadow-sheet: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 0 0 1px rgb(255 255 255 / 0.07), 0 40px 100px -20px rgb(0 0 0 / 0.8);
 
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
@@ -43,53 +55,57 @@
 
 /* Theme values that aren't Tailwind colors */
 :root {
-  --accent-rgb: 240 217 160;
-  --accent-glow: rgb(240 217 160 / 0.5);
-  --glass-bg: rgb(12 14 20 / 0.8);
-  --mention-fg: #e6e0ff;
-  --mention-bg: rgb(180 165 255 / 0.18);
+  --accent-rgb: 255 201 77;
+  --accent-glow: rgb(255 201 77 / 0.45);
+  --aurora: rgb(124 108 255 / 0.22);
+  --glass-bg: rgb(19 22 46 / 0.95);
+  --mention-fg: #e4dfff;
+  --mention-bg: rgb(168 152 255 / 0.2);
   /* a person's signature color is oklch(var(--sig-l) var(--sig-c) var(--h)), with --h from lib/signature.ts */
   --sig-l: 0.8;
-  --sig-c: 0.12;
+  --sig-c: 0.13;
   /* the real sky, kept up to date by lib/theme.ts */
-  --sky-top: #0a0b14;
-  --sky-glow: rgb(150 140 255 / 0.09);
-  --moon-light: rgb(240 217 160 / 0.08);
+  --sky-top: #0c0e24;
+  --sky-glow: rgb(140 120 255 / 0.12);
+  --moon-light: rgb(255 201 77 / 0.07);
   --moon-x: 70%;
 }
 
 /* Simple: light, plain, quiet */
 [data-theme='simple'] {
   color-scheme: light;
-  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Noto Sans Arabic', sans-serif;
-  --color-night-0: #e8ebf0;
-  --color-night-1: #f4f5f8;
+  --color-night-0: #e9e9f3;
+  --color-night-1: #f4f4fa;
   --color-night-2: #ffffff;
-  --color-night-3: #eef0f4;
-  --color-night-4: #e2e6ed;
-  --color-night-5: #cdd3dc;
-  --color-night-6: #aab2c0;
+  --color-night-3: #f0f0f7;
+  --color-night-4: #e4e4f0;
+  --color-night-5: #cfd0e2;
+  --color-night-6: #a9abc6;
   --color-ink: #ffffff;
-  --color-regolith: #15181f;
-  --color-dust: #4a5163;
-  --color-shade: #747b8e;
-  --color-moon: #2f55d4;
-  --color-moon-hi: #4166e0;
-  --color-moon-lo: #2445b6;
-  --color-sky: #1d5fd8;
-  --color-lilac: #5f44cf;
-  --color-mint: #0e8a5b;
-  --color-amber: #b2620a;
-  --color-rose: #d23a4d;
-  --color-rose-lo: #b52d40;
-  --color-white: #0b0e16;
-  --accent-rgb: 47 85 212;
-  --accent-glow: rgb(47 85 212 / 0.3);
-  --glass-bg: rgb(255 255 255 / 0.92);
-  --mention-fg: #3a2a9c;
-  --mention-bg: rgb(95 68 207 / 0.12);
+  --color-regolith: #14152a;
+  --color-dust: #4b4d6b;
+  --color-shade: #6c6e92;
+  --color-moon: #4f46e5;
+  --color-moon-hi: #6159f0;
+  --color-moon-lo: #4338ca;
+  --color-sky: #2563eb;
+  --color-lilac: #6d4fd8;
+  --color-mint: #0c8a5b;
+  --color-amber: #b45f06;
+  --color-rose: #d9304f;
+  --color-rose-lo: #b8223f;
+  --color-white: #0b0c1a;
+  --accent-rgb: 79 70 229;
+  --accent-glow: rgb(79 70 229 / 0.3);
+  --aurora: transparent;
+  --glass-bg: rgb(255 255 255 / 0.97);
+  --mention-fg: #3b2a9e;
+  --mention-bg: rgb(109 79 216 / 0.12);
   --sig-l: 0.56;
   --sig-c: 0.15;
+  --shadow-rise: 0 1px 2px rgb(20 21 42 / 0.06), 0 6px 16px -10px rgb(20 21 42 / 0.2);
+  --shadow-pop: 0 0 0 1px rgb(20 21 42 / 0.07), 0 14px 36px -12px rgb(20 21 42 / 0.28);
+  --shadow-sheet: 0 0 0 1px rgb(20 21 42 / 0.07), 0 36px 90px -20px rgb(20 21 42 / 0.35);
 }
 
 @layer base {
@@ -112,12 +128,17 @@ body {
   background: var(--color-night-0);
   color: var(--color-regolith);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
-  font-feature-settings: 'ss01';
+  text-rendering: optimizeLegibility;
+}
+
+/* Display type (Bricolage Grotesque): page titles, the greeting, empty states. Never body text. */
+.font-display {
+  letter-spacing: -0.02em;
 }
 
 ::selection {
@@ -126,8 +147,9 @@ body {
 
 /* Soft card used across the pages */
 .card {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--color-white) 3.5%, transparent), color-mix(in oklab, var(--color-white) 1.5%, transparent));
-  border: 1px solid color-mix(in oklab, var(--color-white) 6%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-white) 4.5%, transparent), color-mix(in oklab, var(--color-white) 2%, transparent));
+  border: 1px solid color-mix(in oklab, var(--color-white) 7%, transparent);
+  box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
 }
 [data-theme='simple'] .card {
   background: var(--color-night-2);
@@ -137,7 +159,6 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-moon);
   outline-offset: 2px;
-  border-radius: 6px;
 }
 
 button {
@@ -150,14 +171,14 @@ button:disabled {
 /* Thin, quiet scrollbars */
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-night-5) transparent;
+  scrollbar-color: color-mix(in oklab, var(--color-white) 12%, transparent) transparent;
 }
 .scroll-thin::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
-  background: var(--color-night-5);
+  background: color-mix(in oklab, var(--color-white) 12%, transparent);
   border-radius: 8px;
   border: 2px solid transparent;
   background-clip: content-box;
@@ -175,7 +196,7 @@ button:disabled {
 /* Message text */
 .msg-text {
   font-size: var(--chat-font-size);
-  line-height: 1.4;
+  line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   unicode-bidi: plaintext;
@@ -188,21 +209,22 @@ button:disabled {
 }
 .msg-text code {
   font-family: var(--font-mono);
-  font-size: 0.85em;
-  background: var(--color-night-0);
-  border: 1px solid color-mix(in oklab, var(--color-white) 10%, transparent);
-  padding: 0.1em 0.35em;
-  border-radius: 5px;
+  font-size: 0.86em;
+  background: color-mix(in oklab, var(--color-white) 7%, transparent);
+  padding: 0.12em 0.38em;
+  border-radius: 6px;
 }
 .msg-text pre {
   font-family: var(--font-mono);
-  font-size: 0.85em;
+  font-size: 0.86em;
+  line-height: 1.6;
   background: var(--color-night-0);
-  border: 1px solid color-mix(in oklab, var(--color-white) 10%, transparent);
-  padding: 0.6em 0.8em;
-  border-radius: 8px;
-  margin: 0.3em 0;
-  max-width: 100%;
+  border: 1px solid color-mix(in oklab, var(--color-white) 7%, transparent);
+  box-shadow: inset 3px 0 0 0 rgb(var(--accent-rgb) / 0.55);
+  padding: 0.75em 1em;
+  border-radius: 12px;
+  margin: 0.4em 0;
+  max-width: min(100%, 680px);
   overflow-x: auto;
   white-space: pre;
 }
@@ -213,7 +235,8 @@ button:disabled {
   font-size: 1em;
 }
 .msg-text blockquote {
-  border-left: 3px solid var(--color-night-6);
+  border-left: 3px solid color-mix(in oklab, var(--color-white) 18%, transparent);
+  color: var(--color-dust);
   padding-left: 0.75em;
   margin: 0.15em 0;
 }
@@ -223,6 +246,8 @@ button:disabled {
   margin: 0.35em 0 0.15em;
   line-height: 1.25;
   font-weight: 650;
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
 }
 .msg-text h1 {
   font-size: 1.5em;
@@ -269,8 +294,8 @@ button:disabled {
 .msg-text .mention {
   background: var(--mention-bg);
   color: var(--mention-fg);
-  border-radius: 4px;
-  padding: 0 0.15em;
+  border-radius: 6px;
+  padding: 0.05em 0.3em;
   font-weight: 500;
   cursor: pointer;
 }
@@ -310,15 +335,23 @@ button:disabled {
 .sky {
   background-color: var(--color-night-2);
   background-image:
-    radial-gradient(900px 560px at var(--moon-x) -14%, var(--moon-light), transparent 65%),
-    radial-gradient(900px 620px at -10% 115%, var(--sky-glow), transparent 60%),
-    radial-gradient(1px 1px at 12% 18%, rgb(255 255 255 / 0.28), transparent 60%),
-    radial-gradient(1px 1px at 72% 9%, rgb(255 255 255 / 0.22), transparent 60%),
-    radial-gradient(1.5px 1.5px at 88% 46%, rgb(255 255 255 / 0.18), transparent 60%),
+    radial-gradient(820px 460px at var(--moon-x) -14%, var(--moon-light), transparent 70%),
+    radial-gradient(900px 600px at 110% 120%, var(--sky-glow), transparent 62%),
+    radial-gradient(1px 1px at 12% 18%, rgb(255 255 255 / 0.3), transparent 60%),
+    radial-gradient(1px 1px at 72% 9%, rgb(255 255 255 / 0.24), transparent 60%),
+    radial-gradient(1.5px 1.5px at 88% 46%, rgb(255 255 255 / 0.2), transparent 60%),
     radial-gradient(1px 1px at 34% 80%, rgb(255 255 255 / 0.16), transparent 60%),
     radial-gradient(1px 1px at 57% 63%, rgb(255 255 255 / 0.12), transparent 60%),
-    linear-gradient(180deg, var(--sky-top), var(--color-night-2) 75%);
+    radial-gradient(1px 1px at 22% 52%, rgb(255 255 255 / 0.12), transparent 60%),
+    linear-gradient(180deg, var(--sky-top), var(--color-night-2) 70%);
   transition: background-color 1s;
+}
+/* The sidebar: the darker edge of the sky, with a faint aurora at the top */
+.aurora {
+  background-color: var(--color-night-1);
+  background-image:
+    radial-gradient(420px 260px at 15% -60px, var(--aurora), transparent 70%),
+    radial-gradient(300px 200px at 100% -40px, rgb(var(--accent-rgb) / 0.05), transparent 70%);
 }
 [data-theme='simple'] .sky {
   background-image: none;
@@ -330,13 +363,31 @@ button:disabled {
 }
 
 .glass {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid color-mix(in oklab, var(--color-white) 8%, transparent);
+  /* solid: text under a menu must never show through */
+  background-color: var(--color-night-3);
+  background-image: linear-gradient(180deg, color-mix(in oklab, var(--color-white) 3%, transparent), transparent 60%);
+  border: 1px solid color-mix(in oklab, var(--color-white) 9%, transparent);
+  box-shadow: var(--shadow-pop);
 }
 
-/* Chat bubbles */
+/* Message rows: a row lights up when you point at it; a mention of you gets the moon's edge */
+.msg-row {
+  transition: background-color 0.16s var(--ease-glide);
+}
+.msg-row:hover,
+.msg-row:focus-within {
+  background: color-mix(in oklab, var(--color-white) 3%, transparent);
+}
+.msg-mention {
+  background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.11), rgb(var(--accent-rgb) / 0.02) 70%);
+  box-shadow: inset 2px 0 0 0 var(--color-moon);
+}
+.msg-mention:hover,
+.msg-mention:focus-within {
+  background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.14), rgb(var(--accent-rgb) / 0.04) 70%);
+}
+
+/* Chat bubbles (only the edit box uses these now) */
 .bubble {
   background: var(--color-night-3);
   border: 1px solid color-mix(in oklab, var(--color-white) 4%, transparent);
@@ -429,14 +480,15 @@ button:disabled {
 /* Small pressable feel for buttons and rows */
 .press {
   transition:
-    transform 0.18s var(--ease-glide),
-    background-color 0.18s var(--ease-glide),
-    color 0.18s var(--ease-glide),
-    box-shadow 0.18s var(--ease-glide),
-    opacity 0.18s var(--ease-glide);
+    transform 0.16s var(--ease-glide),
+    background-color 0.16s var(--ease-glide),
+    border-color 0.16s var(--ease-glide),
+    color 0.16s var(--ease-glide),
+    box-shadow 0.16s var(--ease-glide),
+    opacity 0.16s var(--ease-glide);
 }
 .press:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 .lift {
   transition: transform 0.25s var(--ease-glide), box-shadow 0.25s var(--ease-glide);
@@ -505,8 +557,8 @@ button:disabled {
 @keyframes tune-in {
   from {
     opacity: 0;
-    filter: blur(8px);
-    transform: scale(0.985);
+    filter: blur(4px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -515,10 +567,10 @@ button:disabled {
   }
 }
 .view-in {
-  animation: view-in 0.32s var(--ease-glide) both;
+  animation: view-in 0.24s var(--ease-glide) both;
 }
 .tune-in {
-  animation: tune-in 0.42s var(--ease-glide) both;
+  animation: tune-in 0.26s var(--ease-glide) both;
 }
 [data-theme='simple'] .tune-in,
 [data-theme='simple'] .view-in {
@@ -532,7 +584,7 @@ button:disabled {
 @keyframes msg-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -540,7 +592,7 @@ button:disabled {
   }
 }
 .msg-in {
-  animation: msg-in 0.34s var(--ease-spring) both;
+  animation: msg-in 0.24s var(--ease-glide) both;
 }
 
 @keyframes slide-in-right {

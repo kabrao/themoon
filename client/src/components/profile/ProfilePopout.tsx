@@ -89,7 +89,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
   }, [userId, stored, preview]);
 
   if (!user) {
-    return <div className="w-[320px] h-40 rounded-2xl bg-night-1 border border-white/8" />;
+    return <div className="w-[320px] h-40 rounded-card bg-night-1 border border-white/8" />;
   }
 
   const accent = colorHex(user.accentColor) ?? idColor(user.id);
@@ -156,7 +156,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
   if (isMe && guildId && can(perms, Permissions.CHANGE_NICKNAME)) modItems.unshift({ label: 'Change my nickname', onClick: () => setNickEdit(true) });
 
   return (
-    <div className="w-[320px] max-w-[calc(100vw-16px)] rounded-2xl bg-night-1 border border-white/8 shadow-[0_20px_60px_rgba(0,0,0,0.55)] overflow-hidden">
+    <div className="w-[320px] max-w-[calc(100vw-16px)] rounded-card bg-night-1 border border-white/8 shadow-[0_20px_60px_rgba(0,0,0,0.55)] overflow-hidden">
       <div
         className="h-[110px] relative"
         style={{ background: banner ? undefined : user.accentColor != null ? accent : `linear-gradient(135deg, ${accent}99, ${accent}33 60%, var(--color-night-3))` }}
@@ -178,7 +178,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
             <Avatar user={user} size={88} status={preview ? undefined : presence} cutout="var(--color-night-1)" animate />
           </span>
         </div>
-        <div className="text-xl font-semibold leading-tight break-words">{name}</div>
+        <div className="font-display text-[22px] font-semibold leading-tight break-words">{name}</div>
         <div className="text-sm text-dust">
           @{user.username}
           {user.pronouns ? <span className="text-shade"> ({user.pronouns})</span> : null}

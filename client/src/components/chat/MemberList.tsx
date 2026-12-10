@@ -57,7 +57,7 @@ function MemberCard({ row, guildId }: { row: Row; guildId: string | null }) {
   return (
     <button
       className={cn(
-        'lift press w-full flex items-center gap-3 p-2.5 rounded-2xl card text-left hover:border-white/15',
+        'lift press w-full flex items-center gap-3 p-2.5 rounded-card card text-left hover:border-white/15',
         row.status === 'offline' && 'opacity-50 hover:opacity-100',
       )}
       onClick={(e) => openProfile({ userId: row.id, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'left' })}

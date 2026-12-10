@@ -8,3 +8,4 @@ deploy/livekit.yaml
 desktop/dist/
 .DS_Store
 /downloads/
+.design/

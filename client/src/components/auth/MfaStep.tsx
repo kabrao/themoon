@@ -38,11 +38,11 @@ export function MfaStep({ ticket, onDone, onBack }: { ticket: string; onDone: (u
   return (
     <form onSubmit={submit} className="view-in space-y-4">
       <div className="flex items-center gap-3">
-        <span className="w-11 h-11 rounded-2xl bg-moon/10 ring-1 ring-moon/25 text-moon flex items-center justify-center shrink-0">
+        <span className="w-11 h-11 rounded-card bg-moon/10 ring-1 ring-moon/25 text-moon flex items-center justify-center shrink-0">
           {backup ? <KeyRound size={21} /> : <ShieldCheck size={21} />}
         </span>
         <div>
-          <h2 className="text-xl font-semibold tracking-tight">Two-step login</h2>
+          <h2 className="font-display text-[24px] leading-tight font-semibold">Two-step login</h2>
           <p className="text-dust text-sm">{backup ? 'Enter one of your backup codes.' : 'Enter the 6-digit code from your authenticator app.'}</p>
         </div>
       </div>

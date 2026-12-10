@@ -14,7 +14,7 @@ function Section({ title, action, children, className }: { title: string; action
   return (
     <section className={cn('view-in', className)}>
       <div className="flex items-center gap-3 mb-3 px-1">
-        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+        <h2 className="font-display text-[17px] font-semibold">{title}</h2>
         <span className="flex-1 h-px bg-white/[0.06]" />
         {action}
       </div>
@@ -81,7 +81,7 @@ export function HomeView() {
             <p className="text-sm text-shade">
               Tonight: {moonPhaseName(phase).toLowerCase()}, {Math.round(moonIllumination(phase) * 100)}% lit
             </p>
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] mt-1 truncate">
+            <h1 className="font-display text-[34px] sm:text-[44px] leading-[1.05] font-semibold mt-1 truncate">
               {timeGreeting()}, {me?.displayName || me?.username}
             </h1>
             <p className="text-dust mt-1">
@@ -89,10 +89,10 @@ export function HomeView() {
             </p>
           </div>
           <div className="hidden md:flex gap-2 shrink-0">
-            <button onClick={() => openModal({ type: 'newDm' })} className="press h-10 px-4 rounded-2xl bg-moon text-ink font-medium flex items-center gap-2 shadow-[0_8px_24px_-10px_var(--accent-glow)]">
+            <button onClick={() => openModal({ type: 'newDm' })} className="press h-10 px-4 rounded-control bg-moon text-ink font-semibold flex items-center gap-2 hover:bg-moon-hi shadow-[0_1px_0_0_rgb(255_255_255/0.35)_inset,0_8px_24px_-10px_var(--accent-glow)]">
               <MessageSquarePlus size={17} /> New chat
             </button>
-            <button onClick={() => openSheet({ type: 'friends' })} className="press h-10 px-4 rounded-2xl card text-regolith font-medium flex items-center gap-2 hover:border-white/15">
+            <button onClick={() => openSheet({ type: 'friends' })} className="press h-10 px-4 rounded-control bg-white/[0.07] ring-1 ring-inset ring-white/[0.07] text-regolith font-medium flex items-center gap-2 hover:bg-white/[0.11]">
               <UserPlus size={17} /> Add friend
             </button>
           </div>
@@ -101,9 +101,9 @@ export function HomeView() {
         {pending ? (
           <button
             onClick={() => openSheet({ type: 'friends' })}
-            className="slide-up press w-full flex items-center gap-3 p-4 rounded-3xl border border-lilac/25 bg-gradient-to-r from-lilac/15 to-transparent text-left"
+            className="slide-up press w-full flex items-center gap-3 p-4 rounded-card border border-lilac/25 bg-gradient-to-r from-lilac/[0.16] to-lilac/[0.03] hover:border-lilac/40 text-left"
           >
-            <span className="w-10 h-10 rounded-2xl bg-lilac/20 text-lilac flex items-center justify-center">
+            <span className="w-10 h-10 rounded-control bg-lilac/20 text-lilac flex items-center justify-center">
               <UserPlus size={19} />
             </span>
             <span className="flex-1">
@@ -124,9 +124,9 @@ export function HomeView() {
           }
         >
           {friends.length === 0 ? (
-            <div className="card rounded-3xl p-6 text-center">
+            <div className="card rounded-card p-6 text-center">
               <p className="text-dust">No friends yet. Add someone by their username.</p>
-              <button onClick={() => openSheet({ type: 'friends' })} className="press mt-4 h-10 px-4 rounded-xl bg-moon text-ink font-medium">
+              <button onClick={() => openSheet({ type: 'friends' })} className="press mt-4 h-10 px-4 rounded-control bg-moon text-ink font-semibold">
                 Add a friend
               </button>
             </div>
@@ -137,7 +137,7 @@ export function HomeView() {
                   key={f.id}
                   onClick={() => void openDm(f.id, navigate)}
                   className={cn(
-                    'lift press snap-start shrink-0 w-[168px] rounded-3xl card p-4 flex flex-col items-center text-center hover:border-white/15',
+                    'lift press snap-start shrink-0 w-[168px] rounded-card card p-4 flex flex-col items-center text-center hover:border-white/15 hover:shadow-rise',
                     f.status === 'offline' && 'opacity-55 hover:opacity-100',
                   )}
                 >
@@ -165,7 +165,7 @@ export function HomeView() {
           <Section title="Live now">
             <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(250px,1fr))] stagger">
               {live.map((r) => (
-                <div key={r.id} className="rounded-3xl p-4 border border-mint/20 bg-gradient-to-br from-mint/[0.09] to-transparent flex flex-col">
+                <div key={r.id} className="rounded-card p-4 border border-mint/25 bg-gradient-to-br from-mint/[0.12] to-mint/[0.02] flex flex-col">
                   <div className="flex items-center gap-2">
                     <span className="wave flex items-end gap-[2px] h-4" aria-hidden>
                       <span className="w-[3px] h-full bg-mint rounded-full" />
@@ -177,16 +177,16 @@ export function HomeView() {
                   </div>
                   <div className="flex -space-x-2 mt-3">
                     {r.people.slice(0, 6).map((id) => (
-                      <Avatar key={id} userId={id} size={34} className="ring-[3px] ring-night-1" />
+                      <Avatar key={id} userId={id} size={34} className="ring-[3px] ring-night-2" />
                     ))}
-                    {r.people.length > 6 ? <span className="w-[34px] h-[34px] rounded-full bg-night-4 ring-[3px] ring-night-1 text-xs flex items-center justify-center">+{r.people.length - 6}</span> : null}
+                    {r.people.length > 6 ? <span className="w-[34px] h-[34px] rounded-full bg-night-4 ring-[3px] ring-night-2 text-xs flex items-center justify-center">+{r.people.length - 6}</span> : null}
                   </div>
                   <button
                     onClick={() => {
                       navigate(r.guildId ? `/channels/${r.guildId}/${r.id}` : `/channels/@me/${r.id}`);
                       if (inRoom !== r.id) void joinVoice(r.id);
                     }}
-                    className={cn('press mt-4 h-9 rounded-xl text-sm font-medium', inRoom === r.id ? 'bg-white/[0.07] text-dust' : 'bg-mint text-ink')}
+                    className={cn('press mt-4 h-9 rounded-[10px] text-sm font-semibold', inRoom === r.id ? 'bg-white/[0.07] text-dust' : 'bg-mint text-ink')}
                   >
                     {inRoom === r.id ? 'You’re here' : 'Hop in'}
                   </button>

@@ -52,7 +52,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="shrink-0 flex items-center gap-3 px-5 pt-4 pb-3 overflow-x-auto scroll-none">
-        <h2 className="text-lg font-semibold tracking-tight shrink-0">Friends</h2>
+        <h2 className="font-display text-[20px] font-semibold shrink-0">Friends</h2>
         <nav ref={tabRow} className="relative flex items-center gap-1 shrink-0 p-1 rounded-xl bg-night-0/50 border border-white/[0.04]">
           {glide ? <span style={glide} className="rounded-lg bg-white/[0.09]" aria-hidden /> : null}
           {tabs.map((t) => (
@@ -96,7 +96,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
             {list.map((r) => (
               <div
                 key={r.id}
-                className="lift group flex items-center gap-3 p-3 rounded-2xl card hover:border-white/15 cursor-pointer"
+                className="lift group flex items-center gap-3 p-3 rounded-card card hover:border-white/15 cursor-pointer"
                 onClick={() => r.type === 'friend' && void openDm(r.id, (p) => { openSheet(null); navigate(p); })}
               >
                 <Avatar userId={r.id} size={44} status={r.status} cutout="var(--color-night-1)" />
@@ -195,7 +195,7 @@ function AddFriend() {
   };
   return (
     <div className="px-6 py-6 border-b border-white/5">
-      <h2 className="text-lg font-semibold">Add friend</h2>
+      <h2 className="font-display text-[20px] font-semibold">Add friend</h2>
       <p className="text-sm text-dust mt-1">Type their username (not their display name).</p>
       <form onSubmit={submit} className={cn('mt-4 max-w-2xl flex items-center gap-2 p-1.5 pl-3 rounded-xl bg-night-0 border', result ? (result.ok ? 'border-mint' : 'border-rose') : 'border-night-4 focus-within:border-moon/60')}>
         <input

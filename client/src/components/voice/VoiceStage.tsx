@@ -91,7 +91,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
         openProfile({ userId: tile.identity, guildId, rect: new DOMRect(e.clientX, e.clientY, 0, 0), side: 'right' });
       }}
       className={cn(
-        'pop-in group relative rounded-2xl overflow-hidden cursor-pointer bg-night-3 select-none w-full h-full transition-shadow duration-200',
+        'pop-in group relative rounded-card overflow-hidden cursor-pointer bg-night-3 select-none w-full h-full transition-shadow duration-200',
         speaking && 'shadow-[inset_0_0_0_3px_var(--color-mint),0_0_30px_-6px_rgb(94_211_162/0.5)]',
       )}
       style={!tile.track ? { background: `linear-gradient(160deg, ${accent}33, var(--color-night-3) 70%)` } : undefined}

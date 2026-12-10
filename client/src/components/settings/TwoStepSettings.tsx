@@ -181,7 +181,7 @@ export function TwoStepSettings() {
           <div className="flex items-center gap-4">
             <span
               className={cn(
-                'w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-colors duration-500',
+                'w-12 h-12 rounded-card flex items-center justify-center shrink-0 transition-colors duration-500',
                 info.enabled ? 'bg-mint/12 text-mint ring-1 ring-mint/30' : 'bg-night-4 text-dust',
               )}
             >
@@ -232,7 +232,7 @@ export function TwoStepSettings() {
 
           {step === 'scan' && setup ? (
             <div className="slide-up mt-5 grid gap-6 sm:grid-cols-[auto_1fr] items-start">
-              <div className="w-[184px] h-[184px] p-3 rounded-2xl bg-snow mx-auto [&_svg]:w-full [&_svg]:h-full" dangerouslySetInnerHTML={{ __html: setup.qrSvg }} aria-label="QR code for your authenticator app" />
+              <div className="w-[184px] h-[184px] p-3 rounded-card bg-snow mx-auto [&_svg]:w-full [&_svg]:h-full" dangerouslySetInnerHTML={{ __html: setup.qrSvg }} aria-label="QR code for your authenticator app" />
               <div className="min-w-0 space-y-3">
                 <div>
                   <div className="font-medium">1. Scan this with your authenticator app</div>

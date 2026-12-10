@@ -26,8 +26,8 @@ function ReactionPill({ m, emoji, userIds, guildId }: { m: Message; emoji: strin
         onClick={() => void toggleReaction(m, emoji)}
         aria-pressed={mine}
         className={cn(
-          'press pop-in h-7 px-2.5 rounded-full flex items-center gap-1.5 border text-sm',
-          mine ? 'bg-moon/12 border-moon/50 text-moon-hi' : 'bg-night-3 border-transparent text-dust hover:border-night-6',
+          'press pop-in h-7 px-2 rounded-full flex items-center gap-1.5 border text-[13px]',
+          mine ? 'bg-moon/[0.14] border-moon/60 text-moon-hi' : 'bg-white/[0.05] border-white/[0.06] text-dust hover:border-white/20 hover:text-regolith',
         )}
       >
         <EmojiGlyph emoji={emoji} size={17} />
@@ -50,7 +50,7 @@ export function Reactions({ m, guildId, canReact }: { m: Message; guildId: strin
           <button
             aria-label="Add reaction"
             onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
-            className="press h-7 px-2 rounded-full bg-night-3 text-shade hover:text-regolith opacity-0 group-hover/msg:opacity-100 focus:opacity-100"
+            className="press h-7 px-2 rounded-full bg-white/[0.05] text-shade hover:text-regolith opacity-0 group-hover/msg:opacity-100 focus:opacity-100"
           >
             <SmilePlus size={16} />
           </button>

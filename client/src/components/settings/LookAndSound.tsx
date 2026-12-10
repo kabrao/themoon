@@ -56,7 +56,7 @@ export function ThemePicker() {
               setPrefs({ theme: t.id });
               sounds.toggle(true);
             }}
-            className={cn('press text-left rounded-2xl p-2.5 border-2', on ? 'border-moon bg-moon/[0.06]' : 'border-transparent bg-night-3/60 hover:bg-night-3')}
+            className={cn('press text-left rounded-card p-2.5 border-2', on ? 'border-moon bg-moon/[0.06]' : 'border-transparent bg-night-3/60 hover:bg-night-3')}
           >
             <Preview id={t.id} />
             <div className="flex items-center gap-2 mt-2.5 px-1">

@@ -153,9 +153,11 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
     );
   }
   return (
-    <div className="flex justify-center px-4 py-1.5 mt-1">
-      <div className="max-w-full inline-flex items-center gap-2.5 pl-3 pr-3.5 py-1.5 rounded-full bg-night-3/70 border border-white/[0.04] text-[13.5px] text-dust">
-        <span className="flex justify-center shrink-0">{icon}</span>
+    <div className="msg-row flex items-center gap-3 px-4 sm:px-6 py-1.5 mt-1.5">
+      <div className="w-[38px] shrink-0 flex justify-center">
+        <span className="w-7 h-7 rounded-full bg-night-3 flex items-center justify-center">{icon}</span>
+      </div>
+      <div className="min-w-0 text-[13.5px] text-dust">
         <span className="min-w-0">
           {body}
           {time}
@@ -170,10 +172,7 @@ function ReplyLine({ m, guildId, onJump, mine }: { m: Message; guildId: string |
   const author = useStore((s) => (r?.authorId ? s.users[r.authorId] : null));
   return (
     <div
-      className={cn(
-        'flex items-center gap-1.5 max-w-full min-w-0 mb-1 px-2.5 py-1 rounded-xl bg-night-0/60 border-l-2 border-moon/50 text-[12.5px] text-shade',
-        mine && 'self-end',
-      )}
+      className={cn('flex items-center gap-1.5 max-w-full min-w-0 mb-0.5 text-[12.5px] text-shade', mine && 'opacity-95')}
     >
       <CornerUpLeft size={12} className="shrink-0" />
       {r ? (
@@ -311,7 +310,6 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     openContextMenu(e, menu);
   };
 
-  const hasBubble = editing || !!m.content || !!(m.localFiles?.length && m.pending);
   const time = formatTime(m.createdAt);
   return (
     <div
@@ -319,72 +317,68 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       data-msg={m.id}
       onContextMenu={onContext}
       className={cn(
-        'group/msg relative flex gap-2.5 px-4 sm:px-5',
-        mine && 'flex-row-reverse',
-        grouped ? 'pt-[3px]' : 'mt-3.5',
+        'msg-row group/msg relative flex gap-3 px-4 sm:px-6',
+        grouped ? 'py-[2px]' : 'pt-2 pb-[2px] mt-2',
+        mentionsMe && 'msg-mention',
         highlight && 'flash',
         fresh && 'msg-in',
       )}
     >
-      {mine ? null : (
-        <div className="w-9 shrink-0">
-          {grouped ? null : (
-            <button
-              className="press mt-0.5 w-9 h-9 rounded-full"
-              aria-label="Open profile"
-              onClick={(e) => m.authorId && openProfile({ userId: m.authorId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
-            >
-              <Avatar user={author} userId={m.authorId} size={36} />
-            </button>
-          )}
-        </div>
-      )}
-      <div className={cn('relative min-w-0 flex flex-col max-w-[min(720px,82%)]', mine ? 'items-end' : 'items-start', editing && 'w-full')}>
-        {!grouped && !mine ? (
-          <div className="flex items-baseline gap-2 leading-5 mb-1 px-1">
-            <NameButton userId={m.authorId} guildId={guildId} className="text-regolith text-[13.5px]" />
+      <div className="w-[38px] shrink-0">
+        {grouped ? (
+          <Tooltip label={formatFull(m.createdAt)}>
+            <span className="block text-right pr-0.5 pt-[3px] text-[10.5px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 transition-opacity">
+              {time}
+            </span>
+          </Tooltip>
+        ) : (
+          <button
+            className="press mt-0.5 w-[38px] h-[38px] rounded-full"
+            aria-label="Open profile"
+            onClick={(e) => m.authorId && openProfile({ userId: m.authorId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
+          >
+            <Avatar user={author} userId={m.authorId} size={38} />
+          </button>
+        )}
+      </div>
+      <div className={cn('relative min-w-0 flex-1 flex flex-col items-start')}>
+        {m.replyToId ? <ReplyLine m={m} guildId={guildId} onJump={onJump} mine={mine} /> : null}
+        {!grouped ? (
+          <div className="flex items-baseline gap-2 leading-5 mb-0.5">
+            <NameButton userId={m.authorId} guildId={guildId} className="text-[14.5px]" />
             <Tooltip label={formatFull(m.createdAt)}>
-              <span className="text-[11px] text-shade select-none">{formatStamp(m.createdAt)}</span>
+              <span className="text-[11.5px] text-shade select-none tabular-nums">{formatStamp(m.createdAt)}</span>
             </Tooltip>
           </div>
         ) : null}
-        {m.replyToId ? <ReplyLine m={m} guildId={guildId} onJump={onJump} mine={mine} /> : null}
-        {hasBubble ? (
-          <div
-            className={cn(
-              'relative max-w-full px-3.5 py-2 rounded-[20px]',
-              editing ? 'w-full bubble' : mine ? 'bubble-mine' : 'bubble',
-              grouped && (mine ? 'rounded-tr-md' : 'rounded-tl-md'),
-              mentionsMe && 'bubble-mention',
-              local && 'opacity-70',
-            )}
-          >
-            {editing ? (
-              <EditBox m={m} channel={channel} />
-            ) : m.content ? (
-              <MessageContent content={m.content} guildId={guildId} edited={m.editedAt} className={cn(m.failed && 'text-rose')} />
-            ) : null}
-            {m.localFiles?.length && m.pending ? (
-              <div className="mt-1 min-w-[220px] max-w-[420px] text-sm text-dust">
-                <div className="flex items-center gap-2">
-                  <Spinner size={14} />
-                  <span className="truncate">Uploading {m.localFiles.length === 1 ? m.localFiles[0].name : `${m.localFiles.length} files`}</span>
-                  {m.progress !== undefined ? <span className="ml-auto tabular-nums">{Math.round(m.progress * 100)}%</span> : null}
-                </div>
-                <div className="h-1.5 rounded-full bg-night-0 mt-2 overflow-hidden">
-                  <div className="h-full bg-moon transition-[width] duration-300" style={{ width: `${Math.round((m.progress ?? 0) * 100)}%` }} />
-                </div>
-              </div>
-            ) : null}
+        {editing ? (
+          <div className="w-full max-w-[760px] px-3.5 py-2 rounded-card bubble">
+            <EditBox m={m} channel={channel} />
+          </div>
+        ) : m.content ? (
+          <div className={cn('max-w-[760px] w-full text-regolith', local && 'opacity-60')}>
+            <MessageContent content={m.content} guildId={guildId} edited={m.editedAt} className={cn(m.failed && 'text-rose')} />
           </div>
         ) : null}
-        <div className={cn('flex flex-col max-w-full', mine ? 'items-end' : 'items-start')}>
+        {m.localFiles?.length && m.pending ? (
+          <div className="mt-1.5 w-[300px] max-w-full px-3.5 py-2.5 rounded-card bg-night-3 text-sm text-dust">
+            <div className="flex items-center gap-2">
+              <Spinner size={14} />
+              <span className="truncate">Uploading {m.localFiles.length === 1 ? m.localFiles[0].name : `${m.localFiles.length} files`}</span>
+              {m.progress !== undefined ? <span className="ml-auto tabular-nums">{Math.round(m.progress * 100)}%</span> : null}
+            </div>
+            <div className="h-1.5 rounded-full bg-night-0 mt-2 overflow-hidden">
+              <div className="h-full bg-moon transition-[width] duration-300" style={{ width: `${Math.round((m.progress ?? 0) * 100)}%` }} />
+            </div>
+          </div>
+        ) : null}
+        <div className="flex flex-col items-start max-w-full">
           <Attachments items={m.attachments} />
           <Embeds m={m} compact={compact} />
         </div>
         <Reactions m={m} guildId={guildId} canReact={canReact} />
         {m.failed ? (
-          <div className="text-xs text-rose mt-1 flex items-center gap-3 px-1">
+          <div className="text-xs text-rose mt-1 flex items-center gap-3">
             Didn’t send.
             <button className="text-sky hover:underline inline-flex items-center gap-1" onClick={() => retrySend(m.nonce!)}>
               <RotateCw size={12} /> Try again
@@ -400,49 +394,30 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
             </button>
           </div>
         ) : null}
-
-        {/* time on hover, beside the bubble */}
-        {(grouped || mine) && !editing ? (
-          <Tooltip label={formatFull(m.createdAt)}>
-            <span
-              className={cn(
-                'absolute bottom-1 text-[10.5px] text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 transition-opacity',
-                mine ? 'right-full mr-2' : 'left-full ml-2',
-              )}
-            >
-              {time}
-            </span>
-          </Tooltip>
-        ) : null}
-
-        {!local && !editing ? (
-          <div
-            className={cn(
-              'absolute -top-4 z-10 hidden group-hover/msg:flex focus-within:flex items-center glass rounded-xl shadow-lg p-0.5 pop-in',
-              mine ? 'right-full -mr-8 max-sm:right-0 max-sm:mr-0' : 'left-full -ml-8 max-sm:left-auto max-sm:right-0 max-sm:ml-0',
-            )}
-          >
-            {canReact ? (
-              <IconButton label="Add reaction" onClick={(e) => setReactAnchor(e.currentTarget.getBoundingClientRect())}>
-                <SmilePlus size={17} />
-              </IconButton>
-            ) : null}
-            {can(perms, Permissions.SEND_MESSAGES) ? (
-              <IconButton label="Reply" onClick={() => setReplying(channel.id, { messageId: m.id, ping: !mine })}>
-                <CornerUpLeft size={17} />
-              </IconButton>
-            ) : null}
-            {mine ? (
-              <IconButton label="Edit" onClick={() => setEditing(m.id)}>
-                <Pencil size={16} />
-              </IconButton>
-            ) : null}
-            <IconButton label="More" onClick={(e) => setMoreAnchor(e.currentTarget.getBoundingClientRect())}>
-              <MoreHorizontal size={17} />
-            </IconButton>
-          </div>
-        ) : null}
       </div>
+
+      {!local && !editing ? (
+        <div className="absolute right-4 sm:right-6 -top-4 z-10 hidden group-hover/msg:flex focus-within:flex items-center glass rounded-control p-0.5 pop-in">
+          {canReact ? (
+            <IconButton label="Add reaction" onClick={(e) => setReactAnchor(e.currentTarget.getBoundingClientRect())}>
+              <SmilePlus size={17} />
+            </IconButton>
+          ) : null}
+          {can(perms, Permissions.SEND_MESSAGES) ? (
+            <IconButton label="Reply" onClick={() => setReplying(channel.id, { messageId: m.id, ping: !mine })}>
+              <CornerUpLeft size={17} />
+            </IconButton>
+          ) : null}
+          {mine ? (
+            <IconButton label="Edit" onClick={() => setEditing(m.id)}>
+              <Pencil size={16} />
+            </IconButton>
+          ) : null}
+          <IconButton label="More" onClick={(e) => setMoreAnchor(e.currentTarget.getBoundingClientRect())}>
+            <MoreHorizontal size={17} />
+          </IconButton>
+        </div>
+      ) : null}
       {reactAnchor ? (
         <EmojiPickerPopover
           anchor={reactAnchor}

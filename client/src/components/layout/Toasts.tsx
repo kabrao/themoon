@@ -10,7 +10,7 @@ export function Toasts() {
         <div
           key={t.id}
           className={cn(
-            'slide-in-right pointer-events-auto max-w-sm flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-sm',
+            'slide-in-right pointer-events-auto max-w-sm flex items-start gap-2.5 px-4 py-3 rounded-card border shadow-xl text-sm',
             t.kind === 'error' ? 'bg-night-2 border border-rose/40 text-regolith' : 'glass text-regolith',
           )}
         >

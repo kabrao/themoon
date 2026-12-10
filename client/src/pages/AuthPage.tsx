@@ -15,20 +15,21 @@ export function MoonFrame({ children }: { children: ReactNode }) {
   const appName = useStore((s) => s.config?.appName ?? 'TheMoon');
   const p = moonPhase();
   return (
-    <div className="min-h-full h-full overflow-y-auto bg-night-0 relative">
+    <div className="min-h-full h-full overflow-y-auto relative bg-night-0 bg-[radial-gradient(900px_600px_at_25%_40%,rgb(var(--accent-rgb)/0.10),transparent_65%),radial-gradient(1000px_700px_at_90%_110%,var(--aurora),transparent_60%),linear-gradient(180deg,#0d0f2a,var(--color-night-0))]">
       <Stars />
       <div className="relative min-h-full flex flex-col lg:flex-row">
         <div className="lg:flex-1 flex flex-col items-center justify-center pt-12 pb-6 lg:py-16 px-6">
           <div className="drift w-32 h-32 sm:w-44 sm:h-44 lg:w-64 lg:h-64">
             <MoonMark size={256} glow craters />
           </div>
-          <h1 className="view-in mt-6 lg:mt-10 text-4xl lg:text-6xl font-semibold tracking-[-0.03em] text-regolith">{appName}</h1>
-          <p className="mt-3 text-dust text-[15px]">
+          <h1 className="view-in font-display mt-6 lg:mt-10 text-[44px] lg:text-[76px] leading-none font-bold text-regolith">{appName}</h1>
+          <p className="mt-4 text-dust text-[17px] text-center">Chat, call and hang out with your friends.</p>
+          <p className="mt-2 text-shade text-[13px]">
             Tonight: {moonPhaseName(p).toLowerCase()}, {Math.round(moonIllumination(p) * 100)}% lit
           </p>
         </div>
         <div className="lg:flex-1 flex items-start lg:items-center justify-center px-4 pb-12 lg:py-16">
-          <div className="slide-up w-full max-w-[420px] glass rounded-3xl p-6 sm:p-8 shadow-[0_30px_90px_rgba(0,0,0,0.45)]">
+          <div className="slide-up w-full max-w-[420px] bg-night-2/90 backdrop-blur-xl rounded-sheet p-6 sm:p-8 shadow-sheet">
             {children}
           </div>
         </div>
@@ -49,7 +50,7 @@ function Stars() {
   return (
     <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden preserveAspectRatio="none">
       {stars.map((s, i) => (
-        <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill="#ececec" opacity={s.o} />
+        <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill="#e9e6ff" opacity={s.o} />
       ))}
     </svg>
   );
@@ -174,7 +175,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'setup' }) {
   if (mode === 'setup') {
     return (
       <MoonFrame>
-        <h2 className="text-2xl font-semibold tracking-tight">Set up {config?.appName}</h2>
+        <h2 className="font-display text-[28px] leading-tight font-semibold">Set up {config?.appName}</h2>
         <p className="text-dust mt-2 mb-6 text-[15px]">You’re the first one here, so this account becomes the admin. After this, friends join with invite links.</p>
         <RegisterForm onDone={(u) => done(u)} submitLabel="Create admin account" />
       </MoonFrame>
@@ -184,7 +185,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'setup' }) {
   if (mode === 'register') {
     return (
       <MoonFrame>
-        <h2 className="text-2xl font-semibold tracking-tight">Create your account</h2>
+        <h2 className="font-display text-[28px] leading-tight font-semibold">Create your account</h2>
         {config?.registration === 'open' ? (
           <>
             <p className="text-dust mt-2 mb-6 text-[15px]">Pick a username to log in with.</p>
@@ -209,7 +210,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'setup' }) {
 
   return (
     <MoonFrame>
-      <h2 className="text-2xl font-semibold tracking-tight">Welcome back</h2>
+      <h2 className="font-display text-[28px] leading-tight font-semibold">Welcome back</h2>
       <p className="text-dust mt-2 mb-6 text-[15px]">Log in to see your friends.</p>
       <LoginForm onDone={done} />
       <p className="text-sm text-dust mt-6">

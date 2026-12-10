@@ -48,7 +48,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
     return `${channel.recipientIds?.length ?? 0} people`;
   });
   return (
-    <header className="shrink-0 flex items-center gap-3 pl-2 pr-3 md:px-5 h-16 border-b border-white/[0.06]">
+    <header className="shrink-0 relative z-10 flex items-center gap-3 pl-2 pr-3 md:px-6 h-[60px] border-b border-white/[0.06] bg-night-2/40 backdrop-blur-md">
       <button onClick={() => navigate('/channels/@me')} aria-label="Back to the list" className="press md:hidden w-10 h-10 -mr-1 rounded-xl text-dust hover:text-regolith flex items-center justify-center shrink-0">
         <ArrowLeft size={20} />
       </button>
@@ -59,20 +59,20 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
       ) : channel.type === 'group_dm' ? (
         <GroupIcon size={38} />
       ) : (
-        <span className="relative shrink-0 w-[38px] h-[38px] rounded-[13px] bg-night-3 text-dust flex items-center justify-center">
+        <span className="relative shrink-0 w-9 h-9 rounded-control bg-gradient-to-b from-night-4 to-night-3 text-dust ring-1 ring-white/[0.06] flex items-center justify-center">
           {channel.type === 'voice' ? <Headphones size={18} /> : <MessagesSquare size={17} />}
           {guild ? <GuildIcon guild={guild} size={16} className="!absolute -bottom-1 -right-1 !rounded-md ring-2 ring-night-2" /> : null}
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="font-semibold truncate leading-tight">{name}</h1>
+        <h1 className="font-display text-[17px] font-semibold truncate leading-tight">{name}</h1>
         {sub ? (
           <Tooltip label={sub}>
             <p className="text-[12.5px] text-shade truncate leading-tight mt-0.5 max-w-[60ch]">{sub}</p>
           </Tooltip>
         ) : null}
       </div>
-      <div className="ml-auto flex items-center gap-0.5 shrink-0 rounded-2xl card p-1">
+      <div className="ml-auto flex items-center gap-1 shrink-0">
         {extra}
         {isDm && !inCall ? (
           <>
@@ -146,7 +146,7 @@ export function ChatPane({ channel, perms }: { channel: Channel; perms: number }
         <MessageList channel={channel} perms={perms} />
         <Composer channel={channel} perms={perms} />
         {drag ? (
-          <div className="pop-in absolute inset-3 z-30 rounded-2xl border-2 border-dashed border-moon/70 bg-night-0/85 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none">
+          <div className="pop-in absolute inset-3 z-30 rounded-sheet border-2 border-dashed border-moon/70 bg-night-0/85 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none">
             <p className="text-lg font-semibold">Drop to upload</p>
             <p className="text-dust text-sm mt-1">Files go to {channel.guildId ? channel.name : 'this chat'}</p>
           </div>
@@ -184,7 +184,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
-            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-16 max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
+            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-[60px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
               <ChatPane channel={channel} perms={perms} />
             </div>
           ) : null}

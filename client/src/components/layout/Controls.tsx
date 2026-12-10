@@ -51,7 +51,7 @@ export function VoiceCapsule() {
   if (v.status === 'idle' || !v.channelId) return null;
   const live = v.status === 'connected';
   return (
-    <div className="slide-up flex items-center gap-1 p-1 rounded-2xl bg-mint/10 border border-mint/20">
+    <div className="slide-up flex items-center gap-1 p-1 rounded-card bg-mint/10 border border-mint/20">
       <Tooltip label={live ? `${where}${ping ? `, ${ping} ms` : ''}. Click to open` : 'Connecting…'}>
         <button
           onClick={() => {
@@ -167,7 +167,7 @@ export function MeButton({ size = 34 }: { size?: number }) {
         <button
           aria-label="You: status and settings"
           onClick={(e) => setAnchor(anchor ? null : e.currentTarget.getBoundingClientRect())}
-          className={cn('press w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 hover:bg-white/[0.06]', anchor && 'bg-white/[0.08]')}
+          className={cn('press w-11 h-11 rounded-card flex items-center justify-center shrink-0 hover:bg-white/[0.06]', anchor && 'bg-white/[0.08]')}
         >
           <Avatar user={me} size={size} status={presence} cutout="var(--color-night-1)" speaking={speaking} />
         </button>
@@ -198,7 +198,7 @@ function MeMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
   };
   return (
     <Popover anchor={anchor} onClose={onClose} side="bottom" align="start" offset={8}>
-      <div className="w-[300px] rounded-3xl glass p-3 shadow-2xl">
+      <div className="w-[316px] rounded-sheet glass p-3">
         <div className="flex items-center gap-3 px-1 pb-3">
           <Avatar user={me} size={48} animate />
           <div className="min-w-0">
@@ -206,7 +206,7 @@ function MeMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
             <div className="text-xs text-shade truncate">@{me.username}</div>
           </div>
         </div>
-        <div className="rounded-2xl bg-night-0/50 border border-white/[0.05] p-2.5">
+        <div className="rounded-card bg-night-0/50 border border-white/[0.05] p-2.5">
           <label className="text-xs text-shade flex items-center gap-1.5">
             <Smile size={13} /> What are you up to?
           </label>
@@ -248,7 +248,7 @@ function MeMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
             {voice.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
           </CapsuleButton>
           <button
-            className="press ml-auto h-9 px-3 rounded-xl text-sm text-dust hover:text-regolith hover:bg-white/[0.06]"
+            className="press ml-auto h-9 px-2.5 rounded-[10px] text-[13px] whitespace-nowrap text-dust hover:text-regolith hover:bg-white/[0.07]"
             onClick={() => {
               onClose();
               openModal({ type: 'userSettings', section: 'profile' });
@@ -257,7 +257,7 @@ function MeMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
             Edit profile
           </button>
           <button
-            className="press h-9 px-3 rounded-xl text-sm text-dust hover:text-regolith hover:bg-white/[0.06] flex items-center gap-1.5"
+            className="press h-9 px-2.5 rounded-[10px] text-[13px] whitespace-nowrap text-dust hover:text-regolith hover:bg-white/[0.07] flex items-center gap-1.5"
             onClick={() => {
               onClose();
               openModal({ type: 'userSettings' });

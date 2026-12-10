@@ -135,7 +135,7 @@ function EmptyGuild() {
       <span className="drift">
         <MoonMark size={64} />
       </span>
-      <h2 className="mt-5 text-lg font-semibold">No topics yet</h2>
+      <h2 className="font-display mt-5 text-[22px] font-semibold">No topics yet</h2>
       <p className="text-dust mt-1 max-w-sm">Make one from the space’s menu in the list.</p>
     </div>
   );

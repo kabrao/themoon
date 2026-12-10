@@ -67,19 +67,19 @@ export function Stream({ activeId, routeGuildId, className }: { activeId: string
   }, [routeGuildId, activeId, activeIsDm]);
 
   return (
-    <aside className={cn('flex flex-col min-h-0 bg-night-1', className)} aria-label="Your chats and spaces">
+    <aside className={cn('aurora flex flex-col min-h-0', className)} aria-label="Your chats and spaces">
       <div className="shrink-0 flex items-center gap-2 px-3 pt-3 pb-2">
         <MeButton size={36} />
         <button
           onClick={() => openSwitcher()}
-          className="press flex-1 min-w-0 h-10 px-3 rounded-2xl bg-night-3 text-shade hover:text-dust flex items-center gap-2 text-sm"
+          className="press flex-1 min-w-0 h-10 px-3 rounded-control bg-white/[0.05] ring-1 ring-inset ring-white/[0.06] text-shade hover:text-dust hover:bg-white/[0.07] flex items-center gap-2 text-[13.5px]"
         >
           <Search size={16} className="shrink-0" />
           <span className="truncate">Find anything</span>
-          <kbd className="ml-auto text-[11px] text-shade max-md:hidden">Ctrl K</kbd>
+          <kbd className="ml-auto text-[10.5px] font-sans text-shade px-1.5 h-5 leading-5 rounded-md bg-white/[0.06] max-md:hidden">Ctrl K</kbd>
         </button>
         <Tooltip label="New chat">
-          <button onClick={() => openModal({ type: 'newDm' })} aria-label="New chat" className="press w-10 h-10 rounded-2xl text-dust hover:text-regolith hover:bg-white/[0.06] flex items-center justify-center">
+          <button onClick={() => openModal({ type: 'newDm' })} aria-label="New chat" className="press w-10 h-10 rounded-control text-dust hover:text-ink hover:bg-moon flex items-center justify-center">
             <SquarePen size={18} />
           </button>
         </Tooltip>
@@ -127,7 +127,7 @@ function NowRow() {
       aria-label="Friends around now"
     >
       <button onClick={() => openSheet({ type: 'friends' })} className="press shrink-0 w-[60px] flex flex-col items-center gap-1 pt-1 text-dust hover:text-regolith">
-        <span className="relative w-11 h-11 rounded-full bg-night-3 flex items-center justify-center">
+        <span className="relative w-11 h-11 rounded-full bg-white/[0.06] ring-1 ring-inset ring-white/[0.06] flex items-center justify-center">
           <Users size={19} />
           <CountBadge count={pending} className="absolute -top-1 -right-1 border-2 border-night-1" />
         </span>
@@ -165,7 +165,7 @@ function LensBar({ lens }: { lens: string }) {
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
       }}
     >
-      {glide ? <span style={glide} className="rounded-full bg-moon shadow-[0_4px_18px_-6px_var(--accent-glow)]" aria-hidden /> : null}
+      {glide ? <span style={glide} className="rounded-full bg-moon shadow-[0_1px_0_0_rgb(255_255_255/0.35)_inset,0_4px_18px_-6px_var(--accent-glow)]" aria-hidden /> : null}
       <Chip id="all" active={lens === 'all'}>
         Everything
       </Chip>
@@ -196,8 +196,8 @@ function Chip({ id, active, badge = 0, dot, children }: { id: string; active: bo
       data-glide={id}
       onClick={() => setLens(id)}
       className={cn(
-        'press relative shrink-0 h-8 rounded-full flex items-center gap-1.5 px-3 text-[13px] whitespace-nowrap',
-        active ? 'text-ink font-medium' : 'text-dust hover:text-regolith bg-white/[0.04] hover:bg-white/[0.08]',
+        'press relative shrink-0 h-8 rounded-full flex items-center gap-1.5 px-3 text-[13px] font-medium whitespace-nowrap',
+        active ? 'text-ink' : 'text-dust hover:text-regolith bg-white/[0.05] hover:bg-white/[0.09]',
       )}
     >
       {children}
@@ -229,7 +229,7 @@ function SpaceBar({ guildId }: { guildId: string }) {
   const [menu, setMenu] = useState<DOMRect | null>(null);
   if (!guild) return null;
   return (
-    <div className="slide-up shrink-0 mx-3 mb-2 p-1.5 rounded-2xl bg-night-3/70 flex items-center gap-1">
+    <div className="slide-up shrink-0 mx-3 mb-2 p-1.5 rounded-card bg-white/[0.05] ring-1 ring-inset ring-white/[0.06] flex items-center gap-1">
       <button
         onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}
         aria-haspopup="menu"
@@ -364,7 +364,7 @@ function SpaceList({ guildId, activeId }: { guildId: string; activeId: string | 
       ) : canManage ? (
         <button
           onClick={() => openModal({ type: 'createChannel', guildId })}
-          className="press w-full mt-1 h-10 px-3 rounded-2xl text-sm text-shade hover:text-regolith hover:bg-white/[0.04] flex items-center gap-2"
+          className="press w-full mt-1 h-10 px-3 rounded-card text-sm text-shade hover:text-regolith hover:bg-white/[0.04] flex items-center gap-2"
         >
           <Plus size={16} /> New topic or room
         </button>
@@ -438,8 +438,8 @@ function StreamRow({ id, active, now, showWhere }: { id: string; active: boolean
       }}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'warm press relative w-full flex items-center gap-3 px-2.5 py-2 rounded-2xl text-left',
-        active ? 'bg-white/[0.08]' : 'hover:bg-white/[0.04]',
+        'warm press relative w-full flex items-center gap-3 px-2.5 py-2 rounded-card text-left',
+        active ? 'bg-white/[0.08] shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]' : 'hover:bg-white/[0.04]',
       )}
       style={Object.assign(sigStyle(info.lastAuthor ?? id), { '--warm': warm.toFixed(2) })}
     >
@@ -449,7 +449,7 @@ function StreamRow({ id, active, now, showWhere }: { id: string; active: boolean
         ) : info.type === 'group_dm' ? (
           <GroupIcon size={42} />
         ) : (
-          <span className={cn('w-[42px] h-[42px] rounded-[14px] flex items-center justify-center', isRoom ? (info.voice.length || inThis ? 'bg-mint/15 text-mint' : 'bg-night-3 text-dust') : 'bg-night-3 text-dust')}>
+          <span className={cn('w-[42px] h-[42px] rounded-[14px] flex items-center justify-center ring-1 ring-inset', isRoom && (info.voice.length || inThis) ? 'bg-mint/15 text-mint ring-mint/20' : 'bg-white/[0.05] text-dust ring-white/[0.05]')}>
             {isRoom ? <Headphones size={19} /> : <MessagesSquare size={18} />}
           </span>
         )}
@@ -511,7 +511,7 @@ function LiveRooms() {
   return (
     <div className="px-3 pb-2 space-y-1.5">
       {live.map((r) => (
-        <div key={r.id} className="slide-up flex items-center gap-2.5 p-2 pl-3 rounded-2xl border border-mint/20 bg-mint/[0.07]">
+        <div key={r.id} className="slide-up flex items-center gap-2.5 p-2 pl-3 rounded-card border border-mint/25 bg-gradient-to-r from-mint/[0.12] to-mint/[0.04]">
           <span className="wave flex items-end gap-[2px] h-4 shrink-0" aria-hidden>
             <span className="w-[3px] h-full bg-mint rounded-full" />
             <span className="w-[3px] h-full bg-mint rounded-full" />
@@ -533,7 +533,7 @@ function LiveRooms() {
               navigate(r.guildId ? `/channels/${r.guildId}/${r.id}` : `/channels/@me/${r.id}`);
               if (inRoom !== r.id) void joinVoice(r.id);
             }}
-            className={cn('press shrink-0 h-8 px-3 rounded-xl text-[13px] font-medium', inRoom === r.id ? 'bg-white/[0.07] text-dust' : 'bg-mint text-ink')}
+            className={cn('press shrink-0 h-8 px-3 rounded-[10px] text-[13px] font-semibold', inRoom === r.id ? 'bg-white/[0.07] text-dust' : 'bg-mint text-ink')}
           >
             {inRoom === r.id ? 'You’re in' : 'Hop in'}
           </button>
