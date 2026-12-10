@@ -357,6 +357,16 @@ button:disabled {
   background-image: none;
 }
 
+/* The conversation panel nests into the dark frame: a lit top-left edge and a soft shadow onto the sidebar */
+.panel-main {
+  box-shadow:
+    inset 1px 1px 0 0 color-mix(in oklab, var(--color-white) 8%, transparent),
+    -12px 0 40px -20px rgb(0 0 0 / 0.8);
+}
+[data-theme='simple'] .panel-main {
+  box-shadow: inset 1px 1px 0 0 var(--color-night-4), -12px 0 40px -24px rgb(20 21 42 / 0.25);
+}
+
 .panel {
   background: var(--color-night-1);
   border: 1px solid color-mix(in oklab, var(--color-white) 5%, transparent);

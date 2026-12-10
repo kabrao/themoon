@@ -144,7 +144,7 @@ function CapsuleButton({
         aria-pressed={on || lit}
         onClick={onClick}
         className={cn(
-          'press w-9 h-9 rounded-xl flex items-center justify-center',
+          'press w-9 h-9 rounded-[10px] flex items-center justify-center',
           on ? 'bg-rose/20 text-rose' : lit ? 'bg-regolith text-ink' : 'text-dust hover:text-regolith hover:bg-white/[0.07]',
           className,
         )}
@@ -174,6 +174,42 @@ export function MeButton({ size = 34 }: { size?: number }) {
       </Tooltip>
       {anchor ? <MeMenu anchor={anchor} onClose={() => setAnchor(null)} /> : null}
     </>
+  );
+}
+
+/** Bottom of the sidebar: who you are, your status, and quick mic, sound and settings buttons. */
+export function UserCard() {
+  const me = useStore((s) => s.me);
+  const presence = useStore((s) => (s.me ? (s.presences[s.me.id] ?? 'online') : 'offline'));
+  const speaking = useVoice((s) => s.status === 'connected' && !!(me && s.speaking[me.id]));
+  const voice = useVoice((s) => ({ mute: s.selfMute, deaf: s.selfDeaf }), shallow);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  if (!me) return null;
+  const statusText = me.customStatus || (presence === 'idle' ? 'Away' : presence === 'dnd' ? 'Do not disturb' : presence === 'offline' ? 'Invisible' : 'Online');
+  return (
+    <div className="flex items-center gap-0.5 p-1.5 rounded-card bg-night-0/70 ring-1 ring-inset ring-white/[0.06] shadow-[0_-12px_30px_-18px_rgb(0_0_0/0.8)]">
+      <button
+        aria-label="You: status and settings"
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget.getBoundingClientRect())}
+        className={cn('press min-w-0 flex-1 flex items-center gap-2.5 p-1 pr-2 rounded-control text-left hover:bg-white/[0.06]', anchor && 'bg-white/[0.08]')}
+      >
+        <Avatar user={me} size={36} status={presence} cutout="var(--color-night-0)" speaking={speaking} />
+        <span className="min-w-0">
+          <span className="block text-[13.5px] font-semibold leading-tight truncate">{me.displayName || me.username}</span>
+          <span className={cn('block text-[11.5px] leading-tight truncate mt-0.5', me.customStatus ? 'text-lilac' : 'text-shade')}>{statusText}</span>
+        </span>
+      </button>
+      <CapsuleButton label={voice.mute ? 'Unmute' : 'Mute'} on={voice.mute} onClick={() => void toggleMute()}>
+        {voice.mute ? <MicOff size={17} /> : <Mic size={17} />}
+      </CapsuleButton>
+      <CapsuleButton label={voice.deaf ? 'Undeafen' : 'Deafen'} on={voice.deaf} onClick={() => void toggleDeafen()}>
+        {voice.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
+      </CapsuleButton>
+      <CapsuleButton label="Settings" onClick={() => openModal({ type: 'userSettings' })}>
+        <Settings size={17} />
+      </CapsuleButton>
+      {anchor ? <MeMenu anchor={anchor} onClose={() => setAnchor(null)} /> : null}
+    </div>
   );
 }
 

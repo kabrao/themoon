@@ -16,7 +16,9 @@ import { openDm } from '../profile/ProfilePopout';
 import { channelMenu, useSpaceMenu } from '../space/spaceMenu';
 import { MenuList, Popover, Tooltip, openContextMenu } from '../ui';
 import { VoiceAvatar } from '../voice/VoiceAvatar';
-import { MeButton, VoiceCapsule } from './Controls';
+import { UserCard, VoiceCapsule } from './Controls';
+import { Rail } from './Rail';
+import { avatarGradient } from '../Avatar';
 import { CountBadge, GroupIcon, dmMentions, sortChannels, spaceBadge } from './bits';
 
 /** Re-renders every `ms` so relative times and warmth stay true. */
@@ -67,31 +69,52 @@ export function Stream({ activeId, routeGuildId, className }: { activeId: string
   }, [routeGuildId, activeId, activeIsDm]);
 
   return (
-    <aside className={cn('aurora flex flex-col min-h-0', className)} aria-label="Your chats and spaces">
-      <div className="shrink-0 flex items-center gap-2 px-3 pt-3 pb-2">
-        <MeButton size={36} />
-        <button
-          onClick={() => openSwitcher()}
-          className="press flex-1 min-w-0 h-10 px-3 rounded-control bg-white/[0.05] ring-1 ring-inset ring-white/[0.06] text-shade hover:text-dust hover:bg-white/[0.07] flex items-center gap-2 text-[13.5px]"
-        >
-          <Search size={16} className="shrink-0" />
-          <span className="truncate">Find anything</span>
-          <kbd className="ml-auto text-[10.5px] font-sans text-shade px-1.5 h-5 leading-5 rounded-md bg-white/[0.06] max-md:hidden">Ctrl K</kbd>
-        </button>
+    <aside className={cn('flex min-h-0', className)} aria-label="Your chats and spaces">
+      <Rail lens={lens} />
+      <div className="aurora flex-1 min-w-0 flex flex-col min-h-0">
+        {guildLens ? <SpaceBar key={guildLens} guildId={guildLens} /> : <ListHeader lens={lens} />}
+        {lens === 'all' ? <NowRow /> : null}
+        <div key={lens} className="view-in flex-1 min-h-0 overflow-y-auto scroll-thin pb-3">
+          {guildLens ? <SpaceList guildId={guildLens} activeId={activeId} /> : <FlatList lens={lens} activeId={activeId} />}
+        </div>
+        <div className="shrink-0 p-2 pt-1 space-y-2">
+          <StreamVoice />
+          <UserCard />
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function ListHeader({ lens }: { lens: string }) {
+  return (
+    <div className="shrink-0 px-3 pt-4 pb-2">
+      <div className="flex items-center gap-2 px-1">
+        <h2 className="font-display text-[22px] font-semibold leading-none flex-1">{lens === 'chats' ? 'Chats' : 'Home'}</h2>
         <Tooltip label="New chat">
-          <button onClick={() => openModal({ type: 'newDm' })} aria-label="New chat" className="press w-10 h-10 rounded-control text-dust hover:text-ink hover:bg-moon flex items-center justify-center">
-            <SquarePen size={18} />
+          <button onClick={() => openModal({ type: 'newDm' })} aria-label="New chat" className="press w-9 h-9 rounded-[10px] text-dust hover:text-ink hover:bg-moon flex items-center justify-center">
+            <SquarePen size={17} />
           </button>
         </Tooltip>
       </div>
-      <NowRow />
-      <LensBar lens={lens} />
-      {guildLens ? <SpaceBar guildId={guildLens} /> : null}
-      <div className="flex-1 min-h-0 overflow-y-auto scroll-thin pb-3">
-        {guildLens ? <SpaceList guildId={guildLens} activeId={activeId} /> : <FlatList lens={lens} activeId={activeId} />}
-      </div>
-      <StreamVoice />
-    </aside>
+      <button
+        onClick={() => openSwitcher()}
+        className="press mt-3 w-full h-9 px-3 rounded-[10px] bg-night-0/60 ring-1 ring-inset ring-white/[0.06] text-shade hover:text-dust hover:ring-white/[0.12] flex items-center gap-2 text-[13px]"
+      >
+        <Search size={15} className="shrink-0" />
+        <span className="truncate">Find a chat, topic or friend</span>
+        <kbd className="ml-auto text-[10.5px] font-sans text-shade px-1.5 h-5 leading-5 rounded-md bg-white/[0.06] max-md:hidden">Ctrl K</kbd>
+      </button>
+    </div>
+  );
+}
+
+function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-1 px-3 pt-4 pb-1.5 text-[12px] font-semibold text-shade select-none">
+      <span className="flex-1 truncate">{children}</span>
+      {action}
+    </div>
   );
 }
 
@@ -120,7 +143,7 @@ function NowRow() {
   );
   return (
     <div
-      className="shrink-0 flex gap-1 px-2 pt-1 pb-2 overflow-x-auto scroll-none"
+      className="shrink-0 flex gap-0.5 px-2 pt-1 pb-1 overflow-x-auto scroll-none"
       onWheel={(e) => {
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
       }}
@@ -220,6 +243,12 @@ function SpaceChip({ id, active }: { id: string; active: boolean }) {
 
 // ------------------------------------------------------------------ a space's own bar
 
+function spaceTint(id: string) {
+  // the first color stop of the space's own gradient
+  const m = /oklch\([^)]*\)/.exec(avatarGradient(id));
+  return m ? m[0] : 'transparent';
+}
+
 function SpaceBar({ guildId }: { guildId: string }) {
   const guild = useStore((s) => s.guilds[guildId]);
   const online = useStore((s) => Object.keys(s.members[guildId] ?? {}).filter((u) => (s.presences[u] ?? 'offline') !== 'offline'), jsonEq);
@@ -229,19 +258,20 @@ function SpaceBar({ guildId }: { guildId: string }) {
   const [menu, setMenu] = useState<DOMRect | null>(null);
   if (!guild) return null;
   return (
-    <div className="slide-up shrink-0 mx-3 mb-2 p-1.5 rounded-card bg-white/[0.05] ring-1 ring-inset ring-white/[0.06] flex items-center gap-1">
+    <div className="fade-in relative shrink-0 px-2 pt-2 pb-2 flex items-center gap-1 border-b border-white/[0.06]" style={{ background: `linear-gradient(180deg, color-mix(in oklab, ${spaceTint(guildId)} 26%, transparent), transparent)` }}>
       <button
         onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}
         aria-haspopup="menu"
         className={cn('press flex-1 min-w-0 flex items-center gap-2.5 rounded-xl p-1 pr-2 text-left hover:bg-white/[0.05]', menu && 'bg-white/[0.07]')}
       >
-        <GuildIcon guild={guild} size={34} className="!rounded-xl" />
+        <GuildIcon guild={guild} size={40} className="!rounded-[13px] shadow-rise" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1">
-            <span className="font-semibold truncate">{guild.name}</span>
+            <span className="font-display text-[17px] font-semibold truncate">{guild.name}</span>
             <ChevronDown size={15} className={cn('text-shade shrink-0 transition-transform duration-300', menu && 'rotate-180')} />
           </span>
-          <span className="block text-[11.5px] text-shade leading-tight">
+          <span className="flex items-center gap-1.5 text-[11.5px] text-dust leading-tight mt-0.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-mint" />
             {online.length} online, {total} {total === 1 ? 'person' : 'people'}
           </span>
         </span>
@@ -292,6 +322,7 @@ function FlatList({ lens, activeId }: { lens: string; activeId: string | null })
   return (
     <>
       <LiveRooms />
+      {ids.length ? <SectionLabel>{lens === 'chats' ? 'Direct and group chats' : 'Recent'}</SectionLabel> : null}
       <div ref={list} className="relative px-2 space-y-0.5">
         {ids.map((id) => (
           <StreamRow key={id} id={id} active={id === activeId} now={now} showWhere />
@@ -311,6 +342,7 @@ function FlatList({ lens, activeId }: { lens: string; activeId: string | null })
 
 function SpaceList({ guildId, activeId }: { guildId: string; activeId: string | null }) {
   const now = useNow();
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
   const channels = useStore((s) => Object.values(s.channels).filter((c) => c.guildId === guildId), jsonEq);
   const perms = useGuildPerms(guildId);
   const canManage = can(perms, Permissions.MANAGE_CHANNELS);
@@ -326,7 +358,8 @@ function SpaceList({ guildId, activeId }: { guildId: string; activeId: string | 
         <div key={g.id} className="mb-1">
           {g.cat ? (
             <div
-              className="flex items-center gap-1 px-3 pt-3 pb-1 text-[12px] text-shade select-none"
+              className="group flex items-center gap-1 px-2 pt-4 pb-1.5 text-[12px] font-semibold text-shade hover:text-dust select-none cursor-pointer"
+              onClick={() => setClosed((c) => ({ ...c, [g.id]: !c[g.id] }))}
               onContextMenu={(e) =>
                 canManage &&
                 openContextMenu(e, [
@@ -335,10 +368,11 @@ function SpaceList({ guildId, activeId }: { guildId: string; activeId: string | 
                 ])
               }
             >
+              <ChevronDown size={13} className={cn('shrink-0 transition-transform duration-200', closed[g.id] && '-rotate-90')} />
               <span className="flex-1 truncate">{g.cat.name}</span>
               {canManage ? (
                 <Tooltip label="New topic or room here">
-                  <button onClick={() => openModal({ type: 'createChannel', guildId, parentId: g.cat!.id })} aria-label="New topic or room here" className="press w-6 h-6 rounded-lg hover:bg-white/[0.06] hover:text-regolith flex items-center justify-center">
+                  <button onClick={(e) => { e.stopPropagation(); openModal({ type: 'createChannel', guildId, parentId: g.cat!.id }); }} aria-label="New topic or room here" className="press w-6 h-6 rounded-lg hover:bg-white/[0.06] hover:text-regolith flex items-center justify-center">
                     <Plus size={14} />
                   </button>
                 </Tooltip>
@@ -346,9 +380,11 @@ function SpaceList({ guildId, activeId }: { guildId: string; activeId: string | 
             </div>
           ) : null}
           <div className="space-y-0.5">
-            {g.list.map((c) => (
-              <StreamRow key={c.id} id={c.id} active={c.id === activeId} now={now} />
-            ))}
+            {g.list
+              .filter((c) => !closed[g.id] || c.id === activeId)
+              .map((c) => (
+                <StreamRow key={c.id} id={c.id} active={c.id === activeId} now={now} compact />
+              ))}
           </div>
         </div>
       ))}
@@ -373,7 +409,7 @@ function SpaceList({ guildId, activeId }: { guildId: string; activeId: string | 
   );
 }
 
-function StreamRow({ id, active, now, showWhere }: { id: string; active: boolean; now: number; showWhere?: boolean }) {
+function StreamRow({ id, active, now, showWhere, compact }: { id: string; active: boolean; now: number; showWhere?: boolean; compact?: boolean }) {
   const navigate = useNavigate();
   const info = useStore((s) => {
     const c = s.channels[id];
@@ -438,19 +474,21 @@ function StreamRow({ id, active, now, showWhere }: { id: string; active: boolean
       }}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'warm press relative w-full flex items-center gap-3 px-2.5 py-2 rounded-card text-left',
-        active ? 'bg-white/[0.08] shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset]' : 'hover:bg-white/[0.04]',
+        'warm press relative w-full flex items-center text-left',
+        compact ? 'gap-2.5 px-2 py-1.5 rounded-control' : 'gap-3 px-2.5 py-2 rounded-card',
+        active ? 'bg-gradient-to-r from-white/[0.10] to-white/[0.05] shadow-[inset_0_1px_0_rgb(255_255_255/0.05),0_6px_18px_-10px_rgb(0_0_0/0.7)]' : 'hover:bg-white/[0.045]',
       )}
       style={Object.assign(sigStyle(info.lastAuthor ?? id), { '--warm': warm.toFixed(2) })}
     >
+      {active ? <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full bg-moon shadow-[0_0_12px_var(--accent-glow)]" aria-hidden /> : null}
       <span className="relative shrink-0">
         {info.type === 'dm' ? (
           <Avatar userId={info.other} size={42} status cutout={active ? 'var(--color-night-3)' : 'var(--color-night-1)'} />
         ) : info.type === 'group_dm' ? (
           <GroupIcon size={42} />
         ) : (
-          <span className={cn('w-[42px] h-[42px] rounded-[14px] flex items-center justify-center ring-1 ring-inset', isRoom && (info.voice.length || inThis) ? 'bg-mint/15 text-mint ring-mint/20' : 'bg-white/[0.05] text-dust ring-white/[0.05]')}>
-            {isRoom ? <Headphones size={19} /> : <MessagesSquare size={18} />}
+          <span className={cn(compact ? 'w-8 h-8 rounded-[10px]' : 'w-[42px] h-[42px] rounded-[14px]', 'flex items-center justify-center ring-1 ring-inset', isRoom && (info.voice.length || inThis) ? 'bg-mint/15 text-mint ring-mint/20' : active ? 'bg-moon/15 text-moon ring-moon/25' : 'bg-white/[0.05] text-dust ring-white/[0.05]')}>
+            {isRoom ? <Headphones size={compact ? 16 : 19} /> : <MessagesSquare size={compact ? 15 : 18} />}
           </span>
         )}
         {showWhere && info.guild ? (
@@ -461,9 +499,10 @@ function StreamRow({ id, active, now, showWhere }: { id: string; active: boolean
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
           <span className={cn('truncate', info.unread || info.mentions ? 'font-semibold text-regolith' : 'font-medium text-dust', active && 'text-regolith')}>{info.name}</span>
-          {info.lastAt && !isRoom ? <span className={cn('ml-auto shrink-0 text-[11px] tabular-nums', info.unread ? 'text-moon' : 'text-shade')}>{shortAgo(info.lastAt, now)}</span> : null}
+          {compact ? <span className="ml-auto flex items-center gap-1 shrink-0"><CountBadge count={info.mentions} />{info.unread && !info.mentions ? <span className="w-2 h-2 rounded-full bg-moon" /> : null}</span> : null}
+          {info.lastAt && !isRoom && !compact ? <span className={cn('ml-auto shrink-0 text-[11px] tabular-nums', info.unread ? 'text-moon' : 'text-shade')}>{shortAgo(info.lastAt, now)}</span> : null}
         </span>
-        <span className="flex items-center gap-2 mt-0.5">
+        <span className={cn('flex items-center gap-2 mt-0.5', compact && !info.typing.length && !(isRoom && info.voice.length) && 'hidden')}>
           {info.typing.length ? (
             <span className="sig-text flex items-center gap-1.5 text-[12.5px] truncate min-w-0" style={sigStyle(info.typing[0].id)}>
               <span className="typing-dots shrink-0">
@@ -547,8 +586,6 @@ function StreamVoice() {
   const on = useVoice((s) => s.status !== 'idle' && !!s.channelId);
   if (!on) return null;
   return (
-    <div className="shrink-0 p-2 border-t border-white/[0.06]">
-      <VoiceCapsule />
-    </div>
+    <VoiceCapsule />
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowUp, AtSign, CirclePlus, EyeOff, FileText, MessagesSquare, Smile, Sticker, X } from 'lucide-react';
+import { ArrowUp, AtSign, Plus, EyeOff, FileText, MessagesSquare, Smile, Sticker, X } from 'lucide-react';
 import { sendMessage } from '../../lib/chat';
 import { loadEmoji, searchEmoji } from '../../lib/emoji';
 import { cn, formatBytes } from '../../lib/format';
@@ -409,7 +409,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
 
   const over = text.length > Limits.MESSAGE_MAX - 200;
   return (
-    <div className="px-3 sm:px-6 shrink-0 relative" ref={box}>
+    <div className="px-3 sm:px-6 lg:px-10 shrink-0 relative" ref={box}>
       {ac ? (
         <div className="pop-in absolute bottom-full left-4 right-4 mb-2 rounded-[16px] glass p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
           <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'Members' : ac.kind === ':' ? 'Emoji matching' : 'Topics'}</div>
@@ -430,9 +430,9 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           ))}
         </div>
       ) : null}
-      <div className="rounded-card bg-night-3 border border-white/[0.08] shadow-rise transition-[border-color,box-shadow] duration-200 hover:border-white/[0.12] focus-within:border-white/[0.16] focus-within:bg-night-4/70">
+      <div className="composer-pill rounded-[26px] bg-night-3 ring-1 ring-white/[0.08] shadow-sheet transition-[box-shadow,background-color] duration-200 hover:ring-white/[0.13] focus-within:ring-moon/40 focus-within:bg-night-4/80">
         {replying ? (
-          <div className="slide-up flex items-center gap-2 px-4 h-9 bg-white/[0.03] rounded-t-card text-[13px] text-dust border-b border-white/[0.06]">
+          <div className="slide-up flex items-center gap-2 px-4 h-9 bg-white/[0.03] rounded-t-[26px] px-5 text-[13px] text-dust border-b border-white/[0.06]">
             <span className="flex-1 truncate">
               Replying to <span className="font-medium text-regolith">{replyAuthor ?? 'a message'}</span>
             </span>
@@ -449,11 +449,11 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           </div>
         ) : null}
         {files.length ? <div className="flex gap-3 p-3 pt-4 overflow-x-auto scroll-thin border-b border-white/5">{fileList}</div> : null}
-        <div className="flex items-end gap-1 pl-1.5 pr-2">
+        <div className="flex items-end gap-1.5 p-1.5">
           {canAttach ? (
             <Tooltip label="Upload a file">
-              <button aria-label="Upload a file" className="press w-10 h-11 flex items-center justify-center text-dust hover:text-moon shrink-0" onClick={() => fileInput.current?.click()}>
-                <CirclePlus size={22} />
+              <button aria-label="Upload a file" className="press w-10 h-10 rounded-full bg-white/[0.06] flex items-center justify-center text-dust hover:text-ink hover:bg-moon transition-colors shrink-0" onClick={() => fileInput.current?.click()}>
+                <Plus size={20} strokeWidth={2.2} />
               </button>
             </Tooltip>
           ) : (
@@ -490,15 +490,15 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
             placeholder={`Message ${placeholderName}`}
             aria-label={`Message ${placeholderName}`}
             dir="auto"
-            className="flex-1 min-w-0 bg-transparent resize-none outline-none py-[11px] text-[15px] leading-[22px] placeholder:text-shade max-h-[40vh] scroll-thin"
+            className="flex-1 min-w-0 bg-transparent resize-none outline-none py-[9px] text-[15px] leading-[22px] placeholder:text-shade max-h-[40vh] scroll-thin"
           />
-          <div className="flex items-center h-11 shrink-0 gap-0.5">
+          <div className="flex items-center h-10 shrink-0 gap-0.5">
             {config?.gifProvider ? (
               <Tooltip label="GIFs">
                 <button
                   aria-label="Send a GIF"
                   onClick={() => setPicker(picker === 'gif' ? null : 'gif')}
-                  className={cn('press w-9 h-9 flex items-center justify-center rounded-[10px] hover:text-regolith hover:bg-white/[0.07]', picker === 'gif' ? 'text-moon' : 'text-dust')}
+                  className={cn('press w-9 h-9 flex items-center justify-center rounded-full hover:text-regolith hover:bg-white/[0.07]', picker === 'gif' ? 'text-moon' : 'text-dust')}
                 >
                   <Sticker size={21} />
                 </button>
@@ -508,7 +508,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               <button
                 aria-label="Add emoji"
                 onClick={() => setPicker(picker === 'emoji' ? null : 'emoji')}
-                className={cn('press w-9 h-9 flex items-center justify-center rounded-[10px] hover:text-regolith hover:bg-white/[0.07]', picker === 'emoji' ? 'text-moon' : 'text-dust')}
+                className={cn('press w-9 h-9 flex items-center justify-center rounded-full hover:text-regolith hover:bg-white/[0.07]', picker === 'emoji' ? 'text-moon' : 'text-dust')}
               >
                 <Smile size={21} />
               </button>
@@ -518,8 +518,8 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               onClick={() => void send()}
               disabled={!text.trim() && !files.length}
               className={cn(
-                'press w-9 h-9 ml-0.5 rounded-[11px] flex items-center justify-center transition-all duration-200',
-                text.trim() || files.length ? 'bg-moon text-ink scale-100 opacity-100 shadow-[0_6px_18px_-8px_var(--accent-glow)]' : 'bg-white/[0.06] text-shade scale-90 opacity-0 max-md:opacity-60 pointer-events-none',
+                'press w-10 h-10 ml-1 rounded-full flex items-center justify-center transition-all duration-200',
+                text.trim() || files.length ? 'bg-moon text-ink scale-100 shadow-[0_6px_20px_-6px_var(--accent-glow)]' : 'bg-white/[0.05] text-shade scale-95 pointer-events-none',
               )}
             >
               <ArrowUp size={19} strokeWidth={2.4} />

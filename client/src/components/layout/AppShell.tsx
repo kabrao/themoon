@@ -106,20 +106,20 @@ function Layout() {
   // On phones the stream is the home screen and a conversation covers it; on wider screens they sit side by side.
   const focused = !!channelId || !!guildId;
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-night-1">
+    <div className="h-full flex flex-col overflow-hidden bg-night-0">
       {!connected ? (
         <div className="slide-up shrink-0 flex items-center justify-center gap-2 bg-amber/15 text-amber text-sm py-1.5">
           <WifiOff size={15} /> Reconnecting to the server…
         </div>
       ) : null}
       <UpdateBanner />
-      <div className="flex-1 min-h-0 flex">
+      <div className="flex-1 min-h-0 flex bg-night-0">
         <Stream
           activeId={channelId}
           routeGuildId={guildId}
-          className={cn('w-full md:w-[340px] lg:w-[370px] shrink-0 md:border-r md:border-white/[0.06]', focused && 'max-md:hidden')}
+          className={cn('w-full md:w-[352px] lg:w-[376px] shrink-0', focused && 'max-md:hidden')}
         />
-        <main className={cn('sky flex-1 min-w-0 flex flex-col overflow-hidden relative', !focused && 'max-md:hidden')}>
+        <main className={cn('sky panel-main flex-1 min-w-0 flex flex-col overflow-hidden relative md:mt-2 md:rounded-tl-[22px]', !focused && 'max-md:hidden')}>
           <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
             {main}
           </div>
