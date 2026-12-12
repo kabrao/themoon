@@ -6,6 +6,11 @@ import type { Attachment, GifEmbed } from '../../lib/types';
 import { openModal, toast, toastError } from '../../lib/ui';
 
 /** Fit (w,h) inside a box, keeping the aspect ratio. */
+/** Inline style for media that shrinks with the window but keeps its shape. */
+export function fluid(size: { width: number; height: number }): React.CSSProperties {
+  return { width: size.width, maxWidth: '100%', aspectRatio: `${size.width} / ${size.height}` };
+}
+
 export function fit(w: number | null, h: number | null, maxW: number, maxH: number) {
   if (!w || !h) return { width: maxW, height: Math.round(maxW * 0.5625) };
   const scale = Math.min(1, maxW / w, maxH / h);
@@ -30,7 +35,7 @@ function ImageAttachment({ a, maxW }: { a: Attachment; maxW: number }) {
   const [hidden, setHidden] = useState(a.spoiler);
   const size = fit(a.width, a.height, maxW, 350);
   return (
-    <div className="relative rounded-lg overflow-hidden bg-night-3" style={size}>
+    <div className="relative rounded-lg overflow-hidden bg-night-3" style={fluid(size)}>
       {hidden ? <SpoilerCover onReveal={() => setHidden(false)} /> : null}
       <img
         src={a.previewUrl ?? a.url}
@@ -49,7 +54,7 @@ function VideoAttachment({ a, maxW }: { a: Attachment; maxW: number }) {
   const [hidden, setHidden] = useState(a.spoiler);
   const size = fit(a.width, a.height, maxW, 350);
   return (
-    <div className="relative rounded-lg overflow-hidden bg-black" style={a.width ? size : { width: maxW, maxWidth: '100%' }}>
+    <div className="relative rounded-lg overflow-hidden bg-black" style={a.width ? fluid(size) : { width: maxW, maxWidth: '100%' }}>
       {hidden ? <SpoilerCover onReveal={() => setHidden(false)} /> : null}
       <video src={a.url} controls preload="metadata" playsInline className="w-full h-full" />
     </div>
@@ -75,7 +80,7 @@ function FileAttachment({ a }: { a: Attachment }) {
 
 export function Attachments({ items }: { items: Attachment[] }) {
   if (!items.length) return null;
-  const maxW = Math.min(420, typeof window !== 'undefined' ? window.innerWidth - 110 : 420);
+  const maxW = 420; // media shrink with the window by CSS (see fluid)
   return (
     <div className="flex flex-col gap-1.5 mt-1 items-start">
       {items.map((a) =>
@@ -117,7 +122,7 @@ export function GifEmbedView({ gif, compact }: { gif: GifEmbed; compact?: boolea
     }
   };
   return (
-    <div className="group/gif relative mt-1 rounded-lg overflow-hidden bg-night-3" style={size}>
+    <div className="group/gif relative mt-1 rounded-lg overflow-hidden bg-night-3" style={fluid(size)}>
       {gif.mp4 ? (
         <video src={gif.mp4} autoPlay loop muted playsInline className="w-full h-full object-cover" aria-label={gif.title || 'GIF'} />
       ) : (
@@ -155,19 +160,16 @@ export function youtubeId(url: string): string | null {
 
 export function YouTubeEmbed({ id, compact }: { id: string; compact?: boolean }) {
   const [play, setPlay] = useState(false);
-  const w = compact ? 280 : Math.min(400, typeof window !== 'undefined' ? window.innerWidth - 110 : 400);
-  const h = Math.round((w * 9) / 16);
+  const w = compact ? 280 : 400;
   return (
-    <div className="mt-1.5 rounded-lg overflow-hidden bg-black border-l-4 border-rose" style={{ width: w + 4, height: h }}>
+    <div className="mt-1.5 rounded-lg overflow-hidden bg-black border-l-4 border-rose" style={{ width: w + 4, maxWidth: '100%', aspectRatio: '16 / 9' }}>
       {play ? (
         <iframe
           src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1`}
           title="YouTube video"
-          width={w}
-          height={h}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
-          className="border-0"
+          className="border-0 w-full h-full"
         />
       ) : (
         <button onClick={() => setPlay(true)} className="relative w-full h-full group" aria-label="Play YouTube video">

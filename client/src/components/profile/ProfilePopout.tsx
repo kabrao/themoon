@@ -35,7 +35,7 @@ export function ProfilePopoutHost() {
 }
 
 function RoleChip({ role, onRemove }: { role: Role; onRemove?: () => void }) {
-  const color = colorHex(role.color) ?? '#a3a3a3';
+  const color = colorHex(role.color) ?? 'var(--color-dust)';
   return (
     <span className="group inline-flex items-center gap-1.5 h-6 pl-1.5 pr-2 rounded-md bg-night-3 text-xs">
       <button
@@ -272,7 +272,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
             onClose={() => setRoleMenu(null)}
             items={assignable.map((r) => ({
               label: r.name,
-              icon: <span className="w-3 h-3 rounded-full inline-block" style={{ background: colorHex(r.color) ?? '#a3a3a3' }} />,
+              icon: <span className="w-3 h-3 rounded-full inline-block" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />,
               onClick: () => void setRoles([...(member?.roles ?? []), r.id]),
             }))}
           />

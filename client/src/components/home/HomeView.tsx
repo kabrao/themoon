@@ -8,7 +8,7 @@ import { openModal, openSheet, openSwitcher, setLens } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
-import { MeButton } from '../layout/Controls';
+import { MeButton, VoiceCapsule } from '../layout/Controls';
 import { ConvoGlyph } from '../layout/ConvoGlyph';
 import { FriendsButton } from '../layout/Horizon';
 import { CountBadge, spacePath, timeGreeting } from '../layout/bits';
@@ -167,6 +167,14 @@ export function HomeView() {
 
       {/* ------------------------------------------------ below the horizon */}
       <Ground />
+      {/* in a call, your mic and hang-up stay in reach at the bottom of the home page too */}
+      {inRoom ? (
+        <div className="sticky bottom-0 z-20 flex justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none">
+          <div className="pointer-events-auto w-full max-w-[400px] rounded-card bg-night-1/90 backdrop-blur shadow-pop">
+            <VoiceCapsule />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

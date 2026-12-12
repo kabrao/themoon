@@ -310,7 +310,7 @@ function ProfileEditor({ me }: { me: SelfUser }) {
                 </button>
               ))}
               <label className="w-8 h-8 rounded-md border-2 border-dashed border-night-6 overflow-hidden cursor-pointer relative" title="Custom color">
-                <input type="color" value={colorHex(accent) ?? '#f1dca7'} onChange={(e) => setAccent(hexToInt(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Custom color" />
+                <input type="color" value={colorHex(accent) ?? '#f3ecd2'} onChange={(e) => setAccent(hexToInt(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Custom color" />
               </label>
             </div>
             <p className="text-xs text-shade mt-1.5">Shows behind your profile when you don’t have a banner.</p>

@@ -7,6 +7,14 @@ import { openProfile } from '../../lib/ui';
 import { emojiUrl } from '../../lib/urls';
 import { Tooltip } from '../ui';
 
+/** Enter or Space on a clickable span acts like a click, for keyboard users. */
+function keyClick(e: React.KeyboardEvent<HTMLElement>) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    e.currentTarget.click();
+  }
+}
+
 function Spoiler({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
@@ -19,6 +27,8 @@ function Spoiler({ children }: { children: ReactNode }) {
         }
       }}
       role={open ? undefined : 'button'}
+      tabIndex={open ? undefined : 0}
+      onKeyDown={open ? undefined : keyClick}
       aria-label={open ? undefined : 'Spoiler, click to show'}
     >
       {children}
@@ -31,6 +41,9 @@ function UserMention({ id, guildId }: { id: string; guildId: string | null }) {
   return (
     <span
       className="mention"
+      role="button"
+      tabIndex={0}
+      onKeyDown={keyClick}
       onClick={(e) => openProfile({ userId: id, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
     >
       @{name}
@@ -53,7 +66,7 @@ function ChannelMention({ id }: { id: string }) {
   const navigate = useNavigate();
   if (!ch || !ch.guildId) return <span className="mention">a missing topic</span>;
   return (
-    <span className="mention" onClick={() => navigate(`/channels/${ch.guildId}/${ch.id}`)}>
+    <span className="mention" role="link" tabIndex={0} onKeyDown={keyClick} onClick={() => navigate(`/channels/${ch.guildId}/${ch.id}`)}>
       {ch.type === 'voice' ? '🎧 ' : '💬 '}
       {ch.name}
     </span>

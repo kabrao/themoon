@@ -286,6 +286,9 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   });
   const author = useStore((s) => (m.authorId ? s.users[m.authorId] : null));
   const lastRect = useRef<DOMRect | null>(null);
+  // press and hold on a phone opens the message menu (iPhones never send a right-click)
+  const hold = useRef<{ t: number; x: number; y: number } | null>(null);
+  useEffect(() => () => window.clearTimeout(hold.current?.t), []);
 
   if (m.type !== 'default' && m.type !== 'reply') return <SystemMessage m={m} channel={channel} />;
 
@@ -310,13 +313,40 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     lastRect.current = new DOMRect(e.clientX, e.clientY, 0, 0);
     openContextMenu(e, menu);
   };
+  const endHold = () => {
+    window.clearTimeout(hold.current?.t);
+    hold.current = null;
+  };
+  const onTouchStart = (e: React.TouchEvent) => {
+    endHold();
+    if (!menu.length || e.touches.length !== 1 || (e.target as HTMLElement).closest('a, img, video, button')) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    const t = window.setTimeout(() => {
+      hold.current = null;
+      lastRect.current = new DOMRect(x, y, 0, 0);
+      navigator.vibrate?.(8);
+      openContextMenu({ clientX: x, clientY: y, preventDefault() {} }, menu);
+    }, 480);
+    hold.current = { t, x, y };
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const h = hold.current;
+    if (h && Math.hypot(e.touches[0].clientX - h.x, e.touches[0].clientY - h.y) > 10) endHold();
+  };
 
   const time = formatTime(m.createdAt);
   return (
     <div
       id={`msg-${m.id}`}
       data-msg={m.id}
-      onContextMenu={onContext}
+      onContextMenu={(e) => {
+        endHold();
+        onContext(e);
+      }}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={endHold}
+      onTouchCancel={endHold}
       className={cn(
         'msg-row group/msg relative flex gap-3 px-4 sm:px-6 md:pl-0',
         grouped ? 'py-[2px]' : 'pt-2 pb-[2px] mt-2',
@@ -326,14 +356,14 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       )}
     >
       <Tooltip label={formatFull(m.createdAt)}>
-        <span className={cn('max-md:hidden w-[84px] shrink-0 pr-1 text-right font-mono text-[11px] leading-5 tabular-nums whitespace-nowrap select-none', grouped ? 'pt-[3px] text-shade opacity-0 group-hover/msg:opacity-100 transition-opacity' : 'pt-[11px]', mentionsMe ? 'text-gold' : 'text-shade')}>
+        <span className={cn('max-md:hidden w-[84px] shrink-0 pr-1 text-right font-mono text-[11px] leading-5 tabular-nums whitespace-nowrap select-none', grouped ? 'pt-[3px] text-shade opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity' : 'pt-[11px]', mentionsMe ? 'text-gold' : 'text-shade')}>
           {time}
         </span>
       </Tooltip>
       <div className="w-[36px] shrink-0">
         {grouped ? (
           <Tooltip label={formatFull(m.createdAt)}>
-            <span className="md:hidden block text-right pr-0.5 pt-[3px] text-[10.5px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 transition-opacity">
+            <span className="md:hidden block text-right pr-0.5 pt-[3px] text-[11px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
               {time}
             </span>
           </Tooltip>
@@ -403,7 +433,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       </div>
 
       {!local && !editing ? (
-        <div className="absolute right-4 sm:right-6 -top-4 z-10 hidden group-hover/msg:flex focus-within:flex items-center glass rounded-control p-0.5 pop-in">
+        <div className="absolute right-4 sm:right-6 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
           {canReact ? (
             <IconButton label="Add reaction" onClick={(e) => setReactAnchor(e.currentTarget.getBoundingClientRect())}>
               <SmilePlus size={17} />

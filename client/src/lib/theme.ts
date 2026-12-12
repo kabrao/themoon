@@ -59,7 +59,7 @@ function updateSky() {
   root.setProperty('--sky-top', `rgb(${top.join(' ')})`);
   root.setProperty('--sky-glow', `rgb(${glow.join(' ')} / 0.08)`);
   // the moon's light: brighter near full moon, and it travels across as the phase grows
-  root.setProperty('--moon-light', `rgb(243 236 210 / ${(0.04 + lit * 0.06).toFixed(3)})`);
+  root.setProperty('--moon-light', `rgb(var(--accent-rgb) / ${(0.04 + lit * 0.06).toFixed(3)})`);
   root.setProperty('--moon-x', `${Math.round(15 + phase * 70)}%`);
 }
 

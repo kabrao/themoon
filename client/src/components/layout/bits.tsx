@@ -1,7 +1,34 @@
+import { useEffect, type RefObject } from 'react';
 import { Users } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { isUnread, type State } from '../../lib/store';
 import type { Channel } from '../../lib/types';
+
+/** Marks a sideways scroller with data-fade="l", "r" or "lr" while there's more to scroll that way. */
+export function useFadeEdges(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const l = el.scrollLeft > 2;
+      const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      const v = (l ? 'l' : '') + (r ? 'r' : '');
+      if (v) el.dataset.fade = v;
+      else delete el.dataset.fade;
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    const mo = new MutationObserver(update);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [ref]);
+}
 
 export function lastChannelKey(guildId: string) {
   return `themoon:last:${guildId}`;

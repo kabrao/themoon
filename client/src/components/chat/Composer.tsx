@@ -430,7 +430,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           ))}
         </div>
       ) : null}
-      <div className="composer-line max-md:rounded-[24px] max-md:bg-night-3 max-md:ring-1 max-md:ring-white/[0.08] md:border-b md:border-white/[0.14] transition-colors duration-200 md:hover:border-white/[0.25] md:focus-within:border-moon/70">
+      <div className="composer-line max-md:rounded-[24px] max-md:bg-night-3 max-md:ring-1 max-md:ring-white/[0.08] max-md:focus-within:ring-moon/50 md:border-b md:border-white/[0.14] transition-colors duration-200 md:hover:border-white/[0.25] md:focus-within:border-moon/70">
         {replying ? (
           <div className="slide-up flex items-center gap-2 px-4 h-9 px-1 text-[13px] text-dust border-b border-white/[0.06]">
             <span className="flex-1 truncate">

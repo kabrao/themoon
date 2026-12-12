@@ -99,7 +99,7 @@ export function GifPicker({ onPick }: { onPick: (g: GifResult) => void }) {
               setTab('browse');
             }}
             placeholder={`Search ${provider === 'klipy' ? 'KLIPY' : 'GIPHY'}`}
-            className="w-full h-9 pl-8 pr-8 rounded-md bg-night-0 text-sm outline-none placeholder:text-shade"
+            className="w-full h-9 pl-8 pr-8 rounded-md bg-night-0 text-sm outline-none ring-1 ring-transparent focus:ring-moon/60 placeholder:text-shade"
           />
           {q ? (
             <button aria-label="Clear search" onClick={() => setQ('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-shade hover:text-regolith">

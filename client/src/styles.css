@@ -23,7 +23,7 @@
   --color-ink: #0a0e19; /* text on the accent */
   --color-regolith: #ece7da;
   --color-dust: #a8adbc;
-  --color-shade: #6e7487;
+  --color-shade: #858b9e;
 
   --color-moon: #f3ecd2;
   --color-moon-hi: #fffaeb;
@@ -88,7 +88,7 @@
   --color-ink: #ffffff;
   --color-regolith: #14152a;
   --color-dust: #4b4d6b;
-  --color-shade: #6c6e92;
+  --color-shade: #5f6187;
   --color-moon: #4f46e5;
   --color-moon-hi: #6159f0;
   --color-moon-lo: #4338ca;
@@ -214,6 +214,16 @@ button:disabled {
 }
 .scroll-none::-webkit-scrollbar {
   display: none;
+}
+/* A sideways scroller fades out at an edge when there's more to see that way (set by useFadeEdges) */
+[data-fade='r'] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+}
+[data-fade='l'] {
+  mask-image: linear-gradient(90deg, transparent, #000 32px);
+}
+[data-fade='lr'] {
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 }
 
 }
@@ -589,16 +599,14 @@ button:disabled {
     transform: none;
   }
 }
-/* Signal: a conversation comes into focus (blur to sharp) as you turn your attention to it */
+/* Switching chats: a quick fade and tiny rise (no blur, so flipping between chats stays snappy) */
 @keyframes tune-in {
   from {
     opacity: 0;
-    filter: blur(4px);
     transform: translateY(4px);
   }
   to {
     opacity: 1;
-    filter: none;
     transform: none;
   }
 }
@@ -606,7 +614,7 @@ button:disabled {
   animation: view-in 0.24s var(--ease-glide) both;
 }
 .tune-in {
-  animation: tune-in 0.26s var(--ease-glide) both;
+  animation: tune-in 0.16s var(--ease-glide) both;
 }
 [data-theme='simple'] .tune-in,
 [data-theme='simple'] .view-in {

@@ -108,7 +108,7 @@ export function EmojiPicker({ onPick, guildId }: { onPick: (emoji: string) => vo
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Find an emoji"
-            className="w-full h-9 pl-8 pr-2 rounded-md bg-night-0 text-sm outline-none placeholder:text-shade"
+            className="w-full h-9 pl-8 pr-2 rounded-md bg-night-0 text-sm outline-none ring-1 ring-transparent focus:ring-moon/60 placeholder:text-shade"
           />
         </div>
         <button

@@ -8,10 +8,10 @@ import { SwitchRow } from '../ui';
 /** A tiny drawing of each theme, so you can see it before you pick it. */
 function Preview({ id }: { id: ThemeId }) {
   const signal = id === 'signal';
-  const bg = signal ? '#0b0d13' : '#f4f5f8';
-  const page = signal ? 'linear-gradient(180deg,#151026,#0f1218 75%)' : '#ffffff';
-  const row = signal ? '#161a23' : '#e9ecf1';
-  const accent = signal ? '#f0d9a0' : '#2f55d4';
+  const bg = signal ? '#0a0e19' : '#f4f4fa';
+  const page = signal ? 'linear-gradient(180deg,#121a30,#0c1120 75%)' : '#ffffff';
+  const row = signal ? '#121829' : '#f0f0f7';
+  const accent = signal ? '#f3ecd2' : '#4f46e5';
   const hues = [20, 160, 270];
   return (
     <div className="h-[104px] rounded-xl overflow-hidden flex border border-white/[0.08]" style={{ background: bg }} aria-hidden>
@@ -28,13 +28,13 @@ function Preview({ id }: { id: ThemeId }) {
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="relative h-3.5 rounded-md" style={{ background: i === 0 ? row : 'transparent' }}>
             {signal && i < 2 ? <span className="absolute left-0 top-0.5 bottom-0.5 w-[2px] rounded" style={{ background: `oklch(0.8 0.12 ${hues[i]})`, opacity: 1 - i * 0.5 }} /> : null}
-            <span className="absolute left-2 top-1 h-1.5 rounded" style={{ width: `${70 - i * 12}%`, background: signal ? '#3c4353' : '#cdd3dc' }} />
+            <span className="absolute left-2 top-1 h-1.5 rounded" style={{ width: `${70 - i * 12}%`, background: signal ? '#3a4563' : '#cfd0e2' }} />
           </div>
         ))}
       </div>
       <div className="flex-1 p-2 flex flex-col justify-end gap-1" style={{ background: page }}>
         <span className="self-start h-3 w-[60%] rounded-md" style={{ background: row }} />
-        <span className="self-end h-3 w-[45%] rounded-md" style={{ background: signal ? 'rgb(240 217 160 / 0.25)' : 'rgb(47 85 212 / 0.14)' }} />
+        <span className="self-start h-3 w-[45%] rounded-md" style={{ background: row }} />
         <span className="h-4 rounded-md mt-1" style={{ background: row, boxShadow: `inset 0 0 0 1px ${accent}33` }} />
       </div>
     </div>

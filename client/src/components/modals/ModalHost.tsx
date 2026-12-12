@@ -150,18 +150,18 @@ function CreateGuildModal() {
               <button
                 onClick={() => fileRef.current?.click()}
                 className="w-20 h-20 rounded-full border-2 border-dashed border-night-6 flex flex-col items-center justify-center text-dust hover:border-moon hover:text-moon overflow-hidden"
-                aria-label="Upload server icon"
+                aria-label="Upload a picture for the space"
               >
                 {iconUrl ? <img src={iconUrl} alt="" className="w-full h-full object-cover" /> : <ImagePlus size={26} />}
               </button>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={(e) => setIcon(e.target.files?.[0] ?? null)} />
             </div>
-            <Field label="Server name">
+            <Field label="Space name">
               <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.GUILD_NAME_MAX} autoFocus onKeyDown={(e) => e.key === 'Enter' && name.trim() && void create()} />
             </Field>
             {error ? <p className="text-sm text-rose">{error}</p> : null}
             <Button className="w-full" size="lg" onClick={() => void create()} loading={busy} disabled={!name.trim()}>
-              Create server
+              Create space
             </Button>
           </div>
         ) : (
@@ -171,7 +171,7 @@ function CreateGuildModal() {
             </Field>
             {error ? <p className="text-sm text-rose">{error}</p> : null}
             <Button className="w-full" size="lg" onClick={() => void join()} loading={busy} disabled={!link.trim()}>
-              Join server
+              Join space
             </Button>
           </div>
         )}
@@ -631,7 +631,7 @@ function SearchModal({ channelId }: { channelId: string }) {
   const [loading, setLoading] = useState(false);
   const seq = useRef(0);
   const text = query.trim();
-  const where = channel?.type === 'text' ? `#${channel.name}` : 'this conversation';
+  const where = channel?.type === 'text' ? channel.name : 'this conversation';
 
   useEffect(() => {
     const my = ++seq.current;

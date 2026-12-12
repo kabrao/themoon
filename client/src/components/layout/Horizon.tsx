@@ -14,7 +14,7 @@ import { channelMenu, useSpaceMenu } from '../space/spaceMenu';
 import { MenuList, Popover, Tooltip, openContextMenu } from '../ui';
 import { MeButton, VoiceCapsule } from './Controls';
 import { ConvoGlyph } from './ConvoGlyph';
-import { CountBadge, dmMentions, spaceBadge } from './bits';
+import { CountBadge, dmMentions, spaceBadge, useFadeEdges } from './bits';
 import { convoIds, convoInfo, convoPath, liveRooms, useNow, warmth } from './convo';
 
 /**
@@ -89,8 +89,11 @@ function LensChips({ lens }: { lens: string }) {
   const ids = useStore((s) => s.guildOrder);
   const chats = useStore(dmMentions);
   const dmUnread = useStore((s) => Object.values(s.channels).some((c) => (c.type === 'dm' || c.type === 'group_dm') && !c.hidden && (s.readStates[c.id]?.mentionCount ?? 0) === 0 && convoInfo(s, c.id)?.unread));
+  const bar = useRef<HTMLDivElement>(null);
+  useFadeEdges(bar);
   return (
     <div
+      ref={bar}
       className="min-w-0 flex items-center gap-1 overflow-x-auto scroll-none md:ml-3"
       role="tablist"
       aria-label="Show"
@@ -179,6 +182,7 @@ function MoonRow({ lens, activeId }: { lens: string; activeId: string | null }) 
   const [peek, setPeek] = useState<{ id: string; rect: DOMRect } | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const now = useNow();
+  useFadeEdges(row);
 
   // keep the open chat in view
   useEffect(() => {

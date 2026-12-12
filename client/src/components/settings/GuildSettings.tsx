@@ -104,7 +104,7 @@ function Overview({ guildId }: { guildId: string }) {
           />
         </div>
         <div className="flex-1 space-y-4">
-          <Field label="Server name">
+          <Field label="Space name">
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.GUILD_NAME_MAX} />
           </Field>
           <Button onClick={() => void save()} loading={busy} disabled={!name.trim() || name === guild.name}>
@@ -185,7 +185,7 @@ function Roles({ guildId }: { guildId: string }) {
               const idx = nonDefault.findIndex((x) => x.id === r.id);
               return (
                 <div key={r.id} className={cn('group flex items-center gap-2 h-9 px-2 rounded-md cursor-pointer', sel === r.id ? 'bg-night-4' : 'hover:bg-night-3')} onClick={() => setSel(r.id)}>
-                  <span className="w-3 h-3 rounded-full shrink-0" style={{ background: colorHex(r.color) ?? '#a3a3a3' }} />
+                  <span className="w-3 h-3 rounded-full shrink-0" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />
                   <span className="flex-1 truncate text-sm">{r.name}</span>
                   {!r.isDefault ? <span className="text-xs text-shade tabular-nums">{counts[r.id] ?? 0}</span> : null}
                   {!r.isDefault && editable(r) ? (
@@ -393,7 +393,7 @@ function EmojiRow({ e, guildId }: { e: CustomEmoji; guildId: string }) {
       <img src={emojiUrl(e.id, e.animated)} alt="" className="w-8 h-8 object-contain" />
       <input value={name} onChange={(ev) => setName(ev.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} onBlur={save} onKeyDown={(ev) => ev.key === 'Enter' && (ev.currentTarget as HTMLInputElement).blur()} className="flex-1 bg-transparent outline-none rounded px-2 h-8 focus:bg-night-0 text-[15px]" aria-label="Emoji name" maxLength={32} />
       <span className="text-xs text-shade hidden sm:block">{by ? `Added by ${by}` : ''}</span>
-      <button aria-label={`Delete ${e.name}`} className="text-shade hover:text-rose opacity-0 group-hover:opacity-100" onClick={() => del(`/guilds/${guildId}/emojis/${e.id}`).catch(toastError)}>
+      <button aria-label={`Delete ${e.name}`} className="text-shade hover:text-rose opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => del(`/guilds/${guildId}/emojis/${e.id}`).catch(toastError)}>
         <X size={18} />
       </button>
     </div>
@@ -444,7 +444,7 @@ function Members({ guildId }: { guildId: string }) {
                     const r = roles.find((x) => x.id === rid);
                     return r ? (
                       <span key={rid} className="inline-flex items-center gap-1 h-5 px-1.5 rounded bg-night-3 text-[11px]">
-                        <span className="w-2 h-2 rounded-full" style={{ background: colorHex(r.color) ?? '#a3a3a3' }} />
+                        <span className="w-2 h-2 rounded-full" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />
                         {r.name}
                       </span>
                     ) : null;
@@ -482,7 +482,7 @@ function Members({ guildId }: { guildId: string }) {
                   onClick={() => member && void setRoles(menu.userId, has ? member.roles.filter((x) => x !== r.id) : [...member.roles, r.id])}
                 >
                   <span className={cn('w-4 h-4 rounded border-2 flex items-center justify-center', has ? 'bg-moon border-moon text-ink' : 'border-night-6')}>{has ? <Check size={12} /> : null}</span>
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: colorHex(r.color) ?? '#a3a3a3' }} />
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />
                   <span className="truncate">{r.name}</span>
                 </button>
               );
@@ -689,7 +689,7 @@ function DeleteGuild({ guildId }: { guildId: string }) {
             }
           }}
         >
-          Delete server forever
+          Delete space forever
         </Button>
       </Card>
     </>
