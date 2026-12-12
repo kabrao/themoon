@@ -758,8 +758,7 @@ button:disabled {
 /* ------------------------------------------------------------------ Horizon layout */
 @layer components {
 /* A few layers of stars, tiled at odd sizes so they don't look like a grid */
-.horizon-band,
-.home-sky {
+.horizon-band {
   --stars:
     radial-gradient(1px 1px at 23px 31px, rgb(255 255 255 / 0.55), transparent 70%),
     radial-gradient(1px 1px at 151px 97px, rgb(255 255 255 / 0.35), transparent 70%),
@@ -775,8 +774,7 @@ button:disabled {
     linear-gradient(180deg, var(--sky-top), color-mix(in oklab, var(--sky-top) 55%, #1c2550));
   background-size: 241px 187px, 263px 199px, 229px 211px, 251px 173px, auto, auto;
 }
-.horizon-band::after,
-.home-sky::after {
+.horizon-band::after {
   content: '';
   position: absolute;
   left: 0;
@@ -787,71 +785,699 @@ button:disabled {
   background: linear-gradient(90deg, transparent, rgb(var(--accent-rgb) / 0.55) 55%, transparent);
   box-shadow: 0 0 28px 4px rgb(var(--accent-rgb) / 0.1);
 }
-/* Home: the whole night sky */
-.home-sky {
-  background-color: var(--color-night-1);
+/* Home: the whole window is the night sky, with no horizon line. The stars are a canvas
+   (home/StarCanvas.tsx); this is the deep gradient under them. */
+.home-stage {
+  --peek: 68px;
+  --safe: env(safe-area-inset-bottom, 0px);
+  --dock-h: min(max(52vh, 380px), 620px);
+  --dock-bg: rgb(13 18 34 / 0.6);
+  --dock-bg-open: rgb(12 16 31 / 0.82);
+  --dock-bg-solid: #10162a;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* clip, so focusing something in the tucked-away dock can't scroll the sky */
+  overflow: clip;
+  isolation: isolate;
+  background-color: var(--color-night-0);
   background-image:
-    var(--stars),
-    radial-gradient(45% 80% at 80% 100%, rgb(var(--accent-rgb) / 0.11), transparent 65%),
-    radial-gradient(900px 600px at 0% 0%, var(--sky-glow), transparent 60%),
-    linear-gradient(180deg, var(--sky-top) 0%, color-mix(in oklab, var(--sky-top) 50%, #1c2550) 100%);
-  background-size: 241px 187px, 263px 199px, 229px 211px, 251px 173px, auto, auto, auto;
+    radial-gradient(70% 55% at 70% 110%, rgb(72 86 196 / 0.17), transparent 70%),
+    radial-gradient(900px 640px at 0% 0%, var(--sky-glow), transparent 62%),
+    linear-gradient(180deg, var(--sky-top) 0%, color-mix(in oklab, var(--sky-top) 62%, #131a3e) 50%, var(--color-night-0) 100%);
 }
-.home-ground {
-  background: linear-gradient(180deg, var(--color-night-1), var(--color-night-0) 260px);
+@media (max-width: 767px) {
+  .home-stage {
+    --dock-h: 74vh;
+  }
 }
-[data-theme='simple'] .horizon-band,
-[data-theme='simple'] .home-sky {
-  background-image: none;
-  background-color: var(--color-night-2);
+.home-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
 }
-[data-theme='simple'] .home-ground {
-  background: var(--color-night-1);
-}
-.home-page {
-  background: var(--color-night-0);
-}
-[data-theme='simple'] .home-page {
-  background: var(--color-night-1);
+/* moonlight spilling from the emblem */
+.home-glow {
+  position: absolute;
+  z-index: 0;
+  left: -160px;
+  top: -170px;
+  width: 640px;
+  height: 540px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(255 214 120 / 0.07), transparent);
 }
 
-/* Friends who are around, scattered like stars (desktop); a row on phones */
+/* The greeting, with tonight's moon beside it */
+.home-hero {
+  position: relative;
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 20px 0;
+}
 @media (min-width: 768px) {
+  .home-hero {
+    position: absolute;
+    left: 44px;
+    top: 66px;
+    gap: 28px;
+    padding: 0;
+    max-width: min(760px, 54vw);
+  }
+}
+.moon-emblem {
+  position: relative;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 9999px;
+  outline-offset: 8px;
+}
+.moon-emblem > svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+@media (min-width: 768px) {
+  .moon-emblem {
+    width: 96px;
+    height: 96px;
+  }
+}
+.moon-breath {
+  position: absolute;
+  inset: -42%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(255 214 120 / 0.2), rgb(255 214 120 / 0.06) 58%, transparent);
+  animation: moon-breathe 7s ease-in-out infinite;
+}
+@keyframes moon-breathe {
+  0%,
+  100% {
+    transform: scale(0.9);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+.moon-tip {
+  position: absolute;
+  left: -6px;
+  top: calc(100% + 14px);
+  width: 236px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: rgb(14 20 36 / 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow: var(--shadow-pop);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.18s var(--ease-glide), transform 0.22s var(--ease-glide), visibility 0s 0.22s;
+  pointer-events: none;
+}
+.moon-emblem:hover .moon-tip,
+.moon-emblem:focus-visible .moon-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.18s var(--ease-glide), transform 0.22s var(--ease-glide), visibility 0s;
+}
+
+/* Friends who are around: stars low on the left (desktop), a row under the greeting (phones) */
+.friend-sky {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 14px 14px 2px;
+  flex-shrink: 0;
+}
+.friend-star {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 62px;
+  flex-shrink: 0;
+}
+.friend-star-name {
+  max-width: 62px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--color-dust);
+  transition: color 0.16s var(--ease-glide);
+}
+.friend-star:hover .friend-star-name {
+  color: var(--color-regolith);
+}
+@media (min-width: 768px) {
+  .friend-sky {
+    position: absolute;
+    display: block;
+    overflow: visible;
+    padding: 0;
+    left: 40px;
+    width: 34%;
+    top: 50%;
+    bottom: calc(var(--peek) + 104px);
+  }
   .friend-star {
     position: absolute;
     left: var(--x);
     top: var(--y);
     transform: translate(-50%, -50%);
+    flex-direction: row;
+    width: auto;
+    gap: 9px;
+  }
+  .friend-star-name {
+    max-width: 140px;
+    font-size: 13px;
+  }
+  .friend-more {
+    position: absolute;
+    left: 40%;
+    bottom: -14px;
   }
 }
 .star-halo {
-  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.22), 0 0 26px rgb(var(--accent-rgb) / 0.22);
+  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.2), 0 0 22px rgb(var(--accent-rgb) / 0.2);
+}
+
+/* Live rooms as planets, with their people as moons */
+.planet-field {
+  position: relative;
+  z-index: 12;
+  flex: 1;
+  min-height: 200px;
+  margin: 6px 6px calc(var(--peek) + 76px);
+}
+@media (min-width: 768px) {
+  .planet-field {
+    position: absolute;
+    margin: 0;
+    left: 41%;
+    right: 2%;
+    top: 86px;
+    bottom: calc(var(--peek) + 86px);
+  }
+}
+.planet-system {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.planet-body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: transform 0.5s var(--ease-glide);
+}
+.planet-body > * {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.orbit-path {
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(var(--tilt));
+  border: 1px solid rgb(220 228 255 / 0.19);
+  pointer-events: none;
+  transition: border-color 0.35s var(--ease-glide);
+}
+.orbit-path.outer {
+  border-style: dashed;
+  border-color: rgb(220 228 255 / 0.13);
+}
+.orbit-path.back,
+.planet-ring.back {
+  z-index: 1;
+  clip-path: inset(-14px -14px 50% -14px);
+}
+.orbit-path.front,
+.planet-ring.front {
+  z-index: 4;
+  clip-path: inset(50% -14px -14px -14px);
+}
+.planet-system.is-open .orbit-path {
+  border-color: rgb(220 228 255 / 0.26);
+}
+.planet-system.is-open .orbit-path.outer {
+  border-color: rgb(220 228 255 / 0.16);
+}
+.planet-ring {
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(var(--tilt));
+  pointer-events: none;
+  border: 2px solid oklch(0.86 0.06 var(--rh) / 0.5);
+  box-shadow:
+    0 0 0 5px oklch(0.8 0.05 var(--rh) / 0.1),
+    inset 0 0 0 4px oklch(0.8 0.05 var(--rh) / 0.12);
+}
+.planet {
+  z-index: 3;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  background:
+    radial-gradient(circle at 30% 26%, oklch(0.97 0.035 var(--h) / 0.5), transparent 30%),
+    radial-gradient(circle at 36% 32%, oklch(0.74 0.12 var(--h)) 0%, oklch(0.52 0.13 var(--h)) 42%, oklch(0.3 0.1 calc(var(--h) + 25)) 74%, oklch(0.17 0.05 calc(var(--h) + 35)) 100%);
+  box-shadow:
+    inset -12px -16px 28px rgb(2 4 14 / 0.62),
+    inset 3px 4px 10px oklch(0.95 0.05 var(--h) / 0.18),
+    0 0 42px -6px oklch(0.7 0.14 var(--h) / 0.5);
+  transition:
+    filter 0.35s var(--ease-glide),
+    box-shadow 0.35s var(--ease-glide),
+    transform 0.35s var(--ease-glide);
+}
+.planet.is-banded {
+  background:
+    radial-gradient(circle at 30% 26%, oklch(0.97 0.035 var(--h) / 0.45), transparent 30%),
+    repeating-linear-gradient(calc(180deg + var(--band)), transparent 0 8%, oklch(0.36 0.1 calc(var(--h) - 25) / 0.38) 8% 12%, oklch(0.88 0.06 var(--h) / 0.12) 12% 14%, transparent 14% 19%),
+    radial-gradient(circle at 36% 32%, oklch(0.76 0.11 var(--h)) 0%, oklch(0.55 0.13 var(--h)) 42%, oklch(0.31 0.1 calc(var(--h) + 25)) 74%, oklch(0.17 0.05 calc(var(--h) + 35)) 100%);
+}
+/* a thin, bright edge of atmosphere */
+.planet::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, transparent 85%, oklch(0.82 0.12 var(--h) / 0.32) 93%, transparent 100%);
+}
+/* your room gets a soft green halo */
+.planet-system[data-mine] .planet::before {
+  content: '';
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 1.5px solid rgb(127 216 190 / 0.45);
+  box-shadow: 0 0 24px rgb(127 216 190 / 0.22);
+}
+.planet-system.is-open .planet {
+  filter: brightness(1.2) saturate(1.12);
+  transform: translate(-50%, -50%) scale(1.05);
+  box-shadow:
+    inset -12px -16px 28px rgb(2 4 14 / 0.5),
+    inset 3px 4px 10px oklch(0.95 0.05 var(--h) / 0.25),
+    0 0 80px -4px oklch(0.75 0.15 var(--h) / 0.7);
+}
+.planet-name {
+  z-index: 6;
+  width: 190px;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.7);
+}
+.orbit-moon {
+  display: block;
+  will-change: transform;
+  pointer-events: auto;
+  transition: filter 0.3s;
+}
+.orbit-moon[data-behind] {
+  filter: brightness(0.62);
+}
+.moon-face {
+  display: block;
+  border-radius: 9999px;
+}
+.orbit-moon.is-friend .moon-face {
+  box-shadow:
+    0 0 0 2px rgb(var(--accent-rgb) / 0.85),
+    0 0 18px 2px rgb(var(--accent-rgb) / 0.3);
+}
+.orbit-moon.is-other {
+  opacity: 0.6;
+}
+.orbit-moon.is-other .moon-face {
+  box-shadow:
+    0 0 0 1.5px rgb(255 255 255 / 0.22),
+    0 0 0 4px rgb(255 255 255 / 0.05);
+}
+.orbit-moon .moon-face.is-speaking {
+  animation: moon-speak 1.4s ease-out infinite;
+}
+@keyframes moon-speak {
+  0% {
+    box-shadow:
+      0 0 0 2px var(--color-mint),
+      0 0 0 0 rgb(127 216 190 / 0.55);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px var(--color-mint),
+      0 0 0 13px rgb(127 216 190 / 0);
+  }
+}
+.more-moon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 32px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: rgb(20 26 46 / 0.8);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-dust);
+}
+/* who's in the room, on hover */
+.room-card {
+  position: absolute;
+  top: 0;
+  width: 272px;
+  padding: 18px;
+  border-radius: var(--radius-sheet);
+  background: rgb(14 20 36 / 0.74);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow: var(--shadow-pop);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease-glide), transform 0.26s var(--ease-glide), visibility 0s 0.26s;
+}
+.room-card[data-side='right'] {
+  left: var(--off);
+  transform: translate(-8px, -50%);
+}
+.room-card[data-side='left'] {
+  right: var(--off);
+  transform: translate(8px, -50%);
+}
+.room-card.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(0, -50%);
+  transition: opacity 0.2s var(--ease-glide), transform 0.26s var(--ease-glide), visibility 0s;
+}
+@media (max-width: 767px) {
+  /* on phones the card sits under the planet, centered */
+  .room-card[data-side] {
+    left: 50%;
+    right: auto;
+    top: 40px;
+    width: min(272px, 86vw);
+    transform: translate(-50%, -6px);
+  }
+  .room-card[data-side].is-open {
+    transform: translate(-50%, 0);
+  }
+}
+
+/* No rooms live: an empty orbit with one small moon going around it */
+.quiet-sky {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.quiet-orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(460px, 92%);
+  aspect-ratio: 2.5;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  border-radius: 50%;
+  border: 1.5px dotted rgb(220 228 255 / 0.24);
+}
+.quiet-moonlet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-moon);
+  box-shadow: 0 0 12px 3px rgb(var(--accent-rgb) / 0.45);
+  offset-path: ellipse(50% 50% at 50% 50%);
+  offset-rotate: 0deg;
+  animation: quiet-orbit 32s linear infinite;
+}
+@keyframes quiet-orbit {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+.quiet-cta {
+  background: rgb(var(--accent-rgb) / 0.12);
+  color: var(--color-regolith);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35),
+    0 0 30px -4px rgb(var(--accent-rgb) / 0.45);
+  transition: background 0.16s var(--ease-glide), color 0.16s var(--ease-glide);
+}
+.quiet-cta:hover {
+  background: var(--color-moon);
+  color: var(--color-ink);
+}
+
+/* The chats, in a frosted bar along the bottom. Only the headings show until it rises. */
+.home-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  height: calc(var(--dock-h) + var(--safe));
+  transform: translateY(calc(100% - var(--peek) - var(--safe)));
+  transition: transform 0.42s var(--ease-glide);
+}
+.home-dock.is-open {
+  transform: translateY(0);
+}
+/* your call controls ride on top of the bar */
+.dock-voice {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  width: min(420px, calc(100% - 16px));
+  transform: translateX(-50%);
+}
+.dock-sheet {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px 22px 0 0;
+  background: var(--dock-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-top: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow:
+    0 -20px 50px -24px rgb(0 0 0 / 0.7),
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
+  transition: background 0.3s var(--ease-glide);
+}
+.home-dock.is-open .dock-sheet {
+  background: var(--dock-bg-open);
+}
+.dock-handle {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 3px;
+  width: 64px;
+  height: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: var(--color-dust);
+}
+.dock-handle::before {
+  content: '';
+  position: absolute;
+  width: 36px;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.2);
+  transition: opacity 0.16s var(--ease-glide);
+}
+.dock-chevron {
+  opacity: 0;
+  transition: opacity 0.16s var(--ease-glide), transform 0.3s var(--ease-glide);
+}
+.dock-handle:hover::before,
+.dock-handle:focus-visible::before {
+  opacity: 0;
+}
+.dock-handle:hover .dock-chevron,
+.dock-handle:focus-visible .dock-chevron {
+  opacity: 1;
+}
+.home-dock.is-open .dock-chevron {
+  transform: rotate(180deg);
+}
+.dock-columns {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 84%;
+  gap: 0 20px;
+  padding: 12px 18px 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 18px;
+  scrollbar-width: none;
+}
+@media (min-width: 768px) {
+  .dock-columns {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0 28px;
+    padding: 12px 28px 0;
+    overflow: visible;
+  }
+}
+@media (min-width: 1100px) {
+  .dock-columns {
+    grid-template-columns: 1fr 1fr 300px;
+    gap: 0 44px;
+    padding: 12px 44px 0;
+  }
+}
+.dock-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+}
+.dock-heading {
+  height: calc(var(--peek) - 12px);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dock-title {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border-radius: var(--radius-control);
+}
+.dock-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-gold);
+  background: rgb(var(--gold-rgb) / 0.14);
+  font-variant-numeric: tabular-nums;
+}
+.dock-peek {
+  transition: opacity 0.2s var(--ease-glide);
+}
+.home-dock.is-open .dock-peek {
+  opacity: 0;
+}
+.dock-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -10px;
+  padding-bottom: calc(20px + var(--safe));
+  opacity: 0.35;
+  transition: opacity 0.3s var(--ease-glide);
+}
+.home-dock.is-open .dock-list {
+  opacity: 1;
+}
+.dock-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px;
+  border-radius: var(--radius-card);
+  text-align: left;
+  transition: background 0.16s var(--ease-glide), opacity 0.16s var(--ease-glide);
+}
+.dock-row:hover {
+  background: rgb(255 255 255 / 0.055);
+}
+.dock-row.is-quiet {
+  opacity: 0.72;
+}
+.dock-row.is-quiet:hover {
+  opacity: 1;
+}
+
+/* Simple: a plain, still page with the same layout */
+[data-theme='simple'] .home-stage {
+  --dock-bg: rgb(255 255 255 / 0.85);
+  --dock-bg-open: rgb(255 255 255 / 0.94);
+  --dock-bg-solid: #ffffff;
+  background: var(--color-night-1);
+}
+[data-theme='simple'] .home-stars,
+[data-theme='simple'] .home-glow,
+[data-theme='simple'] .moon-breath {
+  display: none;
 }
 [data-theme='simple'] .star-halo {
   box-shadow: none;
 }
-
-/* The big moon on Home, with the people in its room circling it */
-.home-moon {
-  --r: 84px;
+[data-theme='simple'] .orbit-path,
+[data-theme='simple'] .quiet-orbit {
+  border-color: rgb(20 21 42 / 0.16);
 }
-.home-moon svg {
-  width: 116px;
-  height: 116px;
+[data-theme='simple'] .room-card,
+[data-theme='simple'] .moon-tip {
+  background: rgb(255 255 255 / 0.95);
+  border-color: var(--line);
 }
-@media (min-width: 768px) {
-  .home-moon {
-    --r: 136px;
-  }
-  .home-moon svg {
-    width: 200px;
-    height: 200px;
-  }
+[data-theme='simple'] .dock-sheet {
+  border-top-color: var(--line);
+  box-shadow: 0 -12px 30px -20px rgb(20 21 42 / 0.25);
 }
-.moon-orbiter {
-  left: calc(50% + var(--ox) * var(--r));
-  top: calc(50% + var(--oy) * var(--r));
-  transform: translate(-50%, -50%);
+[data-theme='simple'] .planet-name {
+  text-shadow: none;
 }
 
 /* A conversation as a little moon. A gold crescent on its rim means something new. */

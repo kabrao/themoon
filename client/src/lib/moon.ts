@@ -13,6 +13,16 @@ export function moonIllumination(phase: number): number {
   return (1 - Math.cos(phase * 2 * Math.PI)) / 2;
 }
 
+/** Days until the next full moon (0 while it's full). */
+export function daysUntilFull(phase: number): number {
+  return (((0.5 - phase) % 1) + 1) % 1 * SYNODIC;
+}
+
+/** Days until the next new moon. */
+export function daysUntilNew(phase: number): number {
+  return ((1 - phase) % 1) * SYNODIC;
+}
+
 export function moonPhaseName(phase: number): string {
   if (phase < 0.0339 || phase > 0.9661) return 'New moon';
   if (phase < 0.216) return 'Waxing crescent';
