@@ -118,6 +118,8 @@ describe('DM calls across a server restart', () => {
     A.close();
     D.close();
     await Promise.all([A.connect(), D.connect()]);
+    A.events.length = 0; // only look at what happens after the restart
+    D.events.length = 0;
     // Both apps announce they're still in the call (what voice.ts does after reconnecting).
     expect((await voiceJoin(A, dm.id, { rejoin: true })).ok).toBe(true);
     const upd = await D.waitFor('call:update', (c) => c.channelId === dm.id);
