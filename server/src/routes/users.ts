@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Limits, type Relationship, type SessionInfo } from '../../../shared/types';
 import { areConnected } from '../access';
+import { blockedEither, hasBlocked } from '../blocks';
+import { deleteAccount } from '../services/account';
 import { forgetSession, forgetUserSessions, hashPassword, me, verifyPassword } from '../auth';
 import { config } from '../config';
 import { one, q, tx } from '../db';
@@ -274,6 +276,8 @@ async function addFriend(userId: string, targetId: string) {
   if (!target || target.disabled) throw notFound("Couldn't find that user. Double-check the username.");
   const existing = await one('select type from relationships where user_id = $1 and other_id = $2', [userId, targetId]);
   if (existing?.type === 'friend') throw conflict("You're already friends.");
+  if (await hasBlocked(userId, targetId)) throw badRequest('You blocked them. Unblock them first.');
+  if (await hasBlocked(targetId, userId)) throw badRequest("Couldn't send them a friend request.");
   if (existing?.type === 'outgoing') throw conflict('You already sent them a friend request.');
   const count = await one<{ n: number }>('select count(*)::int as n from relationships where user_id = $1', [userId]);
   if ((count?.n ?? 0) >= 1000) throw badRequest('You have too many friends and requests.');
@@ -309,6 +313,48 @@ usersRouter.delete('/users/@me/relationships/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- blocking ----
+
+usersRouter.put('/users/@me/blocks/:id', limit({ bucket: 'block', max: 30, windowMs: 600_000 }), async (req, res) => {
+  const userId = me(req);
+  const otherId = idParam(req, 'id');
+  if (otherId === userId) throw badRequest("You can't block yourself.");
+  const other = await one('select * from users where id = $1', [otherId]);
+  if (!other) throw notFound('User not found.');
+  await q('insert into blocks (user_id, blocked_id) values ($1, $2) on conflict do nothing', [userId, otherId]);
+  // Blocking also ends a friendship or a pending request, both ways.
+  const rel = await q('delete from relationships where (user_id = $1 and other_id = $2) or (user_id = $2 and other_id = $1) returning 1', [userId, otherId]);
+  if (rel.length) {
+    emitToUsers([userId], 'relationship:remove', { userId: otherId });
+    emitToUsers([otherId], 'relationship:remove', { userId });
+  }
+  emitToUsers([userId], 'block:update', { userId: otherId, blocked: true, user: toPublicUser(other) });
+  res.json({ ok: true });
+});
+
+usersRouter.delete('/users/@me/blocks/:id', async (req, res) => {
+  const userId = me(req);
+  const otherId = idParam(req, 'id');
+  await q('delete from blocks where user_id = $1 and blocked_id = $2', [userId, otherId]);
+  emitToUsers([userId], 'block:update', { userId: otherId, blocked: false });
+  res.json({ ok: true });
+});
+
+// ---- deleting your account ----
+
+usersRouter.post('/users/@me/delete', limit({ bucket: 'delete-account', max: 5, windowMs: 600_000 }), async (req, res) => {
+  const userId = me(req);
+  const b = parse(z.object({ password: z.string().max(Limits.PASSWORD_MAX), code: z.string().max(32).optional() }), req.body);
+  const row = await selfRow(userId);
+  if (!(await verifyPassword(row.password_hash, b.password))) throw badRequest('That password is wrong.', 'invalid_password');
+  if (row.totp_secret) {
+    if (!b.code) throw badRequest('Enter the code from your authenticator app.', 'mfa_required');
+    if (!(await checkMfaCode(userId, b.code.replace(/\s+/g, '')))) throw badRequest("That code didn't work.", 'invalid_code');
+  }
+  await deleteAccount(userId);
+  res.json({ ok: true });
+});
+
 // ---- DMs ----
 
 usersRouter.post('/users/@me/channels', limit({ bucket: 'open-dm', max: 30, windowMs: 60_000 }), async (req, res) => {
@@ -322,6 +368,7 @@ usersRouter.post('/users/@me/channels', limit({ bucket: 'open-dm', max: 30, wind
   for (const id of others) {
     if (!(await areConnected(userId, id))) throw forbidden('You can only message people you share a server with or are friends with.');
   }
+  const blockedAny = (await Promise.all(others.map((id) => blockedEither(userId, id)))).some(Boolean);
 
   if (others.length === 1) {
     const otherId = others[0];
@@ -333,11 +380,13 @@ usersRouter.post('/users/@me/channels', limit({ bucket: 'open-dm', max: 30, wind
       [userId, otherId],
     );
     if (existing) {
+      // An old conversation can still be opened and read, even with a block (sending is refused).
       await q('update channel_recipients set hidden = false where channel_id = $1 and user_id = $2', [existing.id, userId]);
       const ch = toChannel(existing, [userId, otherId], false);
       emitToUsers([userId], 'channel:update', ch);
       return res.json(ch);
     }
+    if (blockedAny) throw forbidden("You can't message this person.");
     const id = snowflake();
     const row = await tx(async (c) => {
       const { rows } = await c.query(`insert into channels (id, type) values ($1, 'dm') returning *`, [id]);
@@ -354,6 +403,7 @@ usersRouter.post('/users/@me/channels', limit({ bucket: 'open-dm', max: 30, wind
   }
 
   // group DM
+  if (blockedAny) throw forbidden("You can't start a group with someone you blocked or who blocked you.");
   const id = snowflake();
   const all = [userId, ...others];
   const row = await tx(async (c) => {

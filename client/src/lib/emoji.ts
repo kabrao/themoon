@@ -14,17 +14,28 @@ let loading: Promise<EmojiGroup[]> | null = null;
 let loaded: EmojiGroup[] | null = null;
 let shortcodes: Map<string, string> | null = null;
 
+// The emoji list lives at a fixed address (/emoji.json), not in a versioned code file, so it still
+// loads in a tab that was opened before a release. A failed load is tried again next time.
 export function loadEmoji(): Promise<EmojiGroup[]> {
-  loading ??= import('../data/emoji.json').then((m: any) => {
-    const raw = (m.default ?? m).groups as { name: string; emojis: any[] }[];
-    loaded = raw.map((g) => ({
-      name: g.name,
-      emojis: g.emojis.map((e) => ({ u: e[0], n: e[1], sc: e[2], tags: e[3], skins: e[4] })),
-    }));
-    shortcodes = new Map();
-    for (const g of loaded) for (const e of g.emojis) for (const s of e.sc) shortcodes.set(s, e.u);
-    return loaded;
-  });
+  loading ??= fetch('/emoji.json', { credentials: 'same-origin' })
+    .then((r) => {
+      if (!r.ok) throw new Error(`emoji list: ${r.status}`);
+      return r.json();
+    })
+    .then((m: any) => {
+      const raw = m.groups as { name: string; emojis: any[] }[];
+      loaded = raw.map((g) => ({
+        name: g.name,
+        emojis: g.emojis.map((e) => ({ u: e[0], n: e[1], sc: e[2], tags: e[3], skins: e[4] })),
+      }));
+      shortcodes = new Map();
+      for (const g of loaded) for (const e of g.emojis) for (const s of e.sc) shortcodes.set(s, e.u);
+      return loaded;
+    })
+    .catch((err) => {
+      loading = null;
+      throw err;
+    });
   return loading;
 }
 

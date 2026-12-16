@@ -1,6 +1,7 @@
 import type { Embed, Message, MessageType } from '../../../shared/types';
 import { Permissions, hasPermission } from '../../../shared/types';
 import { channelAccess, type ChannelAccess } from '../access';
+import { blockersAmong } from '../blocks';
 import { one, q, tx } from '../db';
 import { log } from '../lib/log';
 import { allLevelSubscribers, pushToUsers } from '../push';
@@ -64,6 +65,8 @@ export async function resolveMentions(access: ChannelAccess, authorId: string, c
   }
   if (access.isDm) for (const id of audience) notify.add(id); // every DM message counts
   notify.delete(authorId);
+  // People who blocked the author get no badge, ping or notification from them.
+  for (const id of await blockersAmong(authorId, [...notify])) notify.delete(id);
   return { mentions, mentionRoles, mentionEveryone, notify: [...notify], audience };
 }
 
@@ -89,7 +92,7 @@ export async function createMessage(opts: {
   const channel = access.channel;
   const id = snowflake();
   const m = await resolveMentions(access, opts.authorId, opts.content);
-  if (opts.replyPing && opts.replyPing !== opts.authorId && m.audience.includes(opts.replyPing)) {
+  if (opts.replyPing && opts.replyPing !== opts.authorId && m.audience.includes(opts.replyPing) && !(await blockersAmong(opts.authorId, [opts.replyPing])).size) {
     if (!m.mentions.includes(opts.replyPing)) m.mentions.push(opts.replyPing);
     if (!m.notify.includes(opts.replyPing)) m.notify.push(opts.replyPing);
   }
@@ -177,6 +180,7 @@ async function pushNewMessage(access: ChannelAccess, authorId: string, message: 
       }
     }
   }
+  for (const id of await blockersAmong(authorId, [...targets])) targets.delete(id);
   if (!targets.size) return;
 
   const author = await one<{ username: string; display_name: string | null; nickname: string | null }>(

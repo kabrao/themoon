@@ -36,7 +36,7 @@ export function EmojiPicker({ onPick, guildId }: { onPick: (emoji: string) => vo
 
   useEffect(() => {
     let alive = true;
-    loadEmoji().then((g) => alive && setGroups(g));
+    loadEmoji().then((g) => alive && setGroups(g), () => {});
     return () => {
       alive = false;
     };

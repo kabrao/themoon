@@ -106,6 +106,8 @@ docker compose build --pull app caddy </dev/null >/root/themoon-app-build.log 2>
 ./scripts/turn.sh </dev/null || echo "(The voice relay couldn't be turned on. Voice still works as before.)"
 docker compose up -d </dev/null 2>&1 | tail -5
 docker image prune -f >/dev/null
+# Old build layers pile up with every release (8 GB by 1.10.0). Keep the last week's.
+docker builder prune -f --filter until=168h >/dev/null 2>&1 || true
 REMOTE
 
 echo "==> Checking the live site"

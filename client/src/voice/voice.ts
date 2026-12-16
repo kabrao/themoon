@@ -724,7 +724,7 @@ setVoiceHooks({
     if (s.status === 'idle' || !s.channelId) return;
     getSocket()?.emit(
       'voice:join',
-      { channelId: s.channelId, selfMute: s.selfMute, selfDeaf: s.selfDeaf, selfVideo: s.camera, selfStream: s.screen },
+      { channelId: s.channelId, rejoin: true, selfMute: s.selfMute, selfDeaf: s.selfDeaf, selfVideo: s.camera, selfStream: s.screen },
       (ack) => {
         if (!ack.ok) {
           cleanup(false);

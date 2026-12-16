@@ -122,7 +122,7 @@ export function avatarGradient(id: string): string {
 }
 
 /** Tonight's moon. The app's mark. */
-export function MoonMark({ size = 40, glow = false, craters = false, phase }: { size?: number; glow?: boolean; craters?: boolean; phase?: number }) {
+export function MoonMark({ size = 40, glow = false, craters = false, phase }: { size?: number | string; glow?: boolean; craters?: boolean; phase?: number }) {
   const uid = useId().replace(/:/g, '');
   const p = phase ?? moonPhase();
   const c = 50;

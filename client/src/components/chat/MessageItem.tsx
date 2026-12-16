@@ -285,12 +285,28 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     return false;
   });
   const author = useStore((s) => (m.authorId ? s.users[m.authorId] : null));
+  const authorBlocked = useStore((s) => !!(m.authorId && s.blocked[m.authorId]));
+  const [reveal, setReveal] = useState(false);
   const lastRect = useRef<DOMRect | null>(null);
   // press and hold on a phone opens the message menu (iPhones never send a right-click)
   const hold = useRef<{ t: number; x: number; y: number } | null>(null);
   useEffect(() => () => window.clearTimeout(hold.current?.t), []);
 
   if (m.type !== 'default' && m.type !== 'reply') return <SystemMessage m={m} channel={channel} />;
+  if (authorBlocked && !reveal) {
+    return (
+      <div id={`msg-${m.id}`} className="msg-row flex items-center gap-3 px-4 sm:px-6 md:pl-0 py-1">
+        <span className="max-md:hidden w-[84px] shrink-0" />
+        <div className="w-[36px] shrink-0" />
+        <p className="text-[13px] text-shade">
+          A message from someone you blocked.{' '}
+          <button className="text-dust underline underline-offset-2 hover:text-regolith" onClick={() => setReveal(true)}>
+            Show it
+          </button>
+        </p>
+      </div>
+    );
+  }
 
   const local = m.pending || m.failed;
   const canManage = !isDm && can(perms, Permissions.MANAGE_MESSAGES);

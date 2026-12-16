@@ -20,6 +20,12 @@ export async function startServer(port: number, dbUrl: string, uploads: string, 
   await admin.query(`create database ${dbName}`);
   await admin.end();
   fs.rmSync(uploads, { recursive: true, force: true });
+  return launchServer(port, dbUrl, uploads, env);
+}
+
+/** Start the server against an existing database (e.g. to test a restart). */
+export async function launchServer(port: number, dbUrl: string, uploads: string, env: Record<string, string> = {}): Promise<ChildProcess> {
+  BASE = `http://127.0.0.1:${port}`;
   const server = spawn('npx', ['tsx', 'src/index.ts'], {
     cwd: path.resolve(__dirname, '..'),
     env: {

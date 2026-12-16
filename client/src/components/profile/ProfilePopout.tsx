@@ -70,6 +70,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
     jsonEq,
   );
   const rel = useStore((s) => s.relationships[userId]?.type ?? null);
+  const blocked = useStore((s) => !!s.blocked[userId]);
   const perms = useStore((s) => guildPerms(s, guildId));
   const moderatable = useStore((s) => (guildId ? canModerate(s, guildId, userId) : false));
   const sameRoom = useVoice((s) => s.status !== 'idle' && !!s.channelId && getState().voice[userId]?.channelId === s.channelId);
@@ -152,6 +153,25 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
   }
   if (!isMe && rel === 'friend') {
     modItems.push({ separator: true }, { label: 'Remove friend', danger: true, onClick: () => del(`/users/@me/relationships/${userId}`).catch(toastError) });
+  }
+  if (!isMe && !blocked) {
+    modItems.push(
+      { separator: true },
+      {
+        label: `Block ${name}`,
+        danger: true,
+        onClick: () =>
+          confirmDialog({
+            title: `Block ${name}?`,
+            body: 'They won’t be able to message you, call you or send you friend requests, and their messages are hidden for you. They aren’t told.',
+            confirmLabel: 'Block',
+            danger: true,
+            onConfirm: async () => {
+              await put(`/users/@me/blocks/${userId}`);
+            },
+          }),
+      },
+    );
   }
   if (isMe && guildId && can(perms, Permissions.CHANGE_NICKNAME)) modItems.unshift({ label: 'Change my nickname', onClick: () => setNickEdit(true) });
 
@@ -248,7 +268,11 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
                 <Button className="flex-1" onClick={() => void openDm(userId, navigate)}>
                   <MessageCircle size={16} /> Message
                 </Button>
-                {rel === 'friend' ? null : rel === 'outgoing' ? (
+                {blocked ? (
+                  <Button variant="secondary" onClick={() => del(`/users/@me/blocks/${userId}`).catch(toastError)}>
+                    Unblock
+                  </Button>
+                ) : rel === 'friend' ? null : rel === 'outgoing' ? (
                   <Button variant="secondary" disabled>
                     Request sent
                   </Button>

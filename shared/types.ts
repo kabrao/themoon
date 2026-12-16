@@ -224,6 +224,8 @@ export interface ReadyPayload {
   calls: CallState[];
   readStates: ReadState[];
   relationships: Relationship[];
+  /** People this user has blocked */
+  blockedIds: Snowflake[];
 }
 
 export interface AppConfig {
@@ -331,6 +333,7 @@ export interface ServerToClientEvents {
 
   'read:update': (r: ReadState) => void;
   'relationship:update': (p: { relationship: Relationship; user: PublicUser }) => void;
+  'block:update': (p: { userId: Snowflake; blocked: boolean; user?: PublicUser }) => void;
   'relationship:remove': (p: { userId: Snowflake }) => void;
 }
 
@@ -343,7 +346,8 @@ export interface VoiceFlags {
 
 export interface ClientToServerEvents {
   typing: (channelId: Snowflake) => void;
-  'voice:join': (p: { channelId: Snowflake } & VoiceFlags, ack: (res: { ok: boolean; error?: string }) => void) => void;
+  /** rejoin: coming back after a lost connection (or a server restart), not starting anything new. */
+  'voice:join': (p: { channelId: Snowflake; rejoin?: boolean } & VoiceFlags, ack: (res: { ok: boolean; error?: string }) => void) => void;
   'voice:update': (p: VoiceFlags) => void;
   'voice:leave': () => void;
   'call:ring': (channelId: Snowflake) => void;

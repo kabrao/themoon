@@ -1,4 +1,4 @@
-// Builds src/data/emoji.json from emojibase (run once; output is committed).
+// Builds public/emoji.json from emojibase (run once; output is committed).
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -17,5 +17,5 @@ for (const e of data.sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
 }
 const out = { groups: [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([, g]) => g) };
 fs.mkdirSync('src/data', { recursive: true });
-fs.writeFileSync('src/data/emoji.json', JSON.stringify(out));
-console.log('emojis:', out.groups.reduce((n, g) => n + g.emojis.length, 0), 'bytes:', fs.statSync('src/data/emoji.json').size);
+fs.writeFileSync('public/emoji.json', JSON.stringify(out));
+console.log('emojis:', out.groups.reduce((n, g) => n + g.emojis.length, 0), 'bytes:', fs.statSync('public/emoji.json').size);

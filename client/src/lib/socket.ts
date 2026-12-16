@@ -33,7 +33,7 @@ export function getSocket(): AppSocket | null {
 function shouldNotify(m: Message): { notify: boolean; mention: boolean } {
   const s = S.getState();
   const me = s.me;
-  if (!me || m.authorId === me.id) return { notify: false, mention: false };
+  if (!me || m.authorId === me.id || S.isBlocked(m.authorId)) return { notify: false, mention: false };
   const ch = s.channels[m.channelId];
   if (!ch) return { notify: false, mention: false };
   const isDm = ch.type === 'dm' || ch.type === 'group_dm';
@@ -60,7 +60,7 @@ function onMessageCreate(m: Message) {
   const { notify, mention } = shouldNotify(m);
   const looking = isLookingAt(m.channelId);
   if (mention && !looking) S.bumpMention(m.channelId);
-  if (looking && m.authorId && m.authorId !== s.me?.id && windowFocused()) sounds.murmur(m.authorId);
+  if (looking && m.authorId && m.authorId !== s.me?.id && !S.isBlocked(m.authorId) && windowFocused()) sounds.murmur(m.authorId);
   if (notify && !looking) {
     const ch = s.channels[m.channelId];
     const author = S.displayName(s, m.authorId, ch?.guildId);
@@ -119,7 +119,7 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
   'reaction:add': (p) => S.reactionChange(p, true),
   'reaction:remove': (p) => S.reactionChange(p, false),
   typing: ({ channelId, userId }) => {
-    if (userId !== S.getState().me?.id) S.setTyping(channelId, userId, Date.now() + 9000);
+    if (userId !== S.getState().me?.id && !S.isBlocked(userId)) S.setTyping(channelId, userId, Date.now() + 9000);
   },
   presence: ({ userId, status }) => {
     const st = S.getState();
@@ -145,6 +145,7 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
     }
   },
   'relationship:remove': ({ userId }) => S.removeRelationship(userId),
+  'block:update': ({ userId, blocked, user }) => S.setBlocked(userId, blocked, user),
 };
 
 function dispatch(event: string, args: any[]) {

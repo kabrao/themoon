@@ -1,5 +1,6 @@
 import type { GuildBundle, PublicUser, ReadyPayload } from '../../shared/types';
 import { q, type Db, pool } from './db';
+import { blockedIds } from './blocks';
 import { callsFor, presencesFor, voiceStatesFor } from './realtime';
 import { toChannel, toEmoji, toGuild, toMember, toPublicUser, toRole, toSelfUser } from './serialize';
 
@@ -55,6 +56,7 @@ export async function buildReady(userId: string): Promise<ReadyPayload> {
     q('select * from relationships where user_id = $1', [userId]),
     q('select * from read_states where user_id = $1', [userId]),
   ]);
+  const blocked = await blockedIds(userId);
 
   const dmIds: string[] = dmRows.map((c) => c.id);
   const recipients = dmIds.length
@@ -71,6 +73,7 @@ export async function buildReady(userId: string): Promise<ReadyPayload> {
   for (const m of members) userIds.add(m.user_id);
   for (const r of recipients) userIds.add(r.user_id);
   for (const r of rels) userIds.add(r.other_id);
+  for (const id of blocked) userIds.add(id);
   const users = await q('select * from users where id = any($1::bigint[])', [[...userIds]]);
 
   const memberRolesBy = new Map<string, string[]>();
@@ -105,5 +108,6 @@ export async function buildReady(userId: string): Promise<ReadyPayload> {
       mentionCount: r.mention_count,
     })),
     relationships: rels.map((r) => ({ userId: r.other_id, type: r.type, since: new Date(r.created_at).toISOString() })),
+    blockedIds: blocked,
   };
 }

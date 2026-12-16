@@ -20,7 +20,7 @@ export function MoonFrame({ children }: { children: ReactNode }) {
       <div className="relative min-h-full flex flex-col lg:flex-row">
         <div className="lg:flex-1 flex flex-col items-center justify-center pt-12 pb-6 lg:py-16 px-6">
           <div className="drift w-32 h-32 sm:w-44 sm:h-44 lg:w-64 lg:h-64">
-            <MoonMark size={256} glow craters />
+            <MoonMark size="100%" glow craters />
           </div>
           <h1 className="view-in font-display mt-6 lg:mt-10 text-[44px] lg:text-[76px] leading-none font-bold text-regolith">{appName}</h1>
           <p className="mt-4 text-dust text-[17px] text-center">Chat, call and hang out with your friends.</p>

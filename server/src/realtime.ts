@@ -10,6 +10,7 @@ import type {
 } from '../../shared/types';
 import { Permissions, hasPermission } from '../../shared/types';
 import { channelAccess } from './access';
+import { blockedEither, blockersAmong } from './blocks';
 import { parseCookies, resolveSession, SESSION_COOKIE } from './auth';
 import { config } from './config';
 import { one, q } from './db';
@@ -242,9 +243,56 @@ function startRing(call: InternalCall) {
   }, RING_MS);
 }
 
-async function callJoin(v: InternalVoice) {
+/**
+ * Calls live in memory, so a server restart (every release) forgets them. When someone comes back
+ * to a call that was going on, pick it up again from its "call" message instead of starting a new
+ * one: no second call message, and nobody's phone rings again.
+ */
+async function resumeCall(v: InternalVoice): Promise<InternalCall | null> {
+  const row = await one<{ id: string; author_id: string; created_at: Date; meta: any }>(
+    `select id, author_id, created_at, meta from messages
+      where channel_id = $1 and type = 'call' and meta->>'endedAt' is null and created_at > now() - interval '1 day'
+      order by id desc limit 1`,
+    [v.channelId],
+  );
+  if (!row) return null;
+  const before: string[] = Array.isArray(row.meta?.participants) ? row.meta.participants.filter((x: unknown) => typeof x === 'string') : [];
+  const call: InternalCall = {
+    channelId: v.channelId,
+    ringing: [],
+    startedBy: row.author_id,
+    startedAt: row.created_at.toISOString(),
+    messageId: row.id,
+    recipientIds: v.recipientIds ?? [],
+    participants: new Set([...before, v.userId, ...usersInVoiceChannel(v.channelId)]),
+  };
+  calls.set(v.channelId, call);
+  return call;
+}
+
+/**
+ * After a restart, call messages whose call nobody came back to would say "ongoing" forever.
+ * Run a little while after startup (once people had time to reconnect) to mark them ended.
+ */
+export async function endForgottenCalls() {
+  const rows = await q<{ id: string; channel_id: string; meta: any }>(
+    `select id, channel_id, meta from messages where type = 'call' and meta->>'endedAt' is null`,
+  );
+  for (const r of rows) {
+    if (calls.get(r.channel_id)?.messageId === r.id) continue;
+    await q('update messages set meta = $2 where id = $1', [
+      r.id,
+      JSON.stringify({ participants: Array.isArray(r.meta?.participants) ? r.meta.participants : [], endedAt: new Date().toISOString() }),
+    ]);
+    const msg = await loadMessage(r.id, null).catch(() => null);
+    const rec = await q<{ user_id: string }>('select user_id from channel_recipients where channel_id = $1', [r.channel_id]);
+    if (msg) emitToUsers(rec.map((x) => x.user_id), 'message:update', msg);
+  }
+}
+
+async function callJoin(v: InternalVoice, rejoin = false) {
   const recipients = v.recipientIds ?? [];
-  let call = calls.get(v.channelId);
+  let call = calls.get(v.channelId) ?? (rejoin ? await resumeCall(v) : null);
   if (!call) {
     // Start a new call: drop a "call" system message into the DM.
     const messageId = snowflake();
@@ -267,9 +315,10 @@ async function callJoin(v: InternalVoice) {
        on conflict (user_id, channel_id) do update set last_read_id = greatest(read_states.last_read_id, $3)`,
       [v.userId, v.channelId, messageId],
     );
+    const blockers = await blockersAmong(v.userId, recipients);
     call = {
       channelId: v.channelId,
-      ringing: recipients.filter((id) => id !== v.userId && !usersInVoiceChannel(v.channelId).includes(id)),
+      ringing: recipients.filter((id) => id !== v.userId && !blockers.has(id) && !usersInVoiceChannel(v.channelId).includes(id)),
       startedBy: v.userId,
       startedAt,
       messageId,
@@ -333,8 +382,12 @@ async function handleVoiceJoin(socket: Sock, p: any, ack: (r: { ok: boolean; err
   }
   if (!access.isDm && access.channel.type !== 'voice') return reply({ ok: false, error: "That isn't a voice channel." });
   if (!hasPermission(access.perms, Permissions.CONNECT)) return reply({ ok: false, error: "You can't join this voice channel." });
+  if (access.channel.type === 'dm') {
+    const other = access.recipientIds.find((id) => id !== userId);
+    if (other && (await blockedEither(userId, other))) return reply({ ok: false, error: "You can't call this person." });
+  }
   // Starting a call rings everyone (and their phones), so don't let anyone start them nonstop.
-  if (access.isDm && !calls.has(p.channelId) && !hit('call-start', userId, 5, 60_000)) {
+  if (access.isDm && !calls.has(p.channelId) && p.rejoin !== true && !hit('call-start', userId, 5, 60_000)) {
     return reply({ ok: false, error: "You're starting calls too fast. Wait a minute and try again." });
   }
 
@@ -366,7 +419,7 @@ async function handleVoiceJoin(socket: Sock, p: any, ack: (r: { ok: boolean; err
   };
   voice.set(userId, v);
   emitVoice(v, 'voice:state', publicVoice(v));
-  if (access.isDm) await callJoin(v);
+  if (access.isDm) await callJoin(v, p.rejoin === true);
   reply({ ok: true });
 }
 
@@ -403,7 +456,8 @@ async function handleCallRing(socket: Sock, channelId: unknown) {
   if (!usersInVoiceChannel(channelId).includes(userId)) return;
   if (!hit('ring', userId, 5, 60_000)) return;
   const inCall = new Set(usersInVoiceChannel(channelId));
-  call.ringing = call.recipientIds.filter((id) => !inCall.has(id));
+  const blockers = await blockersAmong(userId, call.recipientIds);
+  call.ringing = call.recipientIds.filter((id) => !inCall.has(id) && !blockers.has(id));
   startRing(call);
   emitToUsers(call.recipientIds, 'call:update', publicCall(call));
 }

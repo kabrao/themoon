@@ -98,7 +98,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
   }, [channel.id, text]);
 
   useEffect(() => {
-    void loadEmoji();
+    loadEmoji().catch(() => {});
     if (window.matchMedia('(min-width: 768px)').matches) ta.current?.focus();
   }, []);
 

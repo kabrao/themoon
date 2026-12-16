@@ -57,6 +57,8 @@ export interface State {
   calls: Record<string, CallState>;
   readStates: Record<string, ReadState>;
   relationships: Record<string, Relationship>;
+  /** People I've blocked */
+  blocked: Record<string, true>;
   typing: Record<string, Record<string, number>>;
 }
 
@@ -78,6 +80,7 @@ const initial: State = {
   calls: {},
   readStates: {},
   relationships: {},
+  blocked: {},
   typing: {},
 };
 
@@ -142,6 +145,7 @@ export function applyReady(p: ReadyPayload) {
       calls: Object.fromEntries(p.calls.map((c) => [c.channelId, c])),
       readStates: Object.fromEntries(p.readStates.map((r) => [r.channelId, r])),
       relationships: Object.fromEntries(p.relationships.map((r) => [r.userId, r])),
+      blocked: Object.fromEntries((p.blockedIds ?? []).map((id) => [id, true as const])),
       typing: {},
     };
     next.users![p.user.id] = p.user;
@@ -441,6 +445,19 @@ export function removeCall(channelId: string) {
 
 export function setRelationship(r: Relationship, user: PublicUser) {
   set((s) => ({ relationships: { ...s.relationships, [r.userId]: r }, users: { ...s.users, [user.id]: user } }));
+}
+
+export function setBlocked(userId: string, blocked: boolean, user?: PublicUser) {
+  set((s) => {
+    const next = { ...s.blocked };
+    if (blocked) next[userId] = true;
+    else delete next[userId];
+    return { blocked: next, users: user ? { ...s.users, [user.id]: user } : s.users };
+  });
+}
+
+export function isBlocked(userId: string | null | undefined): boolean {
+  return !!userId && !!useStore.getState().blocked[userId];
 }
 
 export function removeRelationship(userId: string) {

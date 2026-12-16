@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Limits, Permissions, type GifResult } from '../../../shared/types';
 import { areConnected, channelAccess, forgetChannelAccess, requirePerm, type ChannelAccess } from '../access';
 import { me } from '../auth';
+import { blockedEither } from '../blocks';
 import { config } from '../config';
 import { one, q } from '../db';
 import { toGifEmbed } from '../gifs';
@@ -69,7 +70,7 @@ channelsRouter.patch('/channels/:channelId', async (req, res) => {
   res.json(ch);
 });
 
-async function leaveGroupDm(a: ChannelAccess, userId: string, removedBy?: string) {
+export async function leaveGroupDm(a: ChannelAccess, userId: string, removedBy?: string) {
   const ch = a.channel;
   await q('delete from channel_recipients where channel_id = $1 and user_id = $2', [ch.id, userId]);
   forgetChannelAccess(userId);
@@ -127,6 +128,7 @@ channelsRouter.put('/channels/:channelId/recipients/:userId', async (req, res) =
   if (a.recipientIds.includes(target)) return res.json(toChannel(a.channel, a.recipientIds));
   if (a.recipientIds.length >= Limits.GROUP_DM_MAX) throw badRequest(`Group DMs can have at most ${Limits.GROUP_DM_MAX} people.`);
   if (!(await areConnected(actor, target))) throw forbidden('You can only add friends or people you share a server with.');
+  if (await blockedEither(actor, target)) throw forbidden("You can't add this person.");
   await q('insert into channel_recipients (channel_id, user_id) values ($1, $2) on conflict do nothing', [a.channel.id, target]);
   const all = [...a.recipientIds, target];
   const ch = toChannel(a.channel, all);
@@ -283,6 +285,11 @@ channelsRouter.post('/channels/:channelId/messages', uploadGate, messageUpload, 
     if (!TEXT_TYPES.has(a.channel.type)) throw badRequest("You can't send messages here.");
     requirePerm(a, Permissions.SEND_MESSAGES, "You can't send messages in this channel.");
     if (files.length) requirePerm(a, Permissions.ATTACH_FILES, "You can't upload files in this channel.");
+    if (a.channel.type === 'dm') {
+      const other = a.recipientIds.find((id) => id !== userId);
+      if (other && (await blockedEither(userId, other))) throw forbidden("You can't message this person.");
+      if (other && (await one('select 1 from users where id = $1 and disabled', [other]))) throw forbidden("This account can't get messages anymore.");
+    }
     if (!hit('send', userId, 12, 8000)) throw tooMany('You are sending messages too fast.');
 
     let raw: unknown = req.body;

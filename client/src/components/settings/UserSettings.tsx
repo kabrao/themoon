@@ -4,8 +4,8 @@ import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
 import { cn, colorHex, formatBytes, formatStamp, hexToInt } from '../../lib/format';
 import { requestNotificationPermission } from '../../lib/notify';
 import { setPrefs, usePrefs } from '../../lib/prefs';
-import { logout } from '../../lib/session';
-import { useStore } from '../../lib/store';
+import { loggedOut, logout } from '../../lib/session';
+import { jsonEq, useStore } from '../../lib/store';
 import type { PublicUser, SelfUser, SessionInfo } from '../../lib/types';
 import { Limits } from '../../lib/types';
 import { closeModal, copyText, toast, toastError } from '../../lib/ui';
@@ -31,6 +31,7 @@ export function UserSettings({ section }: { section?: string }) {
         { key: 'profile', label: 'Profile' },
         { key: 'security', label: 'Two-step login' },
         { key: 'devices', label: 'Devices' },
+        { key: 'blocked', label: 'Blocked people' },
       ],
     },
     {
@@ -50,6 +51,7 @@ export function UserSettings({ section }: { section?: string }) {
       {active === 'profile' ? <ProfileEditor me={me} /> : null}
       {active === 'security' ? <TwoStepSettings /> : null}
       {active === 'devices' ? <Devices /> : null}
+      {active === 'blocked' ? <BlockedPeople /> : null}
       {active === 'voice' ? <VoiceSettings /> : null}
       {active === 'notifications' ? <NotificationSettings /> : null}
       {active === 'appearance' ? <Appearance /> : null}
@@ -154,6 +156,96 @@ function Account({ me }: { me: SelfUser }) {
           <LogOut size={16} /> Log out
         </Button>
       </div>
+
+      <DeleteAccount me={me} />
+    </>
+  );
+}
+
+/** Deleting your account for good. Asks for the password (and a code with two-step login on). */
+function DeleteAccount({ me }: { me: SelfUser }) {
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    try {
+      await post('/users/@me/delete', { password: pw, ...(me.mfaEnabled ? { code } : {}) });
+      closeModal();
+      loggedOut();
+      toast('Your account was deleted.');
+    } catch (error) {
+      setErr(errorMessage(error));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-12 pt-6 border-t border-white/5 max-w-md">
+      <h3 className="text-base font-semibold mb-2">Delete my account</h3>
+      <p className="text-sm text-dust">
+        This removes your account, your messages and your files for good, and takes you out of every space and group. It can’t be undone. If you own a space, give it to someone else or delete it first.
+      </p>
+      {!open ? (
+        <Button variant="danger" className="mt-4" onClick={() => setOpen(true)}>
+          Delete my account
+        </Button>
+      ) : (
+        <form onSubmit={submit} className="space-y-3 mt-4">
+          <Field label="Your password">
+            <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus />
+          </Field>
+          {me.mfaEnabled ? (
+            <Field label="Code from your authenticator app">
+              <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" />
+            </Field>
+          ) : null}
+          {err ? <p className="text-sm text-rose">{err}</p> : null}
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              Keep my account
+            </Button>
+            <Button type="submit" variant="danger" loading={busy} disabled={!pw || (me.mfaEnabled && !code)}>
+              Delete forever
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ blocked people
+
+function BlockedPeople() {
+  const people = useStore((s) => Object.keys(s.blocked).map((id) => s.users[id]).filter(Boolean) as PublicUser[], jsonEq);
+  return (
+    <>
+      <SectionTitle>Blocked people</SectionTitle>
+      <p className="text-sm text-dust mb-4 max-w-xl">
+        People you block can’t message you, call you or send you friend requests, and their messages are hidden for you. They aren’t told. Block someone from their profile.
+      </p>
+      {people.length ? (
+        <Card className="divide-y divide-white/5 p-0">
+          {people.map((u) => (
+            <div key={u.id} className="flex items-center gap-3 px-4 py-3">
+              <Avatar user={u} size={36} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate">{u.displayName || u.username}</div>
+                <div className="text-xs text-shade truncate">@{u.username}</div>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => del(`/users/@me/blocks/${u.id}`).catch(toastError)}>
+                Unblock
+              </Button>
+            </div>
+          ))}
+        </Card>
+      ) : (
+        <p className="text-sm text-shade">You haven’t blocked anyone.</p>
+      )}
     </>
   );
 }

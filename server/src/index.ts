@@ -4,7 +4,7 @@ import { createApp } from './app';
 import { config } from './config';
 import { migrate, pool, q } from './db';
 import { log } from './lib/log';
-import { initRealtime } from './realtime';
+import { endForgottenCalls, initRealtime } from './realtime';
 
 async function main() {
   fs.mkdirSync(config.uploadDir, { recursive: true });
@@ -31,6 +31,8 @@ async function main() {
     await q('delete from invites where expires_at < now() - interval \'1 day\'').catch(() => {});
   };
   void cleanup();
+  // Calls are kept in memory: give people 2 minutes to reconnect to calls from before the restart.
+  setTimeout(() => void endForgottenCalls().catch((e) => log.warn('ending old calls failed', e)), 120_000).unref();
   setInterval(cleanup, 6 * 3_600_000).unref();
 
   let closing = false;
