@@ -28,11 +28,12 @@ export type ScreenQuality = '720p30' | '1080p30' | '1080p60' | '1440p30';
 
 const CAMERA_ENCODING = { maxBitrate: 2_500_000, maxFramerate: 30 };
 
+// The old bitrates (1.8 to 6 Mbps) made fast scenes in games break into blocks.
 export const SCREEN_PRESETS: Record<ScreenQuality, { label: string; width: number; height: number; fps: number; bitrate: number }> = {
-  '720p30': { label: '720p, 30 fps', width: 1280, height: 720, fps: 30, bitrate: 1_800_000 },
-  '1080p30': { label: '1080p, 30 fps', width: 1920, height: 1080, fps: 30, bitrate: 3_500_000 },
-  '1080p60': { label: '1080p, 60 fps (games)', width: 1920, height: 1080, fps: 60, bitrate: 6_000_000 },
-  '1440p30': { label: '1440p, 30 fps', width: 2560, height: 1440, fps: 30, bitrate: 6_000_000 },
+  '720p30': { label: '720p, 30 fps', width: 1280, height: 720, fps: 30, bitrate: 2_500_000 },
+  '1080p30': { label: '1080p, 30 fps', width: 1920, height: 1080, fps: 30, bitrate: 5_000_000 },
+  '1080p60': { label: '1080p, 60 fps (games)', width: 1920, height: 1080, fps: 60, bitrate: 8_000_000 },
+  '1440p30': { label: '1440p, 30 fps', width: 2560, height: 1440, fps: 30, bitrate: 8_000_000 },
 };
 
 interface VoiceUI {
@@ -567,8 +568,10 @@ export async function startScreenShare(quality: ScreenQuality = getPrefs().scree
       },
       {
         screenShareEncoding: { maxBitrate: q.bitrate, maxFramerate: q.fps, priority: 'high' },
-        // One extra copy at 720p for friends on slow connections (instead of the default half size,
-        // which is only 540p for a 1080p stream and looks blurry when it gets picked).
+        // One small extra copy (360p, 15 fps), only for thumbnails and friends whose connection
+        // can't take the full stream. It used to be 720p at 30 fps, and since a stream tile is
+        // usually narrower than 1280 px, almost everyone got that copy instead of the real one:
+        // blurry text, and games stuck at 30 fps.
         screenShareSimulcastLayers: [screenLowLayer(q)],
         // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games).
         degradationPreference: q.fps >= 60 ? 'balanced' : 'maintain-resolution',
@@ -587,8 +590,7 @@ export async function startScreenShare(quality: ScreenQuality = getPrefs().scree
 }
 
 function screenLowLayer(q: (typeof SCREEN_PRESETS)[ScreenQuality]) {
-  if (q.height <= 720) return new VideoPreset(854, 480, 900_000, Math.min(q.fps, 30));
-  return new VideoPreset(1280, 720, Math.round(q.bitrate * 0.4), Math.min(q.fps, 30));
+  return new VideoPreset(640, 360, 500_000, Math.min(q.fps, 15));
 }
 
 export async function stopScreenShare() {

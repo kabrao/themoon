@@ -62,6 +62,69 @@ function VideoView({ track, mirror, contain }: { track: VideoTrack; mirror?: boo
   );
 }
 
+const LIMIT_WORDS: Record<string, string> = { cpu: 'held back by your computer', bandwidth: 'held back by your upload' };
+
+/** Live numbers for a stream (size, frames per second, bitrate), so "it looks bad" can be pinned down. */
+function StreamStats({ track, isLocal }: { track: VideoTrack; isLocal: boolean }) {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    let prev: { frames: number; bytes: number; at: number } | null = null;
+    let alive = true;
+    const tick = async () => {
+      try {
+        let w = 0;
+        let h = 0;
+        let frames = 0;
+        let bytes = 0;
+        let limit = '';
+        if (isLocal) {
+          const layers = (await (track as any).getSenderStats?.()) as
+            | { frameWidth?: number; frameHeight?: number; framesSent?: number; bytesSent?: number; qualityLimitationReason?: string }[]
+            | undefined;
+          const top = layers?.reduce((a, b) => ((b.frameWidth ?? 0) > (a.frameWidth ?? 0) ? b : a), layers[0]);
+          if (!top) return;
+          w = top.frameWidth ?? 0;
+          h = top.frameHeight ?? 0;
+          frames = top.framesSent ?? 0;
+          bytes = top.bytesSent ?? 0;
+          limit = LIMIT_WORDS[top.qualityLimitationReason ?? ''] ?? '';
+        } else {
+          const s = (await (track as any).getReceiverStats?.()) as
+            | { frameWidth?: number; frameHeight?: number; framesDecoded?: number; bytesReceived?: number }
+            | undefined;
+          if (!s) return;
+          w = s.frameWidth ?? 0;
+          h = s.frameHeight ?? 0;
+          frames = s.framesDecoded ?? 0;
+          bytes = s.bytesReceived ?? 0;
+        }
+        const now = performance.now();
+        if (prev && alive && now > prev.at) {
+          const secs = (now - prev.at) / 1000;
+          const fps = Math.round((frames - prev.frames) / secs);
+          const mbps = ((bytes - prev.bytes) * 8) / secs / 1e6;
+          setText([`${w}×${h}`, `${fps} fps`, `${mbps.toFixed(1)} Mbps`, limit].filter(Boolean).join(' · '));
+        }
+        prev = { frames, bytes, at: now };
+      } catch {
+        /* stats are best effort */
+      }
+    };
+    void tick();
+    const id = window.setInterval(() => void tick(), 2000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [track, isLocal]);
+  if (!text) return null;
+  return (
+    <div className="absolute left-2 top-2 max-w-[calc(100%-3.5rem)] truncate px-2 h-6 leading-6 rounded-full bg-night-0/70 text-regolith text-[11px] tabular-nums opacity-0 group-hover:opacity-100 transition-opacity">
+      {text}
+    </div>
+  );
+}
+
 function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guildId: string | null; focused: boolean; small?: boolean; onClick: () => void }) {
   const speaking = useVoice((s) => tile.kind === 'user' && !!s.speaking[tile.identity]);
   const user = useStore((s) => s.users[tile.identity]);
@@ -117,6 +180,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
           <MicOff size={14} className="text-rose shrink-0" />
         ) : null}
       </div>
+      {tile.track && tile.kind === 'screen' && !small ? <StreamStats track={tile.track} isLocal={tile.isLocal} /> : null}
       {tile.track && !small ? (
         <button
           onClick={fullscreen}
