@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 import { WifiOff } from 'lucide-react';
 import { loggedOut } from '../../lib/session';
 import { connectSocket, setNavigate, startIdleWatch } from '../../lib/socket';
@@ -19,7 +19,8 @@ import { QuickSwitcherHost } from './QuickSwitcher';
 import { Horizon } from './Horizon';
 import { SheetHost } from './Sheets';
 import { SpaceRow } from './SpaceRow';
-import { openTab, pruneTabs } from '../../lib/tabs';
+import { HOME, activeTab, closeTab, cycleTab, newTab, pruneTabs, setActivePath } from '../../lib/tabs';
+import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
 
 export { lastChannelKey };
@@ -49,6 +50,7 @@ export function AppShell() {
 
   return (
     <>
+      <TabSync />
       <Routes>
         <Route path="@me" element={<Layout />} />
         <Route path="@me/:channelId" element={<Layout />} />
@@ -86,11 +88,6 @@ function Layout() {
   useEffect(() => {
     if (guildId && channelId && channel) localStorage.setItem(lastChannelKey(guildId), channelId);
   }, [guildId, channelId, channel]);
-  // opening a chat gives it a tab along the top (or brings its tab forward)
-  const hasChannel = !!channel;
-  useEffect(() => {
-    if (channelId && hasChannel) openTab(channelId);
-  }, [channelId, hasChannel]);
   // tabs for chats that are gone (you left the space, the topic was deleted) close themselves
   const channelCount = useStore((s) => Object.keys(s.channels).length);
   useEffect(() => {
@@ -133,7 +130,7 @@ function Layout() {
         </main>
       ) : (
         <>
-          <Horizon activeId={channelId} />
+          <Horizon />
           {guildId && channel ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
           <main className="sky flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative isolate">
             <span className="moon-ghost" aria-hidden />
@@ -145,6 +142,51 @@ function Layout() {
       )}
     </div>
   );
+}
+
+/**
+ * Keeps the open tab and the address in step: wherever you go, the open tab goes. When the app
+ * starts on plain home (the desktop app always does), it opens where the open tab was. Also the
+ * browser keys: Ctrl+T new tab, Ctrl+W close it, Ctrl+Tab and Ctrl+Shift+Tab (or Ctrl+PageDown and
+ * Ctrl+PageUp) to move between tabs. Browsers keep some of these for themselves; the desktop app gets them all.
+ */
+function TabSync() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      const was = activeTab().path;
+      if (pathname.replace(/\/$/, '') === HOME && was !== HOME) {
+        const to = tabTarget(was);
+        if (to && to !== HOME) {
+          navigate(to, { replace: true });
+          return;
+        }
+      }
+    }
+    setActivePath(pathname.replace(/\/$/, ''));
+  }, [pathname, navigate]);
+
+  useEffect(() => {
+    const go = (path: string | null) => {
+      const to = tabTarget(path);
+      if (to) navigate(to);
+    };
+    const on = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 't' && !e.shiftKey) go(newTab());
+      else if (k === 'w' && !e.shiftKey) go(closeTab(activeTab().id));
+      else if (k === 'tab' || k === 'pagedown' || k === 'pageup') go(cycleTab(k === 'pageup' || (k === 'tab' && e.shiftKey) ? -1 : 1));
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [navigate]);
+  return null;
 }
 
 function EmptyGuild() {

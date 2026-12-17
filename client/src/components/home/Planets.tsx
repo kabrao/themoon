@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { HeadphoneOff, MicOff, MonitorUp, Plus, Video } from 'lucide-react';
+import { HeadphoneOff, Headphones, MicOff, MonitorUp, Plus, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { signatureHue } from '../../lib/signature';
 import { displayName, jsonEq, useStore } from '../../lib/store';
@@ -121,7 +121,9 @@ export function Planets({ rooms, inRoom, className }: { rooms: LiveRoom[]; inRoo
 
   // one scale for the whole sky: the largest that keeps every system apart and inside the field
   // a lone planet can be bigger than one in a busy sky
-  let scale = systems.length === 1 ? 1.25 : systems.length === 2 ? 1.12 : 1.05;
+  // a big window gets a bigger sky
+  const roomy = Math.min(1.45, Math.max(1, Math.min(size.w / 1000, size.h / 640)));
+  let scale = (systems.length === 1 ? 1.25 : systems.length === 2 ? 1.12 : 1.05) * roomy;
   systems.forEach((a, i) => {
     const p = pos[i];
     scale = Math.min(scale, p.x / a.hw, (size.w - p.x) / a.hw, p.y / a.top, (size.h - p.y) / a.bottom);
@@ -394,7 +396,10 @@ function Person({ id, me }: { id: string; me: boolean }) {
   );
 }
 
-/** No live rooms: a faint empty orbit, and a way to open one. */
+// where friends who are around sit on the quiet sky's orbit (degrees), clear of the planet
+const QUIET_SPOTS = [195, 345, 150, 30, 118, 62];
+
+/** No rooms live: a little world lit by the moon, the friends who are around circling it, and a way to open a room. */
 function QuietSky() {
   const navigate = useNavigate();
   const target = useStore((s) => {
@@ -404,23 +409,56 @@ function QuietSky() {
     }
     return null;
   }, jsonEq);
+  const around = useStore(
+    (s) =>
+      Object.values(s.relationships)
+        .filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline')
+        .map((r) => r.userId)
+        .slice(0, QUIET_SPOTS.length),
+    jsonEq,
+  );
+  const firstName = useStore((s) => (around[0] ? displayName(s, around[0], null) : ''));
+  const tilt = (-6 * Math.PI) / 180;
   return (
     <div className="quiet-sky">
-      <span className="quiet-orbit" aria-hidden>
-        <span className="quiet-moonlet" />
-      </span>
-      <div className="relative text-center">
-        <p className="font-display text-[36px] leading-none text-regolith">A quiet sky</p>
-        <p className="text-dust text-[14px] mt-2">Nobody’s in a room right now.</p>
+      <div className="quiet-world" aria-hidden>
+        <span className="quiet-halo" />
+        <span className="quiet-orbit" />
+        <span className="quiet-ring back" />
+        <span className="quiet-planet" />
+        <span className="quiet-ring front" />
+        {around.map((id, i) => {
+          const a = (QUIET_SPOTS[i] * Math.PI) / 180;
+          const x = Math.cos(a) * 1.375;
+          const y = Math.sin(a) * 0.525;
+          const fx = x * Math.cos(tilt) - y * Math.sin(tilt);
+          const fy = x * Math.sin(tilt) + y * Math.cos(tilt);
+          return (
+            <span key={id} className="quiet-friend" style={{ left: `calc(50% + var(--qs) * ${fx.toFixed(3)})`, top: `calc(50% + var(--qs) * ${fy.toFixed(3)})`, '--d': `${-i * 1.3}s` } as React.CSSProperties}>
+              <Avatar userId={id} size={40} />
+              <span className="online-dot" />
+            </span>
+          );
+        })}
+      </div>
+      <div className="quiet-copy relative">
+        <p className="font-display text-[44px] leading-none text-regolith">A quiet sky</p>
+        <p className="text-regolith/80 text-[15.5px] mt-3 max-w-[40ch] mx-auto text-pretty">
+          {around.length
+            ? `Nobody’s in a room yet, but ${around.length === 1 ? `${firstName} is` : `${around.length} friends are`} around. Open one and they’ll see it here.`
+            : 'Nobody’s in a room right now. Open one and your friends will see it here.'}
+        </p>
         <button
           onClick={() => (target ? navigate(`/channels/${target.guildId}/${target.id}`) : openModal({ type: 'createGuild' }))}
-          className="press quiet-cta mt-4 h-10 px-5 rounded-full text-[14px] font-semibold inline-flex items-center gap-2"
+          className="press btn-moon mt-5 h-11 px-6 rounded-full text-[15px] inline-flex items-center gap-2"
         >
           {target ? (
-            'Open a room'
+            <>
+              <Headphones size={17} /> Open a room
+            </>
           ) : (
             <>
-              <Plus size={15} /> Start a space
+              <Plus size={16} /> Start a space
             </>
           )}
         </button>

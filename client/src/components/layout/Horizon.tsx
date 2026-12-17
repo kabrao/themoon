@@ -14,12 +14,12 @@ import { TabStrip } from './TabStrip';
  * The horizon: when a chat is open, the night sky folds into this one-line band across the top.
  * Your open chats are tabs on the left; a live room (or your call) sits on the right.
  */
-export function Horizon({ activeId }: { activeId: string | null }) {
+export function Horizon() {
   return (
     <header className="horizon-band shrink-0 relative z-20 flex flex-col" aria-label="Your chats">
-      <div className="flex items-stretch gap-2 pl-1 pr-2 md:pl-3 md:pr-4 h-[52px]">
+      <div className="horizon-row flex items-stretch gap-2 pl-1 pr-2 md:pl-3 md:pr-4 h-[52px]">
         <div className="min-w-0 flex-1 flex">
-          <TabStrip activeId={activeId} />
+          <TabStrip />
         </div>
         <div className="shrink-0 self-center flex items-center gap-1">
           <BandRoom />

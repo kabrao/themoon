@@ -1,9 +1,11 @@
-import { Search, SquarePen, UserPlus } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { MessageCircleHeart, Search, SquarePen, UserPlus } from 'lucide-react';
 import { daysUntilFull, daysUntilNew, moonIllumination, moonPhase, moonPhaseName } from '../../lib/moon';
 import { displayName, jsonEq, useStore } from '../../lib/store';
 import { openModal, openSheet, openSwitcher } from '../../lib/ui';
 import { useVoice } from '../../voice/voice';
-import { MoonMark } from '../Avatar';
+import { Avatar, MoonMark } from '../Avatar';
+import { openDm } from '../profile/ProfilePopout';
 import { MeButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
 import { timeGreeting } from '../layout/bits';
@@ -34,15 +36,16 @@ export function HomeView() {
 
   return (
     <div className="home-stage">
+      <span className="home-aurora" aria-hidden />
       <StarCanvas className="home-stars" />
       <span className="home-glow" aria-hidden />
 
       <header className="home-top" aria-label="Your chats">
         <div className="min-w-0 flex-1 flex">
-          <TabStrip activeId={null} />
+          <TabStrip />
         </div>
         <div className="shrink-0 self-center flex items-center gap-1">
-          <button onClick={() => openSwitcher()} className="press h-10 lg:w-[280px] w-10 lg:px-4 rounded-full ring-1 ring-white/[0.12] bg-night-0/30 backdrop-blur-sm text-shade hover:text-regolith hover:ring-moon/40 flex items-center justify-center lg:justify-start gap-2.5 text-[14px]" aria-label="Find anything">
+          <button onClick={() => openSwitcher()} className="press h-10 lg:w-[280px] w-10 lg:px-4 rounded-full ring-1 ring-white/[0.14] bg-white/[0.06] backdrop-blur-sm text-dust hover:text-regolith hover:ring-gold/50 flex items-center justify-center lg:justify-start gap-2.5 text-[14px]" aria-label="Find anything">
             <Search size={16} className="shrink-0" />
             <span className="max-lg:hidden">Find anything</span>
             <kbd className="max-lg:hidden ml-auto keycap">Ctrl K</kbd>
@@ -59,7 +62,7 @@ export function HomeView() {
             <MoonEmblem />
             <div className="min-w-0">
               <h1 className="home-greeting font-display">{greeting}</h1>
-              <p className="text-dust mt-2 md:mt-2.5 text-[14.5px] md:text-[15.5px] max-w-[62ch] text-pretty">{sub}</p>
+              <p className="text-regolith/80 mt-2 md:mt-3 text-[15px] md:text-[16.5px] max-w-[62ch] text-pretty">{sub}</p>
             </div>
           </section>
           <div className="home-under">
@@ -87,27 +90,75 @@ export function HomeView() {
   );
 }
 
-/** Every chat, the ones waiting for you first. It scrolls on its own. */
+/** Every chat, the ones waiting for you first, on a frosted card. It scrolls on its own. */
 function AllChats() {
   const counts = useChatCounts();
   return (
     <section className="home-chats" aria-labelledby="all-chats">
-      <div className="flex items-baseline gap-2.5 pr-3.5">
-        <h2 id="all-chats" className="font-display text-[26px] leading-none">
+      <div className="flex items-baseline gap-2.5 pr-2.5">
+        <h2 id="all-chats" className="font-display text-[28px] leading-none">
           All chats
         </h2>
-        <span className="text-[12.5px] text-shade">
-          {counts.unread ? `${counts.unread} unread, ` : ''}
+        <span className="text-[13px] text-dust">
+          {counts.unread ? <span className="text-gold font-semibold">{counts.unread} unread, </span> : ''}
           {counts.all} in all
         </span>
-        <button onClick={() => openModal({ type: 'newDm' })} className="press ml-auto self-center h-8 px-3 rounded-full ring-1 ring-inset ring-white/[0.12] text-[12.5px] font-medium text-dust hover:text-ink hover:bg-moon hover:ring-moon flex items-center gap-1.5">
+        <button onClick={() => openModal({ type: 'newDm' })} className="press ml-auto self-center h-8 px-3.5 rounded-full ring-1 ring-inset ring-gold/40 bg-gold/10 text-[13px] font-semibold text-regolith hover:text-ink hover:bg-gold hover:ring-gold flex items-center gap-1.5">
           <SquarePen size={14} /> New chat
         </button>
       </div>
       <div className="home-chats-scroll scroll-thin">
-        <ChatList cutout="var(--color-night-0)" />
+        <ChatList cutout="var(--home-card-solid)" />
+        {counts.all < 8 ? <ChatNudge /> : null}
       </div>
     </section>
+  );
+}
+
+/** Under a short list: friends who are around right now (one click to talk), or a way to start. */
+function ChatNudge() {
+  const navigate = useNavigate();
+  const around = useStore(
+    (s) =>
+      Object.values(s.relationships)
+        .filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline')
+        .map((r) => r.userId)
+        .slice(0, 6),
+    jsonEq,
+  );
+  return (
+    <div className="mt-4 pt-4 border-t border-white/[0.07]">
+      {around.length ? (
+        <>
+          <p className="text-[13px] text-dust mb-2">Friends around now</p>
+          <div className="flex flex-wrap gap-2">
+            {around.map((id) => (
+              <FriendChip key={id} id={id} onClick={() => void openDm(id, navigate)} />
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="flex items-center gap-3">
+          <span className="w-10 h-10 shrink-0 rounded-full bg-gold/15 text-gold flex items-center justify-center">
+            <MessageCircleHeart size={19} />
+          </span>
+          <p className="min-w-0 flex-1 text-[13.5px] text-dust leading-snug">Your friends are one message away. Say hi, or invite someone new.</p>
+          <button onClick={() => openModal({ type: 'newDm' })} className="press btn-moon shrink-0 h-9 px-4 rounded-full text-[13.5px]">
+            Start a chat
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FriendChip({ id, onClick }: { id: string; onClick: () => void }) {
+  const name = useStore((s) => displayName(s, id, null));
+  return (
+    <button onClick={onClick} className="press h-9 pl-1 pr-3.5 rounded-full bg-white/[0.06] ring-1 ring-inset ring-white/[0.08] hover:bg-gold/15 hover:ring-gold/40 flex items-center gap-2 text-[13.5px] text-regolith" aria-label={`Message ${name}`}>
+      <Avatar userId={id} size={28} />
+      <span className="truncate max-w-[120px]">{name}</span>
+    </button>
   );
 }
 

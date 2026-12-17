@@ -12,18 +12,24 @@
   --font-display: 'Instrument Serif', Georgia, 'Readex Pro Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
 
-  --color-night-0: #06090f;
-  --color-night-1: #0a0e19;
-  --color-night-2: #0c1120;
-  --color-night-3: #121829;
-  --color-night-4: #1a2236;
-  --color-night-5: #262f47;
-  --color-night-6: #3a4563;
+  --color-night-0: #090c1c;
+  --color-night-1: #0d1126;
+  --color-night-2: #11162e;
+  --color-night-3: #181e38;
+  --color-night-4: #212946;
+  --color-night-5: #2d3656;
+  --color-night-6: #424d72;
+
+  /* Twilight: the home sky, from the indigo overhead down to the warm violet at the horizon */
+  --color-dusk-0: #141a40;
+  --color-dusk-1: #1d1f55;
+  --color-dusk-2: #2f2662;
+  --color-dusk-3: #4a2c63;
 
   --color-ink: #0a0e19; /* text on the accent */
   --color-regolith: #ece7da;
   --color-dust: #a8adbc;
-  --color-shade: #858b9e;
+  --color-shade: #8e94a9;
 
   --color-moon: #f3ecd2;
   --color-moon-hi: #fffaeb;
@@ -75,6 +81,17 @@
   --moon-x: 70%;
   /* the open tab and the page right under it */
   --tab-surf: var(--sky-top);
+  /* dusk light: the warm glow rising from the horizon, the rose above it, the aurora, the moon's halo */
+  --dusk-warm: 255 184 118;
+  --dusk-rose: 236 124 168;
+  --aurora-a: 112 226 204;
+  --aurora-b: 158 128 255;
+  --moon-halo: rgb(255 224 156 / 0.2);
+  /* the frosted card on home, and a solid color close to it (for cutouts) */
+  --home-card: rgb(42 40 98 / 0.42);
+  --home-card-solid: #1f1e4d;
+  /* where the window's own buttons sit in the desktop app (0 elsewhere) */
+  --wco-right: 0px;
 }
 
 /* Simple: light, plain, quiet */
@@ -113,6 +130,13 @@
   --sig-l: 0.56;
   --sig-c: 0.15;
   --tab-surf: var(--color-night-1);
+  --color-dusk-0: #e9e9f3;
+  --color-dusk-1: #eeeef6;
+  --color-dusk-2: #f2f2f8;
+  --color-dusk-3: #f4f4fa;
+  --moon-halo: transparent;
+  --home-card: rgb(255 255 255 / 0.85);
+  --home-card-solid: #ffffff;
   --shadow-rise: 0 1px 2px rgb(20 21 42 / 0.06), 0 6px 16px -10px rgb(20 21 42 / 0.2);
   --shadow-pop: 0 0 0 1px rgb(20 21 42 / 0.07), 0 14px 36px -12px rgb(20 21 42 / 0.28);
   --shadow-sheet: 0 0 0 1px rgb(20 21 42 / 0.07), 0 36px 90px -20px rgb(20 21 42 / 0.35);
@@ -781,12 +805,11 @@ button:disabled {
 }
 /* The band over a chat: the darkest strip of the sky, with your open chats as tabs */
 .horizon-band {
-  background-color: var(--color-night-0);
+  background-color: var(--color-dusk-0);
   background-image:
     var(--stars),
-    linear-gradient(180deg, #04060b, #070a12);
+    radial-gradient(60% 140% at 30% 0%, rgb(var(--aurora-b) / 0.1), transparent 70%);
   background-size: 241px 187px, 263px 199px, 229px 211px, 251px 173px, auto;
-  box-shadow: inset 0 -1px 0 rgb(200 210 235 / 0.07);
 }
 [data-theme='simple'] .horizon-band {
   background: var(--color-night-0);
@@ -803,7 +826,6 @@ button:disabled {
   padding: 0 12px;
 }
 .tab-item {
-  --tab-ring: #070a12;
   position: relative;
   flex: 0 1 188px;
   min-width: 112px;
@@ -827,10 +849,10 @@ button:disabled {
   content: '';
   position: absolute;
   left: 0;
-  top: 11px;
-  height: 18px;
+  top: 13px;
+  height: 14px;
   width: 1px;
-  background: rgb(200 210 235 / 0.12);
+  background: rgb(220 226 255 / 0.1);
 }
 .tab-item.is-active::before,
 .tab-item:hover::before,
@@ -849,15 +871,10 @@ button:disabled {
   color: var(--color-regolith);
 }
 .tab-item.is-active {
-  --tab-ring: var(--tab-surf);
   z-index: 2;
   color: var(--color-regolith);
   font-weight: 600;
   background: var(--tab-surf);
-  box-shadow:
-    0 -1px 0 rgb(var(--accent-rgb) / 0.1),
-    -1px 0 0 rgb(var(--accent-rgb) / 0.05),
-    1px 0 0 rgb(var(--accent-rgb) / 0.05);
 }
 .tab-item.is-active::after {
   content: '';
@@ -944,7 +961,6 @@ button:disabled {
 /* Inside a space: the slim row of its topics and rooms, on the open tab's surface */
 .space-row {
   background: var(--tab-surf);
-  box-shadow: inset 0 -1px 0 var(--line);
 }
 .topic-tab {
   position: relative;
@@ -989,16 +1005,20 @@ button:disabled {
     radial-gradient(circle at 36% 32%, oklch(0.74 0.12 var(--h)) 0%, oklch(0.52 0.13 var(--h)) 45%, oklch(0.24 0.08 calc(var(--h) + 30)) 100%);
   box-shadow: 0 0 12px -2px oklch(0.7 0.14 var(--h) / 0.6);
 }
-/* Home: the whole window is the night sky. The stars are a canvas (home/StarCanvas.tsx); this is
-   the deep gradient under them. Tabs on top, the greeting and All chats on the left, planets on the
-   right, your spaces on the horizon along the bottom. */
+/* Home: the whole window is a twilight sky. Indigo overhead, violet lower down, and warm dusk
+   light (gold, then rose) rising from the horizon where your spaces stand. The stars are a canvas
+   (home/StarCanvas.tsx), the aurora and the glows are the layers below. Tabs on top, the greeting
+   and All chats on the left, planets on the right, your spaces on the horizon along the bottom.
+   Everything grows with big windows (--z), so a 1440p screen isn't a few small things in a corner. */
 .home-stage {
+  --z: 1;
   --top-h: 52px;
-  --hz: 172px; /* the spaces bar */
+  --hz: 172px; /* the spaces bar, before --z */
   --col-l: 44px;
   --list-in: 0px; /* the list lines up with the greeting on wide screens */
   --list-w: clamp(320px, 38vw, 440px);
-  --ground: #0e1428;
+  --ground: var(--home-card-solid);
+  --tab-surf: rgb(255 255 255 / 0.075);
   position: relative;
   flex: 1;
   min-height: 0;
@@ -1006,16 +1026,51 @@ button:disabled {
   flex-direction: column;
   overflow: clip;
   isolation: isolate;
-  background-color: var(--color-night-0);
+  background-color: var(--color-dusk-1);
   background-image:
-    radial-gradient(70% 55% at 70% 110%, rgb(72 86 196 / 0.17), transparent 70%),
+    radial-gradient(70% 46% at 50% 108%, rgb(var(--dusk-warm) / 0.34), transparent 72%),
+    radial-gradient(110% 60% at 50% 112%, rgb(var(--dusk-rose) / 0.2), transparent 74%),
     radial-gradient(900px 640px at 0% 0%, var(--sky-glow), transparent 62%),
-    linear-gradient(180deg, var(--sky-top) 0%, color-mix(in oklab, var(--sky-top) 62%, #131a3e) 50%, var(--color-night-0) 100%);
+    linear-gradient(180deg, var(--color-dusk-0) 0%, var(--color-dusk-1) 38%, var(--color-dusk-2) 72%, var(--color-dusk-3) 100%);
 }
 @media (min-width: 1280px) {
   .home-stage {
     --list-in: 124px;
     --list-w: clamp(400px, 31vw, 470px);
+  }
+}
+@media (min-width: 1800px) {
+  .home-stage {
+    --z: 1.2;
+    --col-l: 64px;
+    --list-w: 470px;
+  }
+}
+@media (min-width: 2300px) {
+  .home-stage {
+    --z: 1.36;
+    --col-l: 88px;
+  }
+}
+/* a slow aurora across the top of the sky */
+.home-aurora {
+  position: absolute;
+  z-index: 0;
+  inset: -10% -10% 40% -10%;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 30% at 30% 40%, rgb(var(--aurora-a) / 0.1), transparent 70%),
+    radial-gradient(34% 34% at 68% 30%, rgb(var(--aurora-b) / 0.16), transparent 70%),
+    radial-gradient(30% 24% at 52% 56%, rgb(var(--dusk-rose) / 0.08), transparent 70%);
+  filter: blur(20px);
+  animation: aurora-drift 48s ease-in-out infinite alternate;
+}
+@keyframes aurora-drift {
+  from {
+    transform: translate3d(-3%, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
   }
 }
 .home-top {
@@ -1026,13 +1081,11 @@ button:disabled {
   display: flex;
   align-items: stretch;
   gap: 8px;
-  padding: 0 8px 0 4px;
-  background: linear-gradient(180deg, rgb(4 6 11 / 0.88), rgb(7 10 18 / 0.62));
-  box-shadow: inset 0 -1px 0 rgb(200 210 235 / 0.07);
+  padding: 0 calc(8px + var(--wco-right)) 0 4px;
 }
 @media (min-width: 768px) {
   .home-top {
-    padding: 0 20px 0 12px;
+    padding: 0 calc(20px + var(--wco-right)) 0 12px;
   }
 }
 /* phones: everything between the tabs and the spaces scrolls; wider: it all has its place */
@@ -1069,34 +1122,42 @@ button:disabled {
     z-index: 14;
     display: flex;
     flex-direction: column;
-  }
-}
-@media (min-width: 768px) {
-  .home-col {
     left: var(--col-l);
     top: calc(var(--top-h) + 26px);
-    bottom: calc(var(--hz) + 6px);
-    width: calc(var(--list-in) + var(--list-w));
+    bottom: calc(var(--hz) * var(--z) + 6px);
+    width: calc((var(--list-in) + var(--list-w)) * var(--z));
+  }
+  .home-col > * {
+    zoom: var(--z);
   }
 }
 .home-under {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 18px 16px 8px;
+  padding: 18px 12px 8px;
 }
 @media (min-width: 768px) {
   .home-under {
     flex: 1;
     min-height: 0;
-    margin-top: 28px;
+    margin-top: 24px;
     padding: 0 0 0 var(--list-in);
   }
 }
+/* All chats: a frosted card that runs down to the horizon */
 .home-chats {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  padding: 16px 8px 8px 18px;
+  border-radius: var(--radius-sheet);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.025)), var(--home-card);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 24px 60px -30px rgb(8 6 30 / 0.7);
 }
 @media (min-width: 768px) {
   .home-chats {
@@ -1105,16 +1166,16 @@ button:disabled {
 }
 .home-chats-scroll {
   margin-top: 10px;
-  padding: 0 2px;
+  padding: 0 10px 0 2px;
 }
 @media (min-width: 768px) {
   .home-chats-scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 14px 56px 2px;
-    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 84px), transparent);
-    mask-image: linear-gradient(180deg, #000 calc(100% - 84px), transparent);
+    padding: 0 12px 24px 2px;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(180deg, #000 calc(100% - 40px), transparent);
   }
 }
 .home-call {
@@ -1134,12 +1195,13 @@ button:disabled {
 }
 .chat-row:hover,
 .chat-row.is-active {
-  background: rgb(255 255 255 / 0.045);
+  background: rgb(255 255 255 / 0.06);
 }
 .chat-row.is-quiet {
-  opacity: 0.78;
+  opacity: 0.8;
 }
-.chat-row.is-quiet:hover {
+.chat-row.is-quiet:hover,
+.home-chats .chat-row.is-quiet {
   opacity: 1;
 }
 .home-stars {
@@ -1154,12 +1216,12 @@ button:disabled {
 .home-glow {
   position: absolute;
   z-index: 0;
-  left: -160px;
-  top: -170px;
-  width: 640px;
-  height: 540px;
+  left: -260px;
+  top: -280px;
+  width: 980px;
+  height: 820px;
   pointer-events: none;
-  background: radial-gradient(closest-side, rgb(255 214 120 / 0.07), transparent);
+  background: radial-gradient(closest-side, var(--moon-halo), rgb(255 224 156 / 0.05) 55%, transparent);
 }
 
 /* The greeting, with tonight's moon beside it */
@@ -1271,10 +1333,10 @@ button:disabled {
     position: absolute;
     height: auto;
     margin: 0;
-    left: calc(var(--col-l) + var(--list-in) + var(--list-w) + 28px);
+    left: calc(var(--col-l) + (var(--list-in) + var(--list-w)) * var(--z) + 40px);
     right: 2%;
     top: calc(var(--top-h) + 118px);
-    bottom: calc(var(--hz) + 8px);
+    bottom: calc(var(--hz) * var(--z) + 8px);
   }
 }
 .planet-system {
@@ -1542,59 +1604,155 @@ button:disabled {
   }
 }
 
-/* No rooms live: an empty orbit with one small moon going around it */
+/* No rooms live: a little world lit by the moon, your friends who are around circling it, and a
+   way to open a room */
 .quiet-sky {
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+  text-align: center;
 }
-.quiet-orbit {
+.quiet-copy {
+  zoom: var(--z, 1);
+}
+.quiet-world {
+  --qs: 168px; /* the planet */
+  position: relative;
+  width: calc(var(--qs) * 2.9);
+  height: calc(var(--qs) * 1.5);
+  flex-shrink: 1;
+  min-height: 0;
+}
+@media (min-width: 1800px) {
+  .quiet-world {
+    --qs: 210px;
+  }
+}
+@media (min-width: 2300px) {
+  .quiet-world {
+    --qs: 250px;
+  }
+}
+.quiet-world > * {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(460px, 92%);
-  aspect-ratio: 2.5;
-  transform: translate(-50%, -50%) rotate(-8deg);
+}
+.quiet-halo {
+  width: calc(var(--qs) * 3.2);
+  height: calc(var(--qs) * 2.4);
+  transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 1.5px dotted rgb(220 228 255 / 0.24);
+  background: radial-gradient(closest-side, rgb(var(--dusk-warm) / 0.22), rgb(var(--aurora-b) / 0.1) 55%, transparent);
+  pointer-events: none;
 }
-.quiet-moonlet {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 8px;
-  height: 8px;
+.quiet-planet {
+  z-index: 2;
+  width: var(--qs);
+  height: var(--qs);
+  transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: var(--color-moon);
-  box-shadow: 0 0 12px 3px rgb(var(--accent-rgb) / 0.45);
-  offset-path: ellipse(50% 50% at 50% 50%);
-  offset-rotate: 0deg;
-  animation: quiet-orbit 32s linear infinite;
-}
-@keyframes quiet-orbit {
-  from {
-    offset-distance: 0%;
-  }
-  to {
-    offset-distance: 100%;
-  }
-}
-.quiet-cta {
-  background: rgb(var(--accent-rgb) / 0.12);
-  color: var(--color-regolith);
+  background:
+    radial-gradient(circle at 32% 28%, rgb(255 246 222 / 0.95) 0%, rgb(255 214 160 / 0.8) 14%, transparent 42%),
+    radial-gradient(circle at 40% 38%, #f0a988 0%, #c07bb4 34%, #6a4ba6 62%, #2d2466 88%);
   box-shadow:
-    inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35),
-    0 0 30px -4px rgb(var(--accent-rgb) / 0.45);
-  transition: background 0.16s var(--ease-glide), color 0.16s var(--ease-glide);
+    0 0 60px -6px rgb(var(--dusk-warm) / 0.45),
+    0 0 140px 10px rgb(var(--aurora-b) / 0.18),
+    inset -18px -22px 46px rgb(22 14 60 / 0.65);
+  animation: quiet-float 9s ease-in-out infinite;
 }
-.quiet-cta:hover {
+@keyframes quiet-float {
+  0%,
+  100% {
+    transform: translate(-50%, -50%);
+  }
+  50% {
+    transform: translate(-50%, calc(-50% - 6px));
+  }
+}
+.quiet-ring {
+  width: calc(var(--qs) * 1.95);
+  height: calc(var(--qs) * 0.5);
+  transform: translate(-50%, -50%) rotate(-14deg);
+  border-radius: 50%;
+  border: 2px solid rgb(255 226 190 / 0.45);
+  box-shadow: 0 0 18px rgb(var(--dusk-warm) / 0.25);
+  pointer-events: none;
+}
+.quiet-ring.back {
+  z-index: 1;
+  clip-path: inset(0 0 50% 0);
+}
+.quiet-ring.front {
+  z-index: 3;
+  clip-path: inset(50% 0 0 0);
+}
+/* your friends who are around, as small moons on a wide orbit */
+.quiet-orbit {
+  z-index: 1;
+  width: calc(var(--qs) * 2.75);
+  height: calc(var(--qs) * 1.05);
+  transform: translate(-50%, -50%) rotate(-6deg);
+  border-radius: 50%;
+  border: 1.5px dashed rgb(220 228 255 / 0.16);
+  pointer-events: none;
+}
+.quiet-friend {
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 2px rgb(255 240 210 / 0.5),
+    0 0 18px rgb(var(--dusk-warm) / 0.4);
+  animation: quiet-bob 6s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+@keyframes quiet-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -5px;
+  }
+}
+.quiet-friend > .online-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: var(--color-mint);
+  box-shadow: 0 0 0 2px var(--color-dusk-2);
+}
+/* the warm primary button: moonlight gold, for the few things that move you forward */
+.btn-moon {
+  background: linear-gradient(180deg, #ffe7a6, var(--color-gold));
+  color: var(--color-ink);
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 10px 30px -8px rgb(var(--gold-rgb) / 0.55);
+  transition: filter 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+.btn-moon:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 12px 36px -6px rgb(var(--gold-rgb) / 0.75);
+}
+[data-theme='simple'] .btn-moon {
   background: var(--color-moon);
   color: var(--color-ink);
+  box-shadow: var(--shadow-rise);
 }
 
-/* Your spaces, standing on a curved horizon along the bottom of home */
+/* Your spaces, standing on a glowing horizon along the bottom of home */
 .spaces-bar {
   position: relative;
   z-index: 20;
@@ -1608,7 +1766,18 @@ button:disabled {
     right: 0;
     bottom: 0;
     height: var(--hz);
+    zoom: var(--z);
   }
+}
+/* the sun just went down behind the hills: warm light along the horizon */
+.spaces-glow {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 150px;
+  pointer-events: none;
+  background: radial-gradient(50% 70% at 50% 100%, rgb(var(--dusk-warm) / 0.3), rgb(var(--dusk-rose) / 0.12) 55%, transparent 80%);
 }
 .spaces-ground {
   position: absolute;
@@ -1617,38 +1786,32 @@ button:disabled {
   top: 46px;
   bottom: 0;
   border-radius: 50% 50% 0 0 / 34px 34px 0 0;
-  background: linear-gradient(180deg, #111830, var(--color-night-1) 40%);
+  background: linear-gradient(180deg, #2b1f58, #1b1645 45%, #141238);
   box-shadow:
-    0 -1px 0 rgb(var(--accent-rgb) / 0.16),
-    0 -30px 80px -20px rgb(var(--accent-rgb) / 0.08);
+    inset 0 14px 26px -16px rgb(var(--dusk-warm) / 0.55),
+    0 -26px 70px -18px rgb(var(--dusk-warm) / 0.3);
   pointer-events: none;
 }
 @media (min-width: 768px) {
   .spaces-ground {
-    top: 82px;
+    top: 96px;
   }
 }
 .spaces-label {
-  position: relative;
-  z-index: 2;
+  flex-shrink: 0;
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 10px 16px 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  height: 64px;
+  margin-right: 10px;
+  align-self: flex-start;
 }
 @media (min-width: 768px) {
   .spaces-label {
-    position: absolute;
-    left: 56px;
-    top: 74px;
-    flex-direction: column;
-    gap: 6px;
-    padding: 0;
-  }
-}
-@media (min-width: 1100px) {
-  .spaces-label {
-    flex-direction: row;
+    margin-right: 18px;
+    text-align: right;
+    align-items: flex-end;
   }
 }
 .spaces-row {
@@ -1663,16 +1826,12 @@ button:disabled {
 @media (min-width: 768px) {
   .spaces-row {
     position: absolute;
-    left: 250px;
+    left: 24px;
     right: 24px;
     top: 0;
-    gap: 18px;
-    padding: 20px 8px 8px;
-  }
-}
-@media (min-width: 1100px) {
-  .spaces-row {
-    left: max(340px, 24%);
+    justify-content: safe center;
+    gap: 22px;
+    padding: 22px 8px 8px;
   }
 }
 .space-item {
@@ -1686,24 +1845,29 @@ button:disabled {
 }
 @media (min-width: 768px) {
   .space-item {
-    width: 116px;
+    width: 120px;
   }
 }
 .space-icon {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow:
-    0 0 0 2px var(--ground),
-    0 8px 20px -8px rgb(0 0 0 / 0.8);
-  transition: transform 0.22s var(--ease-spring);
+    0 0 0 3px rgb(255 236 200 / 0.16),
+    0 0 26px -2px rgb(var(--dusk-warm) / 0.45),
+    0 10px 22px -8px rgb(10 6 30 / 0.8);
+  transition: transform 0.22s var(--ease-spring), box-shadow 0.22s var(--ease-glide);
 }
 .space-item:hover .space-icon {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 3px rgb(var(--gold-rgb) / 0.55),
+    0 0 34px rgb(var(--gold-rgb) / 0.45),
+    0 14px 26px -8px rgb(10 6 30 / 0.8);
 }
 .space-icon.is-live {
   box-shadow:
@@ -1712,13 +1876,15 @@ button:disabled {
     0 0 22px rgb(127 216 190 / 0.35);
 }
 .space-icon.is-add {
-  border: 1.5px dashed rgb(255 255 255 / 0.2);
-  color: var(--color-dust);
+  border: 1.5px dashed rgb(255 236 200 / 0.35);
+  color: var(--color-regolith);
+  background: rgb(255 255 255 / 0.04);
   box-shadow: none;
 }
 .space-item:hover .space-icon.is-add {
-  border-color: rgb(var(--accent-rgb) / 0.5);
-  color: var(--color-moon);
+  border-color: rgb(var(--gold-rgb) / 0.8);
+  color: var(--color-gold);
+  box-shadow: 0 0 26px rgb(var(--gold-rgb) / 0.3);
 }
 .space-live-dot {
   position: absolute;
@@ -1734,16 +1900,17 @@ button:disabled {
 }
 .space-name {
   max-width: 100%;
-  margin-top: 9px;
-  font-size: 13px;
+  margin-top: 10px;
+  font-size: 13.5px;
   font-weight: 600;
+  color: var(--color-regolith);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .space-line {
   max-width: 100%;
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1752,10 +1919,22 @@ button:disabled {
 /* Simple: a plain, still page with the same layout */
 [data-theme='simple'] .home-stage {
   --ground: var(--color-night-2);
+  --tab-surf: var(--color-night-2);
   background: var(--color-night-1);
 }
 [data-theme='simple'] .home-top {
   background: var(--color-night-0);
+}
+[data-theme='simple'] .home-aurora,
+[data-theme='simple'] .spaces-glow,
+[data-theme='simple'] .quiet-halo {
+  display: none;
+}
+[data-theme='simple'] .home-chats {
+  box-shadow: 0 0 0 1px var(--line);
+}
+[data-theme='simple'] .space-icon {
+  box-shadow: 0 0 0 2px var(--ground), var(--shadow-rise);
 }
 [data-theme='simple'] .spaces-ground {
   background: var(--color-night-2);
@@ -1771,7 +1950,8 @@ button:disabled {
   display: none;
 }
 [data-theme='simple'] .orbit-path,
-[data-theme='simple'] .quiet-orbit {
+[data-theme='simple'] .quiet-orbit,
+[data-theme='simple'] .quiet-ring {
   border-color: rgb(20 21 42 / 0.16);
 }
 [data-theme='simple'] .room-card,
@@ -1821,4 +2001,21 @@ button:disabled {
   background: linear-gradient(180deg, #fff, var(--color-night-3));
   box-shadow: inset 0 0 0 1px var(--color-night-5), inset 0 -1px 0 var(--color-night-5);
 }
+}
+
+/* The desktop app on Windows has no title bar: the top band is it. You drag the window by its empty
+   parts, and the window's own buttons sit over its right end (--wco-right keeps clear of them). */
+[data-frame='overlay'] {
+  --wco-right: max(0px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px))));
+}
+[data-frame='overlay'] .home-top,
+[data-frame='overlay'] .horizon-row {
+  -webkit-app-region: drag;
+}
+[data-frame='overlay'] .home-top :is(button, a, input, [role='tab'], .tab-item),
+[data-frame='overlay'] .horizon-row :is(button, a, input, [role='tab'], .tab-item) {
+  -webkit-app-region: no-drag;
+}
+[data-frame='overlay'] .horizon-row {
+  padding-right: calc(12px + var(--wco-right));
 }

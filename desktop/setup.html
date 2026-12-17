@@ -21,6 +21,16 @@
         color: #ececec;
         font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       }
+      /* the window has no title bar on Windows: the top strip moves it */
+      body::before {
+        content: '';
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 52px;
+        -webkit-app-region: drag;
+      }
       .card {
         width: 420px;
         padding: 32px;

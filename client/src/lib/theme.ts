@@ -17,30 +17,38 @@ export const THEMES: { id: ThemeId; name: string; description: string }[] = [
   },
 ];
 
-const THEME_COLOR: Record<ThemeId, string> = { signal: '#0a0e19', simple: '#f4f4fa' };
+const THEME_COLOR: Record<ThemeId, string> = { signal: '#141a40', simple: '#f4f4fa' };
+
+type Desktop = { titleBarOverlay?: boolean; setTheme?: (t: string) => void } | undefined;
+const desktop = () => (window as unknown as { themoonDesktop?: Desktop }).themoonDesktop;
 
 function apply(theme: ThemeId) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
+  // the desktop app on Windows has no title bar: the page's top band is it, and the window buttons match the theme
+  if (desktop()?.titleBarOverlay) {
+    root.dataset.frame = 'overlay';
+    desktop()?.setTheme?.(theme);
+  }
 }
 
 function mix(a: number[], b: number[], t: number) {
   return a.map((v, i) => Math.round(v + (b[i] - v) * t));
 }
 
-// The color of the sky right now, roughly, from your own clock: deep night, a violet dawn,
-// a cool blue day, a rose dusk. Not a weather report, just the mood of the hour.
+// The color of the sky right now, roughly, from your own clock: an indigo night, a violet dawn,
+// a clear blue day, a rose dusk. Never black. Not a weather report, just the mood of the hour.
 const SKY: [number, number[], number[]][] = [
   // hour, top color, glow color
-  [0, [10, 14, 26], [120, 140, 220]],
-  [5, [13, 14, 30], [160, 140, 230]],
-  [7, [22, 18, 32], [255, 170, 130]],
-  [10, [11, 17, 32], [120, 160, 240]],
-  [16, [12, 17, 32], [130, 165, 240]],
-  [19, [24, 16, 32], [240, 130, 160]],
-  [21, [11, 13, 28], [140, 130, 230]],
-  [24, [10, 14, 26], [120, 140, 220]],
+  [0, [22, 26, 66], [140, 130, 240]],
+  [5, [26, 24, 68], [170, 140, 240]],
+  [7, [38, 28, 70], [255, 170, 130]],
+  [10, [20, 32, 72], [120, 170, 250]],
+  [16, [22, 30, 70], [140, 170, 250]],
+  [19, [38, 26, 70], [250, 140, 170]],
+  [21, [24, 24, 66], [160, 135, 245]],
+  [24, [22, 26, 66], [140, 130, 240]],
 ];
 
 function updateSky() {
@@ -57,7 +65,7 @@ function updateSky() {
   const lit = moonIllumination(phase);
   const root = document.documentElement.style;
   root.setProperty('--sky-top', `rgb(${top.join(' ')})`);
-  root.setProperty('--sky-glow', `rgb(${glow.join(' ')} / 0.08)`);
+  root.setProperty('--sky-glow', `rgb(${glow.join(' ')} / 0.14)`);
   // the moon's light: brighter near full moon, and it travels across as the phase grows
   root.setProperty('--moon-light', `rgb(var(--accent-rgb) / ${(0.04 + lit * 0.06).toFixed(3)})`);
   root.setProperty('--moon-x', `${Math.round(15 + phase * 70)}%`);

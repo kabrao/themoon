@@ -52,16 +52,8 @@ export function SpacesBar() {
   const count = spaces.length + 1;
   return (
     <section className="spaces-bar" aria-labelledby="your-spaces">
+      <span className="spaces-glow" aria-hidden />
       <span className="spaces-ground" aria-hidden />
-      <div className="spaces-label">
-        <h2 id="your-spaces" className="font-display text-[24px] leading-none">
-          Your spaces
-        </h2>
-        <span className="text-[12.5px] text-shade">
-          {spaces.length === 1 ? '1 space' : `${spaces.length} spaces`}
-          {friendsOnline ? `, ${friendsOnline} ${friendsOnline === 1 ? 'friend' : 'friends'} online` : ''}
-        </span>
-      </div>
       <div
         ref={row}
         className="spaces-row scroll-none"
@@ -69,6 +61,15 @@ export function SpacesBar() {
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
         }}
       >
+        <div className="spaces-label">
+          <h2 id="your-spaces" className="font-display text-[26px] leading-none whitespace-nowrap">
+            Your spaces
+          </h2>
+          <span className="text-[13px] text-dust whitespace-nowrap">
+            {spaces.length === 1 ? '1 space' : `${spaces.length} spaces`}
+            {friendsOnline ? `, ${friendsOnline} ${friendsOnline === 1 ? 'friend' : 'friends'} online` : ''}
+          </span>
+        </div>
         {spaces.map((sp, i) => (
           <SpaceItem key={sp.id} sp={sp} lift={arc(i, count)} />
         ))}
