@@ -176,6 +176,7 @@ All of these run on the VPS from the `themoon` folder.
 | Start again | `docker compose up -d` |
 | Back up now | `./scripts/backup.sh` |
 | Update to a new version | `./scripts/update.sh` |
+| Go back to the version before the last update | `./scripts/rollback.sh` |
 
 ### Voice relay for strict networks
 
@@ -191,9 +192,9 @@ Some school, work and hotel Wi-Fi only lets normal web traffic out, so voice can
 
 ### Backups
 
-`./scripts/backup.sh` saves the database, all uploads and your settings into `backups/themoon-<date>.tar.gz`. It keeps the 14 newest.
+`./scripts/backup.sh` saves the database, all uploads and your settings into `backups/themoon-<date>.tar.gz`. It keeps the 7 newest (and the 5 newest `pre-release` and `pre-restore` ones). It checks there's enough free disk space first and reads the finished backup back to make sure it's good.
 
-To back up every night at 4:30 AM automatically:
+To back up every night at 3:30 AM (server time) automatically:
 
 ```bash
 crontab -e
@@ -202,7 +203,7 @@ crontab -e
 and add this line at the bottom:
 
 ```
-30 4 * * * cd /root/themoon && ./scripts/backup.sh >> backups/backup.log 2>&1
+30 3 * * * cd /root/themoon && ./scripts/backup.sh >> /var/log/themoon-backup.log 2>&1
 ```
 
 A backup on the same server won't help if the server dies, so copy them to your laptop now and then:
@@ -222,8 +223,10 @@ Backups contain your `.env` (passwords and keys), so keep them private.
 To restore one (this replaces everything currently on the server):
 
 ```bash
-./scripts/restore.sh backups/themoon-20261127-0430.tar.gz
+./scripts/restore.sh backups/themoon-20261127-0330.tar.gz
 ```
+
+It checks the backup first, saves what's there now as `backups/pre-restore-<date>.tar.gz`, and restores into a separate copy before swapping it in. If something fails along the way, the site is left as it was.
 
 Moving to a new VPS works the same way: do steps 1 to 6 on the new server, copy a backup over, run `restore.sh`, then point DuckDNS at the new IP.
 
@@ -234,6 +237,8 @@ If you used git: `./scripts/update.sh` pulls the new code, backs up, rebuilds an
 If you used a zip: upload the new zip, unzip it over the old folder (`unzip -o themoon-x.y.z.zip`), then run `./scripts/update.sh`. Your `.env` and data aren't in the zip, so they're kept.
 
 Database changes are applied automatically when the new version starts.
+
+If the new version misbehaves, `./scripts/rollback.sh` switches back to the one from before (it's kept as the Docker image `themoon-app:prev`). Database changes only go forward: if the older version has trouble with the database after rolling back, also restore the backup taken right before the update (`./scripts/restore.sh backups/pre-release-<date>.tar.gz`, or the newest `themoon-` one if you used `update.sh`).
 
 ### Keeping the server itself up to date
 

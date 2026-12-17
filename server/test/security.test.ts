@@ -261,7 +261,10 @@ describe('files and uploads', () => {
       `/files/attachments/${general.id}/..%2f..%2f/x`,
     ]) {
       const r = await A.get(p);
-      expect([400, 404], p).toContain(r.status);
+      // fetch() folds plain "../" itself, so "/files/avatars/../../etc/passwd" arrives as "/etc/passwd",
+      // which gets the website's page when the client is built. That's fine: no file leaks.
+      const spaPage = r.status === 200 && String(r.headers.get('content-type')).includes('text/html');
+      if (!spaPage) expect([400, 404], p).toContain(r.status);
       expect(r.raw).not.toMatch(/root:|"dependencies"/);
     }
   });

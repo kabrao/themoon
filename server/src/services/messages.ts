@@ -97,6 +97,7 @@ export async function createMessage(opts: {
     if (!m.notify.includes(opts.replyPing)) m.notify.push(opts.replyPing);
   }
 
+  let authorLastRead = id;
   const unhidden = await tx(async (c) => {
     await c.query(
       `insert into messages (id, channel_id, author_id, type, content, reply_to_id, embeds, mentions, mention_roles, mention_everyone, meta)
@@ -124,11 +125,13 @@ export async function createMessage(opts: {
     }
     await c.query('update channels set last_message_id = $2 where id = $1', [channel.id, id]);
     // the author has obviously read their own message
-    await c.query(
+    const read = await c.query(
       `insert into read_states (user_id, channel_id, last_read_id, mention_count) values ($1, $2, $3, 0)
-       on conflict (user_id, channel_id) do update set last_read_id = greatest(read_states.last_read_id, $3), mention_count = 0`,
+       on conflict (user_id, channel_id) do update set last_read_id = greatest(read_states.last_read_id, $3), mention_count = 0
+       returning last_read_id`,
       [opts.authorId, channel.id, id],
     );
+    authorLastRead = String(read.rows[0]?.last_read_id ?? id);
     if (m.notify.length) {
       await c.query(
         `insert into read_states (user_id, channel_id, last_read_id, mention_count)
@@ -158,6 +161,8 @@ export async function createMessage(opts: {
     emitToUsers(unhidden, 'channel:update', c);
   }
   emitToChannel(channel, access.recipientIds, 'message:create', message);
+  // The author's other tabs and devices should mark the channel read too.
+  emitToUsers([opts.authorId], 'read:update', { channelId: channel.id, lastReadId: authorLastRead, mentionCount: 0 });
   const system = message.type !== 'default' && message.type !== 'reply';
   if (!system) void pushNewMessage(access, opts.authorId, message, m.notify).catch((e) => log.warn('push failed', e));
   return message;

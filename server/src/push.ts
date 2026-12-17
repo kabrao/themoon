@@ -2,7 +2,7 @@ import * as webpush from 'web-push';
 import { config } from './config';
 import { one, q } from './db';
 import { log } from './lib/log';
-import { isOnline } from './realtime';
+import { isActive } from './realtime';
 
 // Web push: notifications on phones and browsers while TheMoon isn't open.
 // The VAPID key pair is made on first start and kept in the database, so there's nothing to configure.
@@ -63,11 +63,11 @@ export async function allLevelSubscribers(guildId: string): Promise<string[]> {
 }
 
 /**
- * Send a notification to people who aren't connected right now (anyone with TheMoon open already
- * gets an in-app notification). guildId applies each browser's per-server setting ("none" skips it).
+ * Send a notification to people who aren't actively using TheMoon right now (anyone with it open and
+ * in use already gets an in-app notification; a desktop app idling in the tray doesn't count). guildId applies each browser's per-server setting ("none" skips it).
  */
 export async function pushToUsers(userIds: string[], payload: PushPayload, opts: { guildId?: string | null; authorId?: string; mentioned?: Set<string> } = {}) {
-  const ids = [...new Set(userIds)].filter((id) => id !== opts.authorId && !isOnline(id));
+  const ids = [...new Set(userIds)].filter((id) => id !== opts.authorId && !isActive(id));
   if (!ids.length || !(await pushPublicKey())) return;
   const { guildId } = opts;
   const rows = await q<SubRow>(

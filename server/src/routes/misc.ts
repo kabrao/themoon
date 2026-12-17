@@ -3,16 +3,18 @@ import { z } from 'zod';
 import { Permissions, hasPermission } from '../../../shared/types';
 import { channelAccess, forgetChannelAccess } from '../access';
 import { forgetUserSessions, hashToken, me, newToken } from '../auth';
+import { blockedEither } from '../blocks';
 import { config } from '../config';
 import { one, q } from '../db';
 import { searchGifs } from '../gifs';
 import { badRequest, forbidden, notFound, parse } from '../lib/errors';
 import { limit } from '../lib/rateLimit';
 import { isSnowflake } from '../lib/snowflake';
-import { createVoiceToken, removeFromVoiceRoom } from '../livekit';
+import { createVoiceToken, removeFromAllVoiceRooms } from '../livekit';
 import { pushPublicKey } from '../push';
 import { disconnectUserExcept, dropVoice, voiceStateOf } from '../realtime';
 import { toPublicUser } from '../serialize';
+import { voiceRoomsOf } from '../services/account';
 import { idParam } from './util';
 
 export const miscRouter = Router();
@@ -26,6 +28,10 @@ miscRouter.post('/voice/token', limit({ bucket: 'voice-token', max: 30, windowMs
   const a = await channelAccess(b.channelId, userId);
   if (!a.isDm && a.channel.type !== 'voice') throw badRequest("That isn't a voice channel.");
   if (!hasPermission(a.perms, Permissions.CONNECT)) throw forbidden("You can't join this voice channel.");
+  if (a.channel.type === 'dm') {
+    const other = a.recipientIds.find((id) => id !== userId);
+    if (other && (await blockedEither(userId, other))) throw forbidden("You can't call this person.");
+  }
   const user = await one('select username, display_name from users where id = $1', [userId]);
   const token = await createVoiceToken({
     userId,
@@ -129,7 +135,8 @@ miscRouter.patch('/admin/users/:id', async (req, res) => {
     forgetChannelAccess(id);
     const v = voiceStateOf(id);
     await dropVoice(id, { forceLeave: 'Your account was disabled.' });
-    if (v) await removeFromVoiceRoom(v.channelId, id);
+    // Cut them out of every voice room, not only the one the app thinks they're in.
+    await removeFromAllVoiceRooms(id, v ? [v.channelId] : [], () => voiceRoomsOf(id));
     await disconnectUserExcept(id);
   }
   res.json({ ok: true });

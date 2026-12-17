@@ -18,7 +18,7 @@ Postgres and the app server sit on Docker's internal network and can't be reache
 - A session is a random 256-bit token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie. The database only stores its SHA-256 hash, so a leaked database doesn't give working sessions. Sessions last 30 days from last use, and **User settings → Devices** shows and logs out every session.
 - Changing your password logs out your other sessions.
 - Login, sign-up, password reset, messages, typing and uploads are rate limited.
-- Sign-up is **invite-only by default**. Invite links can expire and have a use limit.
+- Who can make an account is set by `REGISTRATION` in `.env`: `invite` (the default: you need an invite link to sign up), `open` (anyone with the address can sign up; TheMoon's own server uses this) or `closed`. Either way, joining a server (space) needs an invite link, and invite links can expire and have a use limit.
 - If sign-ups are open (`REGISTRATION=open`), there's also a server-wide cap of 30 new accounts an hour, and each person gets a storage allowance for attachments (`UPLOAD_QUOTA_MB`, 2 GB by default; admins have no limit).
 - Password resets are one-time links that an admin makes (there's no email). They expire after 24 hours.
 
@@ -73,7 +73,7 @@ Know these before deciding what to share on it:
 
 - Use SSH keys and turn off SSH password login.
 - Run `apt update && apt upgrade -y` regularly, and `./scripts/update.sh` when there's a new TheMoon version.
-- Keep `REGISTRATION=invite` and delete invite links you don't need anymore (Server settings → Invites).
-- Backups include your `.env` with all the passwords and keys. Store them somewhere private.
+- If you don't need open sign-ups, use `REGISTRATION=invite`, and delete invite links you don't need anymore (Server settings → Invites).
+- Backups include your `.env` with all the passwords and keys (database password, LiveKit secret, API keys). That goes for every copy, including the ones copied to your PC (`TheMoon-backups`). Store them somewhere private.
 - Testing TheMoon's security yourself is a great exercise. Just do it against your own server.
 - `server/test/security.test.ts` is a set of attacks that must all fail (logged-out access, CSRF, reading other servers and DMs, role escalation, path tricks on `/files`, access that should end on kick, ban, logout or disable). It runs with `npm test`. Add a test there when you find a new one.

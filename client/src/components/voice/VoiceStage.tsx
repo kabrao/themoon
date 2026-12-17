@@ -286,7 +286,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
           onClick={fullscreen}
           onDoubleClick={(e) => e.stopPropagation()}
           aria-label="Full screen"
-          className="absolute top-2 right-2 w-8 h-8 rounded-md bg-night-0/70 text-regolith flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100"
+          className="absolute top-2 right-2 w-8 h-8 rounded-md bg-night-0/70 text-regolith flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
         >
           <Maximize2 size={16} />
         </button>

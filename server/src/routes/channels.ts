@@ -8,10 +8,11 @@ import { config } from '../config';
 import { one, q } from '../db';
 import { toGifEmbed } from '../gifs';
 import { badRequest, forbidden, notFound, parse, tooMany } from '../lib/errors';
+import { log } from '../lib/log';
 import { hit } from '../lib/rateLimit';
 import { isSnowflake, snowflake } from '../lib/snowflake';
 import { removeFromVoiceRoom } from '../livekit';
-import { dropVoice, emitToChannel, emitToUsers, voiceStateOf } from '../realtime';
+import { dropVoice, emitToChannel, emitToUsers, setCallRecipients } from '../realtime';
 import { hydrateMessages, loadMessage, toChannel } from '../serialize';
 import { createMessage, resolveMentions, type NewAttachment } from '../services/messages';
 import { cleanupTmp, removeAttachmentFiles, storeAttachment } from '../storage';
@@ -76,11 +77,14 @@ export async function leaveGroupDm(a: ChannelAccess, userId: string, removedBy?:
   forgetChannelAccess(userId);
   const remaining = a.recipientIds.filter((id) => id !== userId);
   emitToUsers([userId], 'channel:delete', { id: ch.id, guildId: null });
-  const v = voiceStateOf(userId);
-  if (v?.channelId === ch.id) {
-    await dropVoice(userId, { forceLeave: removedBy && removedBy !== userId ? 'You were removed from the group.' : 'You left the group.' });
-    await removeFromVoiceRoom(ch.id, userId); // also cut the media connection, not just the app's view of it
-  }
+  await dropVoice(userId, {
+    forceLeave: removedBy && removedBy !== userId ? 'You were removed from the group.' : 'You left the group.',
+    onlyChannelId: ch.id,
+  });
+  // Also cut the media connection, even if the app doesn't think they're in the call (a voice token
+  // they never joined with, or a dropped socket while LiveKit kept them connected).
+  await removeFromVoiceRoom(ch.id, userId);
+  setCallRecipients(ch.id, remaining);
   if (!remaining.length) {
     await q('delete from channels where id = $1', [ch.id]);
     return;
@@ -134,6 +138,7 @@ channelsRouter.put('/channels/:channelId/recipients/:userId', async (req, res) =
   const ch = toChannel(a.channel, all);
   emitToUsers(a.recipientIds, 'channel:update', ch);
   emitToUsers([target], 'channel:create', ch);
+  setCallRecipients(a.channel.id, all);
   await createMessage({ access: { ...a, recipientIds: all }, authorId: actor, content: '', type: 'group_add', meta: { userId: target } });
   res.json(ch);
 });
@@ -390,7 +395,7 @@ channelsRouter.delete('/channels/:channelId/messages/:messageId', async (req, re
     await q('update channels set last_message_id = $2 where id = $1', [a.channel.id, prev?.id ?? null]);
   }
   emitToChannel(a.channel, a.recipientIds, 'message:delete', { id: row.id, channelId: a.channel.id });
-  for (const att of atts) void removeAttachmentFiles(a.channel.id, att.id);
+  for (const att of atts) void removeAttachmentFiles(a.channel.id, att.id).catch((e) => log.warn('file cleanup failed', e));
   res.json({ ok: true });
 });
 

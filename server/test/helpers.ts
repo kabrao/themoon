@@ -42,7 +42,19 @@ export async function launchServer(port: number, dbUrl: string, uploads: string,
       ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
+    // Own process group, so kill() stops the whole npx -> tsx -> node chain. Otherwise the real
+    // server outlives the test run and the next run talks to the old one on the same port.
+    detached: true,
   });
+  const killOne = server.kill.bind(server);
+  server.kill = ((signal?: NodeJS.Signals | number) => {
+    try {
+      process.kill(-server.pid!, signal ?? 'SIGTERM');
+      return true;
+    } catch {
+      return killOne(signal);
+    }
+  }) as typeof server.kill;
   let log = '';
   server.stdout!.on('data', (d) => (log += d));
   server.stderr!.on('data', (d) => (log += d));

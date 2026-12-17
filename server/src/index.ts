@@ -35,19 +35,35 @@ async function main() {
   setTimeout(() => void endForgottenCalls().catch((e) => log.warn('ending old calls failed', e)), 120_000).unref();
   setInterval(cleanup, 6 * 3_600_000).unref();
 
+  // Clean shutdown on "docker compose up -d" / restart: stop taking new connections, let requests
+  // that are already running finish, disconnect realtime clients (they reconnect to the new server
+  // by themselves), then close the database pool. Docker kills us after stop_grace_period (15s).
   let closing = false;
-  const shutdown = (signal: string) => {
+  const shutdown = async (signal: string) => {
     if (closing) return;
     closing = true;
     log.info(`${signal} received, shutting down`);
-    io.close();
-    server.close(() => {
-      pool.end().finally(() => process.exit(0));
+    setTimeout(() => {
+      log.warn('shutdown took too long, exiting anyway');
+      process.exit(1);
+    }, 10_000).unref();
+    // The callback runs once every open connection has ended (not right away).
+    const httpClosed = new Promise<void>((resolve) => {
+      server.close((err) => {
+        if (err && (err as NodeJS.ErrnoException).code !== 'ERR_SERVER_NOT_RUNNING') log.warn('closing the HTTP server failed', err);
+        resolve();
+      });
     });
-    setTimeout(() => process.exit(0), 8000).unref();
+    // io.close() calls server.close() a second time; that call only reports ERR_SERVER_NOT_RUNNING,
+    // which Socket.IO ignores. It also resolves only once the HTTP server has fully closed.
+    await io.close().catch((e) => log.warn('closing realtime failed', e));
+    server.closeIdleConnections();
+    await httpClosed;
+    await pool.end().catch((e) => log.warn('closing the database pool failed', e));
+    process.exit(0);
   };
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
 }
 
 async function waitForDatabase() {

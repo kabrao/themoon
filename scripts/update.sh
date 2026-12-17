@@ -14,9 +14,13 @@ if [[ "${1:-}" != "--no-backup" ]]; then
 fi
 
 echo "Rebuilding…"
+# Keep the running version, so ./scripts/rollback.sh can go back to it.
+if docker image inspect themoon-app:latest >/dev/null 2>&1; then docker tag themoon-app:latest themoon-app:prev; fi
 docker compose pull db livekit
 docker compose build --pull app caddy
 ./scripts/turn.sh || echo "(The voice relay couldn't be turned on. Voice still works as before.)"
 docker compose up -d
+# Only removes untagged leftovers. The previous version stays as themoon-app:prev.
 docker image prune -f >/dev/null
 echo "Updated. Database changes are applied automatically when the app starts."
+echo "Something wrong? ./scripts/rollback.sh goes back to the version from before."

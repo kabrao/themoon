@@ -63,6 +63,8 @@ export async function migrate(): Promise<void> {
       log.info(`applying migration ${file}`);
       await client.query('begin');
       try {
+        // Don't hang forever (with the site down) if something else holds a lock on a table.
+        await client.query("set local lock_timeout = '10s'");
         await client.query(sql);
         await client.query('insert into schema_migrations (name) values ($1)', [file]);
         await client.query('commit');

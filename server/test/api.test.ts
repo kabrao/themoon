@@ -114,6 +114,7 @@ beforeAll(async () => {
       NODE_ENV: 'test',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true, // own process group, so afterAll stops the real server too (see helpers.ts)
   });
   let log = '';
   server.stdout!.on('data', (d) => (log += d));
@@ -134,7 +135,11 @@ afterAll(() => {
   A.close();
   B.close();
   C.close();
-  server?.kill('SIGTERM');
+  try {
+    if (server?.pid) process.kill(-server.pid, 'SIGTERM');
+  } catch {
+    server?.kill('SIGTERM');
+  }
 });
 
 describe('auth', () => {

@@ -461,12 +461,22 @@ export async function joinVoice(channelId: string): Promise<boolean> {
       }
     }
     await syncMic();
+    // Left or switched rooms while the mic was starting: don't tell the server we joined.
+    if (seq !== joinSeq || room !== r) return false;
     const flags = useVoice.getState();
     const ack = await getSocket()
       ?.timeout(8000)
       .emitWithAck('voice:join', { channelId, selfMute: flags.selfMute, selfDeaf: flags.selfDeaf, selfVideo: false, selfStream: false })
       .catch(() => ({ ok: false, error: 'The server didn’t answer.' }));
+    if (seq !== joinSeq) {
+      // Left while the server was answering. If nothing else is connecting, undo the join
+      // (a new join to another room replaces it on the server by itself).
+      if (ack?.ok && useVoice.getState().status === 'idle') getSocket()?.emit('voice:leave');
+      return false;
+    }
     if (ack && !ack.ok) {
+      // Timed out or refused: make sure the server doesn't keep us listed in the room.
+      getSocket()?.emit('voice:leave');
       cleanup(false);
       toast(ack.error ?? 'Couldn’t join voice.', 'error');
       return false;

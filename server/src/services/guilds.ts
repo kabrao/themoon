@@ -3,7 +3,7 @@ import { one, q, tx, type Db, pool } from '../db';
 import { badRequest, forbidden } from '../lib/errors';
 import { log } from '../lib/log';
 import { snowflake } from '../lib/snowflake';
-import { deleteVoiceRoom, removeFromVoiceRoom } from '../livekit';
+import { deleteVoiceRoom, removeFromVoiceRooms } from '../livekit';
 import {
   closeGuildRoom,
   dropVoice,
@@ -14,7 +14,6 @@ import {
   leaveGuildRoom,
   presenceOf,
   presencesFor,
-  voiceStateOf,
   voiceStatesFor,
 } from '../realtime';
 import { forgetChannelAccess } from '../access';
@@ -129,22 +128,24 @@ export async function joinGuild(guildId: string, userId: string, inviteCode?: st
   return { guildId, alreadyMember: false };
 }
 
-/** Remove a member (leave / kick / ban). */
-export async function removeMember(guildId: string, userId: string, reason: string) {
+/** Remove a member (leave / kick / ban). keepInvites: they left on their own, so their invites stay. */
+export async function removeMember(guildId: string, userId: string, reason: string, opts: { keepInvites?: boolean } = {}) {
   await q('delete from guild_members where guild_id = $1 and user_id = $2', [guildId, userId]);
   forgetChannelAccess(userId);
   await q(
     'delete from read_states where user_id = $1 and channel_id in (select id from channels where guild_id = $2)',
     [userId, guildId],
   );
+  // A kicked or banned person's invite links would still let their friends in.
+  if (!opts.keepInvites) await q('delete from invites where guild_id = $1 and inviter_id = $2', [guildId, userId]);
   emitToGuild(guildId, 'member:remove', { guildId, userId });
   leaveGuildRoom(userId, guildId);
   emitToUsers([userId], 'guild:delete', { id: guildId });
-  const v = voiceStateOf(userId);
-  if (v && v.guildId === guildId) {
-    await dropVoice(userId, { forceLeave: reason, onlyGuildId: guildId });
-    await removeFromVoiceRoom(v.channelId, userId);
-  }
+  await dropVoice(userId, { forceLeave: reason, onlyGuildId: guildId });
+  // Cut the media connection in every voice channel here, even if the app doesn't think they're in
+  // one: they may hold a voice token, or their socket dropped while LiveKit kept them connected.
+  const voiceChannels = await q<{ id: string }>(`select id from channels where guild_id = $1 and type = 'voice'`, [guildId]);
+  await removeFromVoiceRooms(voiceChannels.map((c) => c.id), userId);
 }
 
 export async function deleteGuild(guildId: string) {

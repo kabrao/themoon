@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowUp, AtSign, Plus, EyeOff, FileText, MessagesSquare, Smile, Sticker, X } from 'lucide-react';
 import { sendMessage } from '../../lib/chat';
+import { drafts, setAttachedCount } from '../../lib/drafts';
 import { loadEmoji, searchEmoji } from '../../lib/emoji';
 import { cn, formatBytes } from '../../lib/format';
 import { can, Permissions } from '../../lib/perms';
@@ -15,7 +16,6 @@ import { EmojiPicker } from '../pickers/EmojiPicker';
 import { GifPicker } from '../pickers/GifPicker';
 import { Popover, Tooltip } from '../ui';
 
-const drafts = new Map<string, string>();
 const fileAdders = new Map<string, (files: File[]) => void>();
 export function addFilesToComposer(channelId: string, files: File[]) {
   fileAdders.get(channelId)?.(files);
@@ -108,8 +108,19 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
 
   useEffect(() => resize(), [text]);
 
-  // Free image previews when files go away
-  useEffect(() => () => files.forEach((f) => f.url && URL.revokeObjectURL(f.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Free image previews when the composer goes away (read the latest list from a ref, not the first render's).
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  useEffect(() => {
+    setAttachedCount(channel.id, files.length);
+  }, [channel.id, files.length]);
+  useEffect(
+    () => () => {
+      filesRef.current.forEach((f) => f.url && URL.revokeObjectURL(f.url));
+      setAttachedCount(channel.id, 0);
+    },
+    [channel.id],
+  );
 
   const addFiles = (list: File[]) => {
     if (!canAttach) {

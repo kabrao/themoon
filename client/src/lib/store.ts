@@ -36,6 +36,8 @@ export interface ChannelMessages {
   loaded: boolean;
   /** true after a reconnect: refetch the newest page next time it's opened */
   stale: boolean;
+  /** true after jumping to an old message: newer messages exist that aren't loaded yet */
+  hasNewer: boolean;
 }
 
 export interface State {
@@ -95,7 +97,7 @@ const set = useStore.setState;
 const byId = <T extends { id: string }>(list: T[]) => Object.fromEntries(list.map((x) => [x.id, x])) as Record<string, T>;
 
 function emptyChannelMessages(): ChannelMessages {
-  return { items: [], hasMore: true, loading: false, loaded: false, stale: false };
+  return { items: [], hasMore: true, loading: false, loaded: false, stale: false, hasNewer: false };
 }
 
 function sortMessages(items: ChatMessage[]): ChatMessage[] {
@@ -154,10 +156,11 @@ export function applyReady(p: ReadyPayload) {
     const channels: Record<string, Channel> = {};
     for (const b of p.guilds) for (const c of b.channels) channels[c.id] = c;
     for (const c of p.privateChannels) channels[c.id] = c;
-    // Keep loaded messages but mark them stale (we may have missed some while disconnected)
+    // Keep loaded messages but mark them stale (we may have missed some while disconnected).
+    // Messages still sending or failed (with Retry) stay too, so uploads in progress aren't lost.
     const messages: Record<string, ChannelMessages> = {};
     for (const [cid, cm] of Object.entries(s.messages)) {
-      if (channels[cid]) messages[cid] = { ...cm, items: cm.items.filter((m) => !m.pending), stale: true };
+      if (channels[cid]) messages[cid] = { ...cm, stale: true };
     }
     return { ...acc, channels, messages };
   });
@@ -278,20 +281,55 @@ export function setChannelMessages(channelId: string, fn: (cm: ChannelMessages) 
   set((s) => ({ messages: { ...s.messages, [channelId]: fn(s.messages[channelId] ?? emptyChannelMessages()) } }));
 }
 
-/** Merge fetched messages into a channel's list. */
-export function mergeMessages(channelId: string, incoming: Message[], opts: { hasMoreOlder?: boolean; replace?: boolean } = {}) {
+/**
+ * Merge fetched messages into a channel's list.
+ * - replace: drop the loaded messages and show only these (plus anything still sending or failed).
+ * - refresh: these are the newest page, fetched after a reconnect. If they overlap what's loaded,
+ *   keep the older history (and the scroll position) and drop messages deleted in the gap;
+ *   otherwise (a big gap) replace.
+ * Messages that arrived live while the request was running (newer than the newest fetched) are kept.
+ */
+export function mergeMessages(
+  channelId: string,
+  incoming: Message[],
+  opts: { hasMoreOlder?: boolean; hasNewer?: boolean; replace?: boolean; refresh?: boolean; keepStale?: boolean } = {},
+) {
   setChannelMessages(channelId, (cm) => {
+    const fetched = new Set(incoming.map((m) => m.id));
+    const nonces = new Set(incoming.map((m) => m.nonce).filter(Boolean));
+    let newest = '0';
+    let oldest: string | null = null;
+    for (const m of incoming) {
+      if (snowGt(m.id, newest)) newest = m.id;
+      if (oldest === null || snowGt(oldest, m.id)) oldest = m.id;
+    }
+    const local = (m: ChatMessage) => m.pending || m.failed;
+    let replace = !!opts.replace;
+    let hasMore = opts.hasMoreOlder ?? cm.hasMore;
+    if (opts.refresh) {
+      const loadedNewest = cm.items.filter((m) => !local(m) && !snowGt(m.id, newest)).reduce((a, m) => (snowGt(m.id, a) ? m.id : a), '0');
+      const overlaps = oldest !== null && loadedNewest !== '0' && !snowGt(oldest, loadedNewest);
+      if (!overlaps) replace = true;
+      else if (opts.hasMoreOlder) hasMore = cm.hasMore; // older history is still loaded
+    }
+    const base = cm.items.filter((m) => {
+      if (local(m)) return !(m.nonce && nonces.has(m.nonce)); // the server already has it
+      if (replace) return incoming.length > 0 && snowGt(m.id, newest);
+      if (opts.refresh && oldest !== null && !snowGt(oldest, m.id) && !snowGt(m.id, newest)) return fetched.has(m.id); // deleted in the gap
+      return true;
+    });
     const map = new Map<string, ChatMessage>();
-    const base = opts.replace ? cm.items.filter((m) => m.pending || m.failed) : cm.items;
     for (const m of base) map.set(m.id, m);
     for (const m of incoming) map.set(m.id, m);
     return {
       ...cm,
       items: sortMessages([...map.values()]),
-      hasMore: opts.hasMoreOlder ?? cm.hasMore,
+      hasMore,
+      hasNewer: opts.hasNewer ?? (replace || opts.refresh ? false : cm.hasNewer),
       loaded: true,
       loading: false,
-      stale: false,
+      // Only a fresh newest page (or a full replace) brings a stale room up to date; older pages don't.
+      stale: (replace || opts.refresh) && !opts.keepStale ? false : cm.stale,
     };
   });
 }
@@ -304,9 +342,14 @@ export function addMessage(m: Message) {
       ? { ...s.typing, [m.channelId]: Object.fromEntries(Object.entries(s.typing[m.channelId]).filter(([u]) => u !== m.authorId)) }
       : s.typing;
     const cm = s.messages[m.channelId];
-    if (!cm || !cm.loaded) return { channels, typing };
+    // Not opened yet: the first load will fetch it. Still loading: merge it in now (the loader dedupes by id).
+    if (!cm || (!cm.loaded && !cm.loading)) return { channels, typing };
     let items = cm.items;
+    const mine = !!m.nonce && items.some((x) => (x.pending || x.failed) && x.nonce === m.nonce);
     if (m.nonce) items = items.filter((x) => !(x.pending || x.failed) || x.nonce !== m.nonce);
+    // Looking at old messages (after a jump): don't add others' new messages after a gap; they load
+    // when you scroll down or jump to the present. Your own stay, so a sent message never vanishes.
+    if (cm.hasNewer && !mine) return { channels, typing, messages: items === cm.items ? s.messages : { ...s.messages, [m.channelId]: { ...cm, items } } };
     if (!items.some((x) => x.id === m.id)) items = sortMessages([...items, m]);
     return { channels, typing, messages: { ...s.messages, [m.channelId]: { ...cm, items } } };
   });

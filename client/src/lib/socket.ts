@@ -1,4 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
+import { get } from './api';
 import { avatarUrl } from './urls';
 import { checkForNewVersion, setLoadedVersion } from './freshness';
 import { syncPush, startPush } from './push';
@@ -158,18 +159,59 @@ function dispatch(event: string, args: any[]) {
   }
 }
 
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retryDelay = 3000;
+let sessionEnded = false;
+
+/**
+ * The server closed the connection on purpose (restart hiccup, a failed start-up, ...). Socket.IO
+ * doesn't reconnect by itself after that, so try again with a growing wait (3 s up to 30 s).
+ * Not after a logout: the server sends 'session:ended' first, and we also check the session.
+ */
+function scheduleReconnect(s: AppSocket, onUnauthorized: () => void) {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = setTimeout(async () => {
+    retryTimer = null;
+    if (socket !== s || sessionEnded || s.connected) return;
+    try {
+      await get('/users/@me'); // a 401 here logs out through the API's listener
+    } catch (err: any) {
+      if (err?.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      retryDelay = Math.min(retryDelay * 2, 30_000);
+      scheduleReconnect(s, onUnauthorized); // server unreachable: try again later
+      return;
+    }
+    if (socket !== s || sessionEnded || s.connected) return;
+    retryDelay = Math.min(retryDelay * 2, 30_000);
+    s.connect();
+  }, retryDelay);
+}
+
 export function connectSocket(onUnauthorized: () => void) {
   if (socket) return socket;
-  socket = io({ path: '/socket.io', transports: ['websocket', 'polling'], withCredentials: true }) as AppSocket;
+  sessionEnded = false;
+  retryDelay = 3000;
+  const s = (socket = io({ path: '/socket.io', transports: ['websocket', 'polling'], withCredentials: true }) as AppSocket);
   socket.on('connect', () => S.setConnected(true));
-  socket.on('disconnect', () => {
+  socket.on('disconnect', (reason) => {
     isReady = false;
     S.setConnected(false);
+    if (reason === 'io server disconnect') scheduleReconnect(s, onUnauthorized);
+  });
+  // Logged out (here or from another device): the server says so before closing the connection.
+  (socket as unknown as Socket).on('session:ended', () => {
+    sessionEnded = true;
+    if (retryTimer) clearTimeout(retryTimer);
+    onUnauthorized();
   });
   socket.on('connect_error', (err) => {
     if (err.message === 'unauthorized') onUnauthorized();
   });
   socket.on('ready', (p) => {
+    retryDelay = 3000;
     S.applyReady(p);
     isReady = true;
     const q = queue;
@@ -190,6 +232,8 @@ export function connectSocket(onUnauthorized: () => void) {
 }
 
 export function disconnectSocket() {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
   socket?.disconnect();
   socket = null;
   isReady = false;
