@@ -167,6 +167,22 @@ function setupPermissions() {
   });
   ses.setPermissionCheckHandler((wc, permission, origin) => ALLOWED.has(permission) && isServerUrl(origin || (wc && wc.getURL()) || ''));
 
+  // The server moved to a new address and the old one answers with a permanent redirect
+  // (OLD_DOMAINS in the server's .env). Remember the new address for good. Otherwise the
+  // window ends up on the new address while the app still trusts only the old one, and the
+  // mic, camera and screen share are all refused.
+  ses.webRequest.onBeforeRedirect({ urls: ['https://*/*'] }, (details) => {
+    if (details.resourceType !== 'mainFrame') return;
+    if (details.statusCode !== 301 && details.statusCode !== 308) return;
+    try {
+      const from = new URL(details.url).origin;
+      const to = new URL(details.redirectURL);
+      if (from === serverOrigin() && to.protocol === 'https:' && to.origin !== from) writeConfig({ server: to.origin });
+    } catch {
+      /* ignore */
+    }
+  });
+
   // Screen sharing: show our own picker with live thumbnails.
   ses.setDisplayMediaRequestHandler(async (request, callback) => {
     try {
