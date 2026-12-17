@@ -6,7 +6,7 @@ import { jsonEq, useStore } from '../../lib/store';
 import { HOME, activateTab, closeTab, newTab, tabChannel, useTabs, type Tab as TabT } from '../../lib/tabs';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { Tooltip } from '../ui';
-import { CountBadge, GroupIcon, PlanetDot, useFadeEdges } from './bits';
+import { CountBadge, GroupIcon, RoomDot, useFadeEdges } from './bits';
 import { convoInfo, convoPath, type ConvoInfo } from './convo';
 
 /** Where a tab's path really goes: a chat's own address (with its space), or home. */
@@ -135,7 +135,7 @@ function TabIcon({ info }: { info: ConvoInfo }) {
   if (info.type === 'group_dm') return <GroupIcon size={20} />;
   if (info.type === 'voice')
     return info.voice.length ? (
-      <PlanetDot id={info.id} size={20} />
+      <RoomDot size={20} />
     ) : (
       <span className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 bg-night-4 text-dust">
         <Headphones size={11} />

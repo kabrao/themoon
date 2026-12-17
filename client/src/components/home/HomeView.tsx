@@ -12,14 +12,18 @@ import { timeGreeting } from '../layout/bits';
 import { liveRooms, type LiveRoom } from '../layout/convo';
 import { ChatList, useChatCounts } from '../layout/ChatList';
 import { TabStrip } from '../layout/TabStrip';
+import { usePrefs } from '../../lib/prefs';
 import { SpacesBar } from './SpacesBar';
-import { Planets } from './Planets';
-import { StarCanvas } from './StarCanvas';
+import { HaloRooms } from './HaloRooms';
+import { NightSky } from './NightSky';
+import { RoomCards } from './RoomCards';
 
 /**
- * Home: the whole window is the night sky. Your open chats are tabs along the top, tonight's moon
- * sits by the greeting, all your chats wait in a list on the left, every live room is a planet with
- * its people as moons, and your spaces stand on the horizon along the bottom.
+ * Home. Your open chats are tabs along the top, tonight's real moon sits by the greeting, all your
+ * chats wait in a list on the left, live rooms fill the right, and your spaces run along the
+ * bottom. The theme decides how it feels: Cinematic night paints a real night sky and shows rooms
+ * as halos of light; Quiet luxury is warm charcoal with one gold light and rooms on glass cards;
+ * Simple is light and plain, with cards.
  */
 export function HomeView() {
   const me = useStore((s) => s.me);
@@ -33,19 +37,19 @@ export function HomeView() {
   const friendsAround = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline').length);
   const greeting = `${timeGreeting()}, ${me?.displayName || me?.username || ''}`;
   const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
+  const halos = usePrefs((p) => p.theme === 'night');
 
   return (
     <div className="home-stage">
-      <span className="home-aurora" aria-hidden />
-      <StarCanvas className="home-stars" />
-      <span className="home-glow" aria-hidden />
+      {halos ? <NightSky className="home-sky" /> : <span className="home-light" aria-hidden />}
+      <span className="home-scrim" aria-hidden />
 
       <header className="home-top" aria-label="Your chats">
         <div className="min-w-0 flex-1 flex">
           <TabStrip />
         </div>
         <div className="shrink-0 self-center flex items-center gap-1">
-          <button onClick={() => openSwitcher()} className="press h-10 lg:w-[280px] w-10 lg:px-4 rounded-full ring-1 ring-white/[0.14] bg-white/[0.06] backdrop-blur-sm text-dust hover:text-regolith hover:ring-gold/50 flex items-center justify-center lg:justify-start gap-2.5 text-[14px]" aria-label="Find anything">
+          <button onClick={() => openSwitcher()} className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[13.5px]" aria-label="Find anything">
             <Search size={16} className="shrink-0" />
             <span className="max-lg:hidden">Find anything</span>
             <kbd className="max-lg:hidden ml-auto keycap">Ctrl K</kbd>
@@ -62,7 +66,7 @@ export function HomeView() {
             <MoonEmblem />
             <div className="min-w-0">
               <h1 className="home-greeting font-display">{greeting}</h1>
-              <p className="text-regolith/80 mt-2 md:mt-3 text-[15px] md:text-[16.5px] max-w-[62ch] text-pretty">{sub}</p>
+              <p className="home-sub">{sub}</p>
             </div>
           </section>
           <div className="home-under">
@@ -82,7 +86,7 @@ export function HomeView() {
           </div>
         </div>
 
-        <Planets rooms={rooms} inRoom={call?.id ?? null} className="home-planets" />
+        {halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
       </div>
 
       <SpacesBar />
@@ -90,25 +94,25 @@ export function HomeView() {
   );
 }
 
-/** Every chat, the ones waiting for you first, on a frosted card. It scrolls on its own. */
+/** Every chat, the ones waiting for you first. It scrolls on its own. */
 function AllChats() {
   const counts = useChatCounts();
   return (
     <section className="home-chats" aria-labelledby="all-chats">
-      <div className="flex items-baseline gap-2.5 pr-2.5">
-        <h2 id="all-chats" className="font-display text-[28px] leading-none">
+      <div className="flex items-baseline gap-2.5">
+        <h2 id="all-chats" className="home-h2 font-display">
           All chats
         </h2>
-        <span className="text-[13px] text-dust">
-          {counts.unread ? <span className="text-gold font-semibold">{counts.unread} unread, </span> : ''}
+        <span className="text-[12.5px] text-shade">
+          {counts.unread ? `${counts.unread} unread, ` : ''}
           {counts.all} in all
         </span>
-        <button onClick={() => openModal({ type: 'newDm' })} className="press ml-auto self-center h-8 px-3.5 rounded-full ring-1 ring-inset ring-gold/40 bg-gold/10 text-[13px] font-semibold text-regolith hover:text-ink hover:bg-gold hover:ring-gold flex items-center gap-1.5">
+        <button onClick={() => openModal({ type: 'newDm' })} className="ghost-pill press ml-auto self-center">
           <SquarePen size={14} /> New chat
         </button>
       </div>
       <div className="home-chats-scroll scroll-thin">
-        <ChatList cutout="var(--home-card-solid)" />
+        <ChatList cutout="var(--home-cutout)" />
         {counts.all < 8 ? <ChatNudge /> : null}
       </div>
     </section>
@@ -127,7 +131,7 @@ function ChatNudge() {
     jsonEq,
   );
   return (
-    <div className="mt-4 pt-4 border-t border-white/[0.07]">
+    <div className="mt-4 pt-4 border-t border-[var(--line)]">
       {around.length ? (
         <>
           <p className="text-[13px] text-dust mb-2">Friends around now</p>
@@ -139,11 +143,11 @@ function ChatNudge() {
         </>
       ) : (
         <div className="flex items-center gap-3">
-          <span className="w-10 h-10 shrink-0 rounded-full bg-gold/15 text-gold flex items-center justify-center">
+          <span className="w-10 h-10 shrink-0 rounded-full bg-night-3 text-dust flex items-center justify-center">
             <MessageCircleHeart size={19} />
           </span>
           <p className="min-w-0 flex-1 text-[13.5px] text-dust leading-snug">Your friends are one message away. Say hi, or invite someone new.</p>
-          <button onClick={() => openModal({ type: 'newDm' })} className="press btn-moon shrink-0 h-9 px-4 rounded-full text-[13.5px]">
+          <button onClick={() => openModal({ type: 'newDm' })} className="ghost-pill press shrink-0">
             Start a chat
           </button>
         </div>
@@ -155,7 +159,7 @@ function ChatNudge() {
 function FriendChip({ id, onClick }: { id: string; onClick: () => void }) {
   const name = useStore((s) => displayName(s, id, null));
   return (
-    <button onClick={onClick} className="press h-9 pl-1 pr-3.5 rounded-full bg-white/[0.06] ring-1 ring-inset ring-white/[0.08] hover:bg-gold/15 hover:ring-gold/40 flex items-center gap-2 text-[13.5px] text-regolith" aria-label={`Message ${name}`}>
+    <button onClick={onClick} className="press h-9 pl-1 pr-3.5 rounded-full bg-white/[0.05] ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.09] flex items-center gap-2 text-[13.5px] text-regolith" aria-label={`Message ${name}`}>
       <Avatar userId={id} size={28} />
       <span className="truncate max-w-[120px]">{name}</span>
     </button>
@@ -168,7 +172,7 @@ function subtitle({ meId, rooms, call, callName, friendsAround }: { meId?: strin
     const mine = rooms.find((r) => r.id === call.id);
     const others = (mine?.people ?? []).filter((id) => id !== meId);
     const rest = rooms.length - (mine ? 1 : 0);
-    const more = rest > 0 ? ` ${rest === 1 ? 'One more room is' : `${rest} more rooms are`} live too.` : '';
+    const more = rest > 0 ? ` ${rest === 1 ? 'One more room is' : `${word(rest)} more rooms are`} live too.` : '';
     if (call.status === 'connecting' || !mine) return `Joining ${callName}…`;
     if (!others.length) return `You’re in ${callName}. Friends will see you there.${more}`;
     return `You’re in ${callName} with ${names(others)}.${more}`;
@@ -180,20 +184,22 @@ function subtitle({ meId, rooms, call, callName, friendsAround }: { meId?: strin
   if (rooms.length > 1) {
     const r = rooms[0];
     const rest = rooms.length - 1;
-    const more = rest === 1 ? 'One more room is live.' : `${rest} more rooms are live.`;
+    const more = rest === 1 ? 'One more room is live.' : `${word(rest)} more rooms are live.`;
     return `${names(r.people)} ${r.people.length === 1 ? 'is' : 'are'} in ${r.guildId ? r.name : 'a call'}. ${more}`;
   }
   const moon = moonLine(moonPhaseName(moonPhase()));
-  if (friendsAround === 0) return `${moon} Nobody’s around yet.`;
-  return `${moon} ${friendsAround === 1 ? 'One friend is' : `${friendsAround} friends are`} around.`;
+  if (friendsAround === 0) return `${moon} Nobody’s in a room yet, and nobody’s around.`;
+  return `${moon} Nobody’s in a room yet, and ${friendsAround === 1 ? 'one friend is' : `${friendsAround} friends are`} online.`;
 }
 
-/** "The moon is a waxing crescent tonight.", said properly for every phase. */
+/** "First quarter moon tonight.", said properly for every phase. */
 function moonLine(phase: string) {
-  if (phase === 'New moon') return 'It’s a new moon tonight.';
-  if (phase === 'Full moon') return 'The moon is full tonight.';
-  if (phase.endsWith('quarter')) return `The moon is at its ${phase.toLowerCase()} tonight.`;
-  return `The moon is a ${phase.toLowerCase()} tonight.`;
+  return phase.toLowerCase().endsWith('moon') ? `${phase} tonight.` : `${phase} moon tonight.`;
+}
+
+/** "Two", "Three"… for small counts at the start of a sentence. */
+function word(n: number) {
+  return ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? String(n);
 }
 
 function names(ids: string[]) {
@@ -215,8 +221,7 @@ function MoonEmblem() {
   const fresh = toNew < 0.6 || toNew > 29 ? 'New moon tonight' : `New moon ${days(toNew)}`;
   return (
     <div className="moon-emblem" tabIndex={0} aria-describedby="moon-tip">
-      <span className="moon-breath" aria-hidden />
-      <MoonMark size={96} glow craters />
+      <MoonMark size={96} glow />
       <div id="moon-tip" role="tooltip" className="moon-tip">
         <p className="font-display text-[22px] leading-none text-regolith">{moonPhaseName(phase)}</p>
         <p className="text-[13px] text-dust mt-1.5">{lit}% lit tonight</p>

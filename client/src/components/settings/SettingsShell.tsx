@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { createPortal } from 'react-dom';
+import { useFadeEdges } from '../layout/bits';
 
 export interface NavItem {
   key: string;
@@ -10,19 +11,32 @@ export interface NavItem {
   onClick?: () => void;
 }
 
+/**
+ * Settings as a popup: a centered sheet over the dimmed, blurred app, with its sections as tabs
+ * along the top. Esc, the × or a click outside closes it; it scrolls inside. On phones it's a
+ * full-height sheet. Items with onClick (like Log out) sit at the right of the header.
+ */
 export function SettingsShell({
+  title = 'Settings',
   groups,
   active,
   onSelect,
   onClose,
   children,
 }: {
+  title?: string;
   groups: { title?: string; items: NavItem[] }[];
   active: string;
   onSelect: (key: string) => void;
   onClose: () => void;
   children: ReactNode;
 }) {
+  const sheet = useRef<HTMLDivElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const downOnBackdrop = useRef(false);
+  useFadeEdges(tabs);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('[role="dialog"][aria-modal="true"]:not([data-settings])')) onClose();
@@ -31,59 +45,90 @@ export function SettingsShell({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const all = groups.flatMap((g) => g.items);
+  // focus moves into the popup when it opens, and goes back where it was when it closes
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    sheet.current?.focus({ preventScroll: true });
+    return () => before?.focus?.({ preventScroll: true });
+  }, []);
+
+  // a new section starts at the top, and its tab comes into view
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+    tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active]);
+
+  const sections = groups.map((g) => g.items.filter((it) => !it.onClick)).filter((g) => g.length);
+  const actions = groups.flatMap((g) => g.items.filter((it) => it.onClick));
+  const all = sections.flat();
+  const move = (dir: number) => {
+    const i = all.findIndex((it) => it.key === active);
+    const next = all[(i + dir + all.length) % all.length];
+    if (next) {
+      onSelect(next.key);
+      requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>(`[data-key="${next.key}"]`)?.focus());
+    }
+  };
+
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-night-2 flex fade-in" role="dialog" aria-modal="true" data-settings>
-      <aside className="hidden md:flex w-[32%] min-w-[220px] max-w-[320px] sky justify-end overflow-y-auto scroll-thin">
-        <nav className="w-[220px] py-14 pr-3 pl-4">
-          {groups.map((g, i) => (
-            <div key={i} className="mb-4">
-              {g.title ? <div className="px-2.5 pb-1.5 text-xs font-medium text-shade truncate">{g.title}</div> : null}
-              {g.items.map((it) => (
+    <div
+      className="settings-backdrop fade-in"
+      onPointerDown={(e) => (downOnBackdrop.current = e.target === e.currentTarget)}
+      onClick={(e) => {
+        if (downOnBackdrop.current && e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div ref={sheet} className="settings-sheet pop-in" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-settings tabIndex={-1}>
+        <header className="settings-head">
+          <h2 id="settings-title" className="font-display truncate">
+            {title}
+          </h2>
+          <div className="ml-auto flex items-center gap-1 shrink-0">
+            {actions.map((it) => (
+              <button key={it.key} onClick={it.onClick} className={cn('press h-9 px-3.5 rounded-full text-[13.5px] font-medium', it.danger ? 'text-rose hover:bg-rose/10' : 'text-dust hover:text-regolith hover:bg-white/[0.06]')}>
+                {it.label}
+              </button>
+            ))}
+            <button onClick={onClose} className="settings-close press" aria-label="Close settings" title="Close (Esc)">
+              <X size={18} />
+            </button>
+          </div>
+        </header>
+        <div
+          ref={tabs}
+          className="settings-tabs scroll-none"
+          role="tablist"
+          aria-label="Settings sections"
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight') move(1);
+            else if (e.key === 'ArrowLeft') move(-1);
+            else return;
+            e.preventDefault();
+          }}
+        >
+          {sections.map((items, gi) => (
+            <div key={gi} className="settings-tab-group">
+              {items.map((it) => (
                 <button
                   key={it.key}
-                  onClick={() => (it.onClick ? it.onClick() : onSelect(it.key))}
-                  className={cn(
-                    'press w-full text-left h-9 px-3 rounded-xl text-[15px] mb-0.5',
-                    it.danger ? 'text-rose hover:bg-rose/10' : active === it.key ? 'bg-moon/10 text-moon' : 'text-dust hover:bg-white/[0.04] hover:text-regolith',
-                  )}
+                  data-key={it.key}
+                  role="tab"
+                  aria-selected={active === it.key}
+                  tabIndex={active === it.key ? 0 : -1}
+                  onClick={() => onSelect(it.key)}
+                  className={cn('settings-tab', it.danger && 'is-danger')}
                 >
                   {it.label}
                 </button>
               ))}
             </div>
           ))}
-        </nav>
-      </aside>
-      <main className="flex-1 min-w-0 overflow-y-auto scroll-thin">
-        <div className="md:hidden sticky top-0 z-10 bg-night-2 px-4 pt-4 pb-3 border-b border-white/5 flex gap-2">
-          <select
-            value={active}
-            onChange={(e) => {
-              const it = all.find((x) => x.key === e.target.value);
-              if (it?.onClick) it.onClick();
-              else onSelect(e.target.value);
-            }}
-            className="flex-1 h-10 px-3 rounded-lg bg-night-0 border border-night-4"
-            aria-label="Settings section"
-          >
-            {all.map((it) => (
-              <option key={it.key} value={it.key}>
-                {it.label}
-              </option>
-            ))}
-          </select>
-          <button onClick={onClose} className="w-10 h-10 rounded-lg bg-night-4 flex items-center justify-center" aria-label="Close settings">
-            <X size={20} />
-          </button>
         </div>
-        <div key={active} className="view-in max-w-[760px] px-4 md:px-10 py-6 md:py-14">{children}</div>
-      </main>
-      <div className="hidden md:flex flex-col items-center gap-1 pt-14 pr-6 shrink-0">
-        <button onClick={onClose} className="w-9 h-9 rounded-full border-2 border-shade text-dust hover:text-regolith hover:border-regolith flex items-center justify-center" aria-label="Close settings">
-          <X size={18} />
-        </button>
-        <span className="text-xs text-shade">Esc</span>
+        <div ref={body} className="settings-body scroll-thin" role="tabpanel">
+          <div key={active} className="view-in settings-page">
+            {children}
+          </div>
+        </div>
       </div>
     </div>,
     document.body,
@@ -93,14 +138,14 @@ export function SettingsShell({
 export function SectionTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-6">
-      <h2 className="font-display text-[24px] leading-tight font-semibold">{children}</h2>
+      <h2 className="settings-h font-display">{children}</h2>
       {sub ? <p className="text-sm text-dust mt-1">{sub}</p> : null}
     </div>
   );
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('rounded-card bg-night-1 border border-white/[0.05] p-5', className)}>{children}</div>;
+  return <div className={cn('rounded-card bg-night-1 border border-[var(--line)] p-5', className)}>{children}</div>;
 }
 
 export const SWATCHES = [0xf1dca7, 0xef6474, 0xf2b45c, 0x5ed3a2, 0x5cc6f2, 0x8fb4ff, 0xb58cff, 0xe98fd0, 0x9fd35e, 0xa7aecb, 0x7d8cff, 0xff8a5c];

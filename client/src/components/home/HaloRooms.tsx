@@ -1,0 +1,287 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Mic, Plus } from 'lucide-react';
+import { cn } from '../../lib/format';
+import { displayName, useStore } from '../../lib/store';
+import { openModal } from '../../lib/ui';
+import { Avatar } from '../Avatar';
+import type { LiveRoom } from '../layout/convo';
+import { openDm } from '../profile/ProfilePopout';
+import { FaceFlag, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStatus, useNames, usePeopleOrder, useRoomLine, useSpeaking, useYourRooms } from './rooms';
+
+/**
+ * Cinematic night: every live room is a soft halo of light in the sky, with the people in it as
+ * faces on a thin orbit and their names under (or, behind the orbit, over) them. The busiest room
+ * (or yours) is the big one, with the night's one gold button. With nobody in a room, the friends
+ * who are online drift on a dotted orbit around one clear action.
+ */
+
+const U = 16; // one "rem" of the sky, before it scales with the window
+const MAX_SHOWN = 4;
+
+// where the rooms sit, as fractions of the field: the key room first
+const SLOTS: [number, number][][] = [
+  [[0.5, 0.4]],
+  [[0.4, 0.3], [0.78, 0.72]],
+  [[0.53, 0.3], [0.21, 0.72], [0.8, 0.7]],
+  [[0.5, 0.27], [0.16, 0.75], [0.5, 0.8], [0.84, 0.75]],
+];
+// how wide a small room may be (its orbit's half width), as a fraction of the field, so rooms never touch
+const SMALL_MAX = [0, 0.3, 0.2, 0.13];
+
+function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/** Names, buttons and small lines grow a little with a big sky, so they stay readable at 1440p and up. */
+function textScale(w: number, h: number, phone: boolean) {
+  if (phone || !w) return 1;
+  return Math.max(1, Math.min(1.4, Math.min(w / 736, h / 640) * 0.82)).toFixed(3);
+}
+
+interface Placed {
+  room: LiveRoom;
+  key: boolean;
+  x: number;
+  y: number;
+  rx: number;
+  face: number;
+  title: number;
+}
+
+export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inRoom: string | null; className?: string }) {
+  const [field, size] = useSize<HTMLDivElement>();
+  const phone = size.w > 0 && size.w < 640;
+  const ordered = [...rooms].sort((a, b) => (a.id === inRoom ? -1 : b.id === inRoom ? 1 : 0));
+  const shown = ordered.slice(0, MAX_SHOWN);
+  const hidden = rooms.length - shown.length;
+
+  let placed: Placed[] = [];
+  let stackH = 0;
+  if (size.w > 0 && shown.length) {
+    if (phone) {
+      // phones: one room under another, each centered
+      const K = Math.max(0.62, Math.min(1, size.w / 560));
+      let y = 0;
+      placed = shown.map((room, i) => {
+        const key = i === 0;
+        const n = room.people.length;
+        const rx = Math.min(size.w * 0.4, (key ? (n >= 5 ? 12.5 : 10.5) : 7.4 + 0.3 * Math.min(n, 5)) * U * K);
+        const ry = rx * 0.36;
+        const face = (key ? 3 : 2.6) * U * K;
+        const top = ry + face / 2 + 30;
+        const p = { room, key, x: size.w / 2, y: y + top, rx, face, title: (key ? 2 : 1.6) * K };
+        y += top + ry + face / 2 + (key ? 128 : 96);
+        return p;
+      });
+      stackH = y;
+    } else {
+      const K = Math.max(0.72, Math.min(1.7, size.w / 736, size.h / 640));
+      const slots = SLOTS[shown.length - 1];
+      placed = shown.map((room, i) => {
+        const key = i === 0;
+        const n = room.people.length;
+        const want = (key ? (n >= 5 || shown.length === 1 ? 12.5 : 10.5) : 7.4 + 0.3 * Math.min(n, 5)) * U * K;
+        const rx = Math.min(want, size.w * (key ? 0.3 : SMALL_MAX[shown.length - 1]), size.h * (key ? 0.62 : 0.5));
+        const scale = rx / want;
+        return {
+          room,
+          key,
+          x: slots[i][0] * size.w,
+          y: slots[i][1] * size.h,
+          rx,
+          face: (key ? 3.1 : 2.7) * U * K * Math.max(0.82, scale),
+          title: (key ? 2.2 : 1.7) * K * Math.max(0.85, scale),
+        };
+      });
+    }
+  }
+
+  return (
+    <div
+      ref={field}
+      className={cn('halo-field', rooms.length === 0 && 'is-quiet', className)}
+      style={{ ...(phone && stackH ? { height: stackH } : null), '--tk': textScale(size.w, size.h, phone) } as React.CSSProperties}
+    >
+      {rooms.length === 0 ? (
+        size.w > 0 ? <QuietHalo w={size.w} h={size.h} phone={phone} /> : null
+      ) : (
+        placed.map((p) => <HaloRoom key={p.room.id} p={p} mine={p.room.id === inRoom} />)
+      )}
+      {hidden > 0 ? <p className="halo-more">{hidden === 1 ? 'One more room is live too.' : `${hidden} more rooms are live too.`}</p> : null}
+    </div>
+  );
+}
+
+/** The thin orbit: faint at the back, brighter at the front where the moonlight catches it. */
+function Orbit({ rx, dotted }: { rx: number; dotted?: boolean }) {
+  const id = useId().replace(/:/g, '');
+  const ry = rx * 0.36;
+  return (
+    <svg className="halo-orbit" width={rx * 2 + 4} height={ry * 2 + 4} viewBox={`${-rx - 2} ${-ry - 2} ${rx * 2 + 4} ${ry * 2 + 4}`} aria-hidden>
+      <defs>
+        <linearGradient id={`o${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style={{ stopColor: 'var(--orbit-back)' }} />
+          <stop offset="0.55" style={{ stopColor: 'var(--orbit-mid)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--orbit-front)' }} />
+        </linearGradient>
+      </defs>
+      <ellipse rx={rx} ry={ry} fill="none" stroke={`url(#o${id})`} strokeWidth={dotted ? 1.6 : 1} strokeDasharray={dotted ? '1 7' : undefined} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// Where faces sit on the orbit (degrees, 90 is front and center), clear of the room's name in the
+// middle and of the top of the orbit right over it.
+const ANGLES: number[][] = [[], [90], [60, 130], [90, 200, 340], [90, 145, 35, 200], [90, 145, 35, 200, 340], [90, 140, 40, 190, 350, 236], [90, 140, 40, 188, 352, 236, 304]];
+function angles(n: number) {
+  return ANGLES[n] ?? Array.from({ length: n }, (_, i) => 90 + (i * 360) / n);
+}
+
+function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
+  const navigate = useNavigate();
+  const join = useJoin();
+  const status = useJoinStatus(p.room.id);
+  const people = usePeopleOrder(p.room);
+  const line = useRoomLine(p.room);
+  const { room, rx, face, key } = p;
+  const ry = rx * 0.36;
+  const maxFaces = key ? 7 : 5;
+  const fit = people.length <= maxFaces ? people.length : maxFaces - 1;
+  const faces: (string | number)[] = [...people.slice(0, fit), ...(people.length > fit ? [people.length - fit] : [])];
+  const at = angles(faces.length);
+  const label = `${room.name}${room.guildId ? ` in ${room.where}` : ''}, ${peopleCount(room.people.length)}`;
+  return (
+    <section className={cn('halo-room', key && 'is-key')} style={{ left: p.x, top: p.y }} aria-label={label}>
+      <span className="halo-light" style={{ width: rx * 2.5, height: rx * 1.6 }} aria-hidden />
+      <span className="halo-core" style={{ width: rx * 0.9, height: rx * 0.55 }} aria-hidden />
+      <Orbit rx={rx} />
+      {faces.map((f, i) => {
+        const a = (at[i] * Math.PI) / 180;
+        const x = Math.cos(a) * rx;
+        const y = Math.sin(a) * ry;
+        const back = y < -1;
+        const s = Math.round(back ? face * 0.86 : face);
+        return typeof f === 'number' ? (
+          <span key="more" className={cn('halo-face', back && 'is-back')} style={{ left: x, top: y }}>
+            <span className="halo-more-face" style={{ width: s, height: s }} title={`${f} more here`}>
+              +{f}
+            </span>
+          </span>
+        ) : (
+          <HaloFace key={f} id={f} guildId={room.guildId} x={x} y={y} size={s} back={back} />
+        );
+      })}
+      <button type="button" className="halo-center" onClick={() => navigate(roomPath(room))} aria-label={`Open ${room.name}`}>
+        <b className="font-display" style={{ fontSize: `${p.title}rem` }}>
+          {room.name}
+        </b>
+        <span>
+          {mine ? 'You’re here' : room.guildId ? room.where : 'Private call'}
+          <br />
+          {peopleCount(room.people.length)}
+        </span>
+      </button>
+      <div className="halo-under" style={{ top: `calc(${ry + face * 0.5}px + 34px * var(--tk))` }}>
+        {mine ? (
+          <button type="button" className="halo-btn press" onClick={() => join(room, true)}>
+            Open the room
+          </button>
+        ) : key ? (
+          <button type="button" className="btn-moon halo-btn press" onClick={() => join(room, false)}>
+            <Mic size={15} strokeWidth={2.2} />
+            {status === 'connecting' ? 'Joining…' : `Join ${room.name}`}
+          </button>
+        ) : (
+          <button type="button" className="halo-btn press" onClick={() => join(room, false)} aria-label={`Join ${room.name}`}>
+            {status === 'connecting' ? 'Joining…' : 'Join'}
+          </button>
+        )}
+        {key && line ? <small>{line}</small> : null}
+      </div>
+    </section>
+  );
+}
+
+function HaloFace({ id, guildId, x, y, size, back }: { id: string; guildId: string | null; x: number; y: number; size: number; back: boolean }) {
+  const speaking = useSpeaking(id);
+  const name = useStore((s) => displayName(s, id, guildId));
+  return (
+    <span className={cn('halo-face', back && 'is-back', speaking && 'is-talking')} style={{ left: x, top: y }}>
+      <span className="halo-ring">
+        <Avatar userId={id} size={size} />
+        <FaceFlag id={id} />
+      </span>
+      <span className="halo-tag">{name}</span>
+    </span>
+  );
+}
+
+// where the friends who are online sit on the quiet orbit (degrees)
+const QUIET_AT = [62, 118, 336, 196, 20, 160];
+
+function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
+  const navigate = useNavigate();
+  const join = useJoin();
+  const around = useFriendsAround(QUIET_AT.length);
+  const names = useNames(around);
+  const [target] = useYourRooms(1);
+  const K = phone ? Math.max(0.62, Math.min(1, w / 560)) : Math.max(0.72, Math.min(1.7, w / 736, h / 640));
+  const rx = Math.min(14.5 * U * K, w * (phone ? 0.42 : 0.4));
+  const ry = rx * 0.36;
+  const face = 2.7 * U * K;
+  const cx = w / 2;
+  const cy = phone ? ry + face + 40 : h * 0.42;
+  const sub = around.length ? `${around.length === 1 ? `${names[0]} is` : `${around.length} friends are`} online` : 'Nobody’s around yet';
+  return (
+    <section className="halo-room is-quiet" style={{ left: cx, top: cy }} aria-label="Rooms">
+      <span className="halo-light" style={{ width: rx * 2.5, height: rx * 1.6 }} aria-hidden />
+      <Orbit rx={rx} dotted />
+      {around.map((id, i) => {
+        const a = (QUIET_AT[i] * Math.PI) / 180;
+        const x = Math.cos(a) * rx;
+        const y = Math.sin(a) * ry;
+        const back = y < -1;
+        return (
+          <span key={id} className={cn('halo-face', back && 'is-back')} style={{ left: x, top: y }}>
+            <button type="button" className="halo-ring is-online press" onClick={() => void openDm(id, navigate)} aria-label={`Message ${names[i]}`}>
+              <Avatar userId={id} size={Math.round(back ? face * 0.86 : face)} />
+            </button>
+            <span className="halo-tag">{names[i]}</span>
+          </span>
+        );
+      })}
+      <div className="halo-center is-static">
+        <b className="font-display" style={{ fontSize: `${1.9 * K}rem` }}>
+          Nobody’s in a room yet
+        </b>
+        <span>{sub}</span>
+      </div>
+      <div className="halo-under" style={{ top: `calc(${ry + face * 0.5}px + 34px * var(--tk))` }}>
+        {target ? (
+          <button type="button" className="btn-moon halo-btn press" onClick={() => join(target, false)}>
+            <Mic size={15} strokeWidth={2.2} />
+            Start a room
+          </button>
+        ) : (
+          <button type="button" className="btn-moon halo-btn press" onClick={() => openModal({ type: 'createGuild' })}>
+            <Plus size={15} strokeWidth={2.4} />
+            Start a space
+          </button>
+        )}
+        <small>{target ? (around.length ? `Opens ${target.name}. Friends online will see you there.` : `Opens ${target.name} in ${target.where}`) : 'A space is where your topics and rooms live'}</small>
+      </div>
+    </section>
+  );
+}

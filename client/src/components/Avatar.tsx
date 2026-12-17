@@ -1,6 +1,7 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { cn, initials } from '../lib/format';
-import { litPath, moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
+import { moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
+import { moonImage } from '../lib/sky';
 import { usePrefs } from '../lib/prefs';
 import { useStore } from '../lib/store';
 import type { Guild, PresenceStatus, PublicUser } from '../lib/types';
@@ -122,56 +123,24 @@ export function avatarGradient(id: string): string {
 }
 
 /** Tonight's moon. The app's mark. */
-export function MoonMark({ size = 40, glow = false, craters = false, phase }: { size?: number | string; glow?: boolean; craters?: boolean; phase?: number }) {
-  const uid = useId().replace(/:/g, '');
+/**
+ * Tonight's real moon: shaded, with its seas and craters, lit from the side the sun is on. It's
+ * drawn once per size and phase (lib/sky.ts) and kept. `glow` adds a soft moonlight around it.
+ */
+export function MoonMark({ size = 40, glow = false, phase }: { size?: number | string; glow?: boolean; craters?: boolean; phase?: number }) {
   const p = phase ?? moonPhase();
-  const c = 50;
-  const r = 46;
-  const lit = litPath(p, c, r);
   const illum = moonIllumination(p);
-  const craterList: [number, number, number][] = [
-    [34, 32, 9],
-    [62, 26, 5],
-    [58, 58, 12],
-    [30, 64, 6],
-    [74, 46, 4],
-    [44, 80, 5],
-    [70, 76, 4],
-  ];
+  const px = typeof size === 'number' ? size : 160;
+  const [src] = useState(() => moonImage(Math.round(Math.min(320, px * Math.min(2, window.devicePixelRatio || 1))), p));
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" overflow="visible" style={{ overflow: 'visible' }} role="img" aria-label={`${moonPhaseName(p)}, ${Math.round(illum * 100)}% lit`}>
-      <defs>
-        <radialGradient id={`lit-${uid}`} cx="40%" cy="35%" r="75%">
-          <stop offset="0%" stopColor="#fff7df" />
-          <stop offset="65%" stopColor="#ffe6a3" />
-          <stop offset="100%" stopColor="#f3c65e" />
-        </radialGradient>
-        <radialGradient id={`dark-${uid}`} cx="38%" cy="32%" r="80%">
-          <stop offset="0%" stopColor="#2c3160" />
-          <stop offset="100%" stopColor="#15183a" />
-        </radialGradient>
-        <clipPath id={`clip-${uid}`}>
-          <path d={lit} />
-        </clipPath>
-        {glow ? (
-          <filter id={`glow-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="6" />
-          </filter>
-        ) : null}
-      </defs>
-      {glow ? <circle cx={c} cy={c} r={r} fill="#ffd36b" opacity={0.12 + illum * 0.2} filter={`url(#glow-${uid})`} /> : null}
-      {glow ? <path d={lit} fill="#ffd36b" opacity={0.25 + illum * 0.35} filter={`url(#glow-${uid})`} /> : null}
-      <circle cx={c} cy={c} r={r} fill={`url(#dark-${uid})`} />
-      {craters ? craterList.map(([x, y, cr], i) => <circle key={`d${i}`} cx={x} cy={y} r={cr} fill="#3a4078" opacity="0.28" />) : null}
-      <circle cx={c} cy={c} r={r - 0.5} fill="none" stroke="#ffe6a3" strokeOpacity="0.18" strokeWidth="1" />
-      <path d={lit} fill={`url(#lit-${uid})`} />
-      {craters ? (
-        <g clipPath={`url(#clip-${uid})`}>
-          {craterList.map(([x, y, cr], i) => (
-            <circle key={`l${i}`} cx={x} cy={y} r={cr} fill="#e9bf5a" opacity="0.4" />
-          ))}
-        </g>
-      ) : null}
-    </svg>
+    <img
+      src={src}
+      width={size}
+      height={size}
+      alt={`${moonPhaseName(p)}, ${Math.round(illum * 100)}% lit`}
+      draggable={false}
+      className={cn('moon-mark select-none', glow && 'is-glowing')}
+      style={{ width: size, height: size }}
+    />
   );
 }

@@ -89,7 +89,7 @@ function ChatRow({ id, now, quiet, onPick, active, cutout }: { id: string; now: 
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2 min-w-0">
             <span className={cn('truncate text-[14.5px] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>
-            <span className="text-[12px] text-dust/80 truncate shrink-0 max-w-[50%]">{kind}</span>
+            <span className="text-[12px] text-shade truncate shrink-0 max-w-[50%]">{kind}</span>
           </span>
           <span className={cn('block text-[13.5px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
             {typing ? (
@@ -109,11 +109,11 @@ function ChatRow({ id, now, quiet, onPick, active, cutout }: { id: string; now: 
           </span>
         </span>
         <span className="shrink-0 self-start flex flex-col items-end gap-1.5 pt-0.5">
-          {info.lastAt ? <span className={cn('text-[11.5px] tabular-nums', quiet ? 'text-dust/80' : 'text-gold')}>{shortAgo(info.lastAt, now)}</span> : null}
+          {info.lastAt ? <span className={cn('text-[11.5px] tabular-nums', quiet ? 'text-shade' : 'chat-time-new')}>{shortAgo(info.lastAt, now)}</span> : null}
           {info.mentions ? (
             <CountBadge count={info.mentions} />
           ) : info.unread ? (
-            <span className="w-2 h-2 mr-1 rounded-full bg-gold shadow-[0_0_8px_rgb(var(--gold-rgb)/0.8)]" aria-hidden />
+            <span className="unread-dot w-2 h-2 mr-1 rounded-full" aria-hidden />
           ) : null}
         </span>
       </button>

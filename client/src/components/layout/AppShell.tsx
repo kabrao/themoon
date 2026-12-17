@@ -133,7 +133,6 @@ function Layout() {
           <Horizon />
           {guildId && channel ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
           <main className="sky flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative isolate">
-            <span className="moon-ghost" aria-hidden />
             <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
               {main}
             </div>

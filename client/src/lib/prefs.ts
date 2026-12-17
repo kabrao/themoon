@@ -29,8 +29,8 @@ export interface Prefs {
   recentEmoji: string[];
   skinTone: number; // 0 = default, 1..5
   animateAlways: boolean;
-  /** look of the whole app */
-  theme: 'signal' | 'simple';
+  /** look of the whole app: Cinematic night, Quiet luxury or Simple (see lib/theme.ts) */
+  theme: 'night' | 'luxe' | 'simple';
   /** taps, panels and the soft notes when friends talk or come online */
   uiSounds: boolean;
   /** 0..1, for every sound the app makes */
@@ -61,7 +61,7 @@ const DEFAULTS: Prefs = {
   recentEmoji: [],
   skinTone: 0,
   animateAlways: false,
-  theme: 'signal',
+  theme: 'night',
   uiSounds: true,
   soundVolume: 0.6,
 };
@@ -71,7 +71,12 @@ const KEY = 'themoon:prefs';
 function load(): Prefs {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const p = { ...DEFAULTS, ...JSON.parse(raw) } as Prefs;
+      // the first dark theme was called "signal": it's Cinematic night now
+      if (p.theme !== 'luxe' && p.theme !== 'simple') p.theme = 'night';
+      return p;
+    }
   } catch {
     /* storage unavailable */
   }
