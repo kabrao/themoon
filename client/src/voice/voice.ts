@@ -317,9 +317,17 @@ async function applyMic() {
   }
 }
 
+/** Where to go to allow the mic or camera: the browser's site settings, or the system's in the desktop app. */
+function whereToAllow(device: 'Microphone' | 'Camera'): string {
+  const desktop = (window as any).themoonDesktop as { platform?: string } | undefined;
+  if (!desktop) return 'Allow it in your browser’s site settings.';
+  if (desktop.platform === 'win32') return `Allow it in Windows Settings → Privacy & security → ${device}.`;
+  return 'Allow it in your system settings.';
+}
+
 function micError(err: unknown): string {
   const name = (err as any)?.name;
-  if (name === 'NotAllowedError') return 'Microphone access is blocked. Allow it in your browser’s site settings.';
+  if (name === 'NotAllowedError') return `Microphone access is blocked. ${whereToAllow('Microphone')}`;
   if (name === 'NotFoundError') return 'No microphone found. You can still listen.';
   return `Microphone problem: ${errorMessage(err)}`;
 }
@@ -541,7 +549,7 @@ export async function toggleCamera() {
     const name = (err as any)?.name;
     toast(
       name === 'NotAllowedError'
-        ? 'Camera access is blocked. Allow it in your browser’s site settings.'
+        ? `Camera access is blocked. ${whereToAllow('Camera')}`
         : name === 'NotFoundError'
           ? 'No camera found.'
           : `Camera problem: ${errorMessage(err)}`,
