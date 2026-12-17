@@ -47,8 +47,34 @@ export async function removeFromVoiceRoom(channelId: string, userId: string) {
     await svc.removeParticipant(channelId, userId);
   } catch (err: any) {
     // "participant not found" is normal if they already left
-    if (!/not found|404/i.test(String(err?.message ?? err))) log.warn('livekit removeParticipant failed', String(err));
+    const missing = err?.status === 404 || err?.code === 'not_found' || /not found|does not exist|404/i.test(String(err?.message ?? err));
+    if (!missing) log.warn('livekit removeParticipant failed', String(err));
   }
+}
+
+/**
+ * Kick someone out of several voice rooms at once (best effort). Used when they lose access to a
+ * space or a group: they may hold a voice token without the app knowing they're in the call.
+ */
+export async function removeFromVoiceRooms(channelIds: Iterable<string>, userId: string) {
+  await Promise.all([...new Set(channelIds)].map((id) => removeFromVoiceRoom(id, userId)));
+}
+
+/**
+ * Kick someone out of every voice room they could be in (account disabled or deleted). Asks LiveKit
+ * which rooms are open; if that fails, uses the rooms from fallback() instead. known: rooms to always try.
+ */
+export async function removeFromAllVoiceRooms(userId: string, known: Iterable<string>, fallback: () => Promise<string[]>) {
+  const svc = roomService();
+  if (!svc) return;
+  const ids = new Set(known);
+  try {
+    for (const r of await svc.listRooms()) if (r.name) ids.add(r.name);
+  } catch (err) {
+    log.warn('livekit listRooms failed, trying every room they could be in', String(err));
+    for (const id of await fallback().catch(() => [])) ids.add(id);
+  }
+  await removeFromVoiceRooms(ids, userId);
 }
 
 export async function deleteVoiceRoom(channelId: string) {

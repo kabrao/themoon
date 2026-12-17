@@ -18,19 +18,101 @@ import { sounds } from './sounds';
 import { toast } from './ui';
 
 const PAGE = 50;
+/** Rooms where "load the newest page" was asked for while another page was loading. */
+const latestWanted = new Set<string>();
 
+/**
+ * Load the newest page of a room. Does nothing if it's already loaded and up to date, unless
+ * force (used by "Jump to present" after looking at old messages).
+ * After a reconnect (stale) it refreshes: overlapping history is kept, deleted messages dropped.
+ * Messages still sending or failed always stay at the bottom.
+ */
 export async function loadLatest(channelId: string, force = false) {
   const cm = getState().messages[channelId];
-  if (cm?.loading) return;
+  if (cm?.loading) {
+    // Run it once the current page is in (for example you sent a message while older ones loaded).
+    if (force) latestWanted.add(channelId);
+    return;
+  }
+  if (cm?.loaded && cm.hasNewer && !force) {
+    // Looking at old messages after a jump: stay there. Newer ones load on scroll or "Jump to present".
+    if (cm.stale) setChannelMessages(channelId, (c) => ({ ...c, stale: false }));
+    return;
+  }
   if (cm?.loaded && !cm.stale && !force) return;
-  const replace = !!cm?.stale;
-  setChannelMessages(channelId, (c) => ({ ...c, loading: true }));
+  const jumpBack = !!cm?.hasNewer;
+  const wasStale = !!cm?.stale;
+  // hasNewer off right away so live messages that arrive during the request are kept.
+  setChannelMessages(channelId, (c) => ({ ...c, loading: true, hasNewer: false }));
   try {
     const list = await get<Message[]>(`/channels/${channelId}/messages?limit=${PAGE}`);
-    mergeMessages(channelId, list, { hasMoreOlder: list.length >= PAGE, replace });
+    // Disconnected again while this was running? Keep it marked stale and fetch once more.
+    const againStale = !wasStale && !!getState().messages[channelId]?.stale;
+    mergeMessages(channelId, list, {
+      hasMoreOlder: list.length >= PAGE,
+      replace: jumpBack,
+      refresh: !jumpBack && (wasStale || force),
+      keepStale: againStale,
+    });
+    if (againStale) void loadLatest(channelId);
+  } catch (err) {
+    setChannelMessages(channelId, (c) => ({ ...c, loading: false, hasNewer: jumpBack || c.hasNewer }));
+    toast(errorMessage(err), 'error');
+  }
+}
+
+/** A reconnect happened while another page was loading: fetch the newest page now. */
+function catchUpIfStale(channelId: string) {
+  if (latestWanted.delete(channelId)) void loadLatest(channelId, true);
+  else if (getState().messages[channelId]?.stale) void loadLatest(channelId);
+}
+
+/** After a jump to an old message: load the next page of newer messages. */
+export async function loadNewer(channelId: string): Promise<boolean> {
+  const cm = getState().messages[channelId];
+  if (!cm || cm.loading || !cm.hasNewer) return false;
+  const real = cm.items.filter((m) => !m.pending && !m.failed);
+  const newest = real[real.length - 1];
+  if (!newest) return false;
+  setChannelMessages(channelId, (c) => ({ ...c, loading: true }));
+  try {
+    const list = await get<Message[]>(`/channels/${channelId}/messages?limit=${PAGE}&after=${newest.id}`);
+    mergeMessages(channelId, list, { hasNewer: list.length >= PAGE });
+    catchUpIfStale(channelId);
+    return list.length > 0;
   } catch (err) {
     setChannelMessages(channelId, (c) => ({ ...c, loading: false }));
+    catchUpIfStale(channelId);
     toast(errorMessage(err), 'error');
+    return false;
+  }
+}
+
+/** Load the messages around one message, replacing what's loaded (for jumping far back). */
+export async function loadAround(channelId: string, messageId: string): Promise<boolean> {
+  if (getState().messages[channelId]?.loading) return false;
+  setChannelMessages(channelId, (c) => ({ ...c, loading: true }));
+  try {
+    const list = await get<Message[]>(`/channels/${channelId}/messages?limit=${PAGE}&around=${messageId}`);
+    if (!list.some((m) => m.id === messageId)) {
+      setChannelMessages(channelId, (c) => ({ ...c, loading: false }));
+      return false;
+    }
+    // The server sends up to half+1 at or before the message and up to half after it.
+    const half = Math.floor(PAGE / 2);
+    const olderCount = list.filter((m) => !snowGt(m.id, messageId)).length;
+    const newerCount = list.length - olderCount;
+    const newestKnown = getState().channels[channelId]?.lastMessageId;
+    const newest = list[list.length - 1]?.id;
+    const hasNewer = newerCount >= half && !!newestKnown && !!newest && snowGt(newestKnown, newest);
+    mergeMessages(channelId, list, { replace: true, hasMoreOlder: olderCount >= half + 1, hasNewer });
+    catchUpIfStale(channelId);
+    return true;
+  } catch (err) {
+    setChannelMessages(channelId, (c) => ({ ...c, loading: false }));
+    catchUpIfStale(channelId);
+    toast(errorMessage(err), 'error');
+    return false;
   }
 }
 
@@ -43,6 +125,7 @@ export async function loadOlder(channelId: string): Promise<boolean> {
   try {
     const list = await get<Message[]>(`/channels/${channelId}/messages?limit=${PAGE}&before=${oldest.id}`);
     mergeMessages(channelId, list, { hasMoreOlder: list.length >= PAGE });
+    catchUpIfStale(channelId);
     return list.length > 0;
   } catch (err) {
     setChannelMessages(channelId, (c) => ({ ...c, loading: false }));
@@ -51,16 +134,25 @@ export async function loadOlder(channelId: string): Promise<boolean> {
   }
 }
 
-/** Load older pages until a message is in memory (for jumping to a reply). */
+/**
+ * Get a message into memory (for jumping to a reply, a search result or a pin).
+ * Close by: load a few older pages, keeping the history. Further back: load the messages
+ * around it instead.
+ */
 export async function loadUntil(channelId: string, messageId: string): Promise<boolean> {
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 3; i++) {
     const cm = getState().messages[channelId];
     if (cm?.items.some((m) => m.id === messageId)) return true;
-    const oldest = cm?.items.find((m) => !m.pending)?.id;
-    if (oldest && snowGt(messageId, oldest)) return false; // it's newer than our oldest but not here: deleted
-    if (!(await loadOlder(channelId))) return false;
+    const real = cm?.items.filter((m) => !m.pending && !m.failed) ?? [];
+    const oldest = real[0]?.id;
+    const newest = real[real.length - 1]?.id;
+    // Inside what's loaded but not here: deleted.
+    if (oldest && newest && snowGt(messageId, oldest) && (!cm?.hasNewer || !snowGt(messageId, newest))) return false;
+    if (!cm?.hasMore || (oldest && snowGt(messageId, oldest))) break; // newer than the loaded window
+    if (!(await loadOlder(channelId))) break;
   }
-  return false;
+  if (getState().messages[channelId]?.items.some((m) => m.id === messageId)) return true;
+  return loadAround(channelId, messageId);
 }
 
 // ------------------------------------------------------------------ encoding
@@ -155,6 +247,8 @@ export async function sendMessage(
   if (!me) return;
   const n = nonce();
   const files = opts.files ?? [];
+  // Looking at old messages after a jump: go back to the present so the new message shows in place.
+  if (s.messages[channel.id]?.hasNewer) void loadLatest(channel.id, true);
   const content = opts.content.trim() ? encodeContent(opts.content, channel).trim() : '';
   const provider = s.config?.gifProvider ?? 'klipy';
   const replyTarget = opts.replyToId ? s.messages[channel.id]?.items.find((m) => m.id === opts.replyToId) : null;
@@ -218,12 +312,15 @@ export function forgetRetry(n: string) {
   retries.delete(n);
 }
 
-export async function editMessage(m: Message, text: string, channel: Channel) {
+/** Save an edit. Returns false (after showing why) if it didn't go through. */
+export async function editMessage(m: Message, text: string, channel: Channel): Promise<boolean> {
   const content = encodeContent(text, channel).trim();
   try {
     await patch(`/channels/${m.channelId}/messages/${m.id}`, { content });
+    return true;
   } catch (err) {
     toast(errorMessage(err), 'error');
+    return false;
   }
 }
 

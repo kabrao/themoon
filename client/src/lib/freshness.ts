@@ -1,4 +1,6 @@
 import { get } from './api';
+import { hasUnsentDrafts } from './drafts';
+import { getState } from './store';
 import type { AppConfig } from './types';
 
 // Keeps open tabs (and the desktop app, which loads this website) on the newest version.
@@ -30,8 +32,17 @@ function hasUnsentText(): boolean {
   return false;
 }
 
+/** Drafts in other rooms, attached files, or messages still sending (or failed, waiting for Retry)? */
+function hasUnsentWork(): boolean {
+  if (hasUnsentDrafts()) return true;
+  for (const cm of Object.values(getState().messages)) {
+    if (cm.items.some((m) => m.pending || m.failed)) return true;
+  }
+  return false;
+}
+
 function maybeReload() {
-  if (newerAvailable && document.visibilityState === 'hidden' && !inCall() && !hasUnsentText()) reloadNow();
+  if (newerAvailable && document.visibilityState === 'hidden' && !inCall() && !hasUnsentText() && !hasUnsentWork()) reloadNow();
 }
 
 /** Call once at startup. isInCall: whether a voice/video call is active (never reload during one). */

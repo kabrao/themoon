@@ -8,8 +8,9 @@ import { one, q, tx } from '../db';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors';
 import { limit } from '../lib/rateLimit';
 import { isSnowflake, snowflake } from '../lib/snowflake';
-import { deleteVoiceRoom, removeFromVoiceRoom } from '../livekit';
-import { dropVoice, dropVoiceForChannel, emitToGuild, presenceOf, voiceStateOf } from '../realtime';
+import { log } from '../lib/log';
+import { deleteVoiceRoom, removeFromVoiceRooms } from '../livekit';
+import { dropVoice, dropVoiceForChannel, emitToGuild, presenceOf } from '../realtime';
 import { toChannel, toEmoji, toGuild, toInvite, toMember, toPublicUser, toRole } from '../serialize';
 import { createGuild, deleteGuild, findUsableInvite, joinGuild, removeMember } from '../services/guilds';
 import { cleanupTmp, processEmoji, processProfileImage, removeAttachmentFiles, removeChannelFiles, removeKeyFiles } from '../storage';
@@ -91,7 +92,7 @@ guildsRouter.delete('/guilds/:guildId/members/:userId', async (req, res) => {
   const a = await guildAccess(guildId, actorId);
   if (targetId === actorId) {
     if (a.isOwner) throw badRequest('Transfer ownership or delete the server before leaving.');
-    await removeMember(guildId, actorId, 'You left the server.');
+    await removeMember(guildId, actorId, 'You left the server.', { keepInvites: true });
     return res.json({ ok: true });
   }
   requirePerm(a, Permissions.KICK_MEMBERS);
@@ -165,10 +166,11 @@ guildsRouter.post('/guilds/:guildId/members/:userId/voice-disconnect', async (re
   const targetId = idParam(req, 'userId');
   requirePerm(a, Permissions.MOVE_MEMBERS);
   if (targetId !== a.userId) await assertCanModerate(a, targetId);
-  const v = voiceStateOf(targetId);
-  if (!v || v.guildId !== a.guild.id) throw notFound("They aren't in a voice channel here.");
-  await dropVoice(targetId, { forceLeave: 'You were disconnected from voice by a moderator.' });
-  await removeFromVoiceRoom(v.channelId, targetId);
+  await dropVoice(targetId, { forceLeave: 'You were disconnected from voice by a moderator.', onlyGuildId: a.guild.id });
+  // Cut the media connection in every voice channel here, even if the app doesn't show them in one
+  // (a dropped socket or a token they never used to join through the app).
+  const voiceChannels = await q<{ id: string }>(`select id from channels where guild_id = $1 and type = 'voice'`, [a.guild.id]);
+  await removeFromVoiceRooms(voiceChannels.map((c) => c.id), targetId);
   res.json({ ok: true });
 });
 
@@ -219,7 +221,7 @@ guildsRouter.put('/guilds/:guildId/bans/:userId', async (req, res) => {
       [targetId, a.guild.id, b.deleteMessageHours],
     );
     for (const d of deleted) emitToGuild(a.guild.id, 'message:delete', { id: d.id, channelId: d.channel_id });
-    for (const f of files) void removeAttachmentFiles(f.channel_id, f.id);
+    for (const f of files) void removeAttachmentFiles(f.channel_id, f.id).catch((e) => log.warn('file cleanup failed', e));
   }
   res.json({ ok: true });
 });
@@ -591,6 +593,6 @@ export async function deleteGuildChannel(a: { guild: any }, channel: any) {
     const rows = await q('select * from channels where id = any($1::bigint[])', [children.map((c) => c.id)]);
     for (const r of rows) emitToGuild(a.guild.id, 'channel:update', toChannel(r));
   }
-  void removeChannelFiles(channel.id);
+  void removeChannelFiles(channel.id).catch((e) => log.warn('file cleanup failed', e));
 }
 

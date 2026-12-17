@@ -4,12 +4,22 @@ import { forgetUserSessions, hashPassword } from '../auth';
 import { one, q } from '../db';
 import { badRequest } from '../lib/errors';
 import { log } from '../lib/log';
-import { removeFromVoiceRoom } from '../livekit';
+import { removeFromAllVoiceRooms } from '../livekit';
 import { disconnectUserExcept, dropVoice, emitToAudience, emitToChannel, emitToUsers, voiceStateOf } from '../realtime';
 import { leaveGroupDm } from '../routes/channels';
 import { toPublicUser } from '../serialize';
 import { removeAttachmentFiles, removeKeyFiles } from '../storage';
 import { removeMember } from './guilds';
+
+/** Every voice room someone could be in: their spaces' voice channels, DMs and group DMs. */
+export async function voiceRoomsOf(userId: string): Promise<string[]> {
+  const rows = await q<{ id: string }>(
+    `select c.id from channels c join guild_members m on m.guild_id = c.guild_id where m.user_id = $1 and c.type = 'voice'
+     union select channel_id from channel_recipients where user_id = $1`,
+    [userId],
+  );
+  return rows.map((r) => String(r.id));
+}
 
 /**
  * Deletes someone's account for good: their messages and files, friends, blocks, servers they're in
@@ -37,7 +47,7 @@ export async function deleteAccount(userId: string) {
   forgetUserSessions(userId);
   const v = voiceStateOf(userId);
   await dropVoice(userId, { forceLeave: 'Your account was deleted.' });
-  if (v) await removeFromVoiceRoom(v.channelId, userId).catch(() => {});
+  await removeFromAllVoiceRooms(userId, v ? [v.channelId] : [], () => voiceRoomsOf(userId)).catch(() => {});
 
   // Spaces and group chats
   for (const g of await q<{ guild_id: string }>('select guild_id from guild_members where user_id = $1', [userId])) {

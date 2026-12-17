@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, Headphones, MessagesSquare } from 'lucide-react';
-import { ack, loadLatest, loadOlder, loadUntil } from '../../lib/chat';
+import { ack, loadLatest, loadNewer, loadOlder, loadUntil } from '../../lib/chat';
 import { cn, formatDate, isSameDay, snowGt, snowflakeTime } from '../../lib/format';
 import { windowFocused } from '../../lib/notify';
 import { dmName, getState, useStore, type ChatMessage } from '../../lib/store';
@@ -69,13 +69,18 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   const [farFromBottom, setFarFromBottom] = useState(false);
   const items = cm?.items ?? [];
 
+  // Load on open, and again after a reconnect marks the open room stale (to fill in the gap).
+  const stale = !!cm?.stale;
   useEffect(() => {
     void loadLatest(channel.id);
-  }, [channel.id]);
+  }, [channel.id, stale]);
 
   const maybeAck = useCallback(() => {
     if (!stick.current || !windowFocused()) return;
-    const list = getState().messages[channel.id]?.items ?? [];
+    const c = getState().messages[channel.id];
+    // Not up to date (reconnecting, or looking at old messages): wait until the newest are loaded.
+    if (!c || c.stale || c.hasNewer) return;
+    const list = c.items;
     for (let i = list.length - 1; i >= 0; i--) {
       if (!list[i].pending && !list[i].failed) {
         ack(channel.id, list[i].id);
@@ -124,9 +129,11 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     const el = scroller.current;
     if (!el) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
-    stick.current = dist < 60;
-    setFarFromBottom(dist > el.clientHeight * 1.5);
     const c = getState().messages[channel.id];
+    // After a jump to an old message the bottom isn't the present, so don't stick to it.
+    stick.current = dist < 60 && !c?.hasNewer;
+    setFarFromBottom(dist > el.clientHeight * 1.5);
+    if (dist < 600 && c?.hasNewer && !c.loading) void loadNewer(channel.id);
     if (el.scrollTop < 600 && c?.hasMore && !c.loading && c.loaded && !anchor.current) {
       anchor.current = { height: el.scrollHeight, top: el.scrollTop };
       void loadOlder(channel.id).then((ok) => {
@@ -140,8 +147,11 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     async (id: string) => {
       let el = document.getElementById(`msg-${id}`);
       if (!el) {
+        const wasStuck = stick.current;
+        stick.current = false; // don't snap to the bottom while older messages load
         const found = await loadUntil(channel.id, id);
         if (!found) {
+          stick.current = wasStuck;
           toast('That message is gone.');
           return;
         }
@@ -170,6 +180,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   const toBottom = () => {
     const el = scroller.current;
     if (!el) return;
+    if (getState().messages[channel.id]?.hasNewer) void loadLatest(channel.id, true);
     stick.current = true;
     el.scrollTop = el.scrollHeight;
     setFarFromBottom(false);
@@ -236,7 +247,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
           {rows}
         </div>
       </div>
-      {farFromBottom ? (
+      {farFromBottom || cm?.hasNewer ? (
         <button
           onClick={toBottom}
           className={cn('slide-up press absolute bottom-3 left-1/2 -translate-x-1/2 z-10 h-9 px-4 rounded-full glass text-sm font-medium text-regolith flex items-center gap-2 hover:bg-night-4')}

@@ -107,7 +107,8 @@ keys:
 logging:
   level: info
 EOF
-chmod 644 deploy/livekit.yaml
+# Has the LiveKit secret. The LiveKit container runs as root, so it can still read it.
+chmod 640 deploy/livekit.yaml
 ok "Wrote deploy/livekit.yaml"
 
 # ---------------------------------------------------------------- DNS check

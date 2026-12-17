@@ -202,14 +202,23 @@ function EditBox({ m, channel }: { m: Message; channel: Channel }) {
     el.style.height = 'auto';
     el.style.height = Math.min(el.scrollHeight, 320) + 'px';
   }, []);
+  const [saving, setSaving] = useState(false);
   const save = async () => {
-    setEditing(null);
-    if (text.trim() === decodeContent(m.content, channel.guildId).trim()) return;
+    if (saving) return;
+    if (text.trim() === decodeContent(m.content, channel.guildId).trim()) {
+      setEditing(null);
+      return;
+    }
     if (!text.trim() && !m.attachments.length && !m.embeds.length) {
+      setEditing(null);
       confirmDelete(m);
       return;
     }
-    await editMessage(m, text, channel);
+    // Close the editor only once the edit is saved, so a failed save keeps your text.
+    setSaving(true);
+    const ok = await editMessage(m, text, channel);
+    setSaving(false);
+    if (ok && useUI.getState().editing === m.id) setEditing(null);
   };
   return (
     <div className="mt-1">

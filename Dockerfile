@@ -1,7 +1,8 @@
 # TheMoon app server (API + realtime + the built web app).
 # Built on your server by: docker compose up -d --build
 
-FROM node:24-slim AS build
+# Pinned to a Node minor version (still gets its security fixes). Bump it now and then.
+FROM node:24.24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/
@@ -14,7 +15,7 @@ RUN npm run build \
   && npm prune --omit=dev --no-audit --no-fund \
   && mkdir -p server/node_modules
 
-FROM node:24-slim
+FROM node:24.24-slim
 # ffmpeg: strips location metadata from uploaded videos. tini: clean shutdowns.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg tini ca-certificates \

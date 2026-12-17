@@ -48,7 +48,7 @@ Every change gets pushed to GitHub and released as a new desktop app version, so
 ./scripts/release.sh          # patch bump: 1.2.0 -> 1.2.1 (or "minor", "major", or a number like 2.0.0)
 ```
 
-It bumps `desktop/package.json`, commits "Desktop app X.Y.Z", tags `vX.Y.Z`, pushes the branch and tag, sends the code to the server, builds the Windows installer there (Docker image `electronuserland/builder:wine`, about 5 minutes), publishes it to `/root/themoon/downloads/desktop` (served at `/downloads/desktop`), and rebuilds the website/API. Before restarting it takes a `pre-release` backup and pulls fresh Caddy/Postgres/LiveKit/Node images. It ends by checking `/api/health` and that `latest.yml` shows the new version. The PC has no Node or Docker, so run the checks on the VPS in throwaway containers (or rely on GitHub Actions `checks.yml`). No Node is needed on the PC.
+It bumps `desktop/package.json`, commits "Desktop app X.Y.Z", tags `vX.Y.Z`, pushes the branch and tag, and sends the code to the server. There, in a throwaway folder, it first runs the checks (type check, server tests against a throwaway Postgres, markdown test) and builds the Windows installer and Linux app (Docker image `electronuserland/builder:wine`, about 5 minutes). If either fails, nothing live changes. Then it takes a `pre-release` backup, keeps the running app image as `themoon-app:prev`, rebuilds the website/API (pulling fresh Caddy/Postgres/LiveKit/Node images), restarts, and waits until the new version is healthy. Only then does it publish the installer to `/root/themoon/downloads/desktop` (served at `/downloads/desktop`), so desktop apps never update to a version whose site failed. It ends by checking `/api/health` and that `latest.yml` shows the new version. `--skip-checks` skips the checks (emergencies only). No Node or Docker is needed on the PC.
 
 How updates reach people:
 
@@ -68,7 +68,7 @@ The server can't pull from the private repo, so push the code to it. From the re
 ```bash
 git archive --format=tar.gz --prefix=themoon/ -o themoon-server.tar.gz HEAD
 scp -i ~/.ssh/themoon themoon-server.tar.gz root@77.216.190.79:/root/
-ssh -i ~/.ssh/themoon root@77.216.190.79 "tar -xzf themoon-server.tar.gz && cd themoon && docker compose up -d --build"
+ssh -i ~/.ssh/themoon root@77.216.190.79 "tar -xzf themoon-server.tar.gz && cd themoon && (docker tag themoon-app:latest themoon-app:prev || true) && docker compose up -d --build"
 ```
 
 That keeps the server's `.env`, `deploy/livekit.yaml`, database and uploads. The rebuild takes about 2 to 4 minutes. Check https://themooon.duckdns.org/api/health afterwards (should say `{"ok":true}`).
@@ -83,13 +83,14 @@ On the server, inside `/root/themoon`:
 - Logs: `docker compose logs -f app` (or `caddy`, `livekit`, `db`)
 - Restart: `docker compose restart`
 - Back up now: `./scripts/backup.sh` (database + uploads + settings into `backups/`)
-- Restore: `./scripts/restore.sh backups/themoon-<date>.tar.gz`
+- Restore: `./scripts/restore.sh backups/themoon-<date>.tar.gz` (checks the backup, saves a `pre-restore` backup first, swaps in only once everything worked)
+- Roll back a bad release: `./scripts/rollback.sh` (switches to `themoon-app:prev`, the image from before; run again to go forward). Database changes only go forward, so if the old version has trouble with the database, also restore the newest `backups/pre-release-*.tar.gz`.
 - Change settings: edit `.env`, then `docker compose up -d`
 
 ## Still to do
 
 - [x] GIF search: Klipy test key (100 calls/hour) is in `KLIPY_API_KEY` in the server's `.env` (Dec 10, 2026). To swap it: new key from partner.klipy.com, edit `.env`, `docker compose up -d app`.
-- [x] Nightly backups: cron runs `scripts/backup.sh` at 03:30 server time (log in `/var/log/themoon-backup.log`, keeps 14). Kabra's PC copies the newest one daily to `C:\Users\kabra\TheMoon-backups` (scheduled task "TheMoon backup copy", `scripts/pull-backups.ps1`).
+- [x] Nightly backups: cron runs `scripts/backup.sh` at 03:30 server time (log in `/var/log/themoon-backup.log`, keeps 7; aborts if the disk is too full). Kabra's PC copies the newest one daily to `C:\Users\kabra\TheMoon-backups` (scheduled task "TheMoon backup copy", `scripts/pull-backups.ps1`).
 - [x] Harden SSH: password login is off (`/etc/ssh/sshd_config.d/00-themoon.conf`), root is key-only, fail2ban guards sshd.
 - [ ] Clean up extra invite links (Server settings → Invites). They all expire Dec 10 to 11, 2026 anyway.
 - [x] Voice relay (TURN) for friends on networks that block voice: LiveKit's built-in TURN on port 443 as `turn.themooon.duckdns.org`. Caddy (custom build with the layer4 plugin, `deploy/caddy/Dockerfile`) routes it by name. `scripts/turn.sh [on|off|status]` on the server; release/update turn it on automatically.

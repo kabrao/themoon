@@ -16,6 +16,7 @@ import { config } from './config';
 import { one, q } from './db';
 import { log } from './lib/log';
 import { hit } from './lib/rateLimit';
+import { removeFromVoiceRoom } from './livekit';
 import { isSnowflake, snowflake } from './lib/snowflake';
 import { buildReady } from './ready';
 import { pushToUsers } from './push';
@@ -96,14 +97,28 @@ export function closeGuildRoom(guildId: string) {
   io?.in(room.guild(guildId)).socketsLeave(room.guild(guildId));
 }
 
+/**
+ * Sent just before the server closes a connection because its session is over (logged out, signed
+ * out everywhere, password changed, account disabled). The client must not reconnect after it.
+ * Not in ServerToClientEvents yet, hence the cast.
+ */
+export const SESSION_ENDED = 'session:ended';
+
 export function disconnectSession(sessionHash: string) {
-  io?.in(room.session(sessionHash)).disconnectSockets(true);
+  if (!io) return;
+  const r = io.in(room.session(sessionHash));
+  (r as any).emit(SESSION_ENDED, { reason: 'logged_out' });
+  r.disconnectSockets(true);
 }
 
 export async function disconnectUserExcept(userId: string, keepSessionHash?: string) {
   if (!io) return;
   const sockets = await io.in(room.user(userId)).fetchSockets();
-  for (const s of sockets) if (s.data.sessionHash !== keepSessionHash) s.disconnect(true);
+  for (const s of sockets) {
+    if (s.data.sessionHash === keepSessionHash) continue;
+    (s as any).emit(SESSION_ENDED, { reason: 'logged_out' });
+    s.disconnect(true);
+  }
 }
 
 // ---------------------------------------------------------------- presence
@@ -128,6 +143,17 @@ export function presenceOf(userId: string): PresenceStatus {
 /** Has at least one live connection (an open tab or the desktop app). */
 export function isOnline(userId: string): boolean {
   return (userSockets.get(userId)?.size ?? 0) > 0;
+}
+
+/**
+ * Actually using TheMoon right now: at least one connection that isn't idle. A desktop app sitting
+ * in the tray counts as not active, so their phone still gets notifications.
+ */
+export function isActive(userId: string): boolean {
+  const socks = userSockets.get(userId);
+  if (!socks) return false;
+  for (const s of socks) if (!idleSockets.has(s)) return true;
+  return false;
 }
 
 export function presencesFor(userIds: Iterable<string>): Record<string, PresenceStatus> {
@@ -210,6 +236,26 @@ export async function dropVoice(userId: string, opts: { forceLeave?: string; onl
   if (!v.guildId) await callMaybeEnd(v.channelId);
 }
 
+/**
+ * Keep a DM call's member list in step with the group (someone added or removed), so call and voice
+ * updates reach the right people. People who were added hear about a call that's going on.
+ */
+export function setCallRecipients(channelId: string, recipientIds: string[]) {
+  const call = calls.get(channelId);
+  if (call) {
+    const added = recipientIds.filter((id) => !call.recipientIds.includes(id));
+    call.recipientIds = [...recipientIds];
+    call.ringing = call.ringing.filter((id) => recipientIds.includes(id));
+    if (added.length) emitToUsers(added, 'call:update', publicCall(call));
+  }
+  for (const v of voice.values()) {
+    if (v.channelId !== channelId || !v.recipientIds) continue;
+    const added = recipientIds.filter((id) => !v.recipientIds!.includes(id));
+    v.recipientIds = [...recipientIds];
+    if (added.length) emitToUsers(added, 'voice:state', publicVoice(v));
+  }
+}
+
 /** Everyone in voice channels of a guild that's being deleted, or a channel being deleted. */
 export async function dropVoiceForChannel(channelId: string, reason: string) {
   for (const v of [...voice.values()]) if (v.channelId === channelId) await dropVoice(v.userId, { forceLeave: reason });
@@ -248,14 +294,24 @@ function startRing(call: InternalCall) {
  * to a call that was going on, pick it up again from its "call" message instead of starting a new
  * one: no second call message, and nobody's phone rings again.
  */
-async function resumeCall(v: InternalVoice): Promise<InternalCall | null> {
-  const row = await one<{ id: string; author_id: string; created_at: Date; meta: any }>(
+interface OngoingCallRow {
+  id: string;
+  author_id: string;
+  created_at: Date;
+  meta: any;
+}
+
+/** The "call" message of a call that was going on before a restart, if any. */
+async function findOngoingCall(channelId: string): Promise<OngoingCallRow | null> {
+  return one<OngoingCallRow>(
     `select id, author_id, created_at, meta from messages
       where channel_id = $1 and type = 'call' and meta->>'endedAt' is null and created_at > now() - interval '1 day'
       order by id desc limit 1`,
-    [v.channelId],
+    [channelId],
   );
-  if (!row) return null;
+}
+
+function resumeCall(v: InternalVoice, row: OngoingCallRow): InternalCall {
   const before: string[] = Array.isArray(row.meta?.participants) ? row.meta.participants.filter((x: unknown) => typeof x === 'string') : [];
   const call: InternalCall = {
     channelId: v.channelId,
@@ -290,10 +346,20 @@ export async function endForgottenCalls() {
   }
 }
 
-async function callJoin(v: InternalVoice, rejoin = false) {
+const CALL_STARTS = 5; // per minute
+const tooManyCalls = "You're starting calls too fast. Wait a minute and try again.";
+
+/**
+ * Join (or start) the DM call. ongoing: a call from before a restart to pick up again.
+ * startCounted: the caller already counted this against the call-start limit.
+ * Returns false if this would start a new call and the person is over the limit.
+ */
+async function callJoin(v: InternalVoice, ongoing: OngoingCallRow | null, startCounted: boolean): Promise<boolean> {
   const recipients = v.recipientIds ?? [];
-  let call = calls.get(v.channelId) ?? (rejoin ? await resumeCall(v) : null);
+  let call = calls.get(v.channelId) ?? (ongoing ? resumeCall(v, ongoing) : null);
   if (!call) {
+    // Starting a call rings everyone (and their phones), so don't let anyone start them nonstop.
+    if (!startCounted && !hit('call-start', v.userId, CALL_STARTS, 60_000)) return false;
     // Start a new call: drop a "call" system message into the DM.
     const messageId = snowflake();
     const startedAt = new Date().toISOString();
@@ -328,6 +394,7 @@ async function callJoin(v: InternalVoice, rejoin = false) {
     calls.set(v.channelId, call);
     const msg = await loadMessage(messageId, null);
     if (msg) emitToUsers(recipients, 'message:create', msg);
+    emitToUsers([v.userId], 'read:update', { channelId: v.channelId, lastReadId: messageId, mentionCount: 0 });
     startRing(call);
     void pushCall(call, v.userId).catch((e) => log.warn('call push failed', e));
   } else {
@@ -335,6 +402,7 @@ async function callJoin(v: InternalVoice, rejoin = false) {
     call.ringing = call.ringing.filter((id) => id !== v.userId);
   }
   emitToUsers(call.recipientIds, 'call:update', publicCall(call));
+  return true;
 }
 
 /** Ring people's phones too if they don't have TheMoon open. */
@@ -369,8 +437,14 @@ async function callMaybeEnd(channelId: string) {
 
 const bool = (v: unknown) => v === true;
 
-async function handleVoiceJoin(socket: Sock, p: any, ack: (r: { ok: boolean; error?: string }) => void) {
-  const reply = typeof ack === 'function' ? ack : () => {};
+type Reply = (r: { ok: boolean; error?: string }) => void;
+
+/** Per-connection flood guard for socket events (generous enough for normal use). */
+function allow(socket: Sock, event: string, max = 20, windowMs = 1000): boolean {
+  return hit(`ws:${event}`, socket.id, max, windowMs);
+}
+
+async function handleVoiceJoin(socket: Sock, p: any, reply: Reply) {
   const userId = socket.data.userId;
   if (!config.livekit.enabled) return reply({ ok: false, error: 'Voice is not set up on this server yet.' });
   if (!p || !isSnowflake(p.channelId)) return reply({ ok: false, error: 'Bad request.' });
@@ -386,10 +460,19 @@ async function handleVoiceJoin(socket: Sock, p: any, ack: (r: { ok: boolean; err
     const other = access.recipientIds.find((id) => id !== userId);
     if (other && (await blockedEither(userId, other))) return reply({ ok: false, error: "You can't call this person." });
   }
-  // Starting a call rings everyone (and their phones), so don't let anyone start them nonstop.
-  if (access.isDm && !calls.has(p.channelId) && p.rejoin !== true && !hit('call-start', userId, 5, 60_000)) {
-    return reply({ ok: false, error: "You're starting calls too fast. Wait a minute and try again." });
+  // Will this start a new call (which rings everyone)? Check the limit before showing them in voice.
+  // A rejoin after a restart picks up the call that was going on; if there's none, it's a new call.
+  let ongoing: OngoingCallRow | null = null;
+  let startCounted = false;
+  if (access.isDm && !calls.has(p.channelId)) {
+    if (p.rejoin === true) ongoing = await findOngoingCall(p.channelId);
+    if (!ongoing) {
+      if (!hit('call-start', userId, CALL_STARTS, 60_000)) return reply({ ok: false, error: tooManyCalls });
+      startCounted = true;
+    }
   }
+  // The connection dropped while we were checking: don't leave a ghost in voice.
+  if (socket.disconnected) return reply({ ok: false, error: 'You got disconnected. Try again.' });
 
   clearTimeout(voiceRemoval.get(userId));
   voiceRemoval.delete(userId);
@@ -419,24 +502,43 @@ async function handleVoiceJoin(socket: Sock, p: any, ack: (r: { ok: boolean; err
   };
   voice.set(userId, v);
   emitVoice(v, 'voice:state', publicVoice(v));
-  if (access.isDm) await callJoin(v, p.rejoin === true);
+  if (access.isDm) {
+    let joined = false;
+    let error = tooManyCalls;
+    try {
+      joined = await callJoin(v, ongoing, startCounted);
+    } catch (err) {
+      log.warn('call join failed', err);
+      error = "Couldn't start the call. Try again.";
+    }
+    if (!joined) {
+      await dropVoice(userId, { onlyChannelId: v.channelId }).catch((e) => log.warn('voice drop failed', e));
+      return reply({ ok: false, error });
+    }
+  }
   reply({ ok: true });
 }
 
 function handleVoiceUpdate(socket: Sock, p: any) {
   const v = voice.get(socket.data.userId);
   if (!v || v.socketId !== socket.id || !p) return;
-  v.selfMute = bool(p.selfMute);
-  v.selfDeaf = bool(p.selfDeaf);
-  v.selfVideo = bool(p.selfVideo) && v.canVideo;
-  v.selfStream = bool(p.selfStream) && v.canVideo;
+  const next = {
+    selfMute: bool(p.selfMute),
+    selfDeaf: bool(p.selfDeaf),
+    selfVideo: bool(p.selfVideo) && v.canVideo,
+    selfStream: bool(p.selfStream) && v.canVideo,
+  };
+  // Only tell everyone when something actually changed.
+  if (next.selfMute === v.selfMute && next.selfDeaf === v.selfDeaf && next.selfVideo === v.selfVideo && next.selfStream === v.selfStream) return;
+  Object.assign(v, next);
   emitVoice(v, 'voice:state', publicVoice(v));
 }
 
 async function handleTyping(socket: Sock, channelId: unknown) {
+  // Keyed on the connection only (not the channel), and checked before touching the database.
+  if (!allow(socket, 'typing', 5, 5000)) return;
   if (!isSnowflake(channelId)) return;
   const userId = socket.data.userId;
-  if (!hit('typing', `${socket.id}:${channelId}`, 4, 5000)) return;
   try {
     const access = await channelAccess(channelId, userId);
     if (!hasPermission(access.perms, Permissions.SEND_MESSAGES)) return;
@@ -481,19 +583,52 @@ async function onConnection(socket: Sock) {
   clearTimeout(offlineTimers.get(userId));
   offlineTimers.delete(userId);
 
-  socket.on('typing', (cid) => void handleTyping(socket, cid));
-  socket.on('voice:join', (p, ack) => void handleVoiceJoin(socket, p, ack).catch((e) => log.warn('voice:join', e)));
-  socket.on('voice:update', (p) => handleVoiceUpdate(socket, p));
-  socket.on('voice:leave', () => {
-    const v = voice.get(userId);
-    if (v && v.socketId === socket.id) void dropVoice(userId);
+  // voice:join and voice:leave run one at a time, in order, so a leave sent while a join is still
+  // checking things can't be skipped (which left people stuck in voice, or a call ringing for nobody).
+  let voiceQueue: Promise<void> = Promise.resolve();
+  const inOrder = (fn: () => Promise<void>) => {
+    voiceQueue = voiceQueue.then(fn).catch((e) => log.warn('voice event failed', e));
+  };
+
+  socket.on('typing', (cid) => void handleTyping(socket, cid).catch((e) => log.warn('typing', e)));
+  socket.on('voice:join', (p, ack) => {
+    let replied = false;
+    const reply: Reply = (r) => {
+      if (replied || typeof ack !== 'function') return;
+      replied = true;
+      ack(r);
+    };
+    if (!allow(socket, 'voice:join', 10, 10_000)) return reply({ ok: false, error: "You're joining too fast. Wait a few seconds." });
+    inOrder(() =>
+      handleVoiceJoin(socket, p, reply).catch((e) => {
+        log.warn('voice:join', e);
+        reply({ ok: false, error: "Couldn't join voice. Try again." });
+      }),
+    );
   });
-  socket.on('call:ring', (cid) => void handleCallRing(socket, cid));
-  socket.on('call:decline', (cid) => handleCallDecline(socket, cid));
+  socket.on('voice:update', (p) => {
+    if (allow(socket, 'voice:update')) handleVoiceUpdate(socket, p);
+  });
+  socket.on('voice:leave', () => {
+    if (!allow(socket, 'voice:leave')) return;
+    inOrder(async () => {
+      const v = voice.get(userId);
+      if (v && v.socketId === socket.id) await dropVoice(userId);
+    });
+  });
+  socket.on('call:ring', (cid) => {
+    if (allow(socket, 'call:ring')) void handleCallRing(socket, cid).catch((e) => log.warn('call:ring', e));
+  });
+  socket.on('call:decline', (cid) => {
+    if (allow(socket, 'call:decline')) handleCallDecline(socket, cid);
+  });
   socket.on('presence:idle', (idle) => {
-    if (idle === true) idleSockets.add(socket.id);
+    if (!allow(socket, 'presence:idle')) return;
+    const nowIdle = idle === true;
+    if (idleSockets.has(socket.id) === nowIdle) return; // nothing changed
+    if (nowIdle) idleSockets.add(socket.id);
     else idleSockets.delete(socket.id);
-    void broadcastPresence(userId).catch(() => {});
+    void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
   });
   socket.on('disconnect', () => {
     idleSockets.delete(socket.id);
@@ -506,11 +641,11 @@ async function onConnection(socket: Sock) {
         userId,
         setTimeout(() => {
           offlineTimers.delete(userId);
-          void broadcastPresence(userId).catch(() => {});
+          void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
         }, 5000),
       );
     } else {
-      void broadcastPresence(userId).catch(() => {});
+      void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
     }
     // Give a dropped connection a few seconds to come back before removing them from voice.
     const v = voice.get(userId);
@@ -521,7 +656,11 @@ async function onConnection(socket: Sock) {
         setTimeout(() => {
           voiceRemoval.delete(userId);
           const cur = voice.get(userId);
-          if (cur && cur.socketId === socket.id) void dropVoice(userId);
+          if (cur && cur.socketId === socket.id) {
+            void dropVoice(userId).catch((e) => log.warn('voice drop failed', e));
+            // They didn't come back: also cut the media connection, which can outlive the socket.
+            void removeFromVoiceRoom(cur.channelId, userId).catch((e) => log.warn('livekit remove failed', e));
+          }
         }, 15_000),
       );
     }
@@ -539,6 +678,8 @@ async function onConnection(socket: Sock) {
     socket.emit('ready', ready);
   } catch (err) {
     log.error('failed to build ready payload', err);
+    // Not a logout: the client should try again (it reconnects unless it got 'session:ended').
+    (socket as any).emit('ready:error', { message: "Couldn't load your data. Retrying..." });
     socket.disconnect(true);
     return;
   }
@@ -574,6 +715,7 @@ export function initRealtime(server: HttpServer): IO {
   io.on('connection', (socket) => {
     onConnection(socket).catch((err) => {
       log.error('socket connection error', err);
+      (socket as any).emit('ready:error', { message: "Couldn't load your data. Retrying..." });
       socket.disconnect(true);
     });
   });

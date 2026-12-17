@@ -42,8 +42,11 @@ services:
   app:
     logging: *logging
     build: .
+    # scripts/release.sh keeps the version before it as themoon-app:prev (scripts/rollback.sh).
     image: themoon-app:latest
     restart: unless-stopped
+    # Time to finish running requests on restart before Docker force-stops it.
+    stop_grace_period: 15s
     env_file: .env
     environment:
       DATABASE_URL: postgres://themoon:${POSTGRES_PASSWORD}@db:5432/themoon

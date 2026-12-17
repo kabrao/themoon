@@ -146,7 +146,7 @@ export function GifPicker({ onPick }: { onPick: (g: GifResult) => void }) {
                   onClick={(e) => void toggleFav(g, e)}
                   className={cn(
                     'absolute top-1.5 right-1.5 w-7 h-7 rounded-md bg-night-0/70 flex items-center justify-center transition-opacity',
-                    isFav ? 'text-moon opacity-100' : 'text-regolith opacity-0 group-hover:opacity-100',
+                    isFav ? 'text-moon opacity-100' : 'text-regolith opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
                   )}
                 >
                   <Star size={15} fill={isFav ? 'currentColor' : 'none'} />
