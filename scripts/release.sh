@@ -62,23 +62,46 @@ git archive --format=tar.gz --prefix=themoon/ -o "$tmp/themoon-server.tar.gz" HE
 scp -q -i "$KEY" "$tmp/themoon-server.tar.gz" "$SERVER:/root/themoon-server.tar.gz"
 rm -rf "$tmp"
 
-echo "==> Building on the server (website, Windows installer and Linux app, about 6 minutes)"
+echo "==> Building on the server (website, Windows installer and Linux app, about 6 to 10 minutes)"
+echo "    It prints a line every 30 seconds while it works, so you can tell it isn't stuck."
 "${SSH[@]}" "VERSION=$next bash -s" <<'REMOTE'
 set -euo pipefail
 cd /root
+# Run a long step and say "still working" every 30 seconds. Before this, the build was silent for
+# 6+ minutes and looked frozen.
+step() {
+  local label=$1 start rc=0 ticker
+  shift
+  start=$(date +%s)
+  echo "    $label..."
+  ( while sleep 30; do e=$(( $(date +%s) - start )); echo "    ...still $label ($((e / 60))m $((e % 60))s)"; done ) &
+  ticker=$!
+  "$@" || rc=$?
+  kill "$ticker" 2>/dev/null || true
+  wait "$ticker" 2>/dev/null || true
+  local e=$(( $(date +%s) - start ))
+  [[ $rc == 0 ]] && echo "    Done: $label ($((e / 60))m $((e % 60))s)"
+  return $rc
+}
+build_apps() {
+  docker run --rm \
+    -v /root/themoon-build/desktop:/project -w /project \
+    -v themoon-electron-cache:/root/.cache/electron \
+    -v themoon-electron-builder-cache:/root/.cache/electron-builder \
+    -v themoon-npm-cache:/root/.npm \
+    electronuserland/builder:wine \
+    bash -c "npm ci --no-audit --no-fund --loglevel=error && npm run dist:win --silent && npm run dist:linux --silent" >/root/themoon-build/build.log 2>&1 </dev/null
+}
+build_site() {
+  docker compose pull --quiet db livekit </dev/null && docker compose build --pull app caddy </dev/null >/root/themoon-app-build.log 2>&1
+}
 # Update the live app's code (keeps .env, livekit.yaml, the database, uploads and downloads).
 tar -xzf themoon-server.tar.gz
 
 # Build the installer in a throwaway copy, inside Docker (Wine is needed to make the Windows uninstaller).
 rm -rf themoon-build && mkdir themoon-build
 tar -xzf themoon-server.tar.gz -C themoon-build --strip-components=1
-docker run --rm \
-  -v /root/themoon-build/desktop:/project -w /project \
-  -v themoon-electron-cache:/root/.cache/electron \
-  -v themoon-electron-builder-cache:/root/.cache/electron-builder \
-  -v themoon-npm-cache:/root/.npm \
-  electronuserland/builder:wine \
-  bash -c "npm ci --no-audit --no-fund --loglevel=error && npm run dist:win --silent && npm run dist:linux --silent" >/root/themoon-build/build.log 2>&1 \
+step "building the Windows and Linux apps" build_apps \
   || { tail -30 /root/themoon-build/build.log; echo "The installer build failed (full log: /root/themoon-build/build.log)."; exit 1; }
 
 # Publish it. latest.yml goes last, so apps never see a version whose installer isn't there yet.
@@ -99,11 +122,12 @@ rm -rf /root/themoon-build
 cd /root/themoon
 # </dev/null matters: this script itself arrives on stdin, and "docker compose exec" in the
 # backup would otherwise swallow the rest of it (that's why 1.2.7 to 1.2.9 never rebuilt the app).
+echo "    Backing up before the update..."
 ./scripts/backup.sh pre-release </dev/null >/dev/null || { echo "The backup before updating failed, so the live site wasn't changed."; exit 1; }
-docker compose pull --quiet db livekit </dev/null
-docker compose build --pull app caddy </dev/null >/root/themoon-app-build.log 2>&1   || { tail -30 /root/themoon-app-build.log; echo "The website/API build failed, so the live site wasn't changed."; exit 1; }
+step "building the website" build_site || { tail -30 /root/themoon-app-build.log; echo "The website/API build failed, so the live site wasn't changed."; exit 1; }
 # Voice relay on port 443 for strict networks: turns itself on once, then does nothing.
 ./scripts/turn.sh </dev/null || echo "(The voice relay couldn't be turned on. Voice still works as before.)"
+echo "    Restarting with the new version..."
 docker compose up -d </dev/null 2>&1 | tail -5
 docker image prune -f >/dev/null
 # Old build layers pile up with every release (8 GB by 1.10.0). Keep the last week's.
