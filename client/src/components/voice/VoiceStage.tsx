@@ -68,6 +68,7 @@ function VideoView({ track, mirror, contain }: { track: VideoTrack; mirror?: boo
 }
 
 const LIMIT_WORDS: Record<string, string> = { cpu: 'held back by your computer', bandwidth: 'held back by your upload' };
+const RID_RANK: Record<string, number> = { q: 1, h: 2, f: 3 };
 
 /** Live numbers for a stream (size, frames per second, bitrate), so "it looks bad" can be pinned down. */
 function StreamStats({ track, isLocal, always }: { track: VideoTrack; isLocal: boolean; always?: boolean }) {
@@ -96,14 +97,20 @@ function StreamStats({ track, isLocal, always }: { track: VideoTrack; isLocal: b
           next.set(s.id, { frames, bytes });
           // A copy that sent nothing since the last check is paused or starved, even if it still
           // reports its old size. Showing that one made the numbers look better than they were.
-          const sending = !before || bytes > before.bytes;
+          const sending = !!before && bytes > before.bytes;
           layers.push({ s, frames: before ? frames - before.frames : 0, bytes: before ? bytes - before.bytes : 0, sending });
         });
         prev = next;
         prevAt = now;
         if (!secs || !layers.length) return;
         const live = layers.filter((l) => l.sending);
-        const pick = (list: typeof layers) => list.reduce((a, b) => ((b.s.frameWidth ?? 0) > (a.s.frameWidth ?? 0) ? b : a));
+        // Rank copies by LiveKit's rid (q < h < f). A copy that never sent a frame has no frameWidth,
+        // so ranking by size alone would miss a full-size copy that was starved from the start.
+        const rank = (l: (typeof layers)[number]) => {
+          const r = RID_RANK[l.s.rid ?? ''];
+          return r !== undefined ? r * 100_000 + (l.s.frameWidth ?? 0) : (l.s.frameWidth ?? 0);
+        };
+        const pick = (list: typeof layers) => list.reduce((a, b) => (rank(b) > rank(a) ? b : a));
         const top = pick(live.length ? live : layers);
         const widest = pick(layers);
         const w = top.s.frameWidth ?? 0;
@@ -117,7 +124,8 @@ function StreamStats({ track, isLocal, always }: { track: VideoTrack; isLocal: b
           if (top.s.powerEfficientEncoder === true) codec += ' (graphics card)';
           else if (top.s.powerEfficientEncoder === false) codec += ' (CPU)';
           const fullPaused = widest !== top;
-          const reason = LIMIT_WORDS[widest.s.qualityLimitationReason ?? top.s.qualityLimitationReason ?? ''] ?? '';
+          const why = [widest, top, ...layers].map((l) => l.s.qualityLimitationReason).find((r) => r && r in LIMIT_WORDS);
+          const reason = why ? LIMIT_WORDS[why] : '';
           // The full-size copy stops when nobody is watching it big (it comes back on its own), or
           // when your upload or computer can't keep up.
           if (fullPaused && widest.s.active === false) limit = 'only the small copy, nobody is watching it big';
