@@ -14,46 +14,48 @@ All values live as CSS variables in `client/src/styles.css` (`@theme` plus `:roo
 
 ## Color
 
-Dark (default, "Moonrise"):
+Dark (default, "Moonrise"): a black-blue night, a pale real moon, and gold for "this needs you".
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `night-0` | `#07081a` | window, the deepest layer, inputs sunk into a surface |
-| `night-1` | `#0c0e22` | sidebar |
-| `night-2` | `#10132b` | conversation and pages |
-| `night-3` | `#171a36` | raised: rows, chips, the composer |
-| `night-4` | `#1f2344` | hover on raised things, secondary buttons |
-| `night-5` | `#2b2f58` | strong borders, scrollbars, pressed |
-| `night-6` | `#40457a` | the rare outline that must be seen |
-| `regolith` | `#f2f1fa` | main text |
-| `dust` | `#b1b3d0` | secondary text |
-| `shade` | `#7b7ea3` | hints, timestamps, placeholders |
-| `moon` | `#ffc94d` | the accent (hi `#ffda80`, lo `#f0b429`); text on it is `ink` `#1b1300` |
-| `lilac` | `#a898ff` | activity, custom status, mentions of you in text |
-| `mint` | `#3ddc97` | live: voice, calls, online |
-| `sky` | `#7db2ff` | links |
-| `rose` | `#ff5d78` | danger, mention counts |
+| `night-0` | `#06090f` | window, the deepest layer, inputs sunk into a surface |
+| `night-1` | `#0a0e19` | the band and the active tab (`--tab-surf`) |
+| `night-2` | `#0c1120` | conversation and pages |
+| `night-3` | `#121829` | raised: rows, chips, the composer |
+| `night-4` | `#1a2236` | hover on raised things, secondary buttons |
+| `night-5` | `#262f47` | strong borders, scrollbars, pressed |
+| `night-6` | `#3a4563` | the rare outline that must be seen |
+| `regolith` | `#ece7da` | main text |
+| `dust` | `#a8adbc` | secondary text |
+| `shade` | `#858b9e` | hints, timestamps, placeholders |
+| `moon` | `#f3ecd2` | the accent (hi `#fffaeb`, lo `#d9cfa9`); text on it is `ink` `#0a0e19` |
+| `gold` | `#f2c75c` | unread dots, the "New" divider, the bar on mentions of you |
+| `lilac` | `#b9a8ff` | activity, custom status, mentions of you in text |
+| `mint` | `#7fd8be` | live: voice, calls, online, live rooms |
+| `sky` | `#8fb4ff` | links |
+| `rose` | `#ff5d78` (lo `#ec4463`) | danger, mention counts |
 | `amber` | `#ffb547` | away, warnings |
+| `snow` | `#ffffff` | the rare pure white (moon highlights) |
 
-The **aurora** (`--aurora`, a violet `#7c6cff` at low alpha) is only used as ambient light behind the top of the sidebar and the conversation, never on controls.
+`--tab-surf` is the surface the active tab shares with the page under it, so the tab and the chat header read as one piece.
 
-Light ("Simple"): white and lavender-grey surfaces, `regolith #14152a`, accent indigo `#4f46e5` (gold fails contrast on white). Same rules.
+Light ("Simple", `[data-theme='simple']`): white and grey surfaces, dark text, an indigo accent (gold fails contrast on white). Same rules.
 
-People keep their **signature hue** (`lib/signature.ts`): avatars without a picture use a two-stop gradient of it, names in chat and typing dots use it.
+People keep their **signature hue** (`lib/signature.ts`): avatars without a picture use a two-stop gradient of it, names in chat, typing dots and room planets (`.planet-dot`) use it.
 
 ## Type
 
-- **Onest** (variable) for everything you read and click. Readex Pro stays as the fallback for Arabic.
-- **Bricolage Grotesque** (variable) for display only: page titles, the channel title, the greeting, the sign-in heading, empty states. Never for body text or buttons.
-- JetBrains Mono for code.
+- **Hanken Grotesk** (variable) for everything you read and click. Readex Pro stays as the fallback for Arabic.
+- **Instrument Serif** italic (`.font-display`) for display only: the greeting, chat titles, room names on planets and in the band, empty states. Never for body text, buttons or the composer.
+- **JetBrains Mono** for code.
 
-Scale (px): 11 meta · 12 small · 13 secondary · 14 UI · 15 messages (user setting) · 17 lead · 20 section title · 26 page title · 34 hero. Weights: 400 body, 500 UI labels and names, 600 titles. Display text gets `letter-spacing: -0.02em`.
+Scale (px): 11 meta · 12 small · 13 secondary · 14 UI · 15 messages (user setting) · 17 lead · 20 section title · 26–30 chat title · 40–60 greeting. Weights: 400 body, 500 UI labels and names, 600 titles. Times sit next to names in the normal font, not mono.
 
 ## Space and shape
 
 - 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
-- Radii: `rounded-chip` 8 (badges, small chips), `rounded-control` 12 (buttons, inputs, icon buttons), `rounded-card` 16 (rows, cards, the composer), `rounded-sheet` 22 (popovers, modals). Avatars are circles, spaces are rounded squares.
-- Row height in lists: 52px (avatar 40). Message avatar 38.
+- Radii: `rounded-chip` 8 (badges, small chips), `rounded-control` 12 (buttons, inputs, icon buttons), `rounded-card` 16 (rows, cards, the composer), `rounded-sheet` 22 (popovers, modals). Every picture is a circle: people, spaces, rooms. No rounded squares.
+- Row height in lists: 58px (avatar 40). Message avatar 38.
 
 ## Elevation
 
@@ -81,13 +83,14 @@ Every interactive thing shows a 2px moon-gold ring with 2px offset on keyboard f
 Polish references (rules only, no brand copied): the Linear, Raycast, Arc and Vercel DESIGN.md files from VoltAgent/awesome-design-md. From them: a 4/8px spacing scale, the accent only on the brand mark, primary actions, focus and the current selection, elevation from the surface ladder instead of heavy shadows, tight negative tracking on display type, and shortcuts shown as keycaps.
 
 
-- **Home ("Living sky", 1.10.0)**: the whole window is the night sky, with no horizon line (`home/HomeView.tsx`). A canvas draws three layers of slowly twinkling stars that drift with the mouse, and a rare shooting star (`home/StarCanvas.tsx`; still with reduced motion, paused when hidden). Tonight's real moon sits beside the greeting and breathes softly; hover it for the phase. The line under the greeting reads your call first, so it never says nobody's around while you're talking. Every live room is a planet (`home/Planets.tsx`): its tint comes from the room, its ring from the space, and the people in it are moons on tilted orbits. You and your friends are big and bright on the inner orbit, everyone else is small and soft on the outer one, and a busy room gets a "+N" pill. Hovering a planet slows its orbit, lights it up and shows who's there with Join room / Open the room. No rooms means "A quiet sky" and an "Open a room" button. "New for you", "Earlier" and "Spaces" live in a frosted dock along the bottom (`home/HomeDock.tsx`) that shows only the headings until you hover it, scroll down or click the handle; Esc puts it away. Your call controls ride on its top edge.
-- **Layout ("Horizon", 1.9.0)**: no sidebars. Anywhere else the sky folds into the band (`layout/Horizon.tsx`): a top row (Tonight, lens chips for Everything, Chats and each space, search, friends, you) and a row of chat moons along the horizon. Recent chats rise a little higher, a gold crescent on the rim means something new (`.chat-moon[data-new]`), hovering a moon peeks at the last lines, and a live room or your call sits on the right. Clicking the active space chip opens the space menu. The chat itself is one centered column (max 1120px).
+- **Tabs** (`layout/TabStrip.tsx`, `lib/tabs.ts`): the top left is a Chrome-style tab strip, on home and inside chats. A pinned "Tonight" tab (no close) goes home; it shows a small moon everywhere except home, so there is only ever one moon on screen. Then the chats, topics and rooms you have open: a small circle icon, the title (and the space for a topic), a mint count for a live room, a gold dot or rose count for unread, and a close button on hover or when active (middle-click closes too). "+" finds a chat, starts a new one or opens a space. Opening a chat adds or activates its tab; tabs are kept in localStorage (`themoon:tabs`, up to 12).
+- **Home** (`home/HomeView.tsx`): the whole window is the night sky (`home/StarCanvas.tsx`; still with reduced motion). Top: the tab strip on the left, Find anything (Ctrl K), friends with a request badge and you on the right. Tonight's real moon sits beside the greeting; the line under it reads your call first, then the live rooms. On the left, "All chats" (`layout/ChatList.tsx`): "N unread, M in all", New chat by the heading, unread first, an "Earlier" divider, then the rest, scrolling inside itself with a fade. On the right, every live room is a planet (`home/Planets.tsx`) with the people in it as faces (about 46px) with name tags, mute/deafen/camera/screen badges and a "+N" chip; under it the room name, "N here" and Join room. Nobody around means a quiet sky. At the bottom, "Your spaces" (`home/SpacesBar.tsx`): circle space icons on a gentle arc, a mint ring when a room is live, a rose count for mentions, and New space at the end. Your call controls sit above the chat list while you're in a call. On phones it stacks: greeting, chats, then planets.
+- **Inside a chat** (`layout/Horizon.tsx`): one band at the top: the tab strip, then on the right a live room card (Join) or your call (who you're with, mic, deafen, leave), search and you. Inside a topic, a slim row under the tabs (`layout/SpaceRow.tsx`) holds the space switcher (circle icon, name, menu) and that space's topics and rooms; DMs have no row. Spaces never appear in the top bar. The chat itself is one centered column (max 1120px).
 - **Shortcuts**: drawn as keys (`.keycap`).
-- **Header**: 56px, title in Bricolage, subtitle in `shade`, actions as 36px icon buttons.
-- **Message row**: avatar, name in the person's color, time in `shade`; grouped messages hide the header and show the time in the gutter on hover. Hover lights the row (`white/3%`). Mentions of you get a gold left bar and a faint gold tint. The toolbar floats at the top right.
-- **Composer**: a raised `rounded-card` surface with `shadow-rise`; focus brightens its edge.
+- **Header**: 58px, a circle picture (person, group or room), title in Instrument Serif, description in `shade` (hidden on phones), pins, people and search as 36px icon buttons.
+- **Message row**: avatar, name in the person's color, time next to it in `shade` (normal font; the date for older days); grouped messages hide the header and show the time on hover. Hover lights the row (`white/3%`). A small gold "New" divider marks where you left off. Mentions of you get a gold left bar (`.msg-mention`) and a faint gold tint. The toolbar floats at the top right.
+- **Composer**: a raised `rounded-card` surface on `night-3` with `shadow-rise` and a hairline edge; focus turns the edge moon. The placeholder reads "Message general" (the chat name).
 - **Reactions**: pills, gold outline when you reacted.
 - **Voice**: tiles are `rounded-card`, speaking draws a mint ring; the control bar floats.
 - **Modals and settings**: `night-2` on a dimmed, blurred backdrop, `rounded-sheet`, `shadow-sheet`.
-- **Empty states**: the moon, one Bricolage line, one plain sentence, one action.
+- **Empty states**: the moon, one Instrument Serif line, one plain sentence, one action.

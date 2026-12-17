@@ -17,7 +17,7 @@ import {
 import { patch } from '../../lib/api';
 import { usePrefs } from '../../lib/prefs';
 import { cn } from '../../lib/format';
-import { dmName, shallow, useStore } from '../../lib/store';
+import { displayName, dmName, shallow, useStore } from '../../lib/store';
 import type { StatusSetting } from '../../lib/types';
 import { openModal, openSheet, toastError } from '../../lib/ui';
 import { enableAudioPlayback, leaveVoice, signalPing, stopScreenShare, toggleCamera, toggleDeafen, toggleMute, useVoice } from '../../voice/voice';
@@ -98,6 +98,74 @@ export function VoiceCapsule() {
         </button>
       </Tooltip>
       {share ? <ScreenShareMenu anchor={share} onClose={() => setShare(null)} /> : null}
+    </div>
+  );
+}
+
+/**
+ * Your call, small enough for the top of a chat: where you are, who you're with, and mute, sound
+ * and leave. Click the name to go back to the call.
+ */
+export function CallPill() {
+  const navigate = useNavigate();
+  const v = useVoice((s) => ({ status: s.status, channelId: s.channelId, guildId: s.guildId, deaf: s.selfDeaf }), shallow);
+  const meId = useStore((s) => s.me?.id);
+  const where = useStore((s) => {
+    const ch = v.channelId ? s.channels[v.channelId] : null;
+    if (!ch) return '';
+    return ch.guildId ? ch.name : dmName(s, ch);
+  });
+  const others = useStore(
+    (s) =>
+      Object.values(s.voice)
+        .filter((x) => x.channelId === v.channelId && x.userId !== meId)
+        .map((x) => x.userId),
+    (a, b) => a.length === b.length && a.every((x, i) => x === b[i]),
+  );
+  const names = useStore((s) => others.slice(0, 2).map((id) => displayName(s, id, v.guildId)).join(', '));
+  if (v.status === 'idle' || !v.channelId) return null;
+  const live = v.status === 'connected';
+  const withWho = !live ? 'Connecting…' : others.length === 0 ? 'Just you so far' : `With ${names}${others.length > 2 ? ` and ${others.length - 2} more` : ''}`;
+  return (
+    <div className="slide-up flex items-center gap-1 h-10 pl-1 pr-0.5 rounded-card bg-mint/[0.08] ring-1 ring-inset ring-mint/25">
+      <button
+        onClick={() => {
+          openSheet(null);
+          navigate(v.guildId ? `/channels/${v.guildId}/${v.channelId}` : `/channels/@me/${v.channelId}`);
+        }}
+        aria-label={`Open ${where}`}
+        className="press min-w-0 max-md:flex-1 flex items-center gap-2.5 h-9 pl-1.5 pr-2 rounded-xl hover:bg-mint/10 text-left"
+      >
+        {live ? (
+          <span className="wave flex items-end gap-[2px] h-4 shrink-0" aria-hidden>
+            <span className="w-[3px] h-full bg-mint rounded-full" />
+            <span className="w-[3px] h-full bg-mint rounded-full" />
+            <span className="w-[3px] h-full bg-mint rounded-full" />
+          </span>
+        ) : (
+          <Volume2 size={16} className="text-amber shrink-0" />
+        )}
+        <span className="min-w-0 md:max-xl:hidden">
+          <span className="block font-display text-[17px] leading-none truncate max-w-[150px]">{where}</span>
+          <span className={cn('block text-[11px] mt-0.5 truncate max-w-[170px]', live ? 'text-mint' : 'text-amber')}>{withWho}</span>
+        </span>
+        {others.length ? (
+          <span className="flex -space-x-1.5 shrink-0" aria-hidden>
+            {others.slice(0, 4).map((id) => (
+              <Avatar key={id} userId={id} size={24} className="ring-2 ring-night-1" />
+            ))}
+          </span>
+        ) : null}
+      </button>
+      <MicButton />
+      <CapsuleButton label={v.deaf ? 'Undeafen' : 'Deafen'} on={v.deaf} onClick={() => void toggleDeafen()}>
+        {v.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
+      </CapsuleButton>
+      <Tooltip label="Leave">
+        <button aria-label="Leave" onClick={leaveVoice} className="press w-9 h-9 rounded-xl bg-rose text-snow flex items-center justify-center hover:bg-rose-lo">
+          <PhoneOff size={17} />
+        </button>
+      </Tooltip>
     </div>
   );
 }

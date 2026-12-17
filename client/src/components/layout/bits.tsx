@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 import { Users } from 'lucide-react';
 import { cn } from '../../lib/format';
+import { signatureHue } from '../../lib/signature';
 import { isUnread, type State } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 
@@ -90,4 +91,9 @@ export function timeGreeting(d = new Date()) {
   if (h < 12) return 'Good morning';
   if (h < 18) return 'Good afternoon';
   return 'Good evening';
+}
+
+/** A tiny planet, tinted like the room's planet on home. */
+export function PlanetDot({ id, size = 28 }: { id: string; size?: number }) {
+  return <span className="planet-dot" style={{ width: size, height: size, '--h': signatureHue(id) } as React.CSSProperties} aria-hidden />;
 }

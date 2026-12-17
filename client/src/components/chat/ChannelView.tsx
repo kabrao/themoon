@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Headphones, MessageSquare, MessagesSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
+import { Headphones, MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { setViewingChannel } from '../../lib/notify';
 import { guildPerms, Permissions } from '../../lib/perms';
@@ -8,7 +8,7 @@ import type { Channel } from '../../lib/types';
 import { openModal, openSheet, useUI } from '../../lib/ui';
 import { joinVoice, toggleCamera, useVoice } from '../../voice/voice';
 import { sigStyle } from '../../lib/signature';
-import { Avatar, GuildIcon } from '../Avatar';
+import { Avatar } from '../Avatar';
 import { GroupIcon } from '../layout/bits';
 import { IconButton, Tooltip } from '../ui';
 import { CallArea } from '../voice/CallArea';
@@ -34,8 +34,7 @@ function useChannelPerms(channel: Channel) {
 export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
-  const guild = useStore((s) => (channel.guildId ? s.guilds[channel.guildId] : null));
-  const isDm = channel.type === 'dm' || channel.type === 'group_dm';
+    const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   const sub = useStore((s) => {
     if (channel.guildId) return channel.topic || (s.guilds[channel.guildId]?.name ?? '');
@@ -46,38 +45,28 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
     return `${channel.recipientIds?.length ?? 0} people`;
   });
   return (
-    <header className="shrink-0 relative z-10 flex items-center md:items-end gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 md:h-[76px] md:pb-3 border-b hairline">
+    <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 md:h-[58px] border-b hairline bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
       {channel.type === 'dm' ? (
-        <span className="orbit still rounded-full md:mb-1" style={sigStyle(other)}>
-          <Avatar userId={other} size={38} status cutout="var(--color-night-2)" />
+        <span className="orbit still rounded-full" style={sigStyle(other)}>
+          <Avatar userId={other} size={32} status cutout="var(--color-night-1)" />
         </span>
       ) : channel.type === 'group_dm' ? (
-        <GroupIcon size={38} />
-      ) : (
-        <span className="relative shrink-0 w-9 h-9 rounded-full ring-1 ring-white/[0.1] text-dust flex items-center justify-center md:hidden">
-          {channel.type === 'voice' ? <Headphones size={18} /> : <MessagesSquare size={17} />}
-          {guild ? <GuildIcon guild={guild} size={16} className="!absolute -bottom-1 -right-1 !rounded-md ring-2 ring-night-2" /> : null}
+        <GroupIcon size={32} />
+      ) : channel.type === 'voice' ? (
+        <span className="shrink-0 w-8 h-8 rounded-full bg-mint/10 text-mint ring-1 ring-inset ring-mint/30 flex items-center justify-center">
+          <Headphones size={16} />
         </span>
-      )}
-      <div className="min-w-0 flex-1 md:flex md:items-baseline md:gap-5">
-        <h1 className="font-display text-[26px] md:text-[44px] tracking-[-0.01em] truncate leading-none pr-1 shrink-0 max-w-full">{name}</h1>
+      ) : null}
+      <div className="min-w-0 flex-1 flex items-baseline gap-3.5">
+        <h1 className="font-display text-[26px] md:text-[30px] tracking-[-0.01em] truncate leading-none pr-1 shrink-0 max-w-full">{name}</h1>
         {sub ? (
           <Tooltip label={sub}>
-            <p className="text-[12.5px] md:text-[14px] text-dust md:text-shade truncate leading-tight mt-0.5 max-w-[48ch] min-w-0">{sub}</p>
+            <p className="max-sm:hidden text-[13.5px] text-shade truncate leading-tight max-w-[56ch] min-w-0">{sub}</p>
           </Tooltip>
         ) : null}
       </div>
       <div className="ml-auto flex items-center gap-1 shrink-0">
-        {channel.type !== 'voice' ? (
-          <button
-            onClick={() => openModal({ type: 'search', channelId: channel.id })}
-            className="press hidden lg:flex items-center gap-2 h-9 w-[200px] mr-2 pl-3.5 pr-2 rounded-full ring-1 ring-white/[0.1] text-shade text-[13px] hover:text-regolith hover:ring-moon/40 transition-colors"
-          >
-            <Search size={15} className="shrink-0" />
-            <span className="truncate">Search {channel.guildId ? name : 'this chat'}</span>
-          </button>
-        ) : null}
-        <div className="flex items-center gap-0.5 rounded-full ring-1 ring-white/[0.1] p-0.5">
+        <div className="flex items-center gap-0.5">
         {extra}
         {isDm && !inCall ? (
           <>
@@ -97,11 +86,9 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
         ) : null}
         {channel.type !== 'voice' ? (
           <>
-            <span className="lg:hidden">
-              <IconButton label="Search messages" onClick={() => openModal({ type: 'search', channelId: channel.id })} tooltipSide="bottom">
-                <Search size={20} />
-              </IconButton>
-            </span>
+            <IconButton label={`Search ${channel.guildId ? name : 'this chat'}`} onClick={() => openModal({ type: 'search', channelId: channel.id })} tooltipSide="bottom">
+              <Search size={19} />
+            </IconButton>
             <IconButton label="Pinned messages" onClick={() => openModal({ type: 'pins', channelId: channel.id })} tooltipSide="bottom">
               <Pin size={20} />
             </IconButton>
@@ -192,7 +179,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
-            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-14 md:max-lg:top-[76px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
+            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-14 md:max-lg:top-[58px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
               <ChatPane channel={channel} perms={perms} />
             </div>
           ) : null}

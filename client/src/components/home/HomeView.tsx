@@ -1,41 +1,25 @@
-import { useRef } from 'react';
-import { useNavigate } from 'react-router';
-import { Search, UserPlus } from 'lucide-react';
-import { cn } from '../../lib/format';
+import { Search, SquarePen, UserPlus } from 'lucide-react';
 import { daysUntilFull, daysUntilNew, moonIllumination, moonPhase, moonPhaseName } from '../../lib/moon';
-import { signatureHue, sigStyle } from '../../lib/signature';
 import { displayName, jsonEq, useStore } from '../../lib/store';
-import { openSheet, openSwitcher } from '../../lib/ui';
+import { openModal, openSheet, openSwitcher } from '../../lib/ui';
 import { useVoice } from '../../voice/voice';
-import { Avatar, MoonMark } from '../Avatar';
-import { openDm } from '../profile/ProfilePopout';
+import { MoonMark } from '../Avatar';
 import { MeButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
 import { timeGreeting } from '../layout/bits';
 import { liveRooms, type LiveRoom } from '../layout/convo';
-import { HomeDock } from './HomeDock';
+import { ChatList, useChatCounts } from '../layout/ChatList';
+import { TabStrip } from '../layout/TabStrip';
+import { SpacesBar } from './SpacesBar';
 import { Planets } from './Planets';
 import { StarCanvas } from './StarCanvas';
 
-// Where friends who are around (but not in a room) show up as stars, as percent of the low-left
-// part of the sky. They stay clear of the greeting above and the planets to the right.
-const SLOTS: [number, number][] = [
-  [14, 30],
-  [46, 18],
-  [78, 36],
-  [26, 70],
-  [60, 62],
-  [88, 78],
-  [8, 94],
-];
-
 /**
- * Home: the whole window is the night sky. Tonight's moon sits by the greeting, every live room
- * is a planet with its people as moons, friends who are around are stars, and your chats wait in
- * a frosted bar along the bottom.
+ * Home: the whole window is the night sky. Your open chats are tabs along the top, tonight's moon
+ * sits by the greeting, all your chats wait in a list on the left, every live room is a planet with
+ * its people as moons, and your spaces stand on the horizon along the bottom.
  */
 export function HomeView() {
-  const stage = useRef<HTMLDivElement>(null);
   const me = useStore((s) => s.me);
   const pending = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'incoming').length);
   const rooms = useStore((s) => liveRooms(s), jsonEq);
@@ -44,68 +28,86 @@ export function HomeView() {
     const ch = call ? s.channels[call.id] : null;
     return ch ? (ch.guildId ? ch.name : 'the call') : '';
   });
-  const around = useStore(
-    (s) =>
-      Object.values(s.relationships)
-        .filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline')
-        .map((r) => ({
-          id: r.userId,
-          name: displayName(s, r.userId, null),
-          what: s.users[r.userId]?.customStatus ?? '',
-          inRoom: Object.values(s.voice).some((x) => x.userId === r.userId),
-        }))
-        // a steady order, so a friend keeps their place in the sky
-        .sort((a, b) => signatureHue(a.id) - signatureHue(b.id) || (a.id < b.id ? -1 : 1)),
-    jsonEq,
-  );
-  const stars = around.filter((f) => !f.inRoom);
+  const friendsAround = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline').length);
   const greeting = `${timeGreeting()}, ${me?.displayName || me?.username || ''}`;
-  const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround: around.length });
+  const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
 
   return (
-    <div ref={stage} className="home-stage">
+    <div className="home-stage">
       <StarCanvas className="home-stars" />
       <span className="home-glow" aria-hidden />
 
-      <div className="relative z-20 flex items-center gap-1 justify-end px-3 md:px-6 pt-3 md:pt-5 shrink-0">
-        <button onClick={() => openSwitcher()} className="press h-10 md:w-[280px] w-10 md:px-4 rounded-full ring-1 ring-white/[0.12] bg-night-0/30 backdrop-blur-sm text-shade hover:text-regolith hover:ring-moon/40 flex items-center justify-center md:justify-start gap-2.5 text-[14px]" aria-label="Find anything">
-          <Search size={16} className="shrink-0" />
-          <span className="max-md:hidden">Find anything</span>
-          <kbd className="max-md:hidden ml-auto keycap">Ctrl K</kbd>
-        </button>
-        <FriendsButton />
-        <MeButton size={34} />
+      <header className="home-top" aria-label="Your chats">
+        <div className="min-w-0 flex-1 flex">
+          <TabStrip activeId={null} />
+        </div>
+        <div className="shrink-0 self-center flex items-center gap-1">
+          <button onClick={() => openSwitcher()} className="press h-10 lg:w-[280px] w-10 lg:px-4 rounded-full ring-1 ring-white/[0.12] bg-night-0/30 backdrop-blur-sm text-shade hover:text-regolith hover:ring-moon/40 flex items-center justify-center lg:justify-start gap-2.5 text-[14px]" aria-label="Find anything">
+            <Search size={16} className="shrink-0" />
+            <span className="max-lg:hidden">Find anything</span>
+            <kbd className="max-lg:hidden ml-auto keycap">Ctrl K</kbd>
+          </button>
+          <FriendsButton />
+          <MeButton size={34} />
+        </div>
+      </header>
+
+      <div className="home-scroll scroll-thin">
+        <div className="home-col">
+          {/* tonight's moon and the greeting, as one emblem */}
+          <section className="home-hero view-in" aria-label="Tonight">
+            <MoonEmblem />
+            <div className="min-w-0">
+              <h1 className="home-greeting font-display">{greeting}</h1>
+              <p className="text-dust mt-2 md:mt-2.5 text-[14.5px] md:text-[15.5px] max-w-[62ch] text-pretty">{sub}</p>
+            </div>
+          </section>
+          <div className="home-under">
+            {pending ? (
+              <button onClick={() => openSheet({ type: 'friends' })} className="press self-start h-9 px-3.5 rounded-full bg-lilac/15 ring-1 ring-inset ring-lilac/30 text-[13.5px] text-regolith inline-flex items-center gap-2 hover:bg-lilac/20">
+                <UserPlus size={15} className="text-lilac" />
+                {pending === 1 ? 'Someone wants to be your friend' : `${pending} people want to be your friend`}
+              </button>
+            ) : null}
+            {/* your call controls float here while you're in one */}
+            {call ? (
+              <div className="home-call rounded-card bg-night-1/85 backdrop-blur-md shadow-pop">
+                <VoiceCapsule />
+              </div>
+            ) : null}
+            <AllChats />
+          </div>
+        </div>
+
+        <Planets rooms={rooms} inRoom={call?.id ?? null} className="home-planets" />
       </div>
 
-      {/* tonight's moon and the greeting, as one emblem */}
-      <section className="home-hero view-in" aria-label="Tonight">
-        <MoonEmblem />
-        <div className="min-w-0">
-          <h1 className="font-display text-[40px] md:text-[64px] leading-[0.95] tracking-[-0.01em] text-balance">{greeting}</h1>
-          <p className="text-dust mt-2.5 md:mt-3 text-[14.5px] md:text-[15.5px] max-w-[50ch]">{sub}</p>
-          {pending ? (
-            <button onClick={() => openSheet({ type: 'friends' })} className="press mt-4 h-9 px-3.5 rounded-full bg-lilac/15 ring-1 ring-inset ring-lilac/30 text-[13.5px] text-regolith inline-flex items-center gap-2 hover:bg-lilac/20">
-              <UserPlus size={15} className="text-lilac" />
-              {pending === 1 ? 'Someone wants to be your friend' : `${pending} people want to be your friend`}
-            </button>
-          ) : null}
-        </div>
-      </section>
-
-      <FriendStars stars={stars} />
-      <Planets rooms={rooms} inRoom={call?.id ?? null} className="home-planets" />
-
-      <HomeDock
-        stage={stage}
-        voice={
-          call ? (
-            <div className="rounded-card bg-night-1/85 backdrop-blur-md shadow-pop">
-              <VoiceCapsule />
-            </div>
-          ) : null
-        }
-      />
+      <SpacesBar />
     </div>
+  );
+}
+
+/** Every chat, the ones waiting for you first. It scrolls on its own. */
+function AllChats() {
+  const counts = useChatCounts();
+  return (
+    <section className="home-chats" aria-labelledby="all-chats">
+      <div className="flex items-baseline gap-2.5 pr-3.5">
+        <h2 id="all-chats" className="font-display text-[26px] leading-none">
+          All chats
+        </h2>
+        <span className="text-[12.5px] text-shade">
+          {counts.unread ? `${counts.unread} unread, ` : ''}
+          {counts.all} in all
+        </span>
+        <button onClick={() => openModal({ type: 'newDm' })} className="press ml-auto self-center h-8 px-3 rounded-full ring-1 ring-inset ring-white/[0.12] text-[12.5px] font-medium text-dust hover:text-ink hover:bg-moon hover:ring-moon flex items-center gap-1.5">
+          <SquarePen size={14} /> New chat
+        </button>
+      </div>
+      <div className="home-chats-scroll scroll-thin">
+        <ChatList cutout="var(--color-night-0)" />
+      </div>
+    </section>
   );
 }
 
@@ -125,8 +127,10 @@ function subtitle({ meId, rooms, call, callName, friendsAround }: { meId?: strin
     return `${names(r.people)} ${r.people.length === 1 ? 'is' : 'are'} talking in ${r.guildId ? r.name : 'a call'}.`;
   }
   if (rooms.length > 1) {
-    const people = rooms.reduce((n, r) => n + r.people.length, 0);
-    return `${rooms.length} rooms are live, with ${people} people talking.`;
+    const r = rooms[0];
+    const rest = rooms.length - 1;
+    const more = rest === 1 ? 'One more room is live.' : `${rest} more rooms are live.`;
+    return `${names(r.people)} ${r.people.length === 1 ? 'is' : 'are'} in ${r.guildId ? r.name : 'a call'}. ${more}`;
   }
   const moon = moonLine(moonPhaseName(moonPhase()));
   if (friendsAround === 0) return `${moon} Nobody’s around yet.`;
@@ -167,38 +171,6 @@ function MoonEmblem() {
         <p className="text-[13px] text-dust mt-1.5">{lit}% lit tonight</p>
         <p className="text-[12.5px] text-shade mt-2">{phase < 0.5 ? `${full}. ${fresh}.` : `${fresh}. ${full}.`}</p>
       </div>
-    </div>
-  );
-}
-
-type Star = { id: string; name: string; what: string };
-
-/** Friends who are around but not in a room: stars low in the sky. A row on phones. */
-function FriendStars({ stars }: { stars: Star[] }) {
-  const navigate = useNavigate();
-  if (!stars.length) return null;
-  const shown = stars.slice(0, SLOTS.length);
-  return (
-    <div className="friend-sky">
-      {shown.map((f, i) => (
-        <button
-          key={f.id}
-          onClick={() => void openDm(f.id, navigate)}
-          className="friend-star press group"
-          style={{ '--x': `${SLOTS[i][0]}%`, '--y': `${SLOTS[i][1]}%`, '--d': `${(i * 0.7) % 3}s` } as React.CSSProperties}
-          title={f.what ? `${f.name}: ${f.what}` : `Message ${f.name}`}
-        >
-          <span className={cn('rounded-full star-halo', f.what && 'orbit')} style={sigStyle(f.id)}>
-            <Avatar userId={f.id} size={30} status cutout="var(--color-night-1)" />
-          </span>
-          <span className="friend-star-name">{f.name}</span>
-        </button>
-      ))}
-      {stars.length > shown.length ? (
-        <button onClick={() => openSheet({ type: 'friends' })} className="friend-more press text-[12.5px] text-dust hover:text-regolith">
-          and {stars.length - shown.length} more
-        </button>
-      ) : null}
     </div>
   );
 }

@@ -18,6 +18,8 @@ import { UpdateBanner } from './UpdateBanner';
 import { QuickSwitcherHost } from './QuickSwitcher';
 import { Horizon } from './Horizon';
 import { SheetHost } from './Sheets';
+import { SpaceRow } from './SpaceRow';
+import { openTab, pruneTabs } from '../../lib/tabs';
 import { lastChannelKey } from './bits';
 
 export { lastChannelKey };
@@ -84,6 +86,17 @@ function Layout() {
   useEffect(() => {
     if (guildId && channelId && channel) localStorage.setItem(lastChannelKey(guildId), channelId);
   }, [guildId, channelId, channel]);
+  // opening a chat gives it a tab along the top (or brings its tab forward)
+  const hasChannel = !!channel;
+  useEffect(() => {
+    if (channelId && hasChannel) openTab(channelId);
+  }, [channelId, hasChannel]);
+  // tabs for chats that are gone (you left the space, the topic was deleted) close themselves
+  const channelCount = useStore((s) => Object.keys(s.channels).length);
+  useEffect(() => {
+    const s = useStore.getState();
+    pruneTabs((id) => !!s.channels[id]);
+  }, [channelCount]);
   // going somewhere closes any open panel, with a tiny tick so moving around has a feel
   const first = useRef(true);
   useEffect(() => {
@@ -120,7 +133,8 @@ function Layout() {
         </main>
       ) : (
         <>
-          <Horizon activeId={channelId} routeGuildId={guildId} />
+          <Horizon activeId={channelId} />
+          {guildId && channel ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
           <main className="sky flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative isolate">
             <span className="moon-ghost" aria-hidden />
             <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
