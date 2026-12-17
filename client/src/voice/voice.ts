@@ -575,9 +575,9 @@ export async function startScreenShare(quality: ScreenQuality = getPrefs().scree
         screenShareSimulcastLayers: [screenLowLayer(q)],
         // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games).
         degradationPreference: q.fps >= 60 ? 'balanced' : 'maintain-resolution',
-        videoCodec: screenCodec(),
-        // Anyone whose device can't play H.264 automatically gets a VP8 copy instead.
-        backupCodec: { codec: 'vp8' },
+        // VP8. H.264 was tried in 1.11.2: in the desktop app it ran on the CPU (no graphics card
+        // encoder) and only the 360p copy got through, at 0.1 Mbps.
+        videoCodec: 'vp8',
       },
     );
     vset({ screen: true });
@@ -589,16 +589,6 @@ export async function startScreenShare(quality: ScreenQuality = getPrefs().scree
     if (name === 'NotAllowedError' || name === 'AbortError') return; // user cancelled the picker
     toast(`Couldn’t share your screen: ${errorMessage(err)}`, 'error');
   }
-}
-
-/**
- * H.264 on Windows and Mac, where the graphics card encodes it (tested on Kabra's RTX 5070 Ti: Chrome
- * reports a hardware encoder for H.264, but software for VP8, VP9 and AV1). Software VP8 at 1080p60
- * or 1440p fights the game for the CPU, which is what made streams stutter and go blocky.
- * Linux keeps VP8, since H.264 there is usually software too.
- */
-function screenCodec(): 'h264' | 'vp8' {
-  return /Windows|Macintosh|Mac OS X/.test(navigator.userAgent) ? 'h264' : 'vp8';
 }
 
 function screenLowLayer(q: (typeof SCREEN_PRESETS)[ScreenQuality]) {
