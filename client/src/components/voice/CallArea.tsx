@@ -6,7 +6,8 @@ import type { Channel } from '../../lib/types';
 import { joinVoice, ring, toggleCamera, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { Button } from '../ui';
-import { VoiceStage } from './VoiceStage';
+import { cn } from '../../lib/format';
+import { VoiceStage, useAnyScreen } from './VoiceStage';
 
 /** The top part of a DM when a call is going on. */
 export function CallArea({ channel }: { channel: Channel }) {
@@ -15,6 +16,7 @@ export function CallArea({ channel }: { channel: Channel }) {
   const inVoice = useStore((s) => Object.values(s.voice).filter((v) => v.channelId === channel.id).map((v) => v.userId), jsonEq);
   const meId = useStore((s) => s.me?.id);
   const ringingOthers = !!call && call.ringing.some((id) => id !== meId);
+  const streaming = useAnyScreen();
 
   // Outgoing ring while we wait for them to pick up
   useEffect(() => {
@@ -25,7 +27,8 @@ export function CallArea({ channel }: { channel: Channel }) {
   if (inCall) {
     const alone = inVoice.length <= 1;
     return (
-      <div className="relative h-[44vh] min-h-[260px] shrink-0 flex flex-col border-b border-black/40">
+      // A stream gets most of the window; chat stays usable underneath.
+      <div className={cn('relative shrink-0 flex flex-col border-b border-black/40 transition-[height] duration-300', streaming ? 'h-[72vh] min-h-[360px]' : 'h-[44vh] min-h-[260px]')}>
         <VoiceStage guildId={null} compact />
         {alone && call ? (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 px-3.5 h-8 rounded-full bg-night-1/90 border border-white/8 text-sm text-dust flex items-center gap-2">

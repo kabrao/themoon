@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, type Participant, type VideoTrack } from 'livekit-client';
-import { Headphones, HeadphoneOff, Maximize2, Mic, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { Headphones, HeadphoneOff, LayoutGrid, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, useStore } from '../../lib/store';
 import { openProfile } from '../../lib/ui';
@@ -41,6 +41,11 @@ export function useTiles(): Tile[] {
   return useMemo(() => buildTiles(), [version]);
 }
 
+/** Is anyone in your call sharing their screen right now? */
+export function useAnyScreen(): boolean {
+  return useTiles().some((t) => t.kind === 'screen');
+}
+
 function VideoView({ track, mirror, contain }: { track: VideoTrack; mirror?: boolean; contain?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -77,33 +82,34 @@ function StreamStats({ track, isLocal }: { track: VideoTrack; isLocal: boolean }
         let frames = 0;
         let bytes = 0;
         let limit = '';
+        let codec = '';
+        // Raw WebRTC stats: they also say which codec is used and, for your own stream, whether the
+        // graphics card (hardware) or the CPU (software) encodes it.
+        const pc: RTCRtpSender | RTCRtpReceiver | undefined = isLocal ? (track as any).sender : (track as any).receiver;
+        const report = await pc?.getStats();
+        if (!report) return;
+        let top: any = null;
+        report.forEach((s: any) => {
+          if (s.type === (isLocal ? 'outbound-rtp' : 'inbound-rtp') && s.kind === 'video' && (!top || (s.frameWidth ?? 0) > (top.frameWidth ?? 0))) top = s;
+        });
+        if (!top) return;
+        w = top.frameWidth ?? 0;
+        h = top.frameHeight ?? 0;
+        frames = (isLocal ? top.framesSent : top.framesDecoded) ?? 0;
+        bytes = (isLocal ? top.bytesSent : top.bytesReceived) ?? 0;
+        const mime = top.codecId ? (report.get(top.codecId) as any)?.mimeType : '';
+        codec = typeof mime === 'string' ? mime.replace('video/', '') : '';
         if (isLocal) {
-          const layers = (await (track as any).getSenderStats?.()) as
-            | { frameWidth?: number; frameHeight?: number; framesSent?: number; bytesSent?: number; qualityLimitationReason?: string }[]
-            | undefined;
-          const top = layers?.reduce((a, b) => ((b.frameWidth ?? 0) > (a.frameWidth ?? 0) ? b : a), layers[0]);
-          if (!top) return;
-          w = top.frameWidth ?? 0;
-          h = top.frameHeight ?? 0;
-          frames = top.framesSent ?? 0;
-          bytes = top.bytesSent ?? 0;
           limit = LIMIT_WORDS[top.qualityLimitationReason ?? ''] ?? '';
-        } else {
-          const s = (await (track as any).getReceiverStats?.()) as
-            | { frameWidth?: number; frameHeight?: number; framesDecoded?: number; bytesReceived?: number }
-            | undefined;
-          if (!s) return;
-          w = s.frameWidth ?? 0;
-          h = s.frameHeight ?? 0;
-          frames = s.framesDecoded ?? 0;
-          bytes = s.bytesReceived ?? 0;
+          if (top.powerEfficientEncoder === true) codec += ' (graphics card)';
+          else if (top.powerEfficientEncoder === false) codec += ' (CPU)';
         }
         const now = performance.now();
         if (prev && alive && now > prev.at) {
           const secs = (now - prev.at) / 1000;
           const fps = Math.round((frames - prev.frames) / secs);
           const mbps = ((bytes - prev.bytes) * 8) / secs / 1e6;
-          setText([`${w}×${h}`, `${fps} fps`, `${mbps.toFixed(1)} Mbps`, limit].filter(Boolean).join(' · '));
+          setText([`${w}×${h}`, `${fps} fps`, `${mbps.toFixed(1)} Mbps`, codec, limit].filter(Boolean).join(' · '));
         }
         prev = { frames, bytes, at: now };
       } catch {
@@ -136,10 +142,16 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
   const accent = user?.accentColor != null ? '#' + user.accentColor.toString(16).padStart(6, '0') : idColor(tile.identity);
   const banner = bannerUrl(user, false);
 
+  const [isFull, setIsFull] = useState(false);
+  useEffect(() => {
+    const on = () => setIsFull(document.fullscreenElement === box.current);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
   const fullscreen = (e: React.MouseEvent) => {
     e.stopPropagation();
     const el = box.current;
-    if (!el) return;
+    if (!el || !tile.track) return;
     if (document.fullscreenElement) void document.exitFullscreen();
     else void el.requestFullscreen?.();
   };
@@ -148,6 +160,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
     <div
       ref={box}
       onClick={onClick}
+      onDoubleClick={fullscreen}
       onContextMenu={(e) => {
         if (tile.isLocal) return;
         e.preventDefault();
@@ -181,9 +194,21 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
         ) : null}
       </div>
       {tile.track && tile.kind === 'screen' && !small ? <StreamStats track={tile.track} isLocal={tile.isLocal} /> : null}
-      {tile.track && !small ? (
+      {tile.track && tile.kind === 'screen' && !small ? (
+        // Streams always show a clear button (double-click works too). Esc leaves full screen.
         <button
           onClick={fullscreen}
+          onDoubleClick={(e) => e.stopPropagation()}
+          aria-label={isFull ? 'Exit full screen' : 'Full screen'}
+          className="absolute top-2 right-2 h-8 px-2.5 rounded-full bg-night-0/75 text-regolith hover:text-snow hover:bg-night-0/90 flex items-center gap-1.5 text-xs font-medium"
+        >
+          {isFull ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          {isFull ? 'Exit full screen' : 'Full screen'}
+        </button>
+      ) : tile.track && !small ? (
+        <button
+          onClick={fullscreen}
+          onDoubleClick={(e) => e.stopPropagation()}
           aria-label="Full screen"
           className="absolute top-2 right-2 w-8 h-8 rounded-md bg-night-0/70 text-regolith flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100"
         >
@@ -267,32 +292,66 @@ export function VoiceStage({ guildId, compact }: { guildId: string | null; compa
     return () => ro.disconnect();
   }, []);
 
-  // Someone started streaming: put it front and center (once).
-  const screenKeys = tiles.filter((t) => t.kind === 'screen' && !t.isLocal).map((t) => t.key);
-  const newest = screenKeys[screenKeys.length - 1] ?? null;
+  // While anyone streams, the stream is big and people sit in a small row under it (Discord style).
+  // Someone else's stream wins over your own; a new stream takes the stage when it starts.
+  const [grid, setGrid] = useState(false);
+  const remoteScreens = tiles.filter((t) => t.kind === 'screen' && !t.isLocal).map((t) => t.key);
+  const localScreen = tiles.find((t) => t.kind === 'screen' && t.isLocal)?.key ?? null;
+  const newest = remoteScreens[remoteScreens.length - 1] ?? localScreen;
   useEffect(() => {
     if (newest && newest !== auto) {
       setAuto(newest);
       setFocus(newest);
+      setGrid(false);
     }
   }, [newest, auto]);
 
-  const focused = focus ? tiles.find((t) => t.key === focus) : null;
+  const chosen = focus ? tiles.find((t) => t.key === focus) : null;
+  const focused = grid ? null : (chosen ?? (newest ? tiles.find((t) => t.key === newest) : null) ?? null);
   const others = focused ? tiles.filter((t) => t.key !== focused.key) : tiles;
+  const anyScreen = !!newest;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-night-0 sky">
       <div ref={wrap} className={cn('flex-1 min-h-0 p-3', compact && 'p-2')}>
         {focused ? (
           <div className="h-full flex flex-col gap-2">
-            <div className="flex-1 min-h-0">
-              <TileView tile={focused} guildId={guildId} focused onClick={() => setFocus(null)} />
+            <div className="relative flex-1 min-h-0">
+              <TileView
+                tile={focused}
+                guildId={guildId}
+                focused
+                // Clicking a stream shouldn't shrink it by accident; use "Show everyone" for that.
+                onClick={() => {
+                  if (focused.kind === 'user') {
+                    setFocus(null);
+                    if (anyScreen) setGrid(true);
+                  }
+                }}
+              />
+              {others.length ? (
+                <button
+                  onClick={() => setGrid(true)}
+                  className="absolute top-2 left-1/2 -translate-x-1/2 h-8 px-3 rounded-full bg-night-0/75 text-regolith hover:text-snow hover:bg-night-0/90 flex items-center gap-1.5 text-xs font-medium"
+                >
+                  <LayoutGrid size={14} /> Show everyone
+                </button>
+              ) : null}
             </div>
             {others.length ? (
-              <div className="h-28 shrink-0 flex gap-2 overflow-x-auto scroll-thin">
+              <div className={cn('shrink-0 flex justify-center gap-2 overflow-x-auto scroll-thin', compact ? 'h-16' : 'h-24')}>
                 {others.map((t) => (
                   <div key={t.key} className="h-full aspect-video shrink-0">
-                    <TileView tile={t} guildId={guildId} focused={false} small onClick={() => setFocus(t.key)} />
+                    <TileView
+                      tile={t}
+                      guildId={guildId}
+                      focused={false}
+                      small
+                      onClick={() => {
+                        setFocus(t.key);
+                        setGrid(false);
+                      }}
+                    />
                   </div>
                 ))}
               </div>
@@ -305,7 +364,16 @@ export function VoiceStage({ guildId, compact }: { guildId: string | null; compa
           >
             {tiles.map((t) => (
               <div key={t.key} className={cn('min-h-0', tiles.length > 2 || wide ? 'aspect-video' : '')} style={{ maxHeight: '100%' }}>
-                <TileView tile={t} guildId={guildId} focused={false} small={compact && tiles.length > 4} onClick={() => setFocus(t.key)} />
+                <TileView
+                  tile={t}
+                  guildId={guildId}
+                  focused={false}
+                  small={compact && tiles.length > 4}
+                  onClick={() => {
+                    setFocus(t.key);
+                    setGrid(false);
+                  }}
+                />
               </div>
             ))}
           </div>
