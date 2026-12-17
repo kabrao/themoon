@@ -1,77 +1,60 @@
-import { moonIllumination, moonPhase } from './moon';
 import { getPrefs, usePrefs } from './prefs';
 
-export type ThemeId = 'signal' | 'simple';
+/**
+ * Themes change the whole look, not just colors: Cinematic night is a real night sky with live
+ * rooms as soft halos of light, Quiet luxury is warm charcoal with one soft gold light and live
+ * rooms as glass cards, Simple is light and plain.
+ */
+export type ThemeId = 'night' | 'luxe' | 'simple';
 
 export const THEMES: { id: ThemeId; name: string; description: string }[] = [
   {
-    id: 'signal',
-    name: 'Moonrise',
-    description:
-      'Deep night colors with moonlight. Each friend has their own color and note, the background follows the real sky and moon over you, and busy chats glow warmer.',
+    id: 'night',
+    name: 'Cinematic night',
+    description: 'A real night sky with the Milky Way and tonight’s moon. Live rooms glow softly, with your friends on a thin orbit.',
+  },
+  {
+    id: 'luxe',
+    name: 'Quiet luxury',
+    description: 'Warm charcoal and one soft gold light. Live rooms sit on glass cards, with calm serif headings and lots of room.',
   },
   {
     id: 'simple',
     name: 'Simple',
-    description: 'Light and quiet. No glow, gentle motion, soft sounds.',
+    description: 'Light and plain. No sky, gentle motion, soft sounds.',
   },
 ];
 
-const THEME_COLOR: Record<ThemeId, string> = { signal: '#0a0e19', simple: '#f4f4fa' };
+/** Old saved values (the first dark theme was called "signal") become today's themes. */
+export function normalizeTheme(v: unknown): ThemeId {
+  return v === 'luxe' || v === 'simple' ? v : 'night';
+}
+
+// the color of the top band, for the browser's theme color and the desktop app's window buttons
+const THEME_COLOR: Record<ThemeId, string> = { night: '#04060c', luxe: '#0b0a08', simple: '#e9e9f3' };
+
+type Desktop = { titleBarOverlay?: boolean; setTheme?: (t: string) => void } | undefined;
+const desktop = () => (window as unknown as { themoonDesktop?: Desktop }).themoonDesktop;
 
 function apply(theme: ThemeId) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
-}
-
-function mix(a: number[], b: number[], t: number) {
-  return a.map((v, i) => Math.round(v + (b[i] - v) * t));
-}
-
-// The color of the sky right now, roughly, from your own clock: deep night, a violet dawn,
-// a cool blue day, a rose dusk. Not a weather report, just the mood of the hour.
-const SKY: [number, number[], number[]][] = [
-  // hour, top color, glow color
-  [0, [10, 14, 26], [120, 140, 220]],
-  [5, [13, 14, 30], [160, 140, 230]],
-  [7, [22, 18, 32], [255, 170, 130]],
-  [10, [11, 17, 32], [120, 160, 240]],
-  [16, [12, 17, 32], [130, 165, 240]],
-  [19, [24, 16, 32], [240, 130, 160]],
-  [21, [11, 13, 28], [140, 130, 230]],
-  [24, [10, 14, 26], [120, 140, 220]],
-];
-
-function updateSky() {
-  const d = new Date();
-  const h = d.getHours() + d.getMinutes() / 60;
-  let i = 0;
-  while (i < SKY.length - 2 && SKY[i + 1][0] <= h) i++;
-  const [h0, top0, glow0] = SKY[i];
-  const [h1, top1, glow1] = SKY[i + 1];
-  const t = (h - h0) / (h1 - h0 || 1);
-  const top = mix(top0, top1, t);
-  const glow = mix(glow0, glow1, t);
-  const phase = moonPhase(d);
-  const lit = moonIllumination(phase);
-  const root = document.documentElement.style;
-  root.setProperty('--sky-top', `rgb(${top.join(' ')})`);
-  root.setProperty('--sky-glow', `rgb(${glow.join(' ')} / 0.08)`);
-  // the moon's light: brighter near full moon, and it travels across as the phase grows
-  root.setProperty('--moon-light', `rgb(var(--accent-rgb) / ${(0.04 + lit * 0.06).toFixed(3)})`);
-  root.setProperty('--moon-x', `${Math.round(15 + phase * 70)}%`);
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme === 'simple' ? 'light' : 'dark');
+  // the desktop app on Windows has no title bar: the page's top band is it, and the window buttons match the theme
+  if (desktop()?.titleBarOverlay) {
+    root.dataset.frame = 'overlay';
+    desktop()?.setTheme?.(theme);
+  }
 }
 
 let started = false;
-/** Call once at startup: applies the saved theme and keeps the sky up to date. */
+/** Call once at startup: applies the saved theme and follows changes. */
 export function startTheme() {
   if (started) return;
   started = true;
-  apply(getPrefs().theme);
-  updateSky();
-  setInterval(updateSky, 5 * 60 * 1000);
+  apply(normalizeTheme(getPrefs().theme));
   usePrefs.subscribe((p, prev) => {
-    if (p.theme !== prev.theme) apply(p.theme);
+    if (p.theme !== prev.theme) apply(normalizeTheme(p.theme));
   });
 }

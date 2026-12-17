@@ -1,7 +1,6 @@
 import { useEffect, type RefObject } from 'react';
-import { Users } from 'lucide-react';
+import { Headphones, Users } from 'lucide-react';
 import { cn } from '../../lib/format';
-import { signatureHue } from '../../lib/signature';
 import { isUnread, type State } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 
@@ -68,7 +67,7 @@ export function CountBadge({ count, className }: { count: number; className?: st
   return (
     <span
       className={cn(
-        'pop-in min-w-[18px] h-[18px] px-1 rounded-full bg-rose text-snow text-[10.5px] font-semibold flex items-center justify-center tabular-nums',
+        'pop-in min-w-[18px] h-[18px] px-1 rounded-full bg-badge text-badge-ink text-[10.5px] font-bold flex items-center justify-center tabular-nums',
         className,
       )}
     >
@@ -93,7 +92,11 @@ export function timeGreeting(d = new Date()) {
   return 'Good evening';
 }
 
-/** A tiny planet, tinted like the room's planet on home. */
-export function PlanetDot({ id, size = 28 }: { id: string; size?: number }) {
-  return <span className="planet-dot" style={{ width: size, height: size, '--h': signatureHue(id) } as React.CSSProperties} aria-hidden />;
+/** A live room as a small circle of soft light, like its halo on home. */
+export function RoomDot({ size = 28 }: { size?: number }) {
+  return (
+    <span className="room-dot" style={{ width: size, height: size }} aria-hidden>
+      <Headphones size={Math.round(size * 0.5)} strokeWidth={2.2} />
+    </span>
+  );
 }

@@ -39,10 +39,10 @@ export function UserSettings({ section }: { section?: string }) {
       items: [
         { key: 'voice', label: 'Voice & video' },
         { key: 'notifications', label: 'Notifications' },
-        { key: 'appearance', label: 'Look, sound & updates' },
+        { key: 'appearance', label: 'Look, sound and updates' },
       ],
     },
-    ...(me.isAdmin ? [{ title: 'Server admin', items: [{ key: 'admin', label: 'Accounts' }] }] : []),
+    ...(me.isAdmin ? [{ title: 'Admin', items: [{ key: 'admin', label: 'Admin' }] }] : []),
     { items: [{ key: 'logout', label: 'Log out', danger: true, onClick: () => void logout().then(closeModal) }] },
   ];
   return (
@@ -115,7 +115,7 @@ function Account({ me }: { me: SelfUser }) {
         <div className="min-w-0">
           <div className="text-xl font-semibold truncate">{me.displayName || me.username}</div>
           <div className="text-dust">@{me.username}</div>
-          {me.isAdmin ? <div className="text-xs text-moon mt-1 flex items-center gap-1"><Shield size={12} /> Server admin</div> : null}
+          {me.isAdmin ? <div className="text-xs text-moon mt-1 flex items-center gap-1"><Shield size={12} /> Admin</div> : null}
         </div>
       </Card>
       <StorageMeter />

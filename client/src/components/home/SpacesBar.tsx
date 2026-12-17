@@ -18,7 +18,7 @@ interface SpaceInfo {
 }
 
 /**
- * Your spaces, standing on the horizon along the bottom of the sky. Each one says what's going on
+ * Your spaces, in a row along the bottom of home under a hairline. Each one says what's going on
  * there in a few words: a live room, how many topics have something new, who's online, or that
  * it's quiet tonight.
  */
@@ -49,15 +49,13 @@ export function SpacesBar() {
   const friendsOnline = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline').length);
   const row = useRef<HTMLDivElement>(null);
   useFadeEdges(row);
-  const count = spaces.length + 1;
   return (
     <section className="spaces-bar" aria-labelledby="your-spaces">
-      <span className="spaces-ground" aria-hidden />
       <div className="spaces-label">
-        <h2 id="your-spaces" className="font-display text-[24px] leading-none">
+        <h2 id="your-spaces" className="home-h2 font-display whitespace-nowrap">
           Your spaces
         </h2>
-        <span className="text-[12.5px] text-shade">
+        <span className="text-[12.5px] text-shade whitespace-nowrap">
           {spaces.length === 1 ? '1 space' : `${spaces.length} spaces`}
           {friendsOnline ? `, ${friendsOnline} ${friendsOnline === 1 ? 'friend' : 'friends'} online` : ''}
         </span>
@@ -69,12 +67,12 @@ export function SpacesBar() {
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
         }}
       >
-        {spaces.map((sp, i) => (
-          <SpaceItem key={sp.id} sp={sp} lift={arc(i, count)} />
+        {spaces.map((sp) => (
+          <SpaceItem key={sp.id} sp={sp} />
         ))}
-        <button onClick={() => openModal({ type: 'createGuild' })} className="space-item press group" style={{ '--lift': `${arc(spaces.length, count)}px` } as React.CSSProperties}>
+        <button onClick={() => openModal({ type: 'createGuild' })} className="space-item press group">
           <span className="space-icon is-add">
-            <Plus size={24} />
+            <Plus size={22} strokeWidth={1.6} />
           </span>
           <span className="space-name text-dust group-hover:text-regolith font-medium">New space</span>
           <span className="space-line">&nbsp;</span>
@@ -84,12 +82,7 @@ export function SpacesBar() {
   );
 }
 
-/** Items rise a little toward the middle, as if standing on a curved horizon. */
-function arc(i: number, n: number) {
-  return n <= 1 ? 0 : -Math.round(Math.sin((i / (n - 1)) * Math.PI) * 8);
-}
-
-function SpaceItem({ sp, lift }: { sp: SpaceInfo; lift: number }) {
+function SpaceItem({ sp }: { sp: SpaceInfo }) {
   const navigate = useNavigate();
   const g = useStore((s) => s.guilds[sp.id]);
   const menu = useSpaceMenu(sp.id);
@@ -101,16 +94,14 @@ function SpaceItem({ sp, lift }: { sp: SpaceInfo; lift: number }) {
       onClick={() => navigate(spacePath(sp.id))}
       onContextMenu={(e) => menu.length && openContextMenu(e, menu)}
       className="space-item press group"
-      style={{ '--lift': `${lift}px` } as React.CSSProperties}
       aria-label={`${g.name}. ${line}${sp.mentions ? `, ${sp.mentions} for you` : ''}`}
     >
       <span className={cn('space-icon', sp.live && 'is-live')}>
-        <GuildIcon guild={g} size={60} />
-        {badge ? <CountBadge count={badge} className={cn('absolute -top-1 -right-1.5 ring-2 ring-[var(--ground)]', !sp.mentions && '!bg-night-5 !text-regolith')} /> : null}
-        {sp.live ? <span className="space-live-dot" aria-hidden /> : null}
+        <GuildIcon guild={g} size={56} />
+        {badge ? <CountBadge count={badge} className="absolute -top-1 -right-1.5 ring-2 ring-[var(--home-cutout)]" /> : null}
       </span>
       <span className="space-name">{g.name}</span>
-      <span className={cn('space-line', sp.live ? 'text-mint' : sp.newTopics ? 'text-dust' : 'text-shade')}>{line}</span>
+      <span className={cn('space-line', sp.live ? 'text-mint' : 'text-shade')}>{line}</span>
     </button>
   );
 }

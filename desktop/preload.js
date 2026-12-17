@@ -4,6 +4,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('themoonDesktop', {
   isDesktop: true,
   platform: process.platform,
+  // Windows: the page is edge to edge and its top band is the title bar (the window buttons sit over its right end).
+  titleBarOverlay: process.platform === 'win32',
+  setTheme: (theme) => ipcRenderer.send('app:theme', String(theme)),
   setBadge: (count) => ipcRenderer.send('app:badge', Number(count) || 0),
   changeServer: () => ipcRenderer.send('app:change-server'),
   // Push to talk outside the window: tell the app which key to watch (null = stop watching),

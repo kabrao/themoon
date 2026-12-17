@@ -48,7 +48,7 @@ export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', cl
   const now = useNow();
   usePreviews([...waiting, ...earlier].slice(0, PREFETCH));
   if (!waiting.length && !earlier.length) {
-    return <p className="text-dust text-[14px] px-1 py-3">No chats yet. Start one with a friend.</p>;
+    return <p className="text-dust text-[14px] px-1 py-3">No chats yet.</p>;
   }
   return (
     <ul className={cn('flex flex-col', className)} aria-label="All chats">
@@ -88,10 +88,10 @@ function ChatRow({ id, now, quiet, onPick, active, cutout }: { id: string; now: 
         <ConvoGlyph info={info} size={40} plain spaceBadge cutout={cutout} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2 min-w-0">
-            <span className={cn('truncate text-[14px]', quiet ? 'font-medium text-regolith/90' : 'font-semibold text-regolith')}>{info.name}</span>
+            <span className={cn('truncate text-[14.5px] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>
             <span className="text-[12px] text-shade truncate shrink-0 max-w-[50%]">{kind}</span>
           </span>
-          <span className={cn('block text-[13.5px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-shade' : 'text-dust')}>
+          <span className={cn('block text-[13.5px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
             {typing ? (
               <span className="sig-text" style={sigStyle(info.typing[0].id)}>
                 {typing}
@@ -100,7 +100,7 @@ function ChatRow({ id, now, quiet, onPick, active, cutout }: { id: string; now: 
               'In a call now'
             ) : info.text || info.who ? (
               <>
-                {info.who ? <span className={cn('font-semibold', quiet ? 'text-dust' : 'text-regolith')}>{info.who} </span> : null}
+                {info.who ? <span className="font-semibold text-regolith/90">{info.who} </span> : null}
                 {info.text}
               </>
             ) : (
@@ -109,11 +109,11 @@ function ChatRow({ id, now, quiet, onPick, active, cutout }: { id: string; now: 
           </span>
         </span>
         <span className="shrink-0 self-start flex flex-col items-end gap-1.5 pt-0.5">
-          {info.lastAt ? <span className="text-[11.5px] tabular-nums text-shade">{shortAgo(info.lastAt, now)}</span> : null}
+          {info.lastAt ? <span className={cn('text-[11.5px] tabular-nums', quiet ? 'text-shade' : 'chat-time-new')}>{shortAgo(info.lastAt, now)}</span> : null}
           {info.mentions ? (
             <CountBadge count={info.mentions} />
           ) : info.unread ? (
-            <span className="w-2 h-2 mr-1 rounded-full bg-gold shadow-[0_0_8px_rgb(var(--gold-rgb)/0.8)]" aria-hidden />
+            <span className="unread-dot w-2 h-2 mr-1 rounded-full" aria-hidden />
           ) : null}
         </span>
       </button>

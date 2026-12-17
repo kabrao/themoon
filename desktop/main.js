@@ -67,6 +67,16 @@ function loadApp() {
   else win.loadFile(path.join(__dirname, 'setup.html'));
 }
 
+const OVERLAY_TITLE_BAR = process.platform === 'win32';
+const TITLE_BAR_HEIGHT = 52;
+// The window buttons' colors, matched to the top band of the page in each theme
+// (night: Cinematic night, luxe: Quiet luxury, simple: Simple).
+const TITLE_BAR_COLORS = {
+  night: { color: '#04060c', symbolColor: '#e6e8ee' },
+  luxe: { color: '#0b0a08', symbolColor: '#f0ebe1' },
+  simple: { color: '#e9e9f3', symbolColor: '#14152a' },
+};
+
 function createWindow() {
   const bounds = readConfig().bounds || {};
   win = new BrowserWindow({
@@ -76,8 +86,11 @@ function createWindow() {
     y: bounds.y,
     minWidth: 940,
     minHeight: 560,
-    backgroundColor: '#05060c',
+    backgroundColor: '#04060c',
     title: 'TheMoon',
+    // On Windows the page runs edge to edge: no grey frame or title bar. The page's own top band is
+    // the title bar (you drag the window by it), and Windows draws its buttons over its right end.
+    ...(OVERLAY_TITLE_BAR ? { titleBarStyle: 'hidden', titleBarOverlay: { ...TITLE_BAR_COLORS.night, height: TITLE_BAR_HEIGHT } } : {}),
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
     show: false,
@@ -244,6 +257,18 @@ function pickSource(sources) {
 }
 
 // ---------------------------------------------------------------- IPC from the web app
+
+// The page tells us its theme, so the window buttons match it.
+ipcMain.on('app:theme', (e, theme) => {
+  if (!OVERLAY_TITLE_BAR || !win || win.isDestroyed() || e.sender !== win.webContents) return;
+  // anything else (like the old "signal") is Cinematic night
+  const colors = Object.hasOwn(TITLE_BAR_COLORS, theme) ? TITLE_BAR_COLORS[theme] : TITLE_BAR_COLORS.night;
+  try {
+    win.setTitleBarOverlay({ ...colors, height: TITLE_BAR_HEIGHT });
+  } catch {
+    /* older Windows builds */
+  }
+});
 
 ipcMain.on('app:badge', (_e, count) => {
   const n = Math.max(0, Math.min(999, Number(count) || 0));

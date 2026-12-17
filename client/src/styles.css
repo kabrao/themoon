@@ -5,37 +5,45 @@
 @import '@fontsource-variable/readex-pro';
 @import '@fontsource-variable/jetbrains-mono';
 
-/* TheMoon design tokens ("Observatory"). See DESIGN.md. The Simple theme swaps them below.
-   Surfaces are night-0 (deepest) to night-6, text is regolith > dust > shade, the accent is "moon". */
+/* TheMoon design tokens. See DESIGN.md. Three themes, each a whole look (not just colors):
+   Cinematic night (the default, these values), Quiet luxury ([data-theme='luxe']) and Simple
+   ([data-theme='simple']). Surfaces are night-0 (deepest) to night-6, text is regolith > dust >
+   shade, the accent is "moon", gold is kept for the one key action on a screen. */
 @theme {
   --font-sans: 'Hanken Grotesk Variable', 'Readex Pro Variable', ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif;
   --font-display: 'Instrument Serif', Georgia, 'Readex Pro Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
 
-  --color-night-0: #06090f;
-  --color-night-1: #0a0e19;
-  --color-night-2: #0c1120;
-  --color-night-3: #121829;
-  --color-night-4: #1a2236;
-  --color-night-5: #262f47;
-  --color-night-6: #3a4563;
+  --color-night-0: #04060c;
+  --color-night-1: #070a13;
+  --color-night-2: #0b0f1a;
+  --color-night-3: #121726;
+  --color-night-4: #1a2032;
+  --color-night-5: #262d42;
+  --color-night-6: #3c445c;
 
-  --color-ink: #0a0e19; /* text on the accent */
-  --color-regolith: #ece7da;
-  --color-dust: #a8adbc;
-  --color-shade: #858b9e;
+  /* the top band: the tab strip, the band over a chat, the desktop app's window buttons */
+  --color-dusk-0: #04060c;
 
-  --color-moon: #f3ecd2;
-  --color-moon-hi: #fffaeb;
-  --color-moon-lo: #d9cfa9;
+  --color-ink: #0b0e17; /* text on the accent and on gold */
+  --color-regolith: #e6e8ee;
+  --color-dust: #a9afbe;
+  --color-shade: #8a91a3;
 
-  --color-gold: #f2c75c;
-  --color-sky: #8fb4ff;
-  --color-lilac: #b9a8ff;
-  --color-mint: #7fd8be;
-  --color-amber: #ffb547;
-  --color-rose: #ff5d78;
-  --color-rose-lo: #ec4463;
+  --color-moon: #e4e7ee;
+  --color-moon-hi: #f5f6f9;
+  --color-moon-lo: #c3c8d4;
+
+  --color-gold: #e9c46f;
+  --color-sky: #9db8f0;
+  --color-lilac: #c9c2ff;
+  --color-mint: #8fd0bb;
+  --color-amber: #f0b45a;
+  --color-rose: #e5566d;
+  --color-rose-lo: #cc4159;
+  /* counts: unread, mentions, requests */
+  --color-badge: #dfe3ec;
+  --color-badge-ink: #0b0e17;
   /* always white, in every theme (white/[x] overlays turn dark in Simple) */
   --color-snow: #ffffff;
 
@@ -55,26 +63,132 @@
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
-/* Theme values that aren't Tailwind colors */
+/* Theme values that aren't Tailwind colors (Cinematic night) */
 :root {
-  --accent-rgb: 243 236 210;
-  --accent-glow: rgb(243 236 210 / 0.35);
-  --aurora: rgb(243 236 210 / 0.05);
-  --glass-bg: rgb(18 24 41 / 0.97);
-  --line: rgb(200 210 235 / 0.09);
-  --gold-rgb: 242 199 92;
+  --accent-rgb: 228 231 238;
+  --accent-glow: rgb(228 231 238 / 0.3);
+  --glass-bg: rgb(14 18 30 / 0.97);
+  --line: rgb(205 214 235 / 0.1);
+  --line-strong: rgb(205 214 235 / 0.18);
+  --gold-rgb: 233 196 111;
   --mention-fg: #e4dfff;
   --mention-bg: rgb(168 152 255 / 0.2);
   /* a person's signature color is oklch(var(--sig-l) var(--sig-c) var(--h)), with --h from lib/signature.ts */
   --sig-l: 0.8;
-  --sig-c: 0.13;
-  /* the real sky, kept up to date by lib/theme.ts */
-  --sky-top: #0c0e24;
-  --sky-glow: rgb(140 120 255 / 0.12);
-  --moon-light: rgb(255 201 77 / 0.07);
-  --moon-x: 70%;
-  /* the open tab and the page right under it */
-  --tab-surf: var(--sky-top);
+  --sig-c: 0.12;
+  /* the open tab and the page right under it, and the strip around it */
+  --tab-surf: var(--color-night-1);
+  --strip-bg: rgb(2 3 8 / 0.62);
+  /* the color a badge's ring cuts out of on home */
+  --home-cutout: var(--color-night-1);
+  /* live rooms as halos: the light, the orbit (back to front), a face's ring, someone talking */
+  --halo-rgb: 214 222 240;
+  --orbit-back: rgb(225 230 242 / 0.07);
+  --orbit-mid: rgb(225 230 242 / 0.2);
+  --orbit-front: rgb(240 236 222 / 0.42);
+  --face-ring: rgb(220 226 240 / 0.26);
+  --talk-ring: rgb(246 240 222 / 0.92);
+  --talk-glow: rgb(246 240 222 / 0.38);
+  --moon-glow: rgb(240 236 220 / 0.22);
+  /* pictures sit a little quieter in the night */
+  --av-filter: saturate(0.85) brightness(0.97);
+  --grain: 0.07;
+  /* where the window's own buttons sit in the desktop app (0 elsewhere) */
+  --wco-right: 0px;
+}
+
+/* Cinematic night again, by name, so a preview of it looks right inside another theme */
+[data-theme='night'] {
+  color-scheme: dark;
+  --color-night-0: #04060c;
+  --color-night-1: #070a13;
+  --color-night-2: #0b0f1a;
+  --color-night-3: #121726;
+  --color-night-4: #1a2032;
+  --color-night-5: #262d42;
+  --color-night-6: #3c445c;
+  --color-dusk-0: #04060c;
+  --color-ink: #0b0e17;
+  --color-regolith: #e6e8ee;
+  --color-dust: #a9afbe;
+  --color-shade: #8a91a3;
+  --color-moon: #e4e7ee;
+  --color-moon-hi: #f5f6f9;
+  --color-moon-lo: #c3c8d4;
+  --color-gold: #e9c46f;
+  --color-sky: #9db8f0;
+  --color-lilac: #c9c2ff;
+  --color-mint: #8fd0bb;
+  --color-amber: #f0b45a;
+  --color-rose: #e5566d;
+  --color-rose-lo: #cc4159;
+  --color-badge: #dfe3ec;
+  --color-badge-ink: #0b0e17;
+  --color-white: #ffffff;
+  --accent-rgb: 228 231 238;
+  --accent-glow: rgb(228 231 238 / 0.3);
+  --glass-bg: rgb(14 18 30 / 0.97);
+  --line: rgb(205 214 235 / 0.1);
+  --line-strong: rgb(205 214 235 / 0.18);
+  --gold-rgb: 233 196 111;
+  --tab-surf: var(--color-night-1);
+  --home-cutout: var(--color-night-1);
+}
+
+/* Quiet luxury: warm charcoal ink, one soft gold light from the top right, almost no sky */
+[data-theme='luxe'] {
+  color-scheme: dark;
+  --color-night-0: #0e0c0a;
+  --color-night-1: #161411;
+  --color-night-2: #1b1815;
+  --color-night-3: #24201c;
+  --color-night-4: #2d2823;
+  --color-night-5: #3b352e;
+  --color-night-6: #564d43;
+  --color-dusk-0: #0b0a08;
+  --color-ink: #17130c;
+  --color-regolith: #f0ebe1;
+  --color-dust: #b8af9f;
+  --color-shade: #9a9282;
+  --color-moon: #efe5cf;
+  --color-moon-hi: #faf4e6;
+  --color-moon-lo: #d6c7a4;
+  --color-gold: #e8c272;
+  --color-sky: #a8c4ea;
+  --color-lilac: #d4c3ee;
+  --color-mint: #a6d3b8;
+  --color-amber: #e9b26a;
+  --color-rose: #d65a52;
+  --color-rose-lo: #bd463f;
+  --color-badge: #efe5cf;
+  --color-badge-ink: #17130c;
+  --color-white: #ffffff;
+  --accent-rgb: 239 229 207;
+  --accent-glow: rgb(239 229 207 / 0.28);
+  --glass-bg: rgb(30 27 23 / 0.97);
+  --line: rgb(255 240 214 / 0.09);
+  --line-strong: rgb(255 240 214 / 0.16);
+  --gold-rgb: 232 194 114;
+  --mention-fg: #f3dfae;
+  --mention-bg: rgb(232 194 114 / 0.16);
+  --sig-l: 0.8;
+  --sig-c: 0.09;
+  --tab-surf: var(--color-night-1);
+  --strip-bg: rgb(6 5 4 / 0.55);
+  --home-cutout: var(--color-night-1);
+  --face-ring: rgb(255 240 214 / 0.14);
+  --talk-ring: rgb(240 221 170 / 0.9);
+  --talk-glow: rgb(240 210 140 / 0.3);
+  --moon-glow: rgb(242 214 150 / 0.22);
+  --av-filter: saturate(0.8) sepia(0.08);
+  --grain: 0.055;
+  /* the glass cards rooms sit on */
+  --card-bg: linear-gradient(180deg, rgb(255 246 228 / 0.085), rgb(255 246 228 / 0.035));
+  --card-edge: inset 0 1px 0 rgb(255 244 220 / 0.1), inset 0 0 0 1px rgb(255 240 214 / 0.07);
+  --card-shadow: 0 40px 80px -40px rgb(0 0 0 / 0.75);
+  --shadow-rise: 0 1px 0 0 rgb(255 244 220 / 0.05) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 1px 0 0 rgb(255 244 220 / 0.06) inset, 0 0 0 1px rgb(255 240 214 / 0.07), 0 16px 40px -12px rgb(0 0 0 / 0.7);
+  --shadow-sheet: 0 1px 0 0 rgb(255 244 220 / 0.08) inset, 0 0 0 1px rgb(255 240 214 / 0.08), 0 40px 100px -20px rgb(0 0 0 / 0.8);
 }
 
 /* Simple: light, plain, quiet */
@@ -87,6 +201,7 @@
   --color-night-4: #e4e4f0;
   --color-night-5: #cfd0e2;
   --color-night-6: #a9abc6;
+  --color-dusk-0: #e9e9f3;
   --color-ink: #ffffff;
   --color-regolith: #14152a;
   --color-dust: #4b4d6b;
@@ -95,8 +210,11 @@
   --color-moon-hi: #6159f0;
   --color-moon-lo: #4338ca;
   --color-gold: #b07a06;
+  --color-badge: #d9304f;
+  --color-badge-ink: #ffffff;
   --gold-rgb: 176 122 6;
   --line: rgb(20 21 42 / 0.1);
+  --line-strong: rgb(20 21 42 / 0.18);
   --color-sky: #2563eb;
   --color-lilac: #6d4fd8;
   --color-mint: #0c8a5b;
@@ -106,13 +224,23 @@
   --color-white: #0b0c1a;
   --accent-rgb: 79 70 229;
   --accent-glow: rgb(79 70 229 / 0.3);
-  --aurora: transparent;
   --glass-bg: rgb(255 255 255 / 0.97);
   --mention-fg: #3b2a9e;
   --mention-bg: rgb(109 79 216 / 0.12);
   --sig-l: 0.56;
   --sig-c: 0.15;
   --tab-surf: var(--color-night-1);
+  --strip-bg: var(--color-night-0);
+  --home-cutout: var(--color-night-1);
+  --face-ring: rgb(20 21 42 / 0.12);
+  --talk-ring: var(--color-moon);
+  --talk-glow: rgb(79 70 229 / 0.25);
+  --moon-glow: transparent;
+  --av-filter: none;
+  --grain: 0;
+  --card-bg: var(--color-night-2);
+  --card-edge: inset 0 0 0 1px rgb(20 21 42 / 0.08);
+  --card-shadow: 0 18px 40px -24px rgb(20 21 42 / 0.25);
   --shadow-rise: 0 1px 2px rgb(20 21 42 / 0.06), 0 6px 16px -10px rgb(20 21 42 / 0.2);
   --shadow-pop: 0 0 0 1px rgb(20 21 42 / 0.07), 0 14px 36px -12px rgb(20 21 42 / 0.28);
   --shadow-sheet: 0 0 0 1px rgb(20 21 42 / 0.07), 0 36px 90px -20px rgb(20 21 42 / 0.35);
@@ -146,13 +274,18 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Display type (Bricolage Grotesque): page titles, the greeting, empty states. Never body text. */
-/* Instrument Serif has one weight: always regular, always italic, a little tight */
+/* Display type (Instrument Serif): titles, the greeting, room names, empty states. Never body
+   text. One weight, a little tight; italic in Cinematic night and Simple, upright and editorial
+   in Quiet luxury. */
 .font-display {
   font-weight: 400 !important;
   font-style: italic;
   letter-spacing: -0.015em;
   line-height: 1.02;
+}
+[data-theme='luxe'] .font-display {
+  font-style: normal;
+  letter-spacing: -0.02em;
 }
 /* Film grain over the whole app, very faint */
 #root::after {
@@ -161,7 +294,8 @@ body {
   inset: 0;
   z-index: 9999;
   pointer-events: none;
-  opacity: 0.05;
+  opacity: var(--grain);
+  mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 [data-theme='simple'] #root::after {
@@ -369,28 +503,28 @@ button:disabled {
 
 /* ------------------------------------------------------------------ Surfaces */
 @layer components {
-/* Behind a conversation: the sky over you right now. In Signal it follows your clock and the
-   real moon phase (lib/theme.ts); in Simple it's just the page. */
+/* Behind a conversation. Cinematic night: the night with a faint glow of the Milky Way low on
+   the right and a few stars. Quiet luxury: charcoal with the gold light from the top right.
+   Simple: just the page. The top edge is plain, so the open tab melts into it. */
 .sky {
   background-color: var(--color-night-1);
   background-image:
-    radial-gradient(900px 500px at var(--moon-x) -14%, var(--moon-light), transparent 65%),
-    radial-gradient(900px 600px at 110% 120%, var(--sky-glow), transparent 62%),
-    repeating-linear-gradient(90deg, transparent 0 119px, rgb(200 210 235 / 0.03) 119px 120px),
-    repeating-linear-gradient(0deg, transparent 0 119px, rgb(200 210 235 / 0.03) 119px 120px),
-    radial-gradient(1px 1px at 12% 18%, rgb(255 255 255 / 0.3), transparent 60%),
-    radial-gradient(1px 1px at 72% 9%, rgb(255 255 255 / 0.24), transparent 60%),
-    radial-gradient(1.5px 1.5px at 88% 46%, rgb(255 255 255 / 0.2), transparent 60%),
-    radial-gradient(1px 1px at 34% 80%, rgb(255 255 255 / 0.16), transparent 60%),
-    radial-gradient(1px 1px at 57% 63%, rgb(255 255 255 / 0.12), transparent 60%),
-    radial-gradient(1px 1px at 22% 52%, rgb(255 255 255 / 0.12), transparent 60%),
-    linear-gradient(180deg, var(--sky-top), var(--color-night-1) 70%);
-  transition: background-color 1s;
+    radial-gradient(1000px 620px at 100% 112%, rgb(150 165 205 / 0.07), transparent 70%),
+    radial-gradient(700px 420px at 0% 120%, rgb(200 210 235 / 0.035), transparent 70%),
+    radial-gradient(1px 1px at 72% 22%, rgb(255 255 255 / 0.22), transparent 60%),
+    radial-gradient(1.5px 1.5px at 88% 46%, rgb(255 255 255 / 0.18), transparent 60%),
+    radial-gradient(1px 1px at 34% 80%, rgb(255 255 255 / 0.14), transparent 60%),
+    radial-gradient(1px 1px at 57% 63%, rgb(255 255 255 / 0.1), transparent 60%),
+    radial-gradient(1px 1px at 18% 52%, rgb(255 255 255 / 0.1), transparent 60%);
+}
+[data-theme='luxe'] .sky {
+  background-image:
+    radial-gradient(ellipse 50vw 46vh at 100% 112%, rgb(242 199 92 / 0.06), transparent 70%),
+    radial-gradient(ellipse 80vw 40vh at 40% 122%, rgb(150 100 60 / 0.1), transparent 70%);
 }
 /* The sidebar: the darker edge of the sky, with a faint aurora at the top */
 .aurora {
   background-color: var(--color-night-1);
-  background-image: linear-gradient(180deg, #0c1120, var(--color-night-1) 40%);
 }
 [data-theme='simple'] .aurora {
   background-image: none;
@@ -750,24 +884,6 @@ button:disabled {
   }
 }
 
-/* A big, faint crescent hanging over the top right of every page */
-.moon-ghost {
-  position: absolute;
-  z-index: -1;
-  right: 6%;
-  top: -90px;
-  width: 300px;
-  height: 300px;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(circle at 38% 40%, #f8f2dc, #d8d0b4 55%, #a39d86);
-  opacity: 0.07;
-  -webkit-mask: radial-gradient(circle at 74% 44%, transparent 0 47%, #000 48%);
-  mask: radial-gradient(circle at 74% 44%, transparent 0 47%, #000 48%);
-}
-[data-theme='simple'] .moon-ghost {
-  display: none;
-}
 
 /* ------------------------------------------------------------------ Horizon layout */
 @layer components {
@@ -779,14 +895,15 @@ button:disabled {
     radial-gradient(1.5px 1.5px at 89px 163px, rgb(255 255 255 / 0.45), transparent 70%),
     radial-gradient(1px 1px at 211px 13px, rgb(255 255 255 / 0.25), transparent 70%);
 }
-/* The band over a chat: the darkest strip of the sky, with your open chats as tabs */
+/* The band over a chat: the darkest strip of the sky (a few faint stars in Cinematic night),
+   with your open chats as tabs */
 .horizon-band {
-  background-color: var(--color-night-0);
-  background-image:
-    var(--stars),
-    linear-gradient(180deg, #04060b, #070a12);
-  background-size: 241px 187px, 263px 199px, 229px 211px, 251px 173px, auto;
-  box-shadow: inset 0 -1px 0 rgb(200 210 235 / 0.07);
+  background-color: var(--color-dusk-0);
+  background-image: var(--stars);
+  background-size: 241px 187px, 263px 199px, 229px 211px, 251px 173px;
+}
+[data-theme='luxe'] .horizon-band {
+  background-image: none;
 }
 [data-theme='simple'] .horizon-band {
   background: var(--color-night-0);
@@ -803,7 +920,6 @@ button:disabled {
   padding: 0 12px;
 }
 .tab-item {
-  --tab-ring: #070a12;
   position: relative;
   flex: 0 1 188px;
   min-width: 112px;
@@ -827,10 +943,10 @@ button:disabled {
   content: '';
   position: absolute;
   left: 0;
-  top: 11px;
-  height: 18px;
+  top: 13px;
+  height: 14px;
   width: 1px;
-  background: rgb(200 210 235 / 0.12);
+  background: var(--line);
 }
 .tab-item.is-active::before,
 .tab-item:hover::before,
@@ -849,27 +965,10 @@ button:disabled {
   color: var(--color-regolith);
 }
 .tab-item.is-active {
-  --tab-ring: var(--tab-surf);
   z-index: 2;
   color: var(--color-regolith);
   font-weight: 600;
   background: var(--tab-surf);
-  box-shadow:
-    0 -1px 0 rgb(var(--accent-rgb) / 0.1),
-    -1px 0 0 rgb(var(--accent-rgb) / 0.05),
-    1px 0 0 rgb(var(--accent-rgb) / 0.05);
-}
-.tab-item.is-active::after {
-  content: '';
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  top: 0;
-  height: 2px;
-  border-radius: 0 0 2px 2px;
-  background: var(--color-moon);
-  box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.55);
-  pointer-events: none;
 }
 .tab-foot {
   position: absolute;
@@ -944,7 +1043,6 @@ button:disabled {
 /* Inside a space: the slim row of its topics and rooms, on the open tab's surface */
 .space-row {
   background: var(--tab-surf);
-  box-shadow: inset 0 -1px 0 var(--line);
 }
 .topic-tab {
   position: relative;
@@ -979,26 +1077,33 @@ button:disabled {
   box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.5);
 }
 
-/* A room as a tiny planet */
-.planet-dot {
+/* A live room as a small circle of soft light (tabs, the band) */
+.room-dot {
   flex-shrink: 0;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 9999px;
-  background:
-    radial-gradient(circle at 30% 26%, oklch(0.97 0.035 var(--h) / 0.5), transparent 32%),
-    radial-gradient(circle at 36% 32%, oklch(0.74 0.12 var(--h)) 0%, oklch(0.52 0.13 var(--h)) 45%, oklch(0.24 0.08 calc(var(--h) + 30)) 100%);
-  box-shadow: 0 0 12px -2px oklch(0.7 0.14 var(--h) / 0.6);
+  color: var(--color-mint);
+  background: radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--color-mint) 26%, transparent), color-mix(in oklab, var(--color-mint) 8%, transparent) 70%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-mint) 35%, transparent);
 }
-/* Home: the whole window is the night sky. The stars are a canvas (home/StarCanvas.tsx); this is
-   the deep gradient under them. Tabs on top, the greeting and All chats on the left, planets on the
-   right, your spaces on the horizon along the bottom. */
+
+/* ------------------------------------------------------------------ Home
+   Tabs on top, the greeting with tonight's moon and All chats on the left, live rooms on the
+   right, your spaces along the bottom. The theme paints the room: Cinematic night is a canvas sky
+   (home/NightSky.tsx) with a scrim so the list reads; Quiet luxury is charcoal with one gold
+   light (.home-light); Simple is the plain page. Everything grows with big windows (--z), so a
+   1440p screen isn't a few small things in a corner. */
 .home-stage {
+  --z: 1;
   --top-h: 52px;
-  --hz: 172px; /* the spaces bar */
-  --col-l: 44px;
+  --hz: 140px; /* the spaces bar, before --z */
+  --col-l: 32px;
   --list-in: 0px; /* the list lines up with the greeting on wide screens */
   --list-w: clamp(320px, 38vw, 440px);
-  --ground: #0e1428;
+  --home-surf: var(--color-night-1);
+  --tab-surf: var(--home-surf);
   position: relative;
   flex: 1;
   min-height: 0;
@@ -1006,17 +1111,73 @@ button:disabled {
   flex-direction: column;
   overflow: clip;
   isolation: isolate;
-  background-color: var(--color-night-0);
-  background-image:
-    radial-gradient(70% 55% at 70% 110%, rgb(72 86 196 / 0.17), transparent 70%),
-    radial-gradient(900px 640px at 0% 0%, var(--sky-glow), transparent 62%),
-    linear-gradient(180deg, var(--sky-top) 0%, color-mix(in oklab, var(--sky-top) 62%, #131a3e) 50%, var(--color-night-0) 100%);
+  background: var(--color-night-1);
 }
 @media (min-width: 1280px) {
   .home-stage {
+    --col-l: 4vw;
     --list-in: 124px;
-    --list-w: clamp(400px, 31vw, 470px);
+    --list-w: clamp(400px, 31vw, 464px);
   }
+}
+@media (min-width: 1800px) {
+  .home-stage {
+    --z: 1.2;
+    --list-w: 464px;
+  }
+}
+@media (min-width: 2300px) {
+  .home-stage {
+    --z: 1.36;
+  }
+}
+.home-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease-glide);
+}
+.home-sky[data-ready] {
+  opacity: 1;
+}
+/* a soft shade behind the list and along the bottom, so they read over the sky */
+.home-scrim {
+  display: none;
+}
+[data-theme='night'] .home-scrim,
+:root:not([data-theme]) .home-scrim {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  inset: var(--top-h) 0 0 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgb(4 6 12 / 0.55) 0, rgb(4 6 12 / 0.32) 38vw, transparent 54vw),
+    linear-gradient(0deg, rgb(3 5 10 / 0.78) 0, rgb(3 5 10 / 0.4) calc(var(--hz) * var(--z) * 0.8), transparent calc(var(--hz) * var(--z) * 1.6));
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 140px);
+  mask-image: linear-gradient(180deg, transparent, #000 140px);
+}
+/* Quiet luxury: one soft moon-gold light from the top right, a little warmth low down */
+[data-theme='luxe'] .home-stage {
+  --home-surf: #1c1915;
+}
+.home-light {
+  position: absolute;
+  z-index: 0;
+  inset: var(--top-h) 0 0 0;
+  pointer-events: none;
+}
+[data-theme='luxe'] .home-light {
+  background:
+    radial-gradient(ellipse 58vw 62vh at 86% -12%, rgb(246 206 120 / 0.22), rgb(242 199 92 / 0.08) 40%, rgb(242 199 92 / 0) 72%),
+    radial-gradient(ellipse 40vw 46vh at 6% 22%, rgb(244 232 200 / 0.05), transparent 70%),
+    radial-gradient(ellipse 50vw 50vh at 66% 52%, rgb(242 199 92 / 0.04), transparent 70%),
+    radial-gradient(ellipse 80vw 40vh at 50% 118%, rgb(150 100 60 / 0.14), transparent 70%),
+    linear-gradient(180deg, var(--home-surf), var(--color-night-1) 55%, #12100e);
 }
 .home-top {
   position: relative;
@@ -1026,14 +1187,20 @@ button:disabled {
   display: flex;
   align-items: stretch;
   gap: 8px;
-  padding: 0 8px 0 4px;
-  background: linear-gradient(180deg, rgb(4 6 11 / 0.88), rgb(7 10 18 / 0.62));
-  box-shadow: inset 0 -1px 0 rgb(200 210 235 / 0.07);
+  padding: 0 calc(8px + var(--wco-right)) 0 4px;
+  background: var(--color-dusk-0);
 }
 @media (min-width: 768px) {
   .home-top {
-    padding: 0 20px 0 12px;
+    padding: 0 calc(max(20px, 4vw - 12px) + var(--wco-right)) 0 12px;
   }
+}
+.home-find {
+  background: rgb(255 255 255 / 0.035);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.home-find:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 /* phones: everything between the tabs and the spaces scrolls; wider: it all has its place */
 .home-scroll {
@@ -1050,7 +1217,7 @@ button:disabled {
     display: contents;
   }
 }
-/* phones: the greeting, then your chats, then the planets */
+/* phones: the greeting, then your chats, then the rooms */
 .home-col {
   display: contents;
 }
@@ -1060,7 +1227,7 @@ button:disabled {
 .home-under {
   order: 2;
 }
-.home-planets {
+.home-rooms {
   order: 3;
 }
 @media (min-width: 768px) {
@@ -1069,14 +1236,13 @@ button:disabled {
     z-index: 14;
     display: flex;
     flex-direction: column;
-  }
-}
-@media (min-width: 768px) {
-  .home-col {
     left: var(--col-l);
-    top: calc(var(--top-h) + 26px);
-    bottom: calc(var(--hz) + 6px);
-    width: calc(var(--list-in) + var(--list-w));
+    top: calc(var(--top-h) + 36px);
+    bottom: calc(var(--hz) * var(--z) + 24px);
+    width: calc((var(--list-in) + var(--list-w)) * var(--z));
+  }
+  .home-col > * {
+    zoom: var(--z);
   }
 }
 .home-under {
@@ -1089,10 +1255,15 @@ button:disabled {
   .home-under {
     flex: 1;
     min-height: 0;
-    margin-top: 28px;
+    margin-top: 56px;
     padding: 0 0 0 var(--list-in);
   }
 }
+.home-h2 {
+  font-size: 26px;
+  line-height: 1.1;
+}
+/* All chats: right on the page, no box around it */
 .home-chats {
   display: flex;
   flex-direction: column;
@@ -1105,61 +1276,74 @@ button:disabled {
 }
 .home-chats-scroll {
   margin-top: 10px;
-  padding: 0 2px;
 }
 @media (min-width: 768px) {
   .home-chats-scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 14px 56px 2px;
-    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 84px), transparent);
-    mask-image: linear-gradient(180deg, #000 calc(100% - 84px), transparent);
+    margin-right: -14px;
+    padding: 0 14px 28px 0;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent);
+    mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent);
   }
 }
 .home-call {
   max-width: 440px;
 }
+/* a quiet outlined pill: New chat, Join, Open the room */
+.ghost-pill {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-regolith);
+  background: rgb(255 255 255 / 0.03);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: background-color 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+.ghost-pill:hover {
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-moon) 40%, transparent);
+}
 /* one chat in a list */
 .chat-row {
-  width: calc(100% + 20px);
-  margin: 0 -10px;
+  width: calc(100% + 24px);
+  margin: 0 -12px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 10px;
+  gap: 13px;
+  padding: 10px 12px;
   border-radius: 14px;
   text-align: left;
   transition: background-color 0.16s var(--ease-glide);
 }
 .chat-row:hover,
 .chat-row.is-active {
-  background: rgb(255 255 255 / 0.045);
+  background: rgb(255 255 255 / 0.05);
 }
 .chat-row.is-quiet {
-  opacity: 0.78;
+  opacity: 0.82;
 }
 .chat-row.is-quiet:hover {
   opacity: 1;
 }
-.home-stars {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
+.chat-time-new {
+  color: var(--color-dust);
 }
-/* moonlight spilling from the emblem */
-.home-glow {
-  position: absolute;
-  z-index: 0;
-  left: -160px;
-  top: -170px;
-  width: 640px;
-  height: 540px;
-  pointer-events: none;
-  background: radial-gradient(closest-side, rgb(255 214 120 / 0.07), transparent);
+.unread-dot {
+  background: var(--color-badge);
+}
+[data-theme='simple'] .chat-time-new {
+  color: var(--color-gold);
+}
+[data-theme='simple'] .unread-dot {
+  background: var(--color-gold);
 }
 
 /* The greeting, with tonight's moon beside it */
@@ -1184,9 +1368,32 @@ button:disabled {
 }
 @media (min-width: 768px) {
   .home-greeting {
-    font-size: 60px;
+    font-size: 58px;
     white-space: nowrap;
   }
+}
+.home-sub {
+  margin-top: 8px;
+  max-width: 62ch;
+  font-size: 15px;
+  color: var(--color-dust);
+  text-wrap: pretty;
+}
+@media (min-width: 768px) {
+  .home-sub {
+    width: max-content;
+    max-width: min(72ch, calc(56vw / var(--z)));
+    margin-top: 10px;
+    font-size: 16px;
+  }
+}
+.moon-mark {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
+.moon-mark.is-glowing {
+  filter: drop-shadow(0 0 22px var(--moon-glow));
 }
 .moon-emblem {
   position: relative;
@@ -1196,47 +1403,27 @@ button:disabled {
   border-radius: 9999px;
   outline-offset: 8px;
 }
-.moon-emblem > svg {
+.moon-emblem > img {
   position: relative;
   width: 100%;
   height: 100%;
 }
 @media (min-width: 768px) {
   .moon-emblem {
-    width: 96px;
-    height: 96px;
-  }
-}
-.moon-breath {
-  position: absolute;
-  inset: -42%;
-  border-radius: 9999px;
-  pointer-events: none;
-  background: radial-gradient(closest-side, rgb(255 214 120 / 0.2), rgb(255 214 120 / 0.06) 58%, transparent);
-  animation: moon-breathe 7s ease-in-out infinite;
-}
-@keyframes moon-breathe {
-  0%,
-  100% {
-    transform: scale(0.9);
-    opacity: 0.65;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 1;
+    width: 88px;
+    height: 88px;
   }
 }
 .moon-tip {
   position: absolute;
+  z-index: 40;
   left: -6px;
   top: calc(100% + 14px);
   width: 236px;
   padding: 14px 16px;
   border-radius: var(--radius-card);
-  background: rgb(14 20 36 / 0.78);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid rgb(255 255 255 / 0.09);
+  background: var(--glass-bg);
+  border: 1px solid var(--line);
   box-shadow: var(--shadow-pop);
   opacity: 0;
   visibility: hidden;
@@ -1252,354 +1439,537 @@ button:disabled {
   transition: opacity 0.18s var(--ease-glide), transform 0.22s var(--ease-glide), visibility 0s;
 }
 
-/* Live rooms as planets, with their people as moons */
-.planet-field {
+/* Where live rooms go: halos (Cinematic night) or cards (Quiet luxury, Simple) */
+.home-rooms {
   position: relative;
   z-index: 12;
   flex-shrink: 0;
-  /* phones: taller the more rooms there are, so their names and buttons don't overlap */
-  height: min(820px, calc(100px + var(--n, 1) * 200px));
-  margin: 4px 8px 8px;
-}
-.planet-field.is-quiet {
-  display: none;
+  margin: 8px 16px 16px;
 }
 @media (min-width: 768px) {
-  .planet-field,
-  .planet-field.is-quiet {
-    display: block;
+  .home-rooms {
     position: absolute;
-    height: auto;
     margin: 0;
-    left: calc(var(--col-l) + var(--list-in) + var(--list-w) + 28px);
-    right: 2%;
-    top: calc(var(--top-h) + 118px);
-    bottom: calc(var(--hz) + 8px);
+    left: calc(var(--col-l) + (var(--list-in) + var(--list-w)) * var(--z) + 4vw);
+    right: 4vw;
+    top: calc(var(--top-h) + 24px);
+    bottom: calc(var(--hz) * var(--z) + 8px);
   }
 }
-.planet-system {
+
+/* ---- halos */
+.halo-field {
+  min-height: 360px;
+}
+@media (min-width: 768px) {
+  .halo-field {
+    min-height: 0;
+  }
+}
+.halo-room {
   position: absolute;
   width: 0;
   height: 0;
 }
-.planet-body {
+.halo-light,
+.halo-core,
+.halo-orbit {
   position: absolute;
   left: 0;
   top: 0;
-  transition: transform 0.5s var(--ease-glide);
-}
-.planet-body > * {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-}
-.orbit-path {
-  border-radius: 50%;
-  transform: translate(-50%, -50%) rotate(var(--tilt));
-  border: 1px solid rgb(220 228 255 / 0.19);
-  pointer-events: none;
-  transition: border-color 0.35s var(--ease-glide);
-}
-.orbit-path.outer {
-  border-style: dashed;
-  border-color: rgb(220 228 255 / 0.13);
-}
-.orbit-path.back,
-.planet-ring.back {
-  z-index: 1;
-  clip-path: inset(-14px -14px 50% -14px);
-}
-.orbit-path.front,
-.planet-ring.front {
-  z-index: 4;
-  clip-path: inset(50% -14px -14px -14px);
-}
-.planet-system.is-open .orbit-path {
-  border-color: rgb(220 228 255 / 0.26);
-}
-.planet-system.is-open .orbit-path.outer {
-  border-color: rgb(220 228 255 / 0.16);
-}
-.planet-ring {
-  border-radius: 50%;
-  transform: translate(-50%, -50%) rotate(var(--tilt));
-  pointer-events: none;
-  border: 2px solid oklch(0.86 0.06 var(--rh) / 0.5);
-  box-shadow:
-    0 0 0 5px oklch(0.8 0.05 var(--rh) / 0.1),
-    inset 0 0 0 4px oklch(0.8 0.05 var(--rh) / 0.12);
-}
-.planet {
-  z-index: 3;
-  border-radius: 50%;
   transform: translate(-50%, -50%);
-  cursor: pointer;
-  background:
-    radial-gradient(circle at 30% 26%, oklch(0.97 0.035 var(--h) / 0.5), transparent 30%),
-    radial-gradient(circle at 36% 32%, oklch(0.74 0.12 var(--h)) 0%, oklch(0.52 0.13 var(--h)) 42%, oklch(0.3 0.1 calc(var(--h) + 25)) 74%, oklch(0.17 0.05 calc(var(--h) + 35)) 100%);
-  box-shadow:
-    inset -12px -16px 28px rgb(2 4 14 / 0.62),
-    inset 3px 4px 10px oklch(0.95 0.05 var(--h) / 0.18),
-    0 0 42px -6px oklch(0.7 0.14 var(--h) / 0.5);
-  transition:
-    filter 0.35s var(--ease-glide),
-    box-shadow 0.35s var(--ease-glide),
-    transform 0.35s var(--ease-glide);
+  pointer-events: none;
 }
-.planet.is-banded {
-  background:
-    radial-gradient(circle at 30% 26%, oklch(0.97 0.035 var(--h) / 0.45), transparent 30%),
-    repeating-linear-gradient(calc(180deg + var(--band)), transparent 0 8%, oklch(0.36 0.1 calc(var(--h) - 25) / 0.38) 8% 12%, oklch(0.88 0.06 var(--h) / 0.12) 12% 14%, transparent 14% 19%),
-    radial-gradient(circle at 36% 32%, oklch(0.76 0.11 var(--h)) 0%, oklch(0.55 0.13 var(--h)) 42%, oklch(0.31 0.1 calc(var(--h) + 25)) 74%, oklch(0.17 0.05 calc(var(--h) + 35)) 100%);
-}
-/* a thin, bright edge of atmosphere */
-.planet::after {
-  content: '';
-  position: absolute;
-  inset: -5px;
+.halo-light {
   border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(closest-side, transparent 85%, oklch(0.82 0.12 var(--h) / 0.32) 93%, transparent 100%);
+  background: radial-gradient(closest-side, rgb(var(--halo-rgb) / 0.22), rgb(var(--halo-rgb) / 0.08) 45%, rgb(var(--halo-rgb) / 0) 100%);
 }
-/* your room gets a soft green halo */
-.planet-system[data-mine] .planet::before {
-  content: '';
-  position: absolute;
-  inset: -11px;
+.halo-room.is-key .halo-light {
+  background: radial-gradient(closest-side, rgb(var(--halo-rgb) / 0.27), rgb(var(--halo-rgb) / 0.09) 45%, rgb(var(--halo-rgb) / 0) 100%);
+}
+.halo-core {
   border-radius: 50%;
-  pointer-events: none;
-  border: 1.5px solid rgb(127 216 190 / 0.45);
-  box-shadow: 0 0 24px rgb(127 216 190 / 0.22);
+  background: radial-gradient(closest-side, rgb(255 250 235 / 0.1), transparent);
 }
-.planet-system.is-open .planet {
-  filter: brightness(1.2) saturate(1.12);
-  transform: translate(-50%, -50%) scale(1.05);
-  box-shadow:
-    inset -12px -16px 28px rgb(2 4 14 / 0.5),
-    inset 3px 4px 10px oklch(0.95 0.05 var(--h) / 0.25),
-    0 0 80px -4px oklch(0.75 0.15 var(--h) / 0.7);
+.halo-orbit {
+  overflow: visible;
 }
-.planet-name {
-  z-index: 6;
-  width: 240px;
-  transform: translateX(-50%) scale(var(--inv, 1));
-  transform-origin: 50% 0;
-  text-align: center;
-  pointer-events: none;
-  text-shadow: 0 1px 10px rgb(0 0 0 / 0.7);
+.halo-face {
+  position: absolute;
+  z-index: 5;
+  transform: translate(-50%, -50%);
 }
-.planet-join {
-  pointer-events: auto;
-  margin-top: 9px;
-  height: 30px;
-  padding: 0 16px;
-  border-radius: 9999px;
-  background: var(--color-mint);
-  color: var(--color-ink);
-  font-size: 13px;
-  font-weight: 600;
-  text-shadow: none;
-  transition: filter 0.16s var(--ease-glide);
+.halo-face.is-back {
+  z-index: 1;
+  opacity: 0.84;
 }
-.planet-join:hover {
-  filter: brightness(1.1);
-}
-.planet-join.is-mine {
-  background: rgb(255 255 255 / 0.08);
-  color: var(--color-regolith);
-}
-.moon-person,
-.more-moon {
+.halo-ring {
   position: relative;
   display: block;
-  transform: scale(var(--inv, 1));
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px var(--color-night-1), 0 0 0 3px var(--face-ring);
+  transition: box-shadow 0.2s var(--ease-glide);
 }
-.moon-tag {
+.halo-ring > span:first-child,
+.card-ring > span:first-child {
+  vertical-align: top;
+}
+.halo-ring img {
+  filter: var(--av-filter);
+}
+.halo-face.is-talking .halo-ring {
+  box-shadow: 0 0 0 2px var(--color-night-1), 0 0 0 3.5px var(--talk-ring), 0 0 28px 2px var(--talk-glow);
+}
+.halo-ring.is-online::after {
+  content: '';
   position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 11.5px;
-  line-height: 1.2;
-  color: var(--color-regolith);
-  white-space: nowrap;
-  pointer-events: none;
-  text-shadow: 0 1px 6px rgb(0 0 0 / 0.9);
+  right: 0;
+  bottom: 0;
+  width: 26%;
+  height: 26%;
+  min-width: 10px;
+  min-height: 10px;
+  border-radius: 9999px;
+  background: var(--color-mint);
+  box-shadow: 0 0 0 2px var(--color-night-1);
 }
-.moon-flag {
+button.halo-ring:hover {
+  box-shadow: 0 0 0 2px var(--color-night-1), 0 0 0 3px rgb(var(--accent-rgb) / 0.6);
+}
+.halo-field {
+  --tk: 1;
+}
+.halo-tag {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: calc(12px * var(--tk));
+  font-weight: 500;
+  color: var(--color-regolith);
+  text-shadow: 0 1px 10px #000, 0 0 2px #000;
+  pointer-events: none;
+}
+.halo-face.is-back .halo-tag {
+  top: auto;
+  bottom: calc(100% + 6px);
+  color: var(--color-dust);
+}
+.halo-more-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-size: calc(13px * var(--tk));
+  font-weight: 600;
+  color: var(--color-dust);
+  background: var(--color-night-3);
+  box-shadow: 0 0 0 2px var(--color-night-1), 0 0 0 3px var(--face-ring);
+}
+.face-flag {
   position: absolute;
   right: -4px;
   bottom: -4px;
-  width: 18px;
-  height: 18px;
+  width: calc(18px * var(--tk, 1));
+  height: calc(18px * var(--tk, 1));
   border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  color: var(--color-dust);
   background: var(--color-night-1);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.face-flag > svg {
+  width: calc(10px * var(--tk, 1));
+  height: calc(10px * var(--tk, 1));
+}
+.face-flag.is-off {
+  color: var(--color-rose);
+}
+.halo-center {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -64%);
+  text-align: center;
+  white-space: nowrap;
+  border-radius: var(--radius-card);
+  padding: 4px 10px;
+}
+.halo-center b {
+  display: block;
+  line-height: 1;
+  color: var(--color-moon-hi);
+  text-shadow: 0 0 30px rgb(0 0 0 / 0.5);
+}
+.halo-center span {
+  display: block;
+  margin-top: 6px;
+  font-size: calc(12.5px * var(--tk));
+  line-height: 1.45;
+  color: var(--color-dust);
+}
+button.halo-center:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+.halo-under {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.halo-under small {
+  font-size: calc(12px * var(--tk));
+  color: var(--color-shade);
+  text-shadow: 0 1px 8px #000;
+}
+.halo-btn {
+  height: calc(36px * var(--tk));
+  padding: 0 calc(16px * var(--tk));
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: calc(13.5px * var(--tk));
+  font-weight: 500;
+  color: var(--color-regolith);
+  background: rgb(8 11 20 / 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.halo-btn:hover {
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5);
+}
+.halo-btn.btn-moon {
+  font-weight: 600;
+  backdrop-filter: none;
+}
+.halo-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font-size: 12.5px;
+  color: var(--color-shade);
+}
+
+/* ---- glass cards */
+.room-cards {
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 768px) {
+  .room-cards {
+    top: calc(var(--top-h) + 36px + (160px * var(--z)));
+    bottom: calc(var(--hz) * var(--z) + 24px);
+    align-items: center;
+  }
+  .room-cards > * {
+    zoom: var(--z);
+  }
+}
+.room-cards-head {
+  width: 100%;
+  max-width: 1024px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+.room-cards-head h2 {
+  font-size: 26px;
+  line-height: 1.1;
+}
+.room-cards-head small {
+  font-size: 12.5px;
+  color: var(--color-shade);
+}
+.room-cards-list {
+  width: 100%;
+  max-width: 1024px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+@media (min-width: 768px) {
+  .room-cards-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 2px 2px 24px;
+    margin: -2px;
+  }
+}
+.room-cards-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+.glass-card {
+  position: relative;
+  flex-shrink: 0;
+  border-radius: 26px;
+  padding: 26px 30px 24px;
+  overflow: hidden;
+  background: var(--card-bg);
+  box-shadow: var(--card-edge), var(--card-shadow);
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
+}
+.glass-card.is-big::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 70% at 85% -10%, rgb(var(--gold-rgb) / 0.13), transparent 70%);
+}
+[data-theme='simple'] .glass-card.is-big::before {
+  display: none;
+}
+.glass-card-top {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.glass-card-top > :last-child {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.glass-card h3 {
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  color: var(--color-regolith);
+}
+.glass-card.is-small h3 {
+  font-size: 27px;
+}
+.glass-card-where {
+  margin-top: 8px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-dust);
 }
-.orbit-moon {
-  display: block;
-  will-change: transform;
-  pointer-events: auto;
-  transition: filter 0.3s;
+.live-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--color-mint);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-mint) 16%, transparent);
 }
-.orbit-moon[data-behind] {
-  filter: brightness(0.62);
+.glass-card-lead {
+  margin-top: 10px;
+  max-width: 34rem;
+  font-size: 15px;
+  color: var(--color-dust);
+  text-wrap: pretty;
 }
-.moon-face {
+.gold-pill {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.glass-card-people {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 18px;
+  margin-top: 24px;
+}
+.glass-card.is-small .glass-card-people {
+  margin-top: 18px;
+  gap: 14px;
+}
+.card-face {
+  width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.glass-card.is-small .card-face {
+  width: 58px;
+}
+.card-face b {
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-regolith);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-ring {
   position: relative;
   display: block;
   border-radius: 9999px;
+  box-shadow: 0 0 0 1px var(--face-ring);
 }
-.orbit-moon.is-friend .moon-face {
-  box-shadow:
-    0 0 0 2px rgb(var(--accent-rgb) / 0.85),
-    0 0 18px 2px rgb(var(--accent-rgb) / 0.3);
+.card-ring img {
+  filter: var(--av-filter);
 }
-.orbit-moon.is-other {
-  opacity: 0.85;
+.card-face.is-talking .card-ring {
+  box-shadow: 0 0 0 2px var(--color-night-2), 0 0 0 3.5px var(--talk-ring), 0 0 26px var(--talk-glow);
 }
-.orbit-moon.is-other .moon-face {
-  box-shadow:
-    0 0 0 1.5px rgb(255 255 255 / 0.22),
-    0 0 0 4px rgb(255 255 255 / 0.05);
-}
-.orbit-moon .moon-face.is-speaking {
-  animation: moon-speak 1.4s ease-out infinite;
-}
-@keyframes moon-speak {
-  0% {
-    box-shadow:
-      0 0 0 2px var(--color-mint),
-      0 0 0 0 rgb(127 216 190 / 0.55);
-  }
-  100% {
-    box-shadow:
-      0 0 0 2px var(--color-mint),
-      0 0 0 13px rgb(127 216 190 / 0);
-  }
-}
-.more-moon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  min-width: 34px;
-  padding: 0 6px;
+.card-ring.is-online::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 13px;
+  height: 13px;
   border-radius: 9999px;
-  background: rgb(20 26 46 / 0.85);
-  border: 1px solid rgb(255 255 255 / 0.16);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  font-size: 12px;
+  background: var(--color-mint);
+  box-shadow: 0 0 0 2px var(--color-night-2);
+}
+button.card-ring:hover {
+  box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.6);
+}
+.card-more {
+  width: 46px;
+  height: 46px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-dust);
+  background: rgb(255 255 255 / 0.05);
+  box-shadow: 0 0 0 1px var(--face-ring);
 }
-/* who's in the room, on hover */
-.room-card {
-  position: absolute;
-  top: 0;
-  width: 272px;
-  padding: 18px;
-  border-radius: var(--radius-sheet);
-  background: rgb(14 20 36 / 0.74);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid rgb(255 255 255 / 0.09);
-  box-shadow: var(--shadow-pop);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.2s var(--ease-glide), transform 0.26s var(--ease-glide), visibility 0s 0.26s;
+.glass-card.is-big .card-more {
+  width: 60px;
+  height: 60px;
 }
-.room-card[data-side='right'] {
-  left: var(--off);
-  transform: translate(-8px, -50%);
-}
-.room-card[data-side='left'] {
-  right: var(--off);
-  transform: translate(8px, -50%);
-}
-.room-card.is-open {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translate(0, -50%);
-  transition: opacity 0.2s var(--ease-glide), transform 0.26s var(--ease-glide), visibility 0s;
-}
-@media (max-width: 767px) {
-  /* on phones the card sits under the planet, centered */
-  .room-card[data-side] {
-    left: 50%;
-    right: auto;
-    top: 40px;
-    width: min(272px, 86vw);
-    transform: translate(-50%, -6px);
-  }
-  .room-card[data-side].is-open {
-    transform: translate(-50%, 0);
-  }
-}
-
-/* No rooms live: an empty orbit with one small moon going around it */
-.quiet-sky {
-  position: absolute;
-  inset: 0;
+.glass-card-foot {
+  position: relative;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--color-dust);
 }
-.quiet-orbit {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(460px, 92%);
-  aspect-ratio: 2.5;
-  transform: translate(-50%, -50%) rotate(-8deg);
-  border-radius: 50%;
-  border: 1.5px dotted rgb(220 228 255 / 0.24);
+.card-wave {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
 }
-.quiet-moonlet {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-moon);
-  box-shadow: 0 0 12px 3px rgb(var(--accent-rgb) / 0.45);
-  offset-path: ellipse(50% 50% at 50% 50%);
-  offset-rotate: 0deg;
-  animation: quiet-orbit 32s linear infinite;
+.card-wave > i {
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in oklab, var(--color-moon) 85%, transparent);
 }
-@keyframes quiet-orbit {
-  from {
-    offset-distance: 0%;
-  }
-  to {
-    offset-distance: 100%;
-  }
+.glass-card-sect {
+  position: relative;
+  margin-top: 26px;
+  font-size: 13px;
+  color: var(--color-shade);
 }
-.quiet-cta {
-  background: rgb(var(--accent-rgb) / 0.12);
+.room-chips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.room-chip {
+  max-width: 100%;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px 0 8px;
+  border-radius: 9999px;
+  font-size: 13.5px;
   color: var(--color-regolith);
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35),
-    0 0 30px -4px rgb(var(--accent-rgb) / 0.45);
-  transition: background 0.16s var(--ease-glide), color 0.16s var(--ease-glide);
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
-.quiet-cta:hover {
-  background: var(--color-moon);
-  color: var(--color-ink);
+.room-chip small {
+  font-size: 12px;
+  color: var(--color-shade);
+}
+.room-chip:hover {
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+@media (max-width: 767px) {
+  .glass-card {
+    padding: 20px 18px 18px;
+  }
+  .glass-card h3 {
+    font-size: 30px;
+  }
+  .glass-card-top {
+    flex-direction: column;
+  }
+  .glass-card-top > :last-child {
+    margin-left: 0;
+  }
 }
 
-/* Your spaces, standing on a curved horizon along the bottom of home */
+/* the gold button: the one thing on a screen that moves you forward */
+.btn-moon {
+  background: var(--color-gold);
+  color: var(--color-ink);
+  font-weight: 600;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 230 170 / 0.25),
+    0 8px 24px -8px rgb(var(--gold-rgb) / 0.45);
+  transition: filter 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+.btn-moon:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 230 170 / 0.3),
+    0 10px 30px -8px rgb(var(--gold-rgb) / 0.65);
+}
+[data-theme='simple'] .btn-moon {
+  background: var(--color-moon);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-rise);
+}
+
+/* Your spaces, in a row along the bottom of home under a hairline */
 .spaces-bar {
   position: relative;
   z-index: 20;
   flex-shrink: 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+}
+.spaces-bar::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-strong) 15%, var(--line-strong) 85%, transparent);
 }
 @media (min-width: 768px) {
   .spaces-bar {
@@ -1608,179 +1978,470 @@ button:disabled {
     right: 0;
     bottom: 0;
     height: var(--hz);
+    zoom: var(--z);
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 20px calc(4vw / var(--z)) 0;
   }
-}
-.spaces-ground {
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  top: 46px;
-  bottom: 0;
-  border-radius: 50% 50% 0 0 / 34px 34px 0 0;
-  background: linear-gradient(180deg, #111830, var(--color-night-1) 40%);
-  box-shadow:
-    0 -1px 0 rgb(var(--accent-rgb) / 0.16),
-    0 -30px 80px -20px rgb(var(--accent-rgb) / 0.08);
-  pointer-events: none;
-}
-@media (min-width: 768px) {
-  .spaces-ground {
-    top: 82px;
+  .spaces-bar::before {
+    left: calc(4vw / var(--z));
+    right: calc(4vw / var(--z));
   }
 }
 .spaces-label {
-  position: relative;
-  z-index: 2;
+  flex-shrink: 0;
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 10px 16px 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 16px;
 }
 @media (min-width: 768px) {
   .spaces-label {
-    position: absolute;
-    left: 56px;
-    top: 74px;
-    flex-direction: column;
-    gap: 6px;
-    padding: 0;
-  }
-}
-@media (min-width: 1100px) {
-  .spaces-label {
-    flex-direction: row;
+    width: 200px;
+    padding: 16px 0 0;
   }
 }
 .spaces-row {
   position: relative;
   z-index: 2;
+  min-width: 0;
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 8px;
   overflow-x: auto;
-  padding: 18px 12px 12px;
+  padding: 12px 16px 4px;
 }
 @media (min-width: 768px) {
   .spaces-row {
-    position: absolute;
-    left: 250px;
-    right: 24px;
-    top: 0;
-    gap: 18px;
-    padding: 20px 8px 8px;
-  }
-}
-@media (min-width: 1100px) {
-  .spaces-row {
-    left: max(340px, 24%);
+    flex: 1;
+    gap: 22px;
+    padding: 0 4px 4px;
   }
 }
 .space-item {
   flex-shrink: 0;
-  width: 96px;
+  width: 92px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  transform: translateY(var(--lift, 0px));
+  padding-top: 4px;
 }
 @media (min-width: 768px) {
   .space-item {
-    width: 116px;
+    width: 104px;
   }
+}
+.space-icon > * {
+  filter: var(--av-filter);
 }
 .space-icon {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow:
-    0 0 0 2px var(--ground),
-    0 8px 20px -8px rgb(0 0 0 / 0.8);
-  transition: transform 0.22s var(--ease-spring);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  transition: transform 0.22s var(--ease-spring), box-shadow 0.22s var(--ease-glide);
 }
 .space-item:hover .space-icon {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px var(--home-cutout), 0 0 0 3.5px rgb(var(--accent-rgb) / 0.5);
 }
 .space-icon.is-live {
-  box-shadow:
-    0 0 0 2px var(--ground),
-    0 0 0 4px var(--color-mint),
-    0 0 22px rgb(127 216 190 / 0.35);
+  box-shadow: 0 0 0 2px var(--home-cutout), 0 0 0 3.5px var(--color-mint);
 }
 .space-icon.is-add {
-  border: 1.5px dashed rgb(255 255 255 / 0.2);
   color: var(--color-dust);
-  box-shadow: none;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .space-item:hover .space-icon.is-add {
-  border-color: rgb(var(--accent-rgb) / 0.5);
-  color: var(--color-moon);
-}
-.space-live-dot {
-  position: absolute;
-  left: -2px;
-  bottom: -2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background: var(--color-mint);
-  box-shadow:
-    0 0 0 2.5px var(--ground),
-    0 0 8px rgb(127 216 190 / 0.8);
+  color: var(--color-regolith);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5);
 }
 .space-name {
   max-width: 100%;
   margin-top: 9px;
   font-size: 13px;
   font-weight: 600;
+  color: var(--color-regolith);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .space-line {
   max-width: 100%;
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Simple: a plain, still page with the same layout */
-[data-theme='simple'] .home-stage {
-  --ground: var(--color-night-2);
+/* ------------------------------------------------------------------ Settings popup */
+.settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: rgb(0 0 0 / 0.5);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+[data-theme='simple'] .settings-backdrop {
+  background: rgb(20 21 42 / 0.28);
+}
+.settings-sheet {
+  position: relative;
+  width: min(980px, 100%);
+  height: min(820px, 100%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  background: var(--color-night-2);
+  box-shadow: var(--shadow-sheet);
+  overflow: hidden;
+  outline: none;
+}
+[data-theme='luxe'] .settings-sheet {
+  background:
+    radial-gradient(ellipse 50% 40% at 92% -8%, rgb(var(--gold-rgb) / 0.08), transparent 70%),
+    var(--color-night-2);
+}
+.settings-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 20px 0 32px;
+}
+.settings-head h2 {
+  font-size: 32px;
+  line-height: 1.1;
+  min-width: 0;
+}
+.settings-close {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-dust);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.settings-close:hover {
+  color: var(--color-regolith);
+  background: rgb(255 255 255 / 0.06);
+}
+.settings-tabs {
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  overflow-x: auto;
+  margin-top: 14px;
+  padding: 0 24px;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.settings-tab-group {
+  display: flex;
+  flex-shrink: 0;
+}
+.settings-tab-group + .settings-tab-group {
+  margin-left: 12px;
+  padding-left: 12px;
+  position: relative;
+}
+.settings-tab-group + .settings-tab-group::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: var(--line-strong);
+}
+.settings-tab {
+  position: relative;
+  flex-shrink: 0;
+  height: 46px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-dust);
+  border-radius: 10px 10px 0 0;
+  transition: color 0.16s var(--ease-glide);
+}
+.settings-tab:hover {
+  color: var(--color-regolith);
+}
+.settings-tab[aria-selected='true'] {
+  color: var(--color-regolith);
+  font-weight: 600;
+}
+.settings-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-moon);
+}
+.settings-tab:focus-visible {
+  outline-offset: -4px;
+}
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.settings-page {
+  max-width: 760px;
+  padding: 28px 32px 48px;
+}
+.settings-h {
+  font-size: 26px;
+  line-height: 1.15;
+}
+@media (max-width: 767px) {
+  .settings-backdrop {
+    align-items: flex-end;
+    padding: 8px 0 0;
+  }
+  .settings-sheet {
+    width: 100%;
+    height: 100%;
+    border-radius: 22px 22px 0 0;
+  }
+  .settings-head {
+    padding: 16px 12px 0 20px;
+  }
+  .settings-head h2 {
+    font-size: 26px;
+  }
+  .settings-tabs {
+    padding: 0 12px;
+    margin-top: 8px;
+  }
+  .settings-page {
+    padding: 20px 18px calc(36px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* The theme picker: each choice shows a tiny drawing of that theme's home */
+.theme-choice {
+  background: rgb(255 255 255 / 0.03);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.theme-choice:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+.theme-choice.is-on {
+  background: rgb(var(--accent-rgb) / 0.07);
+  box-shadow: inset 0 0 0 2px var(--color-moon);
+}
+.theme-thumb {
+  --u: 1px;
+  position: relative;
+  height: 116px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--color-night-1);
+  box-shadow: inset 0 0 0 1px var(--line);
+  isolation: isolate;
+}
+.theme-thumb[data-theme='night'] {
+  background:
+    radial-gradient(ellipse 30% 22% at 16% 30%, rgb(220 222 230 / 0.1), transparent 70%),
+    linear-gradient(118deg, transparent 52%, rgb(150 165 200 / 0.1) 64%, rgb(190 180 170 / 0.12) 70%, transparent 82%),
+    radial-gradient(1px 1px at 62% 30%, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(1px 1px at 88% 52%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1px 1px at 40% 74%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1px 1px at 74% 86%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1px 1px at 94% 20%, rgb(255 255 255 / 0.6), transparent),
+    var(--color-night-1);
+}
+.theme-thumb > span {
+  position: absolute;
+  display: block;
+}
+.tt-light {
+  inset: 0;
+}
+.theme-thumb[data-theme='luxe'] .tt-light {
+  background:
+    radial-gradient(ellipse 70% 70% at 90% -10%, rgb(246 206 120 / 0.26), transparent 70%),
+    linear-gradient(180deg, #1c1915, var(--color-night-1));
+}
+.tt-strip {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 12px;
+  background: var(--color-dusk-0);
+}
+.tt-tab {
+  position: absolute;
+  left: 6px;
+  bottom: 0;
+  width: 30px;
+  height: 8px;
+  border-radius: 4px 4px 0 0;
   background: var(--color-night-1);
 }
-[data-theme='simple'] .home-top {
-  background: var(--color-night-0);
+.theme-thumb[data-theme='luxe'] .tt-tab {
+  background: #1c1915;
 }
-[data-theme='simple'] .spaces-ground {
-  background: var(--color-night-2);
-  box-shadow: 0 -1px 0 var(--line);
+.tt-hero {
+  left: 10px;
+  top: 20px;
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
 }
-[data-theme='simple'] .moon-tag {
-  color: var(--color-regolith);
-  text-shadow: none;
+.tt-moon {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 70% 40%, #e8e6df, #a8a69f 60%, transparent 62%), rgb(120 120 120 / 0.25);
 }
-[data-theme='simple'] .home-stars,
-[data-theme='simple'] .home-glow,
-[data-theme='simple'] .moon-breath {
-  display: none;
+[data-theme='simple'].theme-thumb .tt-moon {
+  background: var(--color-moon);
+  opacity: 0.7;
 }
-[data-theme='simple'] .orbit-path,
-[data-theme='simple'] .quiet-orbit {
-  border-color: rgb(20 21 42 / 0.16);
+.tt-title {
+  width: 52px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--color-regolith);
+  opacity: 0.85;
 }
-[data-theme='simple'] .room-card,
-[data-theme='simple'] .moon-tip {
-  background: rgb(255 255 255 / 0.95);
-  border-color: var(--line);
+.tt-list {
+  left: 30px;
+  top: 44px;
+  width: 30%;
+  display: flex !important;
+  flex-direction: column;
+  gap: 7px;
 }
-[data-theme='simple'] .planet-name {
-  text-shadow: none;
+.tt-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tt-dot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: oklch(var(--sig-l) var(--sig-c) calc(40deg + var(--i) * 80deg));
+  opacity: 0.85;
+}
+.tt-bar {
+  height: 4px;
+  border-radius: 3px;
+  background: var(--color-dust);
+  opacity: 0.45;
+}
+.tt-halo {
+  left: 52%;
+  right: 8px;
+  top: 22px;
+  bottom: 10px;
+}
+.tt-glow {
+  position: absolute;
+  inset: 4px 0 18px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--halo-rgb) / 0.26), transparent);
+}
+.tt-orbit {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 30%;
+  height: 32%;
+  border-radius: 50%;
+  border: 1px solid rgb(240 236 222 / 0.32);
+}
+.tt-halo .tt-face {
+  position: absolute;
+  top: calc(30% + 16% * var(--sy, 1) - 5px);
+  left: calc(6% + var(--i) * 24%);
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: oklch(0.7 0.08 calc(20deg + var(--i) * 90deg));
+  box-shadow: 0 0 0 1.5px var(--color-night-1);
+}
+.tt-halo .tt-face:nth-child(odd) {
+  --sy: 2;
+}
+.tt-halo .tt-face:nth-child(even) {
+  --sy: 0;
+}
+.tt-halo .tt-gold {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+}
+.tt-gold {
+  width: 30px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--color-gold);
+}
+[data-theme='simple'].theme-thumb .tt-gold {
+  background: var(--color-moon);
+}
+.tt-card {
+  left: 52%;
+  right: 8px;
+  top: 40px;
+  height: 52px;
+  border-radius: 9px;
+  background: var(--card-bg);
+  box-shadow: var(--card-edge), var(--card-shadow);
+}
+.tt-card-title {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 40%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-regolith);
+  opacity: 0.8;
+}
+.tt-card .tt-gold {
+  position: absolute;
+  right: 7px;
+  top: 6px;
+  width: 22px;
+}
+.tt-faces {
+  position: absolute;
+  left: 8px;
+  bottom: 9px;
+  display: flex;
+  gap: 5px;
+}
+.tt-faces .tt-face {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: oklch(var(--sig-l) var(--sig-c) calc(20deg + var(--i) * 90deg));
 }
 
 /* A conversation as a little moon. A gold crescent on its rim means something new. */
@@ -1821,4 +2482,63 @@ button:disabled {
   background: linear-gradient(180deg, #fff, var(--color-night-3));
   box-shadow: inset 0 0 0 1px var(--color-night-5), inset 0 -1px 0 var(--color-night-5);
 }
+}
+
+/* The desktop app on Windows has no title bar: the top band is it. You drag the window by its empty
+   parts, and the window's own buttons sit over its right end (--wco-right keeps clear of them). */
+[data-frame='overlay'] {
+  --wco-right: max(0px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px))));
+}
+[data-frame='overlay'] .home-top,
+[data-frame='overlay'] .horizon-row {
+  -webkit-app-region: drag;
+}
+[data-frame='overlay'] .home-top :is(button, a, input, [role='tab'], .tab-item),
+[data-frame='overlay'] .horizon-row :is(button, a, input, [role='tab'], .tab-item) {
+  -webkit-app-region: no-drag;
+}
+[data-frame='overlay'] .horizon-row {
+  padding-right: calc(12px + var(--wco-right));
+}
+
+@media (max-width: 767px) {
+  .spaces-bar .home-h2 {
+    font-size: 21px;
+  }
+  .spaces-label {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+}
+
+/* glass cards on shorter windows (a 1440x900 laptop): a little tighter, so every room fits */
+@media (min-width: 768px) and (max-height: 1000px) {
+  .glass-card {
+    padding: 20px 24px 18px;
+  }
+  .glass-card h3 {
+    font-size: 34px;
+  }
+  .glass-card.is-small h3 {
+    font-size: 24px;
+  }
+  .glass-card-people {
+    margin-top: 16px;
+    zoom: 0.86;
+  }
+  .glass-card.is-small .glass-card-people {
+    margin-top: 12px;
+  }
+  .glass-card-foot {
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+  .room-cards-list,
+  .room-cards-pair {
+    gap: 14px;
+  }
+  .room-cards-head {
+    padding-bottom: 10px;
+  }
 }

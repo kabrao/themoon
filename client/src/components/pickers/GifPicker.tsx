@@ -75,7 +75,7 @@ export function GifPicker({ onPick }: { onPick: (g: GifResult) => void }) {
     return (
       <div className="w-[400px] max-w-[calc(100vw-16px)] p-6 rounded-xl bg-night-1 border border-white/8 text-center">
         <p className="font-medium">GIF search isn’t set up yet</p>
-        <p className="text-sm text-dust mt-1.5">The server admin needs to add a free KLIPY or GIPHY key. You can still upload GIF files.</p>
+        <p className="text-sm text-dust mt-1.5">The admin needs to add a free KLIPY or GIPHY key. You can still upload GIF files.</p>
       </div>
     );
   }

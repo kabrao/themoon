@@ -6,6 +6,7 @@ import { windowFocused } from '../../lib/notify';
 import { dmName, getState, useStore, type ChatMessage } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 import { toast } from '../../lib/ui';
+import { recallScroll, rememberScroll } from '../../lib/tabs';
 import { Avatar } from '../Avatar';
 import { GroupIcon } from '../layout/bits';
 import { Spinner } from '../ui';
@@ -64,6 +65,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const anchor = useRef<{ height: number; top: number } | null>(null);
+  const restored = useRef(false);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [openedAt] = useState(() => Date.now() + 1500);
   const [farFromBottom, setFarFromBottom] = useState(false);
@@ -103,6 +105,16 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
+    // coming back to this tab: put you where you were
+    if (!restored.current && items.length) {
+      restored.current = true;
+      const back = recallScroll(channel.id);
+      if (back != null && el.scrollHeight - el.clientHeight > back) {
+        stick.current = false;
+        el.scrollTop = back;
+        return;
+      }
+    }
     if (anchor.current) {
       el.scrollTop = el.scrollHeight - anchor.current.height + anchor.current.top;
       anchor.current = null;
@@ -129,6 +141,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     const el = scroller.current;
     if (!el) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    rememberScroll(channel.id, el.scrollTop, dist < 60);
     const c = getState().messages[channel.id];
     // After a jump to an old message the bottom isn't the present, so don't stick to it.
     stick.current = dist < 60 && !c?.hasNewer;

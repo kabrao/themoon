@@ -34,7 +34,7 @@ export function GuildSettings({ guildId, section }: { guildId: string; section?:
     ...(isOwner ? [{ items: [{ key: 'delete', label: 'Delete space', danger: true }] }] : []),
   ];
   return (
-    <SettingsShell groups={groups} active={active === 'delete' ? 'delete' : current} onSelect={setActive} onClose={closeModal}>
+    <SettingsShell title={guild.name} groups={groups} active={active === 'delete' ? 'delete' : current} onSelect={setActive} onClose={closeModal}>
       {active === 'delete' && isOwner ? <DeleteGuild guildId={guildId} /> : null}
       {active !== 'delete' && current === 'overview' ? <Overview guildId={guildId} /> : null}
       {active !== 'delete' && current === 'roles' ? <Roles guildId={guildId} /> : null}

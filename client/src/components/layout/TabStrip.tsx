@@ -1,129 +1,128 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { Headphones, MessageSquarePlus, Plus, Search, X } from 'lucide-react';
+import { Headphones, Plus, X } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { jsonEq, useStore } from '../../lib/store';
-import { closeTab, useTabs } from '../../lib/tabs';
-import { openModal, openSwitcher } from '../../lib/ui';
+import { HOME, activateTab, closeTab, newTab, tabChannel, useTabs, type Tab as TabT } from '../../lib/tabs';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
-import { MenuList, Popover, Tooltip } from '../ui';
-import { CountBadge, GroupIcon, PlanetDot, useFadeEdges } from './bits';
+import { Tooltip } from '../ui';
+import { CountBadge, GroupIcon, RoomDot, useFadeEdges } from './bits';
 import { convoInfo, convoPath, type ConvoInfo } from './convo';
 
+/** Where a tab's path really goes: a chat's own address (with its space), or home. */
+export function tabTarget(path: string | null): string | null {
+  if (!path) return null;
+  const id = tabChannel(path);
+  if (!id) return path;
+  const info = convoInfo(useStore.getState(), id);
+  return info ? convoPath(info) : HOME;
+}
+
 /**
- * The top left, like a browser's tabs: home ("Tonight") is pinned first, then every chat, topic
- * and room you have open. Opening a chat adds its tab; the × closes it.
+ * The top left, exactly like a browser's tabs. Each tab remembers where it is (home, or a chat,
+ * topic or room); going somewhere moves the open tab there. "+" opens a new tab on home, the ×
+ * (or a middle click) closes one.
  */
-export function TabStrip({ activeId }: { activeId: string | null }) {
+export function TabStrip() {
   const navigate = useNavigate();
-  const raw = useTabs((s) => s.ids);
-  const ids = useStore((s) => raw.filter((id) => !!s.channels[id]), jsonEq);
+  const tabs = useTabs((s) => s.tabs);
+  const active = useTabs((s) => s.active);
   const bar = useRef<HTMLDivElement>(null);
-  const [plus, setPlus] = useState<DOMRect | null>(null);
   useFadeEdges(bar);
+  // the big moon is on screen when the open tab is home, so no tab shows a small one then
+  const onHome = !tabChannel(tabs.find((t) => t.id === active)?.path ?? HOME);
 
   // keep the open tab in view
   useEffect(() => {
-    const el = activeId ? bar.current?.querySelector<HTMLElement>(`[data-tab="${activeId}"]`) : null;
-    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [activeId, ids.length]);
+    bar.current?.querySelector<HTMLElement>(`[data-tab="${active}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active, tabs.length]);
 
-  const close = (id: string) => {
-    const next = closeTab(id);
-    if (id !== activeId) return;
-    const s = useStore.getState();
-    const info = next ? convoInfo(s, next) : null;
-    navigate(info ? convoPath(info) : '/channels/@me');
+  const go = (path: string | null) => {
+    const to = tabTarget(path);
+    if (to) navigate(to);
   };
 
   return (
-    <nav className="tab-strip min-w-0 flex" aria-label="Open chats">
-      <button
-        onClick={() => navigate('/channels/@me')}
-        aria-current={activeId === null ? 'page' : undefined}
-        aria-label="Tonight, your home"
-        className={cn('tab-item is-home press shrink-0', activeId === null && 'is-active')}
-      >
-        {activeId === null ? <TabFeet /> : null}
-        {/* one moon on screen: home already has the big one by the greeting */}
-        {activeId !== null ? <MoonMark size={22} glow /> : null}
-        <span className={cn('font-display text-[19px] leading-none', activeId !== null && 'max-sm:hidden')}>Tonight</span>
-      </button>
+    <nav className="tab-strip min-w-0 flex" aria-label="Tabs">
       <div
         ref={bar}
+        role="tablist"
         className="tab-scroller min-w-0 flex overflow-x-auto overflow-y-hidden scroll-none"
         onWheel={(e) => {
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
         }}
       >
-        {ids.map((id) => (
-          <Tab key={id} id={id} active={id === activeId} onClose={() => close(id)} />
+        {tabs.map((t) => (
+          <Tab key={t.id} tab={t} active={t.id === active} onHome={onHome} onOpen={() => go(activateTab(t.id))} onClose={() => go(closeTab(t.id))} />
         ))}
       </div>
-      <Tooltip label="Open a chat" side="bottom">
+      <Tooltip label="New tab (Ctrl T)" side="bottom">
         <button
-          onClick={(e) => setPlus(plus ? null : e.currentTarget.getBoundingClientRect())}
-          aria-label="Open a chat"
-          aria-haspopup="menu"
-          className="press shrink-0 self-center ml-2 w-8 h-8 rounded-full text-dust hover:text-regolith hover:bg-white/[0.07] flex items-center justify-center"
+          onClick={() => go(newTab())}
+          aria-label="New tab"
+          className="tab-new press shrink-0 self-center ml-1 w-8 h-8 rounded-full text-dust hover:text-ink hover:bg-moon flex items-center justify-center"
         >
           <Plus size={17} />
         </button>
       </Tooltip>
-      {plus ? (
-        <Popover anchor={plus} onClose={() => setPlus(null)} align="start">
-          <MenuList
-            onClose={() => setPlus(null)}
-            items={[
-              { label: 'Find a chat, topic or friend', icon: <Search size={16} />, hint: 'Ctrl K', onClick: () => openSwitcher() },
-              { label: 'New chat', icon: <MessageSquarePlus size={16} />, onClick: () => openModal({ type: 'newDm' }) },
-              { separator: true },
-              { label: 'Start or join a space', icon: <Plus size={16} />, onClick: () => openModal({ type: 'createGuild' }) },
-            ]}
-          />
-        </Popover>
-      ) : null}
     </nav>
   );
 }
 
-function Tab({ id, active, onClose }: { id: string; active: boolean; onClose: () => void }) {
-  const navigate = useNavigate();
-  const info = useStore((s) => convoInfo(s, id), jsonEq);
-  if (!info) return null;
-  const lit = !active && (info.unread || info.mentions > 0);
+function Tab({ tab, active, onHome, onOpen, onClose }: { tab: TabT; active: boolean; onHome: boolean; onOpen: () => void; onClose: () => void }) {
+  const id = tabChannel(tab.path);
+  const info = useStore((s) => (id ? convoInfo(s, id) : null), jsonEq);
+  const lit = !!info && !active && (info.unread || info.mentions > 0);
+  const label = info
+    ? `${info.name}${info.guild ? `, ${info.guild.name}` : ''}${info.type === 'voice' && info.voice.length ? `, ${info.voice.length} here` : ''}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`
+    : 'Tonight, your home';
   return (
     <div
-      data-tab={id}
-      className={cn('tab-item group', active && 'is-active', lit && 'is-lit')}
+      data-tab={tab.id}
+      className={cn('tab-item group', !info && 'is-home', active && 'is-active', lit && 'is-lit')}
       onAuxClick={(e) => {
         if (e.button === 1) {
           e.preventDefault();
           onClose();
         }
       }}
+      onMouseDown={(e) => {
+        // stops the browser's middle-click autoscroll
+        if (e.button === 1) e.preventDefault();
+      }}
     >
       {active ? <TabFeet /> : null}
       <button
-        onClick={() => navigate(convoPath(info))}
-        aria-current={active ? 'page' : undefined}
-        aria-label={`${info.name}${info.guild ? `, ${info.guild.name}` : ''}${info.type === 'voice' && info.voice.length ? `, ${info.voice.length} here` : ''}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`}
-        title={info.guild ? `${info.name} in ${info.guild.name}` : info.name}
+        role="tab"
+        aria-selected={active}
+        onClick={onOpen}
+        aria-label={label}
+        title={info ? (info.guild ? `${info.name} in ${info.guild.name}` : info.name) : 'Tonight'}
         className="tab-main press"
       >
-        <TabIcon info={info} />
-        <span className="truncate min-w-0">
-          {info.name}
-          {info.guild && info.type !== 'voice' ? <span className="tab-sub"> {info.guild.name}</span> : null}
-        </span>
-        {info.type === 'voice' && info.voice.length ? (
-          <span className="shrink-0 text-mint text-[12.5px] font-semibold tabular-nums" aria-hidden>
-            {info.voice.length}
-          </span>
-        ) : null}
-        {info.mentions && !active ? <CountBadge count={info.mentions} className="shrink-0" /> : lit ? <span className="tab-dot" aria-hidden /> : null}
+        {info ? (
+          <>
+            <TabIcon info={info} />
+            <span className="truncate min-w-0">
+              {info.name}
+              {info.guild && info.type !== 'voice' ? <span className="tab-sub"> {info.guild.name}</span> : null}
+            </span>
+            {info.type === 'voice' && info.voice.length ? (
+              <span className="shrink-0 text-mint text-[12.5px] font-semibold tabular-nums" aria-hidden>
+                {info.voice.length}
+              </span>
+            ) : null}
+            {info.mentions && !active ? <CountBadge count={info.mentions} className="shrink-0" /> : lit ? <span className="tab-dot" aria-hidden /> : null}
+          </>
+        ) : (
+          <>
+            {/* one moon on screen: on home the big one by the greeting is enough */}
+            {onHome ? null : <MoonMark size={20} glow />}
+            <span className="font-display text-[18px] leading-none truncate">Tonight</span>
+          </>
+        )}
       </button>
-      <button onClick={onClose} aria-label={`Close ${info.name}`} className="tab-close">
+      <button onClick={onClose} aria-label={`Close ${info ? info.name : 'Tonight'}`} className="tab-close">
         <X size={13} strokeWidth={2.4} />
       </button>
     </div>
@@ -136,7 +135,7 @@ function TabIcon({ info }: { info: ConvoInfo }) {
   if (info.type === 'group_dm') return <GroupIcon size={20} />;
   if (info.type === 'voice')
     return info.voice.length ? (
-      <PlanetDot id={info.id} size={20} />
+      <RoomDot size={20} />
     ) : (
       <span className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 bg-night-4 text-dust">
         <Headphones size={11} />

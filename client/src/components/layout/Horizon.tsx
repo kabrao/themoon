@@ -6,7 +6,7 @@ import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { Tooltip } from '../ui';
 import { CallPill, MeButton } from './Controls';
-import { CountBadge, PlanetDot } from './bits';
+import { CountBadge, RoomDot } from './bits';
 import { liveRooms, type LiveRoom } from './convo';
 import { TabStrip } from './TabStrip';
 
@@ -14,12 +14,12 @@ import { TabStrip } from './TabStrip';
  * The horizon: when a chat is open, the night sky folds into this one-line band across the top.
  * Your open chats are tabs on the left; a live room (or your call) sits on the right.
  */
-export function Horizon({ activeId }: { activeId: string | null }) {
+export function Horizon() {
   return (
     <header className="horizon-band shrink-0 relative z-20 flex flex-col" aria-label="Your chats">
-      <div className="flex items-stretch gap-2 pl-1 pr-2 md:pl-3 md:pr-4 h-[52px]">
+      <div className="horizon-row flex items-stretch gap-2 pl-1 pr-2 md:pl-3 md:pr-4 h-[52px]">
         <div className="min-w-0 flex-1 flex">
-          <TabStrip activeId={activeId} />
+          <TabStrip />
         </div>
         <div className="shrink-0 self-center flex items-center gap-1">
           <BandRoom />
@@ -81,7 +81,7 @@ function BandRoom() {
       className="max-md:hidden slide-up press mr-1 flex items-center gap-2.5 h-10 pl-2 pr-1 rounded-card bg-mint/[0.07] ring-1 ring-inset ring-mint/[0.22] hover:bg-mint/[0.11] text-left"
       aria-label={`Join ${room.name}, ${here}`}
     >
-      <PlanetDot id={room.id} size={24} />
+      <RoomDot size={24} />
       <span className="min-w-0 max-xl:hidden">
         <span className="block font-display text-[17px] leading-none truncate max-w-[140px]">{room.name}</span>
         <span className="block text-[11px] text-dust mt-0.5 whitespace-nowrap">
@@ -114,7 +114,7 @@ function PhoneVoice() {
   return (
     <div className="md:hidden px-2 pb-2">
       <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}, ${room.people.length} here`} className="press w-full flex items-center gap-2.5 h-11 pl-2 pr-1.5 rounded-full bg-mint/10 ring-1 ring-inset ring-mint/25">
-        <PlanetDot id={room.id} size={26} />
+        <RoomDot size={26} />
         <span className="font-medium text-[13.5px] truncate">{room.name}</span>
         <span className="text-[12px] text-dust shrink-0">{room.people.length} here</span>
         <span className="flex -space-x-1.5">
