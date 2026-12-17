@@ -18,6 +18,8 @@ import { sounds } from './sounds';
 import { toast } from './ui';
 
 const PAGE = 50;
+/** Rooms where "load the newest page" was asked for while another page was loading. */
+const latestWanted = new Set<string>();
 
 /**
  * Load the newest page of a room. Does nothing if it's already loaded and up to date, unless
@@ -27,7 +29,11 @@ const PAGE = 50;
  */
 export async function loadLatest(channelId: string, force = false) {
   const cm = getState().messages[channelId];
-  if (cm?.loading) return;
+  if (cm?.loading) {
+    // Run it once the current page is in (for example you sent a message while older ones loaded).
+    if (force) latestWanted.add(channelId);
+    return;
+  }
   if (cm?.loaded && cm.hasNewer && !force) {
     // Looking at old messages after a jump: stay there. Newer ones load on scroll or "Jump to present".
     if (cm.stale) setChannelMessages(channelId, (c) => ({ ...c, stale: false }));
@@ -57,7 +63,8 @@ export async function loadLatest(channelId: string, force = false) {
 
 /** A reconnect happened while another page was loading: fetch the newest page now. */
 function catchUpIfStale(channelId: string) {
-  if (getState().messages[channelId]?.stale) void loadLatest(channelId);
+  if (latestWanted.delete(channelId)) void loadLatest(channelId, true);
+  else if (getState().messages[channelId]?.stale) void loadLatest(channelId);
 }
 
 /** After a jump to an old message: load the next page of newer messages. */
@@ -75,6 +82,7 @@ export async function loadNewer(channelId: string): Promise<boolean> {
     return list.length > 0;
   } catch (err) {
     setChannelMessages(channelId, (c) => ({ ...c, loading: false }));
+    catchUpIfStale(channelId);
     toast(errorMessage(err), 'error');
     return false;
   }
@@ -98,9 +106,11 @@ export async function loadAround(channelId: string, messageId: string): Promise<
     const newest = list[list.length - 1]?.id;
     const hasNewer = newerCount >= half && !!newestKnown && !!newest && snowGt(newestKnown, newest);
     mergeMessages(channelId, list, { replace: true, hasMoreOlder: olderCount >= half + 1, hasNewer });
+    catchUpIfStale(channelId);
     return true;
   } catch (err) {
     setChannelMessages(channelId, (c) => ({ ...c, loading: false }));
+    catchUpIfStale(channelId);
     toast(errorMessage(err), 'error');
     return false;
   }

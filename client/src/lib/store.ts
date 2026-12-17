@@ -312,8 +312,12 @@ export function mergeMessages(
       if (!overlaps) replace = true;
       else if (opts.hasMoreOlder) hasMore = cm.hasMore; // older history is still loaded
     }
+    const hasNewer = opts.hasNewer ?? (replace || opts.refresh ? false : cm.hasNewer);
     const base = cm.items.filter((m) => {
       if (local(m)) return !(m.nonce && nonces.has(m.nonce)); // the server already has it
+      // Still looking at old messages: anything past this page sits after a gap. Drop it; it comes
+      // back in order when the newer pages load, so nothing in between is skipped.
+      if (hasNewer && incoming.length > 0 && snowGt(m.id, newest)) return false;
       if (replace) return incoming.length > 0 && snowGt(m.id, newest);
       if (opts.refresh && oldest !== null && !snowGt(oldest, m.id) && !snowGt(m.id, newest)) return fetched.has(m.id); // deleted in the gap
       return true;
@@ -325,7 +329,7 @@ export function mergeMessages(
       ...cm,
       items: sortMessages([...map.values()]),
       hasMore,
-      hasNewer: opts.hasNewer ?? (replace || opts.refresh ? false : cm.hasNewer),
+      hasNewer,
       loaded: true,
       loading: false,
       // Only a fresh newest page (or a full replace) brings a stale room up to date; older pages don't.

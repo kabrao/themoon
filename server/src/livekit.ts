@@ -47,7 +47,8 @@ export async function removeFromVoiceRoom(channelId: string, userId: string) {
     await svc.removeParticipant(channelId, userId);
   } catch (err: any) {
     // "participant not found" is normal if they already left
-    if (!/not found|404/i.test(String(err?.message ?? err))) log.warn('livekit removeParticipant failed', String(err));
+    const missing = err?.status === 404 || err?.code === 'not_found' || /not found|does not exist|404/i.test(String(err?.message ?? err));
+    if (!missing) log.warn('livekit removeParticipant failed', String(err));
   }
 }
 
