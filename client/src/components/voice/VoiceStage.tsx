@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, type Participant, type VideoTrack } from 'livekit-client';
-import { Headphones, HeadphoneOff, LayoutGrid, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { Eye, EyeOff, Headphones, HeadphoneOff, LayoutGrid, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, useStore } from '../../lib/store';
 import { openProfile } from '../../lib/ui';
@@ -70,48 +70,61 @@ function VideoView({ track, mirror, contain }: { track: VideoTrack; mirror?: boo
 const LIMIT_WORDS: Record<string, string> = { cpu: 'held back by your computer', bandwidth: 'held back by your upload' };
 
 /** Live numbers for a stream (size, frames per second, bitrate), so "it looks bad" can be pinned down. */
-function StreamStats({ track, isLocal }: { track: VideoTrack; isLocal: boolean }) {
+function StreamStats({ track, isLocal, always }: { track: VideoTrack; isLocal: boolean; always?: boolean }) {
   const [text, setText] = useState('');
   useEffect(() => {
-    let prev: { frames: number; bytes: number; at: number } | null = null;
+    // Per copy (your own stream is sent as a full-size copy and a small 360p one).
+    let prev = new Map<string, { frames: number; bytes: number }>();
+    let prevAt = 0;
     let alive = true;
     const tick = async () => {
       try {
-        let w = 0;
-        let h = 0;
-        let frames = 0;
-        let bytes = 0;
-        let limit = '';
-        let codec = '';
         // Raw WebRTC stats: they also say which codec is used and, for your own stream, whether the
         // graphics card (hardware) or the CPU (software) encodes it.
         const pc: RTCRtpSender | RTCRtpReceiver | undefined = isLocal ? (track as any).sender : (track as any).receiver;
         const report = await pc?.getStats();
-        if (!report) return;
-        let top: any = null;
-        report.forEach((s: any) => {
-          if (s.type === (isLocal ? 'outbound-rtp' : 'inbound-rtp') && s.kind === 'video' && (!top || (s.frameWidth ?? 0) > (top.frameWidth ?? 0))) top = s;
-        });
-        if (!top) return;
-        w = top.frameWidth ?? 0;
-        h = top.frameHeight ?? 0;
-        frames = (isLocal ? top.framesSent : top.framesDecoded) ?? 0;
-        bytes = (isLocal ? top.bytesSent : top.bytesReceived) ?? 0;
-        const mime = top.codecId ? (report.get(top.codecId) as any)?.mimeType : '';
-        codec = typeof mime === 'string' ? mime.replace('video/', '') : '';
-        if (isLocal) {
-          limit = LIMIT_WORDS[top.qualityLimitationReason ?? ''] ?? '';
-          if (top.powerEfficientEncoder === true) codec += ' (graphics card)';
-          else if (top.powerEfficientEncoder === false) codec += ' (CPU)';
-        }
+        if (!report || !alive) return;
         const now = performance.now();
-        if (prev && alive && now > prev.at) {
-          const secs = (now - prev.at) / 1000;
-          const fps = Math.round((frames - prev.frames) / secs);
-          const mbps = ((bytes - prev.bytes) * 8) / secs / 1e6;
-          setText([`${w}×${h}`, `${fps} fps`, `${mbps.toFixed(1)} Mbps`, codec, limit].filter(Boolean).join(' · '));
+        const secs = prevAt ? (now - prevAt) / 1000 : 0;
+        const next = new Map<string, { frames: number; bytes: number }>();
+        const layers: { s: any; frames: number; bytes: number; sending: boolean }[] = [];
+        report.forEach((s: any) => {
+          if (s.type !== (isLocal ? 'outbound-rtp' : 'inbound-rtp') || s.kind !== 'video') return;
+          const frames = (isLocal ? s.framesSent : s.framesDecoded) ?? 0;
+          const bytes = (isLocal ? s.bytesSent : s.bytesReceived) ?? 0;
+          const before = prev.get(s.id);
+          next.set(s.id, { frames, bytes });
+          // A copy that sent nothing since the last check is paused or starved, even if it still
+          // reports its old size. Showing that one made the numbers look better than they were.
+          const sending = !before || bytes > before.bytes;
+          layers.push({ s, frames: before ? frames - before.frames : 0, bytes: before ? bytes - before.bytes : 0, sending });
+        });
+        prev = next;
+        prevAt = now;
+        if (!secs || !layers.length) return;
+        const live = layers.filter((l) => l.sending);
+        const pick = (list: typeof layers) => list.reduce((a, b) => ((b.s.frameWidth ?? 0) > (a.s.frameWidth ?? 0) ? b : a));
+        const top = pick(live.length ? live : layers);
+        const widest = pick(layers);
+        const w = top.s.frameWidth ?? 0;
+        const h = top.s.frameHeight ?? 0;
+        const fps = Math.round(top.frames / secs);
+        const mbps = (live.reduce((n, l) => n + l.bytes, 0) * 8) / secs / 1e6;
+        const mime = top.s.codecId ? (report.get(top.s.codecId) as any)?.mimeType : '';
+        let codec = typeof mime === 'string' ? mime.replace('video/', '') : '';
+        let limit = '';
+        if (isLocal) {
+          if (top.s.powerEfficientEncoder === true) codec += ' (graphics card)';
+          else if (top.s.powerEfficientEncoder === false) codec += ' (CPU)';
+          const fullPaused = widest !== top;
+          const reason = LIMIT_WORDS[widest.s.qualityLimitationReason ?? top.s.qualityLimitationReason ?? ''] ?? '';
+          // The full-size copy stops when nobody is watching it big (it comes back on its own), or
+          // when your upload or computer can't keep up.
+          if (fullPaused && widest.s.active === false) limit = 'only the small copy, nobody is watching it big';
+          else if (fullPaused) limit = 'only the small copy' + (reason ? `, ${reason}` : '');
+          else limit = reason;
         }
-        prev = { frames, bytes, at: now };
+        setText([`${w}×${h}`, `${fps} fps`, `${mbps.toFixed(1)} Mbps`, codec, limit].filter(Boolean).join(' · '));
       } catch {
         /* stats are best effort */
       }
@@ -125,8 +138,59 @@ function StreamStats({ track, isLocal }: { track: VideoTrack; isLocal: boolean }
   }, [track, isLocal]);
   if (!text) return null;
   return (
-    <div className="absolute left-2 top-2 max-w-[calc(100%-3.5rem)] truncate px-2 h-6 leading-6 rounded-full bg-night-0/70 text-regolith text-[11px] tabular-nums opacity-0 group-hover:opacity-100 transition-opacity">
+    <div
+      className={cn(
+        'absolute left-2 top-2 max-w-[calc(100%-3.5rem)] truncate px-2 h-6 leading-6 rounded-full bg-night-0/70 text-regolith text-[11px] tabular-nums transition-opacity',
+        !always && 'opacity-0 group-hover:opacity-100',
+      )}
+    >
       {text}
+    </div>
+  );
+}
+
+/**
+ * Your own share. It used to show the live picture, but when you share the whole screen that
+ * picture is on the screen you're sharing, so the share filmed itself over and over (a hall of
+ * mirrors). Every frame then changed, which ate the upload and the CPU until only the 360p copy got
+ * through, and in full screen the loop slowly turned green. Now it's a calm card, with an optional
+ * small preview.
+ */
+function SelfShare({ track, small }: { track: VideoTrack; small?: boolean }) {
+  const [preview, setPreview] = useState(false);
+  if (small) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center text-mint">
+        <MonitorUp size={22} />
+      </div>
+    );
+  }
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
+      {preview ? (
+        <div className="relative w-[min(320px,60%)] aspect-video rounded-control overflow-hidden bg-night-0 shadow-pop">
+          <VideoView track={track} contain />
+        </div>
+      ) : (
+        <div className="w-14 h-14 rounded-full bg-mint/15 text-mint flex items-center justify-center">
+          <MonitorUp size={26} />
+        </div>
+      )}
+      <div>
+        <div className="text-regolith font-medium">You’re sharing your screen</div>
+        <div className="text-dust text-[13px] mt-0.5">Everyone else sees it here. Your own copy stays small so it doesn’t film itself.</div>
+      </div>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          setPreview((v) => !v);
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className="press h-8 px-3 rounded-full bg-night-4 text-regolith hover:bg-night-5 flex items-center gap-1.5 text-xs font-medium"
+      >
+        {preview ? <EyeOff size={14} /> : <Eye size={14} />}
+        {preview ? 'Hide preview' : 'Show a small preview'}
+      </button>
     </div>
   );
 }
@@ -148,10 +212,12 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
     document.addEventListener('fullscreenchange', on);
     return () => document.removeEventListener('fullscreenchange', on);
   }, []);
+  const selfShare = tile.isLocal && tile.kind === 'screen';
   const fullscreen = (e: React.MouseEvent) => {
     e.stopPropagation();
     const el = box.current;
-    if (!el || !tile.track) return;
+    // No full screen for your own share: it would be the hall of mirrors at full size.
+    if (!el || !tile.track || selfShare) return;
     if (document.fullscreenElement) void document.exitFullscreen();
     else void el.requestFullscreen?.();
   };
@@ -172,7 +238,9 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
       )}
       style={!tile.track ? { background: `linear-gradient(160deg, ${accent}33, var(--color-night-3) 70%)` } : undefined}
     >
-      {tile.track ? (
+      {tile.track && selfShare ? (
+        <SelfShare track={tile.track} small={small} />
+      ) : tile.track ? (
         <VideoView track={tile.track} mirror={tile.isLocal && tile.kind === 'user'} contain={tile.kind === 'screen'} />
       ) : tile.kind === 'screen' ? (
         <div className="absolute inset-0 flex items-center justify-center text-dust text-sm">Loading stream…</div>
@@ -193,8 +261,8 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
           <MicOff size={14} className="text-rose shrink-0" />
         ) : null}
       </div>
-      {tile.track && tile.kind === 'screen' && !small ? <StreamStats track={tile.track} isLocal={tile.isLocal} /> : null}
-      {tile.track && tile.kind === 'screen' && !small ? (
+      {tile.track && tile.kind === 'screen' && !small ? <StreamStats track={tile.track} isLocal={tile.isLocal} always={selfShare} /> : null}
+      {selfShare ? null : tile.track && tile.kind === 'screen' && !small ? (
         // Streams always show a clear button (double-click works too). Esc leaves full screen.
         <button
           onClick={fullscreen}
