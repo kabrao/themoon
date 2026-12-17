@@ -153,9 +153,8 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
     );
   }
   return (
-    <div className="msg-row flex items-center gap-3 px-4 sm:px-6 md:pl-0 py-1.5 mt-1.5">
-      <span className="max-md:hidden w-[84px] shrink-0" />
-      <div className="w-[36px] shrink-0 flex justify-center">
+    <div className="msg-row flex items-center gap-3 px-4 sm:px-6 md:px-8 py-1.5 mt-1.5">
+      <div className="w-[38px] shrink-0 flex justify-center">
         <span className="w-7 h-7 rounded-full ring-1 ring-white/[0.1] flex items-center justify-center">{icon}</span>
       </div>
       <div className="min-w-0 text-[13.5px] text-dust">
@@ -304,9 +303,8 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   if (m.type !== 'default' && m.type !== 'reply') return <SystemMessage m={m} channel={channel} />;
   if (authorBlocked && !reveal) {
     return (
-      <div id={`msg-${m.id}`} className="msg-row flex items-center gap-3 px-4 sm:px-6 md:pl-0 py-1">
-        <span className="max-md:hidden w-[84px] shrink-0" />
-        <div className="w-[36px] shrink-0" />
+      <div id={`msg-${m.id}`} className="msg-row flex items-center gap-3.5 px-4 sm:px-6 md:px-8 py-1">
+        <div className="w-[38px] shrink-0" />
         <p className="text-[13px] text-shade">
           A message from someone you blocked.{' '}
           <button className="text-dust underline underline-offset-2 hover:text-regolith" onClick={() => setReveal(true)}>
@@ -373,32 +371,27 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       onTouchEnd={endHold}
       onTouchCancel={endHold}
       className={cn(
-        'msg-row group/msg relative flex gap-3 px-4 sm:px-6 md:pl-0',
+        'msg-row group/msg relative flex gap-3.5 px-4 sm:px-6 md:px-8',
         grouped ? 'py-[2px]' : 'pt-2 pb-[2px] mt-2',
         mentionsMe && 'msg-mention',
         highlight && 'flash',
         fresh && 'msg-in',
       )}
     >
-      <Tooltip label={formatFull(m.createdAt)}>
-        <span className={cn('max-md:hidden w-[84px] shrink-0 pr-1 text-right font-mono text-[11px] leading-5 tabular-nums whitespace-nowrap select-none', grouped ? 'pt-[3px] text-shade opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity' : 'pt-[11px]', mentionsMe ? 'text-gold' : 'text-shade')}>
-          {time}
-        </span>
-      </Tooltip>
-      <div className="w-[36px] shrink-0">
+      <div className="w-[38px] shrink-0">
         {grouped ? (
           <Tooltip label={formatFull(m.createdAt)}>
-            <span className="md:hidden block text-right pr-0.5 pt-[3px] text-[11px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
+            <span className="block text-right pr-0.5 pt-[3px] text-[10.5px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
               {time}
             </span>
           </Tooltip>
         ) : (
           <button
-            className="press mt-1 w-[36px] h-[36px] rounded-full"
+            className="press mt-0.5 w-[38px] h-[38px] rounded-full"
             aria-label="Open profile"
             onClick={(e) => m.authorId && openProfile({ userId: m.authorId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
           >
-            <Avatar user={author} userId={m.authorId} size={36} />
+            <Avatar user={author} userId={m.authorId} size={38} />
           </button>
         )}
       </div>
@@ -408,7 +401,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
           <div className="flex items-baseline gap-2 leading-5 mb-0.5">
             <NameButton userId={m.authorId} guildId={guildId} className="text-[14.5px] font-semibold" />
             <Tooltip label={formatFull(m.createdAt)}>
-              <span className="md:hidden text-[11.5px] text-shade select-none tabular-nums">{formatStamp(m.createdAt)}</span>
+              <span className="text-[12px] text-shade select-none tabular-nums">{sameDayAsToday(m.createdAt) ? time : formatStamp(m.createdAt)}</span>
             </Tooltip>
           </div>
         ) : null}
@@ -504,3 +497,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   );
 });
 
+
+function sameDayAsToday(iso: string) {
+  return new Date(iso).toDateString() === new Date().toDateString();
+}

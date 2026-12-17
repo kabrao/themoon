@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { HeadphoneOff, MicOff, Plus } from 'lucide-react';
+import { HeadphoneOff, MicOff, MonitorUp, Plus, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { signatureHue } from '../../lib/signature';
 import { displayName, jsonEq, useStore } from '../../lib/store';
@@ -29,9 +29,10 @@ const TALL: [number, number][][] = [
   [[0.27, 0.11], [0.73, 0.27], [0.27, 0.43], [0.73, 0.59], [0.27, 0.75], [0.73, 0.9]],
 ];
 const MAX_PLANETS = 6;
-const MAX_INNER = 8;
-const MAX_OUTER = 10;
-const TILT = 0.44; // how flat the orbits look (1 = seen from straight above)
+const MAX_FACES = 5; // faces with name tags on the orbit; everyone else is a "+N"
+const TILT = 0.5; // how flat the orbits look (1 = seen from straight above)
+const FACE = 46; // a friend's face; someone you don't know is a little smaller
+const LABEL = 92; // the room's name, who's there and the Join button, under the planet
 
 type Moon = { key: string; id: string | null; friend: boolean; more?: number };
 
@@ -39,14 +40,13 @@ interface System {
   room: LiveRoom;
   mine: boolean;
   pr: number; // planet radius
-  r1: number; // inner orbit: you and your friends
-  r2: number; // outer orbit: everyone else
+  r1: number; // the orbit
   inner: Moon[];
-  outer: Moon[];
   known: string[]; // you and your friends in the room, you first
   others: string[];
-  hw: number; // half the system's size, for spacing
-  hh: number;
+  hw: number; // half the system's width, for spacing
+  top: number; // how far it reaches above its center
+  bottom: number; // and below (the label sits there)
 }
 
 function hashOf(id: string) {
@@ -62,16 +62,27 @@ function buildSystem(room: LiveRoom, mine: boolean, meId: string | undefined, fr
   const isKnown = (id: string) => id === meId || friends.has(id);
   const known = room.people.filter(isKnown).sort((a, b) => (a === meId ? -1 : b === meId ? 1 : 0));
   const others = room.people.filter((id) => !isKnown(id));
-  const inner: Moon[] = known.slice(0, MAX_INNER).map((id) => ({ key: id, id, friend: true }));
-  const outer: Moon[] = others.slice(0, MAX_OUTER).map((id) => ({ key: id, id, friend: false }));
-  const extra = Math.max(0, known.length - MAX_INNER) + Math.max(0, others.length - MAX_OUTER);
-  if (extra) (outer.length || !inner.length ? outer : inner).push({ key: 'more', id: null, friend: false, more: extra });
-  const pr = 40 + 5 * Math.min(room.people.length, 6);
-  // orbits widen a little when they get busy, so the moons on them don't pile up
-  const r1 = pr + 46 + Math.max(0, inner.length - 4) * 7;
-  const r2 = r1 + 38 + Math.max(0, outer.length - 6) * 4;
-  const reach = outer.length ? r2 : r1;
-  return { room, mine, pr, r1, r2, inner, outer, known, others, hw: reach + 24, hh: Math.max(pr + 10, reach * TILT + 24) + 24 };
+  // people first: faces you know, then the rest, and a "+N" for whoever doesn't fit
+  const everyone = [...known, ...others];
+  const fit = everyone.length <= MAX_FACES + 1 ? everyone.length : MAX_FACES;
+  const inner: Moon[] = everyone.slice(0, fit).map((id) => ({ key: id, id, friend: isKnown(id) }));
+  if (everyone.length > fit) inner.push({ key: 'more', id: null, friend: false, more: everyone.length - fit });
+  const pr = 34 + 5 * Math.min(room.people.length, 6);
+  // the orbit widens a little when it gets busy, so the faces and their names don't pile up
+  const r1 = pr + 54 + Math.max(0, inner.length - 3) * 16;
+  const reachY = r1 * TILT;
+  return {
+    room,
+    mine,
+    pr,
+    r1,
+    inner,
+    known,
+    others,
+    hw: r1 + FACE / 2 + 30,
+    top: Math.max(pr + 12, reachY + FACE / 2 + 6),
+    bottom: Math.max(pr + 12, reachY + FACE / 2 + 20) + LABEL,
+  };
 }
 
 /** Keeps track of an element's size. */
@@ -110,20 +121,22 @@ export function Planets({ rooms, inRoom, className }: { rooms: LiveRoom[]; inRoo
 
   // one scale for the whole sky: the largest that keeps every system apart and inside the field
   // a lone planet can be bigger than one in a busy sky
-  let scale = systems.length === 1 ? 1.4 : systems.length === 2 ? 1.25 : 1.15;
+  let scale = systems.length === 1 ? 1.25 : systems.length === 2 ? 1.12 : 1.05;
   systems.forEach((a, i) => {
     const p = pos[i];
-    scale = Math.min(scale, p.x / a.hw, (size.w - p.x) / a.hw, p.y / a.hh, (size.h - p.y) / a.hh);
+    scale = Math.min(scale, p.x / a.hw, (size.w - p.x) / a.hw, p.y / a.top, (size.h - p.y) / a.bottom);
     for (let j = i + 1; j < systems.length; j++) {
       const b = systems[j];
       const q = pos[j];
-      scale = Math.min(scale, Math.max(Math.abs(p.x - q.x) / (a.hw + b.hw), Math.abs(p.y - q.y) / (a.hh + b.hh)));
+      const dy = q.y - p.y;
+      const reachY = dy >= 0 ? a.bottom + b.top : a.top + b.bottom;
+      scale = Math.min(scale, Math.max(Math.abs(p.x - q.x) / (a.hw + b.hw), Math.abs(dy) / reachY));
     }
   });
-  scale = Math.max(0.45, scale);
+  scale = Math.max(0.55, scale);
 
   return (
-    <div ref={field} className={cn('planet-field', className)}>
+    <div ref={field} className={cn('planet-field', rooms.length === 0 && 'is-quiet', className)} style={{ '--n': Math.min(rooms.length, MAX_PLANETS) } as React.CSSProperties}>
       {rooms.length === 0 ? (
         <QuietSky />
       ) : size.w > 0 ? (
@@ -156,7 +169,7 @@ function PlanetSystem({ sys, x, y, scale, side }: { sys: System; x: number; y: n
 
   // the orbits: one loop moves every moon, and eases almost to a stop while you look at the planet
   const phase = useRef((h % 1000) / 7);
-  const moonKey = sys.inner.map((m) => m.key).join(',') + '|' + sys.outer.map((m) => m.key).join(',');
+  const moonKey = sys.inner.map((m) => m.key).join(',');
   useEffect(() => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const all: { el: HTMLElement; r: number; base: number; w: number }[] = [];
@@ -165,8 +178,7 @@ function PlanetSystem({ sys, x, y, scale, side }: { sys: System; x: number; y: n
         const el = moonEls.current.get(m.key);
         if (el) all.push({ el, r, base: offset + (i / list.length) * Math.PI * 2, w });
       });
-    place(sys.inner, sys.r1, (Math.PI * 2) / 46, -Math.PI / 2.4);
-    place(sys.outer, sys.r2, (Math.PI * 2) / 78, Math.PI / 5);
+    place(sys.inner, sys.r1, (Math.PI * 2) / 64, Math.PI / 6);
     const t = (tilt * Math.PI) / 180;
     const ct = Math.cos(t);
     const st = Math.sin(t);
@@ -197,7 +209,7 @@ function PlanetSystem({ sys, x, y, scale, side }: { sys: System; x: number; y: n
     if (!still) raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moonKey, sys.r1, sys.r2, tilt]);
+  }, [moonKey, sys.r1, tilt]);
 
   const enter = () => {
     if (leaveTimer.current) clearTimeout(leaveTimer.current);
@@ -214,7 +226,8 @@ function PlanetSystem({ sys, x, y, scale, side }: { sys: System; x: number; y: n
     [],
   );
 
-  const reach = sys.outer.length ? sys.r2 : sys.r1;
+  const reach = sys.r1;
+  const status = useVoice((v) => (v.channelId === room.id ? v.status : 'idle'));
   const label = `${room.name}${room.guildId ? ` in ${room.where}` : ''}, ${room.people.length === 1 ? '1 person' : `${room.people.length} people`}`;
   const plane = (w: number, hgt: number, extra?: Record<string, string | number>) => ({ width: w, height: hgt, '--tilt': `${tilt}deg`, ...extra }) as React.CSSProperties;
 
@@ -238,22 +251,17 @@ function PlanetSystem({ sys, x, y, scale, side }: { sys: System; x: number; y: n
       }}
     >
       {/* everything that scales with the sky */}
-      <div className="planet-body" style={{ transform: `translate(-50%, -50%) scale(${scale})`, width: sys.hw * 2, height: sys.hh * 2 }}>
+      {/* faces, names and the label keep a readable size however small the sky makes the planet */}
+      <div className="planet-body" style={{ transform: `translate(-50%, -50%) scale(${scale})`, width: sys.hw * 2, height: sys.top * 2, '--inv': Math.min(1.4, Math.max(1, 1 / scale)) } as React.CSSProperties}>
         <span className="orbit-path back" style={plane(sys.r1 * 2, sys.r1 * 2 * TILT)} />
         <span className="orbit-path front" style={plane(sys.r1 * 2, sys.r1 * 2 * TILT)} />
-        {sys.outer.length ? (
-          <>
-            <span className="orbit-path outer back" style={plane(sys.r2 * 2, sys.r2 * 2 * TILT)} />
-            <span className="orbit-path outer front" style={plane(sys.r2 * 2, sys.r2 * 2 * TILT)} />
-          </>
-        ) : null}
         {ringed ? (
           <>
             <span className="planet-ring back" style={plane(sys.pr * 3.3, sys.pr * 3.3 * 0.34, { '--rh': ringHue })} />
             <span className="planet-ring front" style={plane(sys.pr * 3.3, sys.pr * 3.3 * 0.34, { '--rh': ringHue })} />
           </>
         ) : null}
-        {[...sys.inner, ...sys.outer].map((m) => (
+        {sys.inner.map((m) => (
           <span
             key={m.key}
             ref={(el) => {
@@ -262,7 +270,7 @@ function PlanetSystem({ sys, x, y, scale, side }: { sys: System; x: number; y: n
             }}
             className={cn('orbit-moon', m.friend ? 'is-friend' : 'is-other')}
           >
-            {m.more ? <span className="more-moon">+{m.more}</span> : m.id ? <MoonFace id={m.id} friend={m.friend} /> : null}
+            {m.more ? <span className="more-moon" title={`${m.more} more here`}>+{m.more}</span> : m.id ? <MoonFace id={m.id} friend={m.friend} /> : null}
           </span>
         ))}
         <button
@@ -277,9 +285,21 @@ function PlanetSystem({ sys, x, y, scale, side }: { sys: System; x: number; y: n
             else navigate(path);
           }}
         />
-        <span className="planet-name" style={{ top: `calc(50% + ${Math.max(sys.pr + 12, reach * TILT + 20)}px)` }}>
-          <span className="block text-[13.5px] font-medium text-regolith truncate">{room.name}</span>
-          <span className={cn('block text-[12px] truncate', sys.mine ? 'text-mint' : 'text-shade')}>{sys.mine ? 'You’re here' : room.guildId ? room.where : 'Private call'}</span>
+        <span className="planet-name" style={{ top: `calc(50% + ${Math.max(sys.pr + 12, reach * TILT + (FACE / 2 + 24) * Math.min(1.4, Math.max(1, 1 / scale)))}px)` }}>
+          <span className="block font-display text-[26px] leading-none text-regolith truncate">{room.name}</span>
+          <span className={cn('block text-[12.5px] mt-1 truncate', sys.mine ? 'text-mint' : 'text-dust')}>
+            {sys.mine ? 'You’re here' : room.guildId ? room.where : 'Private call'}, {room.people.length} here
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              navigate(path);
+              if (!sys.mine) void joinVoice(room.id);
+            }}
+            className={cn('planet-join press', sys.mine && 'is-mine')}
+          >
+            {sys.mine ? 'Open the room' : status === 'connecting' ? 'Joining…' : 'Join room'}
+          </button>
         </span>
       </div>
 
@@ -288,13 +308,25 @@ function PlanetSystem({ sys, x, y, scale, side }: { sys: System; x: number; y: n
   );
 }
 
-/** One person on an orbit. Friends glow, and pulse while they talk (known only for your own room). */
+/** One person on an orbit, with their name under them. Friends glow, and pulse while they talk (known only for your own room). */
 function MoonFace({ id, friend }: { id: string; friend: boolean }) {
   const speaking = useVoice((s) => !!s.speaking[id]);
   const name = useStore((s) => displayName(s, id, null));
+  const flag = useStore((s) => {
+    const v = s.voice[id];
+    return !v ? null : v.selfDeaf ? 'deaf' : v.selfMute ? 'mute' : v.selfStream ? 'screen' : v.selfVideo ? 'camera' : null;
+  });
   return (
-    <span className={cn('moon-face', speaking && 'is-speaking')} title={name}>
-      <Avatar userId={id} size={friend ? 38 : 26} />
+    <span className="moon-person">
+      <span className={cn('moon-face', speaking && 'is-speaking')}>
+        <Avatar userId={id} size={friend ? FACE : FACE - 8} />
+        {flag ? (
+          <span className={cn('moon-flag', flag === 'deaf' || flag === 'mute' ? 'text-rose' : 'text-mint')} aria-label={flag === 'deaf' ? 'Deafened' : flag === 'mute' ? 'Muted' : flag === 'screen' ? 'Sharing their screen' : 'Camera on'}>
+            {flag === 'deaf' ? <HeadphoneOff size={11} strokeWidth={2.6} /> : flag === 'mute' ? <MicOff size={11} strokeWidth={2.6} /> : flag === 'screen' ? <MonitorUp size={11} strokeWidth={2.4} /> : <Video size={11} strokeWidth={2.4} />}
+          </span>
+        ) : null}
+      </span>
+      <span className="moon-tag">{name}</span>
     </span>
   );
 }

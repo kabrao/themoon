@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { ChevronDown, Headphones } from 'lucide-react';
+import { cn } from '../../lib/format';
+import { useGuildPerms } from '../../lib/perms';
+import { jsonEq, useStore } from '../../lib/store';
+import { joinVoice, useVoice } from '../../voice/voice';
+import { Avatar, GuildIcon } from '../Avatar';
+import { channelMenu, useSpaceMenu } from '../space/spaceMenu';
+import { MenuList, Popover, openContextMenu } from '../ui';
+import { CountBadge, spaceBadge, spacePath, useFadeEdges } from './bits';
+import { convoIds, convoInfo, convoPath } from './convo';
+
+/**
+ * Inside a space: a slim row under the tabs with the space (click it for its menu) and all of
+ * its topics and rooms, so moving around the space is one click.
+ */
+export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: string | null }) {
+  const ids = useStore((s) => convoIds(s, guildId, activeId), jsonEq);
+  const row = useRef<HTMLDivElement>(null);
+  useFadeEdges(row);
+  useEffect(() => {
+    const el = activeId ? row.current?.querySelector<HTMLElement>(`[data-topic="${activeId}"]`) : null;
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeId]);
+  return (
+    <div className="space-row shrink-0 relative z-10">
+      <div className="w-full max-w-[1120px] mx-auto flex items-center pl-2 pr-2 md:pl-6 md:pr-6 h-[42px]">
+        <SpaceChip guildId={guildId} />
+        <span className="w-px h-5 bg-[var(--line)] mx-2 shrink-0" aria-hidden />
+        <div
+          ref={row}
+          className="min-w-0 flex-1 h-full flex items-center overflow-x-auto scroll-none"
+          aria-label="Topics and rooms"
+          onWheel={(e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+          }}
+        >
+          {ids.map((id) => (
+            <TopicTab key={id} id={id} active={id === activeId} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SpaceChip({ guildId }: { guildId: string }) {
+  const navigate = useNavigate();
+  const g = useStore((s) => s.guilds[guildId]);
+  const others = useStore((s) => s.guildOrder.filter((id) => id !== guildId && s.guilds[id]), jsonEq);
+  const guilds = useStore((s) => s.guilds);
+  const badges = useStore((s) => Object.fromEntries(others.map((id) => [id, spaceBadge(s, id)])), jsonEq);
+  const items = useSpaceMenu(guildId);
+  const [menu, setMenu] = useState<DOMRect | null>(null);
+  if (!g) return null;
+  return (
+    <>
+      <button
+        onClick={(e) => setMenu(menu ? null : e.currentTarget.getBoundingClientRect())}
+        aria-haspopup="menu"
+        aria-expanded={!!menu}
+        aria-label={`${g.name}: space menu`}
+        className={cn('press shrink-0 h-[30px] flex items-center gap-2 pl-1 pr-2.5 rounded-full bg-white/[0.04] ring-1 ring-inset ring-white/[0.08] hover:bg-white/[0.07] text-[13.5px] font-semibold', menu && 'bg-white/[0.08]')}
+      >
+        <GuildIcon guild={g} size={22} />
+        <span className="max-w-[160px] max-sm:max-w-[110px] truncate">{g.name}</span>
+        <ChevronDown size={14} className={cn('text-shade transition-transform', menu && 'rotate-180')} />
+      </button>
+      {menu ? (
+        <Popover anchor={menu} onClose={() => setMenu(null)} align="start">
+          <div className="w-[260px] flex flex-col gap-1.5">
+            <MenuList items={items} onClose={() => setMenu(null)} />
+            {others.length ? (
+              <div className="rounded-[16px] glass p-1.5">
+                <p className="px-2.5 pt-1 pb-1 text-[11.5px] font-semibold tracking-[0.04em] text-shade">Your other spaces</p>
+                {others.map((id) => (
+                  <button
+                    key={id}
+                    onClick={() => {
+                      setMenu(null);
+                      navigate(spacePath(id));
+                    }}
+                    className="w-full flex items-center gap-2.5 h-9 px-2 rounded-xl text-left text-[14px] hover:bg-white/[0.07]"
+                  >
+                    <GuildIcon guild={guilds[id]} size={22} />
+                    <span className="truncate flex-1">{guilds[id].name}</span>
+                    {badges[id]?.mentions ? <CountBadge count={badges[id].mentions} /> : badges[id]?.unread ? <span className="w-1.5 h-1.5 rounded-full bg-gold" aria-label="New messages" /> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </Popover>
+      ) : null}
+    </>
+  );
+}
+
+function TopicTab({ id, active }: { id: string; active: boolean }) {
+  const navigate = useNavigate();
+  const info = useStore((s) => convoInfo(s, id), jsonEq);
+  const channel = useStore((s) => s.channels[id]);
+  const perms = useGuildPerms(info?.guild?.id);
+  const inThis = useVoice((s) => s.channelId === id && s.status !== 'idle');
+  if (!info || !channel) return null;
+  const isRoom = info.type === 'voice';
+  const lit = !active && (info.unread || info.mentions > 0);
+  return (
+    <button
+      data-topic={id}
+      onClick={() => {
+        navigate(convoPath(info));
+        if (isRoom && !inThis) void joinVoice(id);
+      }}
+      onContextMenu={(e) => {
+        const items = channelMenu(channel, perms, info.unread);
+        if (items.length) openContextMenu(e, items);
+      }}
+      aria-current={active ? 'page' : undefined}
+      aria-label={`${info.name}${isRoom ? `, room, ${info.voice.length} here` : ''}${info.mentions ? `, ${info.mentions} for you` : lit ? ', new messages' : ''}`}
+      className={cn('topic-tab press', active && 'is-active', lit && 'is-lit')}
+    >
+      {isRoom && info.voice.length ? (
+        <span className={cn('flex items-center gap-1.5 h-[26px] pl-1 pr-2.5 rounded-full bg-mint/[0.08] ring-1 ring-inset', inThis ? 'ring-mint/60' : 'ring-mint/25')}>
+          <span className="flex -space-x-1.5">
+            {info.voice.slice(0, 3).map((u) => (
+              <Avatar key={u} userId={u} size={18} className="ring-2 ring-night-2" />
+            ))}
+          </span>
+          <span className="text-regolith">{info.name}</span>
+          <span className="text-mint font-semibold tabular-nums">{info.voice.length}</span>
+        </span>
+      ) : (
+        <>
+          {isRoom ? <Headphones size={14} className="text-shade" /> : null}
+          <span>{info.name}</span>
+          {info.mentions && !active ? <CountBadge count={info.mentions} /> : lit ? <span className="w-1.5 h-1.5 rounded-full bg-gold shadow-[0_0_6px_rgb(var(--gold-rgb)/0.8)]" aria-hidden /> : null}
+        </>
+      )}
+    </button>
+  );
+}

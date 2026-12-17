@@ -47,6 +47,9 @@ export interface ConvoInfo {
   lastAt: number;
   lastAuthor: string | null;
   preview: string;
+  /** the last line split in two, so a list can bold who said it */
+  who: string;
+  text: string;
   typing: { id: string; name: string }[];
   voice: string[];
 }
@@ -64,9 +67,21 @@ export function convoInfo(s: State, id: string): ConvoInfo | null {
     .filter(([u, until]) => u !== meId && until > Date.now())
     .map(([u]) => ({ id: u, name: displayName(s, u, c.guildId) }));
   let preview = '';
+  let who = '';
+  let text = '';
   if (last) {
-    const text = last.content ? plainPreview(last.content, c.guildId) : last.attachments.length || last.localFiles?.length ? 'Sent a file' : last.embeds.length ? 'Sent a GIF' : '';
-    const who = last.authorId === meId ? 'You' : c.type === 'dm' ? '' : displayName(s, last.authorId ?? '', c.guildId);
+    const happened: Record<string, string> = { member_join: 'joined', call: 'started a call', pin: 'pinned a message', group_add: 'added someone', group_remove: 'left the group', group_rename: 'renamed the group' };
+    text =
+      last.type !== 'default' && last.type !== 'reply'
+        ? (happened[last.type] ?? '')
+        : last.content
+          ? plainPreview(last.content, c.guildId)
+          : last.attachments.length || last.localFiles?.length
+            ? 'Sent a file'
+            : last.embeds.length
+              ? 'Sent a GIF'
+              : '';
+    who = last.authorId === meId ? 'You' : c.type === 'dm' ? '' : displayName(s, last.authorId ?? '', c.guildId);
     preview = who ? `${who}: ${text}` : text;
   }
   const g = c.guildId ? s.guilds[c.guildId] : null;
@@ -83,6 +98,8 @@ export function convoInfo(s: State, id: string): ConvoInfo | null {
     lastAt: c.lastMessageId ? snowflakeTime(c.lastMessageId) : 0,
     lastAuthor: last?.authorId ?? other,
     preview,
+    who,
+    text,
     typing,
     voice:
       c.type === 'voice'
@@ -132,3 +149,25 @@ export function liveRooms(s: State): LiveRoom[] {
 }
 
 export const convoPath = (c: { id: string; guild: { id: string } | null }) => (c.guild ? `/channels/${c.guild.id}/${c.id}` : `/channels/@me/${c.id}`);
+
+/**
+ * Every chat you're in: direct chats, groups, and topics that have had any talk. The ones with
+ * something new come first (newest first), then everything else (newest first).
+ */
+export function allChats(s: State): { waiting: string[]; earlier: string[] } {
+  const ids = convoIds(s, 'all', null).filter((id) => {
+    const c = s.channels[id];
+    return !!c && (isDmType(c) || !!c.lastMessageId);
+  });
+  const waiting: string[] = [];
+  const earlier: string[] = [];
+  for (const id of ids) ((s.readStates[id]?.mentionCount ?? 0) > 0 || isUnread(s, id) ? waiting : earlier).push(id);
+  return { waiting, earlier };
+}
+
+/** What kind of chat a row is, in a few words: "Direct chat", "Group" or the space's name. */
+export function chatKind(info: ConvoInfo): string {
+  if (info.type === 'dm') return 'Direct chat';
+  if (info.type === 'group_dm') return 'Group';
+  return info.guild?.name ?? '';
+}

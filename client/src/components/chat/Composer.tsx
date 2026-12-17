@@ -62,7 +62,7 @@ function TypingBar({ channelId, guildId }: { channelId: string; guildId: string 
           ? `${list[0]}, ${list[1]} and ${list[2]} are typing…`
           : 'Several people are typing…';
   return (
-    <div className="h-6 flex items-center gap-2 px-4 sm:px-6 text-xs text-dust" aria-live="polite">
+    <div className="h-6 flex items-center gap-2 px-2 text-xs text-dust" aria-live="polite">
       <span className="flex gap-0.5" aria-hidden>
         {[0, 1, 2].map((i) => (
           <span key={i} className="w-1.5 h-1.5 rounded-full bg-dust animate-bounce" style={{ animationDelay: `${i * 140}ms` }} />
@@ -420,7 +420,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
 
   const over = text.length > Limits.MESSAGE_MAX - 200;
   return (
-    <div className="px-3 sm:px-6 md:pl-[132px] md:pr-10 shrink-0 relative" ref={box}>
+    <div className="px-3 sm:px-6 md:px-8 shrink-0 relative" ref={box}>
       {ac ? (
         <div className="pop-in absolute bottom-full left-4 right-4 mb-2 rounded-[16px] glass p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
           <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'Members' : ac.kind === ':' ? 'Emoji matching' : 'Topics'}</div>
@@ -441,7 +441,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           ))}
         </div>
       ) : null}
-      <div className="composer-line max-md:rounded-[24px] max-md:bg-night-3 max-md:ring-1 max-md:ring-white/[0.08] max-md:focus-within:ring-moon/50 md:border-b md:border-white/[0.14] transition-colors duration-200 md:hover:border-white/[0.25] md:focus-within:border-moon/70">
+      <div className="composer-box rounded-card bg-night-3 ring-1 ring-inset ring-white/[0.07] shadow-rise transition-shadow duration-200 hover:ring-white/[0.12] focus-within:ring-moon/45">
         {replying ? (
           <div className="slide-up flex items-center gap-2 px-4 h-9 px-1 text-[13px] text-dust border-b border-white/[0.06]">
             <span className="flex-1 truncate">
@@ -460,10 +460,10 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           </div>
         ) : null}
         {files.length ? <div className="flex gap-3 p-3 pt-4 overflow-x-auto scroll-thin border-b border-white/5">{fileList}</div> : null}
-        <div className="flex items-end gap-1.5 p-1.5 md:px-0 md:py-2">
+        <div className="flex items-end gap-1.5 p-1.5 md:p-2">
           {canAttach ? (
             <Tooltip label="Upload a file">
-              <button aria-label="Upload a file" className="press w-10 h-10 rounded-full ring-1 ring-white/[0.1] flex items-center justify-center text-dust hover:text-ink hover:bg-moon hover:ring-moon transition-colors shrink-0" onClick={() => fileInput.current?.click()}>
+              <button aria-label="Upload a file" className="press w-10 h-10 rounded-full bg-night-4 flex items-center justify-center text-dust hover:text-ink hover:bg-moon transition-colors shrink-0" onClick={() => fileInput.current?.click()}>
                 <Plus size={20} strokeWidth={2.2} />
               </button>
             </Tooltip>
@@ -498,10 +498,10 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
                 addFiles(pasted);
               }
             }}
-            placeholder={`Write to ${placeholderName}…`}
+            placeholder={`Message ${placeholderName}`}
             aria-label={`Message ${placeholderName}`}
             dir="auto"
-            className="flex-1 min-w-0 bg-transparent resize-none outline-none py-[9px] text-[15px] md:text-[16px] leading-[22px] placeholder:text-shade md:placeholder:font-display md:placeholder:italic md:placeholder:text-[22px] max-h-[40vh] scroll-thin"
+            className="flex-1 min-w-0 bg-transparent resize-none outline-none py-[9px] text-[15px] md:text-[16px] leading-[22px] placeholder:text-shade max-h-[40vh] scroll-thin"
           />
           <div className="flex items-center h-10 shrink-0 gap-0.5">
             {config?.gifProvider ? (
@@ -530,7 +530,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               disabled={!text.trim() && !files.length}
               className={cn(
                 'press w-10 h-10 ml-1 rounded-full flex items-center justify-center transition-all duration-200',
-                text.trim() || files.length ? 'bg-moon text-ink scale-100 shadow-[0_0_24px_-4px_var(--accent-glow)]' : 'ring-1 ring-white/[0.08] text-shade scale-95 pointer-events-none',
+                text.trim() || files.length ? 'bg-moon text-ink scale-100 shadow-[0_0_24px_-4px_var(--accent-glow)]' : 'bg-white/[0.04] text-shade scale-95 pointer-events-none',
               )}
             >
               <ArrowUp size={19} strokeWidth={2.4} />
