@@ -85,7 +85,7 @@ function Overview({ guildId }: { guildId: string }) {
               <ImagePlus size={15} /> {guild.icon ? 'Change' : 'Upload'}
             </Button>
             {guild.icon ? (
-              <Button size="sm" variant="secondary" className="text-rose hover:text-rose" onClick={() => del(`/guilds/${guildId}/icon`).catch(toastError)}>
+              <Button size="sm" variant="secondary" onClick={() => del(`/guilds/${guildId}/icon`).catch(toastError)}>
                 Remove
               </Button>
             ) : null}
@@ -364,7 +364,7 @@ function Emojis({ guildId }: { guildId: string }) {
         </button>
         <input ref={ref} type="file" accept="image/png,image/gif,image/webp,image/jpeg" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
         <Field label="Name">
-          <Input value={name} onChange={(e) => setName(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} maxLength={32} placeholder="Name, like moon_cat" />
+          <Input value={name} onChange={(e) => setName(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} maxLength={32} placeholder="e.g. moon_cat" />
         </Field>
         <Button onClick={() => void add()} loading={busy} disabled={!file || !name}>
           Upload emoji
@@ -419,6 +419,11 @@ function Members({ guildId }: { guildId: string }) {
   const shown = rows.filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()) || r.username.includes(q.toLowerCase()));
   const myHighest = useStore((s) => (s.me ? highestPosition(s, guildId, s.me.id) : 0));
 
+  // the Manage button: you can act on someone else if you can moderate them, or if you own the space
+  const canManage = (userId: string) => userId !== meId && (canModerate(getState(), guildId, userId) || (ownerId === meId && userId !== ownerId));
+  // keep a column for it only when at least one row has one, so dates line up with the search box otherwise
+  const anyManage = shown.some((m) => canManage(m.userId));
+
   const setRoles = (userId: string, ids: string[]) => patch(`/guilds/${guildId}/members/${userId}`, { roles: ids }).catch(toastError);
 
   return (
@@ -457,13 +462,15 @@ function Members({ guildId }: { guildId: string }) {
                 </div>
               </div>
               <div className="text-xs text-shade hidden sm:block">Joined {formatDate(m.joinedAt)}</div>
-              <div className="w-[76px] shrink-0 flex justify-end">
-                {m.userId !== meId && (mod || (ownerId === meId && m.userId !== ownerId)) ? (
-                  <Button size="sm" variant="ghost" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'actions' })}>
-                    Manage
-                  </Button>
-                ) : null}
-              </div>
+              {anyManage ? (
+                <div className="w-[76px] shrink-0 flex justify-end">
+                  {canManage(m.userId) ? (
+                    <Button size="sm" variant="ghost" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'actions' })}>
+                      Manage
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           );
         })}
@@ -565,7 +572,7 @@ function Invites({ guildId }: { guildId: string }) {
       <SectionTitle sub="Links that still work. Revoke any you don’t want floating around.">Invites</SectionTitle>
       {list?.length === 0 ? <p className="text-sm text-shade">No active invites.</p> : null}
       {list?.length ? (
-        <Card className="p-0 divide-y divide-[var(--line)]">
+        <Card flush className="divide-y divide-[var(--line)]">
           {list.map((i) => (
             <InviteRow key={i.code} i={i} guildId={guildId} onRevoke={() => del(`/invites/${i.code}`).then(load).catch(toastError)} />
           ))}
@@ -606,7 +613,7 @@ function Bans({ guildId }: { guildId: string }) {
       <SectionTitle sub="People you ban can’t rejoin with an invite.">Bans</SectionTitle>
       {list?.length === 0 ? <p className="text-sm text-shade">Nobody is banned.</p> : null}
       {list?.length ? (
-      <Card className="p-0 divide-y divide-[var(--line)]">
+      <Card flush className="divide-y divide-[var(--line)]">
         {list.map((b) => (
           <div key={b.user.id} className="flex items-center gap-3 px-4 py-3">
             <Avatar user={b.user} size={32} />

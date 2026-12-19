@@ -14,7 +14,7 @@ import { screenNeeds } from '../voice/ScreenShareMenu';
 import { Avatar } from '../Avatar';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
-import { Card, RangeField, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { Card, RangeField, SectionTitle, SettingsShell, SubTitle, SWATCHES } from './SettingsShell';
 import { SoundSettings, ThemePicker } from './LookAndSound';
 import { AppUpdates } from './AppUpdates';
 import { MicFinder, MicTest } from './MicTools';
@@ -223,7 +223,7 @@ function BlockedPeople() {
         Blocked people
       </SectionTitle>
       {people.length ? (
-        <Card className="divide-y divide-[var(--line)] p-0">
+        <Card flush className="divide-y divide-[var(--line)]">
           {people.map((u) => (
             <div key={u.id} className="flex items-center gap-3 px-4 py-3">
               <Avatar user={u} size={36} />
@@ -289,7 +289,7 @@ function ImagePicker({ label, hint, current, onPick, onRemove, round }: { label:
           <ImagePlus size={15} /> {current ? 'Change' : 'Upload'}
         </Button>
         {current ? (
-          <Button variant="secondary" size="sm" className="text-rose hover:text-rose" onClick={onRemove}>
+          <Button variant="secondary" size="sm" onClick={onRemove}>
             Remove
           </Button>
         ) : null}
@@ -469,7 +469,7 @@ function Devices() {
           Log out of all other devices
         </Button>
       ) : null}
-      <Card className="p-0 divide-y divide-[var(--line)]">
+      <Card flush className="divide-y divide-[var(--line)]">
         {list?.map((s) => {
           const l = label(s.userAgent);
           return (
@@ -642,8 +642,9 @@ function VoiceSettings() {
           </Select>
         </Field>
       </div>
+      {/* 0 to 200%, so 100% (normal) sits in the middle on purpose; the hint says so */}
       <div className="mt-4">
-      <RangeField label="Input volume" value={`${Math.round(prefs.inputGain * 100)}%`} hint="100% is normal. Turn it up if friends say you’re quiet, down if you sound crackly.">
+        <RangeField label="Input volume" value={`${Math.round(prefs.inputGain * 100)}%`} hint="The middle (100%) is normal. Turn it up if friends say you’re quiet, down if you sound crackly.">
           <input
             type="range"
             min={0}
@@ -651,14 +652,10 @@ function VoiceSettings() {
             step={0.05}
             value={prefs.inputGain}
             onChange={(e) => setGain(Number(e.target.value))}
-            list="input-gain-ticks"
             aria-label="Input volume"
             className="w-full accent-[var(--color-moon)]"
           />
-          <datalist id="input-gain-ticks">
-            <option value={1} />
-          </datalist>
-      </RangeField>
+        </RangeField>
       </div>
       <div className="mt-5">
         <MicTest />
@@ -801,14 +798,15 @@ function Appearance() {
   const prefs = usePrefs();
   return (
     <>
-      <SectionTitle sub="Changes right away, on this device only.">Theme</SectionTitle>
+      <SectionTitle sub="Changes right away, on this device only.">Look, sound and updates</SectionTitle>
+      <SubTitle>Theme</SubTitle>
       <ThemePicker />
       <div className="mt-8">
-        <SectionTitle>Sound</SectionTitle>
+        <SubTitle>Sound</SubTitle>
         <SoundSettings />
       </div>
       <div className="mt-8" />
-      <SectionTitle>Text and avatars</SectionTitle>
+      <SubTitle>Text and avatars</SubTitle>
       <RangeField label="Chat text size" value={`${prefs.chatFontSize}px`}>
           <input type="range" min={13} max={20} value={prefs.chatFontSize} onChange={(e) => setPrefs({ chatFontSize: Number(e.target.value) })} aria-label="Chat text size" className="w-full accent-[var(--color-moon)]" />
       </RangeField>
@@ -853,9 +851,8 @@ function Admin() {
       <SectionTitle sub={`Sign-ups: ${config?.registration === 'open' ? 'anyone can join' : config?.registration === 'closed' ? 'closed' : 'you need an invite link'}. (Set in the server settings.)`}>
         Admin
       </SectionTitle>
-      <h3 className="text-base font-semibold mb-1">Accounts</h3>
       <p className="text-sm text-dust mb-4">If a friend forgets their password, make them a reset link and send it to them. It works once, for 24 hours.</p>
-      <Card className="p-0 divide-y divide-[var(--line)]">
+      <Card flush className="divide-y divide-[var(--line)]">
         {users?.map((u) => (
           <div key={u.id} className="px-4 py-3">
             <div className="flex items-center gap-3">

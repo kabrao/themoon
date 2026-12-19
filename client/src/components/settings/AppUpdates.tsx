@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../ui';
-import { SectionTitle } from './SettingsShell';
+import { SubTitle } from './SettingsShell';
 
 type DesktopUpdate = {
   state: 'idle' | 'checking' | 'downloading' | 'ready' | 'manual' | 'error';
@@ -52,7 +52,7 @@ export function AppUpdates() {
 
   return (
     <div className="mt-8">
-      <SectionTitle
+      <SubTitle
         sub={
           <>
             {updates && s ? `You have version ${s.current}. ` : ''}
@@ -63,7 +63,7 @@ export function AppUpdates() {
         }
       >
         {updates ? 'Desktop app' : 'Updates'}
-      </SectionTitle>
+      </SubTitle>
       <div className="flex flex-wrap items-center gap-2">
         {updates ? (
           s?.state === 'ready' ? (

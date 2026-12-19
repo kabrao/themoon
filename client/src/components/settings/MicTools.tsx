@@ -94,7 +94,8 @@ export function MicTest() {
 
   return (
     <div>
-      <div className="flex items-center gap-4">
+      {/* as wide as the input volume slider above it (max-w-md), so the two bars line up */}
+      <div className="flex items-center gap-4 max-w-md">
         <Button variant="secondary" size="sm" onClick={() => setOn(!on)}>
           {on ? 'Stop test' : 'Test my mic'}
         </Button>

@@ -55,7 +55,9 @@ export function SettingsShell({
   // a new section starts at the top, and its tab comes into view
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
-    tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    // on phones the row scrolls, so the open tab is centred; on wider screens only scroll if it's cut off
+    const narrow = window.matchMedia('(max-width: 640px)').matches;
+    tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: narrow ? 'center' : 'nearest' });
   }, [active]);
 
   const sections = groups.map((g) => g.items.filter((it) => !it.onClick)).filter((g) => g.length);
@@ -145,6 +147,16 @@ export function SectionTitle({ children, sub }: { children: ReactNode; sub?: Rea
   );
 }
 
+/** A smaller heading for a group inside a section (like Theme or Sound under Look, sound and updates). */
+export function SubTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="mb-3">
+      <h3 className="text-base font-semibold text-regolith">{children}</h3>
+      {sub ? <p className="text-[13px] text-dust mt-0.5">{sub}</p> : null}
+    </div>
+  );
+}
+
 /** A slider with its label on the left and its value on the right, on a row as wide as the slider. */
 export function RangeField({ label, value, hint, children }: { label: ReactNode; value: ReactNode; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -159,8 +171,9 @@ export function RangeField({ label, value, hint, children }: { label: ReactNode;
   );
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('rounded-card bg-night-1 border border-[var(--line)] p-5', className)}>{children}</div>;
+/** A raised panel. `flush` leaves out the padding, for lists whose rows run edge to edge. */
+export function Card({ children, className, flush }: { children: ReactNode; className?: string; flush?: boolean }) {
+  return <div className={cn('rounded-card bg-night-1 border border-[var(--line)]', !flush && 'p-5', className)}>{children}</div>;
 }
 
 export const SWATCHES = [0xf1dca7, 0xef6474, 0xf2b45c, 0x5ed3a2, 0x5cc6f2, 0x8fb4ff, 0xb58cff, 0xe98fd0, 0x9fd35e, 0xa7aecb, 0x7d8cff, 0xff8a5c];

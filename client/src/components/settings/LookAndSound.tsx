@@ -3,7 +3,7 @@ import { cn } from '../../lib/format';
 import { setPrefs, usePrefs } from '../../lib/prefs';
 import { sounds } from '../../lib/sounds';
 import { THEMES, type ThemeId } from '../../lib/theme';
-import { SwitchRow } from '../ui';
+import { Button, SwitchRow } from '../ui';
 
 /**
  * A tiny drawing of each theme's home, so you can see it before you pick it. It's drawn inside
@@ -105,28 +105,28 @@ export function SoundSettings() {
         disabled={!prefs.sounds}
         onChange={(v) => setPrefs({ uiSounds: v })}
       />
-      <div className="py-3">
-        <div className="max-w-md">
-          <div className="flex items-center gap-3">
-            <span className="flex-1 text-[15px] text-regolith">Volume</span>
-            <span className="text-sm text-shade tabular-nums">{Math.round(prefs.soundVolume * 100)}%</span>
-            <button onClick={() => sounds.sample()} disabled={!prefs.sounds} className="press h-8 px-3 rounded-control bg-night-3 text-[13px] text-dust hover:text-regolith flex items-center gap-1.5 disabled:opacity-50">
-              <Volume2 size={15} /> Play
-            </button>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round(prefs.soundVolume * 100)}
-            onChange={(e) => setPrefs({ soundVolume: Number(e.target.value) / 100 })}
-            onPointerUp={() => sounds.sample()}
-            onKeyUp={() => sounds.sample()}
-            aria-label="Sound volume"
-            className="w-full mt-2 accent-[var(--color-moon)]"
-            disabled={!prefs.sounds}
-          />
+      {/* Same shape as the other sliders: label left, value at the slider's right end; Play sits just after the slider */}
+      <div className="py-3 grid grid-cols-[minmax(0,28rem)_auto] items-center gap-x-3 gap-y-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-[15px] text-regolith">Volume</span>
+          <span className="text-[13px] text-shade tabular-nums">{Math.round(prefs.soundVolume * 100)}%</span>
         </div>
+        <span aria-hidden />
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={Math.round(prefs.soundVolume * 100)}
+          onChange={(e) => setPrefs({ soundVolume: Number(e.target.value) / 100 })}
+          onPointerUp={() => sounds.sample()}
+          onKeyUp={() => sounds.sample()}
+          aria-label="Sound volume"
+          className="w-full accent-[var(--color-moon)]"
+          disabled={!prefs.sounds}
+        />
+        <Button variant="secondary" size="sm" onClick={() => sounds.sample()} disabled={!prefs.sounds}>
+          <Volume2 size={15} /> Play
+        </Button>
       </div>
     </div>
   );

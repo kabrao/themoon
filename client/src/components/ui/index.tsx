@@ -35,15 +35,17 @@ export function Button({
     ghost: 'bg-transparent text-dust hover:text-regolith hover:bg-night-4',
     link: 'bg-transparent text-sky hover:underline px-0',
   };
-  const sizes = { sm: 'h-8 px-3 text-[13px]', md: 'h-10 px-4 text-sm', lg: 'h-12 px-6 text-[15px]' };
+  // One shape for every button: a soft rectangle. The corner grows a little with the height, so a
+  // small button reads as the same shape as a big one instead of turning into a pill.
+  const sizes = { sm: 'h-8 px-3 text-[13px] rounded-[9px]', md: 'h-10 px-4 text-sm rounded-control', lg: 'h-12 px-6 text-[15px] rounded-control' };
   return (
     <button
       {...rest}
       disabled={disabled || loading}
       className={cn(
-        'press inline-flex items-center justify-center gap-2 rounded-control font-medium disabled:opacity-50 select-none whitespace-nowrap',
+        'press inline-flex items-center justify-center gap-2 font-medium disabled:opacity-50 select-none whitespace-nowrap',
         styles[variant],
-        variant !== 'link' && sizes[size],
+        variant === 'link' ? 'rounded-chip' : sizes[size],
         className,
       )}
     >
@@ -151,9 +153,15 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
         sounds.toggle(!checked);
         onChange(!checked);
       }}
-      className={cn('relative w-10 h-6 rounded-full transition-colors duration-300 shrink-0 disabled:opacity-50', checked ? 'bg-moon' : 'bg-white/[0.14]')}
+      // On: the track fills with the accent and the knob takes the accent's ink (dark on the light
+      // moon, white on Simple's indigo), so on and off never look alike. Disabled (say, blocked by
+      // the browser) is faded and can't be pressed, so it doesn't pass for a normal off switch.
+      className={cn(
+        'relative w-10 h-6 rounded-full transition-colors duration-300 shrink-0 disabled:opacity-35 disabled:cursor-not-allowed',
+        checked ? 'bg-moon' : 'bg-white/[0.14] ring-1 ring-inset ring-white/[0.06]',
+      )}
     >
-      <span className={cn('absolute top-1 left-1 w-4 h-4 rounded-full bg-snow shadow transition-transform duration-300 ease-[var(--ease-spring)]', checked && 'translate-x-4')} />
+      <span className={cn('absolute top-1 left-1 w-4 h-4 rounded-full shadow transition-[transform,background-color] duration-300 ease-[var(--ease-spring)]', checked ? 'translate-x-4 bg-ink' : 'bg-snow')} />
     </button>
   );
 }
@@ -162,7 +170,7 @@ export function SwitchRow({ title, description, checked, onChange, disabled }: {
   return (
     <div className="flex items-start gap-4 py-3">
       <div className="flex-1 min-w-0">
-        <div className="text-[15px] text-regolith">{title}</div>
+        <div className={cn('text-[15px]', disabled ? 'text-dust' : 'text-regolith')}>{title}</div>
         {description ? <div className="text-[13px] text-dust mt-0.5">{description}</div> : null}
       </div>
       <Switch checked={checked} onChange={onChange} label={title} disabled={disabled} />
