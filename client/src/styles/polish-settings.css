@@ -119,13 +119,13 @@
 /* Topic row: a partly hidden topic fades out fully at the edge instead of showing a sharp,
    readable sliver ("ht") next to the space chip. A short fully clear strip, then a longer ramp. */
 .topic-scroller[data-fade='l'] {
-  mask-image: linear-gradient(90deg, transparent 0, transparent 14px, #000 44px);
+  mask-image: linear-gradient(90deg, transparent 0, transparent 26px, #000 64px);
 }
 .topic-scroller[data-fade='r'] {
-  mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 64px), transparent calc(100% - 26px), transparent);
 }
 .topic-scroller[data-fade='lr'] {
-  mask-image: linear-gradient(90deg, transparent 0, transparent 14px, #000 44px, #000 calc(100% - 44px), transparent calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, transparent 0, transparent 26px, #000 64px, #000 calc(100% - 64px), transparent calc(100% - 26px), transparent);
 }
 
 /* Polish round 4: sliders. One look for every <input type="range"> in all three themes: a thin
