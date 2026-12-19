@@ -156,7 +156,7 @@ function TabSync() {
   useEffect(() => {
     if (first.current) {
       first.current = false;
-      const was = activeTab().path;
+      const was = activeTab()?.path ?? HOME;
       if (pathname.replace(/\/$/, '') === HOME && was !== HOME) {
         const to = tabTarget(was);
         if (to && to !== HOME) {
@@ -177,7 +177,11 @@ function TabSync() {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === 't' && !e.shiftKey) go(newTab());
-      else if (k === 'w' && !e.shiftKey) go(closeTab(activeTab().id));
+      else if (k === 'w' && !e.shiftKey) {
+        const cur = activeTab();
+        if (!cur) return;
+        go(closeTab(cur.id));
+      }
       else if (k === 'tab' || k === 'pagedown' || k === 'pageup') go(cycleTab(k === 'pageup' || (k === 'tab' && e.shiftKey) ? -1 : 1));
       else return;
       e.preventDefault();

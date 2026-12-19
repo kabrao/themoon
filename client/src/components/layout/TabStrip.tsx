@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { Headphones, Plus, X } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { jsonEq, useStore } from '../../lib/store';
-import { HOME, activateTab, closeTab, newTab, tabChannel, useTabs, type Tab as TabT } from '../../lib/tabs';
+import { HOME, activateTab, closeTab, goTonight, newTab, tabChannel, useTabs, type Tab as TabT } from '../../lib/tabs';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { Tooltip } from '../ui';
 import { CountBadge, GroupIcon, RoomDot, useFadeEdges } from './bits';
@@ -19,9 +19,9 @@ export function tabTarget(path: string | null): string | null {
 }
 
 /**
- * The top left, exactly like a browser's tabs. Each tab remembers where it is (home, or a chat,
- * topic or room); going somewhere moves the open tab there. "+" opens a new tab on home, the ×
- * (or a middle click) closes one.
+ * The top left: a locked "Tonight" button that always takes you home (it can't be closed or
+ * moved), then your tabs, like a browser's. Each tab remembers where it is; going somewhere moves
+ * the open tab there. "+" opens a new tab on home, the × (or a middle click) closes one.
  */
 export function TabStrip() {
   const navigate = useNavigate();
@@ -31,6 +31,7 @@ export function TabStrip() {
   useFadeEdges(bar);
   // the big moon is on screen when the open tab is home, so no tab shows a small one then
   const onHome = !tabChannel(tabs.find((t) => t.id === active)?.path ?? HOME);
+  const onTonight = active === null;
 
   // keep the open tab in view
   useEffect(() => {
@@ -44,6 +45,14 @@ export function TabStrip() {
 
   return (
     <nav className="tab-strip min-w-0 flex" aria-label="Tabs">
+      <div className={cn('tab-item tab-tonight is-home shrink-0', onTonight && 'is-active')}>
+        {onTonight ? <TabFeet /> : null}
+        <button onClick={() => go(goTonight())} aria-label="Tonight, your home" aria-current={onTonight ? 'page' : undefined} title="Tonight" className="tab-main press">
+          {/* one moon on screen: on home the big one by the greeting is enough */}
+          {onHome ? null : <MoonMark size={20} glow />}
+          <span className="font-display text-[18px] leading-none truncate">Tonight</span>
+        </button>
+      </div>
       <div
         ref={bar}
         role="tablist"
@@ -53,7 +62,7 @@ export function TabStrip() {
         }}
       >
         {tabs.map((t) => (
-          <Tab key={t.id} tab={t} active={t.id === active} onHome={onHome} onOpen={() => go(activateTab(t.id))} onClose={() => go(closeTab(t.id))} />
+          <Tab key={t.id} tab={t} active={t.id === active} onOpen={() => go(activateTab(t.id))} onClose={() => go(closeTab(t.id))} />
         ))}
       </div>
       <Tooltip label="New tab (Ctrl T)" side="bottom">
@@ -69,17 +78,17 @@ export function TabStrip() {
   );
 }
 
-function Tab({ tab, active, onHome, onOpen, onClose }: { tab: TabT; active: boolean; onHome: boolean; onOpen: () => void; onClose: () => void }) {
+function Tab({ tab, active, onOpen, onClose }: { tab: TabT; active: boolean; onOpen: () => void; onClose: () => void }) {
   const id = tabChannel(tab.path);
   const info = useStore((s) => (id ? convoInfo(s, id) : null), jsonEq);
   const lit = !!info && !active && (info.unread || info.mentions > 0);
   const label = info
     ? `${info.name}${info.guild ? `, ${info.guild.name}` : ''}${info.type === 'voice' && info.voice.length ? `, ${info.voice.length} here` : ''}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`
-    : 'Tonight, your home';
+    : 'New tab';
   return (
     <div
       data-tab={tab.id}
-      className={cn('tab-item group', !info && 'is-home', active && 'is-active', lit && 'is-lit')}
+      className={cn('tab-item group', active && 'is-active', lit && 'is-lit')}
       onAuxClick={(e) => {
         if (e.button === 1) {
           e.preventDefault();
@@ -97,7 +106,7 @@ function Tab({ tab, active, onHome, onOpen, onClose }: { tab: TabT; active: bool
         aria-selected={active}
         onClick={onOpen}
         aria-label={label}
-        title={info ? (info.guild ? `${info.name} in ${info.guild.name}` : info.name) : 'Tonight'}
+        title={info ? (info.guild ? `${info.name} in ${info.guild.name}` : info.name) : 'New tab'}
         className="tab-main press"
       >
         {info ? (
@@ -115,14 +124,10 @@ function Tab({ tab, active, onHome, onOpen, onClose }: { tab: TabT; active: bool
             {info.mentions && !active ? <CountBadge count={info.mentions} className="shrink-0" /> : lit ? <span className="tab-dot" aria-hidden /> : null}
           </>
         ) : (
-          <>
-            {/* one moon on screen: on home the big one by the greeting is enough */}
-            {onHome ? null : <MoonMark size={20} glow />}
-            <span className="font-display text-[18px] leading-none truncate">Tonight</span>
-          </>
+          <span className="truncate min-w-0">New tab</span>
         )}
       </button>
-      <button onClick={onClose} aria-label={`Close ${info ? info.name : 'Tonight'}`} className="tab-close">
+      <button onClick={onClose} aria-label={`Close ${info ? info.name : 'new tab'}`} className="tab-close">
         <X size={13} strokeWidth={2.4} />
       </button>
     </div>

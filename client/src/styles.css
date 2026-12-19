@@ -939,6 +939,23 @@ button:disabled {
   gap: 8px;
   padding: 0 16px 0 12px;
 }
+/* Tonight: the locked home button before the tabs, with a thin divider after it */
+.tab-tonight {
+  margin-left: 12px;
+  padding: 0 4px;
+}
+.tab-tonight::after {
+  content: '';
+  position: absolute;
+  right: -7px;
+  top: 13px;
+  height: 14px;
+  width: 1px;
+  background: var(--line);
+}
+.tab-tonight.is-active::after {
+  display: none;
+}
 .tab-item + .tab-item::before {
   content: '';
   position: absolute;

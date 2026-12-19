@@ -1,13 +1,15 @@
 import { create } from 'zustand';
 
 /**
- * Tabs along the top, exactly like a browser's. Every tab is equal: each one remembers where it
- * is (home, or a chat, topic or room) and the address bar always shows the open tab's place.
- * Going somewhere (a chat in All chats, a planet, a search result, a notification) moves the open
- * tab there. "+" opens a new tab on home. Kept per device in localStorage.
+ * The top left: a locked "Tonight" button that always takes you home, then your tabs, like a
+ * browser's. By default no tab is open (active is null: you're on Tonight). Each tab remembers
+ * where it is (home, or a chat, topic or room). Going somewhere moves the open tab there; going
+ * to a chat from Tonight opens it in a new tab. "+" opens a new tab on home. Kept per device in
+ * localStorage.
  */
 export const HOME = '/channels/@me';
-const KEY = 'themoon:tabs:v2';
+const KEY = 'themoon:tabs:v3';
+const V2_KEY = 'themoon:tabs:v2';
 const OLD_KEY = 'themoon:tabs';
 const MAX = 24;
 
@@ -17,12 +19,17 @@ export interface Tab {
 }
 interface TabsState {
   tabs: Tab[];
-  active: string;
+  /** The open tab, or null when you're on the Tonight button. */
+  active: string | null;
 }
 
 let n = 0;
 const newId = () => `t${Date.now().toString(36)}${(n++).toString(36)}`;
 const homeTab = (): Tab => ({ id: newId(), path: HOME });
+const validTabs = (list: unknown): Tab[] =>
+  (Array.isArray(list) ? list : [])
+    .filter((t): t is Tab => !!t && typeof (t as Tab).id === 'string' && typeof (t as Tab).path === 'string' && (t as Tab).path.startsWith('/channels/'))
+    .slice(0, MAX);
 
 /** The chat a tab shows, or null for home (or a space that hasn't picked a topic yet). */
 export function tabChannel(path: string): string | null {
@@ -34,24 +41,23 @@ function load(): TabsState {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (v && Array.isArray(v.tabs)) {
-      const tabs = (v.tabs as unknown[])
-        .filter((t): t is Tab => !!t && typeof (t as Tab).id === 'string' && typeof (t as Tab).path === 'string' && (t as Tab).path.startsWith('/channels/'))
-        .slice(0, MAX);
-      if (tabs.length) return { tabs, active: tabs.some((t) => t.id === v.active) ? v.active : tabs[0].id };
+      const tabs = validTabs(v.tabs);
+      return { tabs, active: tabs.some((t) => t.id === v.active) ? v.active : null };
     }
-    // 1.11.8 kept a pinned home tab plus a list of chat ids. Bring them over as plain tabs.
+    // 1.11.9 had no Tonight button and always one tab open. Keep the chat tabs, start on Tonight.
+    const v2 = JSON.parse(localStorage.getItem(V2_KEY) ?? 'null');
+    if (v2 && Array.isArray(v2.tabs)) return { tabs: validTabs(v2.tabs).filter((t) => tabChannel(t.path)), active: null };
+    // 1.11.8 kept a list of chat ids.
     const old = JSON.parse(localStorage.getItem(OLD_KEY) ?? '[]');
     if (Array.isArray(old) && old.length) {
-      const home = homeTab();
-      const tabs = [home, ...old.filter((x): x is string => typeof x === 'string').slice(0, MAX - 1).map((id) => ({ id: newId(), path: `/channels/@me/${id}` }))];
       // the paths of topics get fixed (with their space) the first time each tab is opened
-      return { tabs, active: home.id };
+      const tabs = old.filter((x): x is string => typeof x === 'string').slice(0, MAX).map((id) => ({ id: newId(), path: `/channels/@me/${id}` }));
+      return { tabs, active: null };
     }
   } catch {
     /* fall through */
   }
-  const home = homeTab();
-  return { tabs: [home], active: home.id };
+  return { tabs: [], active: null };
 }
 
 export const useTabs = create<TabsState>(() => load());
@@ -65,17 +71,42 @@ function save(next: TabsState) {
   }
 }
 
-export const activeTab = (): Tab => {
+/** The open tab, or null on Tonight. */
+export const activeTab = (): Tab | null => {
   const { tabs, active } = useTabs.getState();
-  return tabs.find((t) => t.id === active) ?? tabs[0];
+  return tabs.find((t) => t.id === active) ?? null;
 };
 
-/** The address changed (you went somewhere): the open tab is there now. */
+/**
+ * The address changed (you went somewhere): the open tab is there now. On Tonight, going to a
+ * chat opens it in a new tab (at the end); going home stays on Tonight.
+ */
 export function setActivePath(path: string) {
   const s = useTabs.getState();
   const cur = s.tabs.find((t) => t.id === s.active);
-  if (!cur || cur.path === path) return;
+  if (!cur) {
+    const id = tabChannel(path);
+    if (path === HOME || !id) return;
+    // already open in a tab: go to that tab instead of opening it twice
+    const open = s.tabs.find((t) => tabChannel(t.path) === id);
+    if (open) {
+      save({ tabs: s.tabs.map((t) => (t.id === open.id ? { ...t, path } : t)), active: open.id });
+      return;
+    }
+    if (s.tabs.length >= MAX) return;
+    const tab = { id: newId(), path };
+    save({ tabs: [...s.tabs, tab], active: tab.id });
+    return;
+  }
+  if (cur.path === path) return;
   save({ ...s, tabs: s.tabs.map((t) => (t.id === cur.id ? { ...t, path } : t)) });
+}
+
+/** The Tonight button: no tab open, home. Returns where to go. */
+export function goTonight(): string {
+  const s = useTabs.getState();
+  if (s.active !== null) save({ ...s, active: null });
+  return HOME;
 }
 
 /** A new tab on home, opened right after the current one. Returns its path. */
@@ -85,7 +116,7 @@ export function newTab(): string | null {
   const tab = homeTab();
   const i = s.tabs.findIndex((t) => t.id === s.active);
   const tabs = [...s.tabs];
-  tabs.splice(i + 1, 0, tab);
+  tabs.splice(i < 0 ? tabs.length : i + 1, 0, tab);
   save({ tabs, active: tab.id });
   return tab.path;
 }
@@ -102,26 +133,31 @@ export function activateTab(id: string): string | null {
 /** The next (or previous) tab, wrapping around, for Ctrl+Tab. Returns where to go. */
 export function cycleTab(step: 1 | -1): string | null {
   const s = useTabs.getState();
-  if (s.tabs.length < 2) return null;
-  const i = s.tabs.findIndex((t) => t.id === s.active);
-  const next = s.tabs[(i + step + s.tabs.length) % s.tabs.length];
-  return activateTab(next.id);
+  // Tonight sits before the first tab in the cycle
+  const ring: (string | null)[] = [null, ...s.tabs.map((t) => t.id)];
+  if (ring.length < 2) return null;
+  const i = ring.indexOf(s.active);
+  const next = ring[(i + step + ring.length) % ring.length];
+  return next === null ? goTonight() : activateTab(next);
 }
 
 /**
  * Closes a tab. Closing the open one opens its neighbour (the one to the right, or the left at
- * the end), and closing the last tab leaves a fresh one on home. Returns where to go, or null
- * when the open tab didn't change.
+ * the end), and closing the last tab goes back to Tonight. Returns where to go, or null when the
+ * open tab didn't change.
  */
 export function closeTab(id: string): string | null {
   const s = useTabs.getState();
   const i = s.tabs.findIndex((t) => t.id === id);
   if (i < 0) return null;
-  let tabs = s.tabs.filter((t) => t.id !== id);
-  if (!tabs.length) tabs = [homeTab()];
+  const tabs = s.tabs.filter((t) => t.id !== id);
   if (id !== s.active) {
     save({ ...s, tabs });
     return null;
+  }
+  if (!tabs.length) {
+    save({ tabs, active: null });
+    return HOME;
   }
   const next = tabs[Math.min(i, tabs.length - 1)];
   save({ tabs, active: next.id });
@@ -153,10 +189,10 @@ export function moveTab(id: string, to: number) {
 // Where you were scrolled in each chat, per tab, for this visit (from the top), unless you were at the bottom.
 const scrolls = new Map<string, number>();
 export function rememberScroll(channelId: string, top: number, atBottom: boolean) {
-  const key = `${useTabs.getState().active}:${channelId}`;
+  const key = `${useTabs.getState().active ?? 'tonight'}:${channelId}`;
   if (atBottom) scrolls.delete(key);
   else scrolls.set(key, top);
 }
 export function recallScroll(channelId: string): number | null {
-  return scrolls.get(`${useTabs.getState().active}:${channelId}`) ?? null;
+  return scrolls.get(`${useTabs.getState().active ?? 'tonight'}:${channelId}`) ?? null;
 }
