@@ -22,7 +22,9 @@ import { getPrefs, setPrefs, usePrefs } from '../lib/prefs';
 import { getSocket, setVoiceHooks } from '../lib/socket';
 import type { StreamSeen } from '../lib/types';
 import { ring, sounds, unlockAudio } from '../lib/sounds';
-import { getState } from '../lib/store';
+import { getState, useStore } from '../lib/store';
+import { guildPerms } from '../lib/perms';
+import { Permissions, hasPermission, isTimedOut } from '../lib/types';
 import { toast } from '../lib/ui';
 import { MicProcessor, chainNeeded } from './micProcessor';
 
@@ -487,6 +489,9 @@ export async function joinVoice(channelId: string): Promise<boolean> {
   if (s.status !== 'idle') cleanup(true);
   const ch = getState().channels[channelId];
   vset({ status: 'connecting', channelId, guildId: ch?.guildId ?? null, error: null, camera: false, screen: false });
+  lastAllowed = { speak: voiceAllowed(Permissions.SPEAK), video: voiceAllowed(Permissions.VIDEO) };
+  // No permission to talk here (or timed out): join muted instead of failing to start the mic.
+  if (!lastAllowed.speak && !useVoice.getState().selfMute) vset({ selfMute: true });
   try {
     const { url, token } = await post<{ url: string; token: string }>('/voice/token', { channelId });
     if (seq !== joinSeq) return false;
@@ -571,11 +576,66 @@ export function leaveVoice() {
   cleanup(true);
 }
 
+/** May I do this in the room I'm in? Calls (DMs and groups) allow everything. */
+function voiceAllowed(perm: number): boolean {
+  const g = useVoice.getState().guildId;
+  return !g || hasPermission(guildPerms(getState(), g), perm);
+}
+
+function notAllowedMessage(what: 'talk' | 'video'): string {
+  const st = getState();
+  const g = useVoice.getState().guildId;
+  const timedOut = !!g && !!st.me && isTimedOut(st.members[g]?.[st.me.id]?.timeoutUntil);
+  if (timedOut) return 'You’re timed out, so you can only listen for now.';
+  return what === 'talk' ? 'You don’t have permission to talk in this room.' : 'You don’t have permission to use your camera or share your screen here.';
+}
+
+/**
+ * Someone changed my roles (or timed me out) while I'm in a room: stop what I'm no longer allowed to
+ * do right away. The server also tells the voice server, which stops the tracks either way.
+ */
+let lastAllowed = { speak: true, video: true };
+useStore.subscribe((st) => {
+  const v = useVoice.getState();
+  if (v.status === 'idle' || !v.guildId) {
+    lastAllowed = { speak: true, video: true };
+    return;
+  }
+  const perms = guildPerms(st, v.guildId);
+  const now = { speak: hasPermission(perms, Permissions.SPEAK), video: hasPermission(perms, Permissions.VIDEO) };
+  if (now.speak === lastAllowed.speak && now.video === lastAllowed.video) return;
+  const lostSpeak = lastAllowed.speak && !now.speak;
+  const lostVideo = lastAllowed.video && !now.video;
+  lastAllowed = now;
+  if (lostSpeak && !v.selfMute) {
+    vset({ selfMute: true });
+    void syncMic();
+    emitFlags();
+  }
+  if (lostVideo && room) {
+    if (v.camera) void toggleCamera();
+    if (v.screen) void stopScreenShare();
+  }
+  if (lostSpeak || lostVideo) toast(notAllowedMessage(lostSpeak ? 'talk' : 'video'));
+});
+
+export function canTalkHere(): boolean {
+  return voiceAllowed(Permissions.SPEAK);
+}
+
+export function canVideoHere(): boolean {
+  return voiceAllowed(Permissions.VIDEO);
+}
+
 export async function toggleMute() {
   const s = useVoice.getState();
+  if (s.selfMute && !s.selfDeaf && !voiceAllowed(Permissions.SPEAK)) {
+    toast(notAllowedMessage('talk'));
+    return;
+  }
   if (s.selfDeaf && s.selfMute) {
-    // unmuting while deafened undeafens too
-    vset({ selfDeaf: false, selfMute: false });
+    // unmuting while deafened undeafens too (and stays muted if you can't talk here)
+    vset({ selfDeaf: false, selfMute: !voiceAllowed(Permissions.SPEAK) });
     sounds.undeafen();
     applyAudio();
   } else {
@@ -594,7 +654,7 @@ export async function toggleDeafen() {
     vset({ selfDeaf: true, selfMute: true });
     sounds.deafen();
   } else {
-    vset({ selfDeaf: false, selfMute: muteBeforeDeaf });
+    vset({ selfDeaf: false, selfMute: muteBeforeDeaf || !voiceAllowed(Permissions.SPEAK) });
     sounds.undeafen();
   }
   applyAudio();
@@ -605,6 +665,10 @@ export async function toggleDeafen() {
 export async function toggleCamera() {
   if (!room) return;
   const on = !useVoice.getState().camera;
+  if (on && !voiceAllowed(Permissions.VIDEO)) {
+    toast(notAllowedMessage('video'));
+    return;
+  }
   try {
     await room.localParticipant.setCameraEnabled(
       on,
@@ -635,6 +699,10 @@ export async function startScreenShare() {
   const r = room;
   // One share at a time: the picker can be open while the menu is clicked again.
   if (!r || screenStarting || r.localParticipant.getTrackPublication(Track.Source.ScreenShare)) return;
+  if (!voiceAllowed(Permissions.VIDEO)) {
+    toast(notAllowedMessage('video'));
+    return;
+  }
   screenStarting = true;
   try {
     await shareScreen(r);
