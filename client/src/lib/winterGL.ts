@@ -133,8 +133,8 @@ void main() {
     vec3 V = normalize(vec3(mouse * 0.6, 1.0));
     float spark = step(0.9985, dot(reflect(-L, G), V)) * (1.0 - pressed) * lit * smoothstep(0.3, 0.6, h);
     col += vec3(1.0) * spark * 1.4;
-    // snow settles in patches of white that join up, not as a grey veil
-    float a = max(smoothstep(0.18, 0.4, h + (g2 + g3) * 0.35), pressed * smoothstep(0.0, 0.08, m0.r) * 0.94) * amount;
+    // thin snow first settles a little unevenly, in big soft drifts
+    float a = max(smoothstep(0.04, 0.5, h * (0.7 + 0.6 * noise(gpx / 360.0 + 3.1))), pressed * smoothstep(0.0, 0.08, m0.r) * 0.94) * amount;
     gl_FragColor = vec4(min(col, vec3(1.0)) * a, a);
   }
 }`;
