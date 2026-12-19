@@ -32,3 +32,43 @@
 .settings-savebar {
   z-index: 2;
 }
+
+/* Polish round 3: one content column. Every row (fields, sliders, meters, selects, cards, toggles)
+   ends on the same right edge: the sheet's width minus its 32px padding on each side (916px in the
+   980px sheet). Before, the page stopped at 760px and left a dead gutter on the right. Text-entry
+   forms (username, password, nickname, two-step, delete) stay a fixed 448px wide on purpose. */
+.settings-page {
+  max-width: none;
+}
+/* long switch descriptions keep a readable line length in the wider column */
+.settings-page .flex.items-start.py-3 > .flex-1 > .text-dust {
+  max-width: 68ch;
+}
+
+/* Tab row: the same breathing room on both ends. The labels start 32px in (24px row padding + 8px
+   tab padding), lined up with the title and the page, and a 24px spacer after the last tab gives
+   it the same 32px at the right. A spacer instead of padding-right, because a scrolling flex row
+   can drop its end padding. Tabs are a little tighter (8px instead of 10px) so the full row of
+   your settings fits the sheet without scrolling. */
+.settings-tabs {
+  padding: 0 0 0 24px;
+}
+.settings-tabs::after {
+  content: '';
+  flex: 0 0 24px;
+}
+.settings-tab {
+  padding: 0 8px;
+}
+.settings-tab[aria-selected='true']::after {
+  left: 8px;
+  right: 8px;
+}
+@media (max-width: 767px) {
+  .settings-tabs {
+    padding: 0 0 0 12px;
+  }
+  .settings-tabs::after {
+    flex-basis: 12px;
+  }
+}

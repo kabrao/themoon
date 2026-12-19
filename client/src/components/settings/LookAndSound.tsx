@@ -105,13 +105,16 @@ export function SoundSettings() {
         disabled={!prefs.sounds}
         onChange={(v) => setPrefs({ uiSounds: v })}
       />
-      {/* Same shape as the other sliders: label left, value at the slider's right end; Play sits just after the slider */}
-      <div className="py-3 grid grid-cols-[minmax(0,28rem)_auto] justify-start items-center gap-x-3 gap-y-2">
-        <div className="flex items-baseline justify-between gap-3">
+      {/* Same shape as the other sliders: label (with Play beside it) on the left, the value on the right,
+          and the slider under them, so the slider and its value end on the switches' edge */}
+      <div className="py-3">
+        <div className="flex items-center gap-3 mb-2">
           <span className="text-[15px] text-regolith">Volume</span>
-          <span className="text-[13px] text-shade tabular-nums">{Math.round(prefs.soundVolume * 100)}%</span>
+          <Button variant="secondary" size="sm" onClick={() => sounds.sample()} disabled={!prefs.sounds}>
+            <Volume2 size={15} /> Play
+          </Button>
+          <span className="ml-auto text-[13px] text-shade tabular-nums">{Math.round(prefs.soundVolume * 100)}%</span>
         </div>
-        <span aria-hidden />
         <input
           type="range"
           min={0}
@@ -124,9 +127,6 @@ export function SoundSettings() {
           className="w-full accent-[var(--color-moon)]"
           disabled={!prefs.sounds}
         />
-        <Button variant="secondary" size="sm" onClick={() => sounds.sample()} disabled={!prefs.sounds}>
-          <Volume2 size={15} /> Play
-        </Button>
       </div>
     </div>
   );
