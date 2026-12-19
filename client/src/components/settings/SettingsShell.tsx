@@ -55,7 +55,7 @@ export function SettingsShell({
   // a new section starts at the top, and its tab comes into view
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
-    tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [active]);
 
   const sections = groups.map((g) => g.items.filter((it) => !it.onClick)).filter((g) => g.length);
@@ -116,6 +116,7 @@ export function SettingsShell({
                   aria-selected={active === it.key}
                   tabIndex={active === it.key ? 0 : -1}
                   onClick={() => onSelect(it.key)}
+                  data-label={it.label}
                   className={cn('settings-tab', it.danger && 'is-danger')}
                 >
                   {it.label}
@@ -140,6 +141,20 @@ export function SectionTitle({ children, sub }: { children: ReactNode; sub?: Rea
     <div className="mb-6">
       <h2 className="settings-h font-display">{children}</h2>
       {sub ? <p className="text-sm text-dust mt-1">{sub}</p> : null}
+    </div>
+  );
+}
+
+/** A slider with its label on the left and its value on the right, on a row as wide as the slider. */
+export function RangeField({ label, value, hint, children }: { label: ReactNode; value: ReactNode; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="max-w-md">
+      <div className="flex items-baseline justify-between gap-3 mb-1.5">
+        <span className="text-[13px] font-medium text-dust">{label}</span>
+        <span className="text-[13px] text-shade tabular-nums">{value}</span>
+      </div>
+      {children}
+      {hint ? <p className="text-xs text-shade mt-1.5">{hint}</p> : null}
     </div>
   );
 }

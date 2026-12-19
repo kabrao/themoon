@@ -106,11 +106,14 @@ export function SoundSettings() {
         onChange={(v) => setPrefs({ uiSounds: v })}
       />
       <div className="py-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[15px] text-regolith">Volume</span>
-          <span className="text-sm text-shade tabular-nums">{Math.round(prefs.soundVolume * 100)}%</span>
-        </div>
-        <div className="flex items-center gap-3 mt-2">
+        <div className="max-w-md">
+          <div className="flex items-center gap-3">
+            <span className="flex-1 text-[15px] text-regolith">Volume</span>
+            <span className="text-sm text-shade tabular-nums">{Math.round(prefs.soundVolume * 100)}%</span>
+            <button onClick={() => sounds.sample()} disabled={!prefs.sounds} className="press h-8 px-3 rounded-control bg-night-3 text-[13px] text-dust hover:text-regolith flex items-center gap-1.5 disabled:opacity-50">
+              <Volume2 size={15} /> Play
+            </button>
+          </div>
           <input
             type="range"
             min={0}
@@ -120,12 +123,9 @@ export function SoundSettings() {
             onPointerUp={() => sounds.sample()}
             onKeyUp={() => sounds.sample()}
             aria-label="Sound volume"
-            className="flex-1 max-w-md accent-[var(--color-moon)]"
+            className="w-full mt-2 accent-[var(--color-moon)]"
             disabled={!prefs.sounds}
           />
-          <button onClick={() => sounds.sample()} disabled={!prefs.sounds} className="press h-9 px-3 rounded-xl bg-night-3 text-sm text-dust hover:text-regolith flex items-center gap-1.5 disabled:opacity-50">
-            <Volume2 size={15} /> Play
-          </button>
         </div>
       </div>
     </div>
