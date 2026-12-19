@@ -2635,6 +2635,16 @@ html[data-theme='night'] body {
   height: 111%;
   object-position: 50% 100%;
 }
+/* small grey words on home sit straight on the sky: give them a soft dark halo so a bright patch
+   of Milky Way behind them (Galactic core) never washes them out */
+[data-theme='night'] .halo-under small,
+[data-theme='night'] .halo-center span {
+  color: var(--color-dust);
+  text-shadow:
+    0 0 6px rgb(3 5 10 / 0.95),
+    0 0 16px rgb(3 5 10 / 0.8),
+    0 1px 2px #000;
+}
 /* on a phone (tall screen) only a slice of the wide sky fits: show the Milky Way's side */
 @media (orientation: portrait) {
   .ls-base {

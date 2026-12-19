@@ -202,8 +202,8 @@ export function MotionSettings() {
 }
 
 const SKY_CHOICES: { id: SkyPicture; name: string; description: string }[] = [
-  { id: 'today-hd', name: 'Milky Way', description: 'A soft band of stars across the sky, with moonlight from the top.' },
   { id: 'core', name: 'Galactic core', description: 'The bright heart of the galaxy, warm and full of dust lanes.' },
+  { id: 'today-hd', name: 'Milky Way', description: 'A soft band of stars across the sky, with moonlight from the top.' },
   { id: 'deep', name: 'Deep space', description: 'The calmest: dark, quiet and far away, with a few faint galaxies.' },
   { id: 'horizon', name: 'Over the hills', description: 'The Milky Way rising over dark hills on a clear night.' },
 ];

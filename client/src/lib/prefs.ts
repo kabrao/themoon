@@ -86,7 +86,7 @@ const DEFAULTS: Prefs = {
   uiSounds: true,
   soundVolume: 0.6,
   liveSky: true,
-  skyPicture: 'today-hd',
+  skyPicture: 'core',
   transition: 'glide',
   transitionSpeed: 'normal',
 };
