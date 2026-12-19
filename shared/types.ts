@@ -22,6 +22,20 @@ export interface PublicUser {
   createdAt: string;
 }
 
+/**
+ * What someone is playing right now, read by their desktop app from the system's "now playing"
+ * (only if they turned sharing on). Never stored: it lives in the server's memory while they're online.
+ */
+export interface Activity {
+  kind: 'listening' | 'watching';
+  /** song or video title */
+  title: string;
+  /** artist or channel; '' when the player doesn't say */
+  by: string;
+  /** where it plays, e.g. "Spotify", "YouTube", "Chrome" */
+  source: string;
+}
+
 export interface SelfUser extends PublicUser {
   status: StatusSetting;
   isAdmin: boolean;
@@ -229,6 +243,8 @@ export interface ReadyPayload {
   privateChannels: Channel[];
   users: PublicUser[];
   presences: Record<Snowflake, PresenceStatus>;
+  /** What people are playing, only for those sharing it (missing = nothing) */
+  activities?: Record<Snowflake, Activity>;
   voiceStates: VoiceState[];
   calls: CallState[];
   readStates: ReadState[];
@@ -305,7 +321,7 @@ export interface ServerToClientEvents {
   'self:update': (u: SelfUser) => void;
   'user:update': (u: PublicUser) => void;
 
-  'guild:create': (p: GuildBundle & { users: PublicUser[]; presences: Record<Snowflake, PresenceStatus>; voiceStates: VoiceState[] }) => void;
+  'guild:create': (p: GuildBundle & { users: PublicUser[]; presences: Record<Snowflake, PresenceStatus>; activities?: Record<Snowflake, Activity>; voiceStates: VoiceState[] }) => void;
   'guild:update': (g: Guild) => void;
   'guild:delete': (p: { id: Snowflake }) => void;
 
@@ -331,6 +347,8 @@ export interface ServerToClientEvents {
 
   typing: (p: { channelId: Snowflake; userId: Snowflake }) => void;
   presence: (p: { userId: Snowflake; status: PresenceStatus }) => void;
+  /** Someone started or stopped playing something (null = nothing now). */
+  activity: (p: { userId: Snowflake; activity: Activity | null }) => void;
 
   'voice:state': (v: VoiceState) => void;
   'voice:remove': (p: { userId: Snowflake; channelId: Snowflake }) => void;
@@ -366,6 +384,8 @@ export interface ClientToServerEvents {
   'call:ring': (channelId: Snowflake) => void;
   'call:decline': (channelId: Snowflake) => void;
   'presence:idle': (idle: boolean) => void;
+  /** What this device is playing now (null = nothing, or sharing turned off). */
+  'activity:set': (a: Activity | null) => void;
 }
 
 // ---------------- Permissions ----------------
@@ -444,6 +464,8 @@ export const Limits = {
   BIO_MAX: 190,
   PRONOUNS_MAX: 40,
   CUSTOM_STATUS_MAX: 128,
+  ACTIVITY_TEXT_MAX: 128,
+  ACTIVITY_SOURCE_MAX: 32,
   MESSAGE_MAX: 4000,
   GUILD_NAME_MAX: 100,
   CHANNEL_NAME_MAX: 100,

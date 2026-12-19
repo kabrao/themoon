@@ -27,6 +27,13 @@ export function setVoiceHooks(h: typeof voiceHooks) {
   voiceHooks = h;
 }
 
+const readyListeners = new Set<() => void>();
+/** Runs after every (re)connect, once the server has sent everything. Returns an unsubscribe. */
+export function onSocketReady(fn: () => void): () => void {
+  readyListeners.add(fn);
+  return () => readyListeners.delete(fn);
+}
+
 export function getSocket(): AppSocket | null {
   return socket;
 }
@@ -128,6 +135,7 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
     S.setPresence(userId, status);
     if (was === 'offline' && status !== 'offline' && st.relationships[userId]?.type === 'friend') sounds.arrive(userId);
   },
+  activity: ({ userId, activity }) => S.setActivity(userId, activity),
   'voice:state': (v) => S.setVoiceState(v),
   'voice:remove': ({ userId, channelId }) => S.removeVoiceState(userId, channelId),
   'voice:force-leave': ({ reason }) => voiceHooks.onForceLeave?.(reason),
@@ -147,7 +155,10 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
     }
   },
   'relationship:remove': ({ userId }) => S.removeRelationship(userId),
-  'block:update': ({ userId, blocked, user }) => S.setBlocked(userId, blocked, user),
+  'block:update': ({ userId, blocked, user }) => {
+    S.setBlocked(userId, blocked, user);
+    if (blocked) S.setActivity(userId, null);
+  },
 };
 
 function dispatch(event: string, args: any[]) {
@@ -220,6 +231,7 @@ export function connectSocket(onUnauthorized: () => void) {
     for (const [e, a] of q) dispatch(e, a);
     updateTitle();
     voiceHooks.onReady?.();
+    for (const fn of readyListeners) fn();
     void syncPush();
     setLoadedVersion(S.getState().config?.version);
     void checkForNewVersion();

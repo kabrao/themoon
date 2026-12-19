@@ -36,3 +36,13 @@ export async function blockedIds(userId: string, db: Db = pool): Promise<string[
     (r) => String(r.blocked_id),
   );
 }
+
+/** Everyone who blocked `userId` or whom `userId` blocked: they don't see each other's live details. */
+export async function blockedEitherWay(userId: string, db: Db = pool): Promise<string[]> {
+  const rows = await q<{ id: string }>(
+    'select blocked_id as id from blocks where user_id = $1 union select user_id from blocks where blocked_id = $1',
+    [userId],
+    db,
+  );
+  return rows.map((r) => String(r.id));
+}
