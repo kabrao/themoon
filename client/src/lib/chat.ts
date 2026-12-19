@@ -297,7 +297,7 @@ export async function sendMessage(
       addMessage({ ...msg, nonce: n });
     } catch (err) {
       patchPending(channel.id, n, { pending: false, failed: true });
-      toast(errorMessage(err), 'error');
+      toast(errorMessage(err), 'error', { action: { label: 'Try again', run: () => retrySend(n) } });
     }
   };
   retries.set(n, attempt);

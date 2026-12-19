@@ -71,3 +71,105 @@
   -webkit-mask-image: var(--head-fade);
   mask-image: var(--head-fade);
 }
+
+/* ------------------------------------------------------------------ Exits (polish round 4)
+   Things leave the way they came in, quicker than they arrived (EXIT_MS = 140ms in ui/index.tsx),
+   all on one curve. While leaving they ignore the pointer, so nothing blocks the next click.
+   Reduced motion: the JS skips the exit entirely, and styles.css turns animations off. */
+:root {
+  --ease-exit: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* menus and popovers shrink back toward what opened them (transform-origin is set from the anchor) */
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.pop-out {
+  animation: pop-out 140ms var(--ease-exit) both;
+  pointer-events: none;
+}
+
+/* tooltips and the modal backdrop just fade */
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.fade-out {
+  animation: fade-out 140ms var(--ease-exit) both;
+  pointer-events: none;
+}
+
+/* a modal sheet settles back a touch as it fades (it came in rising from 96%) */
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+.modal-out {
+  animation: modal-out 140ms var(--ease-exit) both;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ Menus */
+
+/* A menu takes focus quietly when a pointer opened it; only its rows show the keyboard ring */
+[role='menu']:focus-visible {
+  outline: none;
+}
+/* the round choice markers and the icons share one 16px column, so everything lines up */
+.menu-mark {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+/* fingers need bigger rows than a mouse */
+@media (pointer: coarse) {
+  .menu-row {
+    min-height: 44px;
+  }
+}
+
+/* ------------------------------------------------------------------ Toasts
+   Desktop: they rise in at the bottom right and drop back out. Phone: they hang from the top, so they
+   come down and go back up. */
+.toast {
+  --toast-in: 6px;
+  --toast-out: 4px;
+}
+@media (max-width: 639.98px) {
+  .toast {
+    --toast-in: -6px;
+    --toast-out: -4px;
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--toast-in));
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--toast-out));
+  }
+}
+.toast-in {
+  animation: toast-in 0.2s var(--ease-glide) both;
+}
+.toast-out {
+  animation: toast-out 140ms var(--ease-exit) both;
+  pointer-events: none;
+}
+/* an error is the same glass card, with a rose edge */
+.toast.toast-error {
+  border-color: color-mix(in oklab, var(--color-rose) 30%, transparent);
+  box-shadow: inset 3px 0 0 0 color-mix(in oklab, var(--color-rose) 85%, transparent), var(--shadow-pop);
+}
