@@ -1,6 +1,7 @@
 /**
  * "A pinch of salt": three small personality flavors that can be tried before one is picked.
- * Saved on the device in localStorage `themoon:salt` as words separated by spaces, and put on
+ * kabra picked all three (Dec 19 2026), so all three are on unless the device saved its own list in
+ * localStorage `themoon:salt` (words separated by spaces, "none" for none), and put on
  * <html data-salt="…"> so CSS can use [data-salt~='moonlight'].
  *  - moonlight: raised things catch the moon's light on their top edge, hover light comes from the moon's side
  *  - words:     the app speaks in nights ("Still up, Kabra?", "Last night", "Thursday night")
@@ -8,10 +9,13 @@
  */
 export type Salt = 'moonlight' | 'words' | 'moments';
 const KEY = 'themoon:salt';
+const ALL: Salt[] = ['moonlight', 'words', 'moments'];
 
 export function salts(): Set<Salt> {
   try {
-    return new Set((localStorage.getItem(KEY) ?? '').split(/[\s,]+/).filter(Boolean) as Salt[]);
+    const saved = localStorage.getItem(KEY);
+    if (saved === null) return new Set(ALL);
+    return new Set(saved.split(/[\s,]+/).filter((w) => (ALL as string[]).includes(w)) as Salt[]);
   } catch {
     return new Set();
   }

@@ -82,9 +82,9 @@ Floating things (`.glass`) are nearly opaque (`--glass-bg` at 94%) with a blur b
 - **Tooltips** draw a shortcut as a keycap: a label like "New tab (Ctrl T)" becomes "New tab [Ctrl T]".
 - **Chats:** messages fade softly under the header (`.msg-scroll`) instead of being cut by its line.
 
-## A pinch of salt (being tried, Dec 2026)
+## A pinch of salt (Dec 2026)
 
-Three small personality flavors, off by default, turned on per device with localStorage `themoon:salt` (words separated by spaces) and read by `lib/salt.ts` (`data-salt` on `<html>`):
+Three small personality flavors, all on (kabra picked all three). A device can keep its own list in localStorage `themoon:salt` (words separated by spaces, `none` for none) and read by `lib/salt.ts` (`data-salt` on `<html>`):
 
 - `moonlight`: raised things (the box where you write, pills, buttons, keycaps, the gold button) get a lit edge on the moon's side and a soft sheen; faces get a thin rim of light on their upper left; the row you point at is lit from the left.
 - `words`: the app speaks in nights. "Still up, Kabra?" after midnight, "Late one tonight" after 10 PM; day lines say Tonight, Last night, Thursday night; message times show only the time (the day line says the day); "New since you left".
