@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Limits, Permissions, type GifResult } from '../../../shared/types';
 import { areConnected, channelAccess, forgetChannelAccess, requirePerm, type ChannelAccess } from '../access';
 import { me } from '../auth';
-import { blockedEither } from '../blocks';
+import { blockedEither, blockersAmong } from '../blocks';
 import { config } from '../config';
 import { one, q } from '../db';
 import { toGifEmbed } from '../gifs';
@@ -439,7 +439,12 @@ channelsRouter.delete('/channels/:channelId/messages/:messageId', async (req, re
   }
   // People who hadn't read it yet got a badge for it (every DM message, or a mention): take it back,
   // so an "oops, wrong chat" message deleted right away doesn't leave a dot that never goes away.
-  const badged = a.isDm ? a.recipientIds.filter((id) => id !== row.author_id) : ((row.mentions as string[] | null) ?? []).map(String);
+  let badged = a.isDm ? a.recipientIds.filter((id) => id !== row.author_id) : ((row.mentions as string[] | null) ?? []).map(String);
+  // People who blocked the author never got a badge from them.
+  if (badged.length) {
+    const blockers = await blockersAmong(String(row.author_id), badged);
+    badged = badged.filter((id) => !blockers.has(id));
+  }
   if (badged.length) {
     const lowered = await q<{ user_id: string; last_read_id: string; mention_count: number }>(
       `update read_states set mention_count = mention_count - 1

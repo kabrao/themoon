@@ -416,6 +416,16 @@ async function callJoin(v: InternalVoice, ongoing: OngoingCallRow | null, startC
         [v.userId, v.channelId, messageId],
       ),
     ]);
+    if (calls.get(v.channelId) !== newCall) {
+      // Everyone left while the message was being written (callMaybeEnd found no row to close then).
+      await q('update messages set meta = $2 where id = $1', [
+        messageId,
+        JSON.stringify({ participants: [...newCall.participants], endedAt: new Date().toISOString() }),
+      ]);
+      const ended = await loadMessage(messageId, null);
+      if (ended) emitToUsers(recipients, 'message:create', ended);
+      return true;
+    }
     const msg = await loadMessage(messageId, null);
     if (msg) emitToUsers(recipients, 'message:create', msg);
     emitToUsers([v.userId], 'read:update', { channelId: v.channelId, lastReadId: messageId, mentionCount: 0 });

@@ -377,7 +377,9 @@ function syncMic(): Promise<void> {
 
 async function applyMic() {
   const r = room;
-  if (!r || useVoice.getState().status === 'idle') return;
+  // Still connecting: joinVoice syncs the mic once the room is up (publishing earlier can fail).
+  const status = useVoice.getState().status;
+  if (!r || (status !== 'connected' && status !== 'reconnecting')) return;
   const send = micShouldSend();
   try {
     const pub = r.localParticipant.getTrackPublication(Track.Source.Microphone);
@@ -628,7 +630,8 @@ export async function joinVoice(channelId: string, opts: { video?: boolean; forc
   } catch (err) {
     if (seq !== joinSeq) return false;
     // The server may already list us (we told it while connecting): take that back.
-    if (joinAck) void joinAck.then((a) => a?.ok && seq === joinSeq && getSocket()?.emit('voice:leave'));
+    // Also when the answer timed out: the server may still handle the join later.
+    if (joinAck) void joinAck.then(() => seq === joinSeq && useVoice.getState().status === 'idle' && getSocket()?.emit('voice:leave'));
     cleanup(false);
     const msg = errorMessage(err);
     vset({ error: msg });
@@ -638,6 +641,11 @@ export async function joinVoice(channelId: string, opts: { video?: boolean; forc
 }
 
 export function leaveVoice() {
+  try {
+    sessionStorage.removeItem(REJOIN_KEY);
+  } catch {
+    /* blocked */
+  }
   if (useVoice.getState().status === 'idle') return;
   joinSeq++;
   sounds.leave();
@@ -1057,7 +1065,11 @@ function rememberCallForReload() {
 }
 window.addEventListener('beforeunload', rememberCallForReload);
 window.addEventListener('pagehide', rememberCallForReload);
+let rejoinChecked = false;
 function rejoinAfterReload() {
+  // Only right after the page loads: a later reconnect must not pull you back into a call you left.
+  if (rejoinChecked) return;
+  rejoinChecked = true;
   let saved: { channelId?: unknown; camera?: unknown; selfMute?: unknown; selfDeaf?: unknown; at?: unknown } | null = null;
   try {
     saved = JSON.parse(sessionStorage.getItem(REJOIN_KEY) || 'null');

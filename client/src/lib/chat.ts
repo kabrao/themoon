@@ -301,7 +301,7 @@ export async function sendMessage(
     } catch (err) {
       patchPending(channel.id, n, { pending: false, failed: true });
       // Lost connection: try again by itself once the app is back online (see retryOfflineSends).
-      if (err instanceof ApiError && err.status === 0) offline.add(n);
+      if (err instanceof ApiError && err.status === 0) offline.set(n, Date.now());
       else offline.delete(n);
       toast(errorMessage(err), 'error');
     }
@@ -319,12 +319,15 @@ export function forgetRetry(n: string) {
   offline.delete(n);
 }
 
-/** Messages that failed only because the connection was down. */
-const offline = new Set<string>();
+/** Messages that failed only because the connection was down, and when. */
+const offline = new Map<string, number>();
 
-/** Back online (the live connection reconnected): send what failed while offline, in order. */
+/**
+ * Back online (the live connection reconnected): send what failed while offline, in order. Only
+ * recent ones: the server spots a repeat for 10 minutes, so older ones wait for a tap on Retry.
+ */
 export async function retryOfflineSends() {
-  const todo = [...offline];
+  const todo = [...offline].filter(([, at]) => Date.now() - at < 9 * 60_000).map(([n]) => n);
   offline.clear();
   for (const n of todo) await retries.get(n)?.();
 }
