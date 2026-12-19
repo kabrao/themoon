@@ -6,6 +6,7 @@ import { pushRecentEmoji, setPrefs, usePrefs } from '../../lib/prefs';
 import { jsonEq, useStore } from '../../lib/store';
 import { customEmojiToken, emojiUrl, parseCustomEmoji } from '../../lib/urls';
 import { GuildIcon } from '../Avatar';
+import { EmptyState } from '../chat/EmptyState';
 import { Popover, Spinner } from '../ui';
 
 const GROUP_ICONS = [Smile, Hand, TreePine, Apple, Car, PartyPopper, Lightbulb, Heart, Flag];
@@ -150,7 +151,9 @@ export function EmojiPicker({ onPick, guildId }: { onPick: (emoji: string) => vo
             searchResults.length ? (
               <div className="pt-2">{grid(searchResults)}</div>
             ) : (
-              <p className="text-sm text-shade text-center py-10">No emoji match “{q}”.</p>
+              <EmptyState title="No emoji found" size={36}>
+                Nothing matches “{q}”. Try a shorter word, like “happy” or “cat”.
+              </EmptyState>
             )
           ) : (
             <>

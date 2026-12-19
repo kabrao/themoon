@@ -52,3 +52,21 @@
   background: none;
   box-shadow: none;
 }
+
+/* The chat header lets go softly: no hard box edge, just a faint line that fades out toward both
+   sides, sitting over the messages' own top fade (.msg-scroll). */
+.chat-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  pointer-events: none;
+  background: var(--line);
+  opacity: 0.6;
+  /* several stops along a curve, so the ends melt away with no visible tip */
+  --head-fade: linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.15) 6%, rgb(0 0 0 / 0.5) 13%, rgb(0 0 0 / 0.85) 21%, #000 30%, #000 70%, rgb(0 0 0 / 0.85) 79%, rgb(0 0 0 / 0.5) 87%, rgb(0 0 0 / 0.15) 94%, transparent 100%);
+  -webkit-mask-image: var(--head-fade);
+  mask-image: var(--head-fade);
+}

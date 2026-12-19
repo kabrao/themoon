@@ -1,8 +1,10 @@
-import { Headphones, Mic, Monitor } from 'lucide-react';
+import { useEffect } from 'react';
+import { Headphones, Mic, Monitor, RotateCw } from 'lucide-react';
 import { can, Permissions, useGuildPerms } from '../../lib/perms';
 import { jsonEq, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
-import { joinVoice, useVoice } from '../../voice/voice';
+import { joinVoice, useVoice, watchVoiceRoom } from '../../voice/voice';
+import { cn } from '../../lib/format';
 import { MoonMark } from '../Avatar';
 import { Spinner } from '../ui';
 import { VoiceAvatar } from './VoiceAvatar';
@@ -14,6 +16,12 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
   const sharing = useStore((s) => Object.values(s.voice).filter((v) => v.channelId === channel.id && v.selfStream).map((v) => v.userId), jsonEq);
   const perms = useGuildPerms(channel.guildId);
   const enabled = useStore((s) => s.config?.voiceEnabled);
+  // The last join here failed: the Join button says so itself instead of a toast in the corner.
+  const failed = useVoice((s) => (s.failedChannelId === channel.id && s.status === 'idle' ? s.error : null));
+  useEffect(() => watchVoiceRoom(channel.id), [channel.id]);
+  // Rows that balance: 2 + 2 for four people, never three and one left alone.
+  const n = Math.min(people.length, 8);
+  const rows = n === 4 ? 'max-w-[160px] sm:max-w-none' : n >= 5 && n <= 6 ? 'max-w-[244px] sm:max-w-none' : n >= 7 ? 'max-w-[330px] sm:max-w-[384px]' : 'max-w-xl';
 
   if (status === 'connected' || status === 'reconnecting') return <VoiceStage guildId={channel.guildId} />;
 
@@ -35,9 +43,9 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
               <Name id={sharing[0]} /> {sharing.length === 1 ? 'is sharing their screen' : `and ${sharing.length - 1} more are sharing their screens`}
             </p>
           ) : null}
-          <div className="flex flex-wrap justify-center gap-5 mt-8 max-w-xl stagger">
+          <div className={cn('flex flex-wrap justify-center gap-x-3 gap-y-5 sm:gap-5 mt-8 stagger', rows)}>
             {people.slice(0, 8).map((id) => (
-              <div key={id} className="flex flex-col items-center gap-2 w-20">
+              <div key={id} className="flex flex-col items-center gap-2 w-[72px] sm:w-20">
                 <span className="relative">
                   <VoiceAvatar userId={id} size={64} className="ring-4 ring-night-2" />
                   {sharing.includes(id) ? (
@@ -61,22 +69,34 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
       ) : !can(perms, Permissions.CONNECT) ? (
         <p className="text-rose text-sm mt-8">You don’t have permission to join this room.</p>
       ) : (
-        <button
-          type="button"
-          className="btn-moon gold-pill gold-pill-lg press mt-8 min-w-[200px] justify-center disabled:opacity-80"
-          onClick={() => void joinVoice(channel.id)}
-          disabled={status === 'connecting'}
-        >
-          {status === 'connecting' ? (
-            <>
-              <Spinner size={15} /> Joining…
-            </>
-          ) : (
-            <>
-              <Mic size={16} /> Join {channel.name}
-            </>
-          )}
-        </button>
+        <div className="mt-8 flex flex-col items-center">
+          <button
+            type="button"
+            className="btn-moon gold-pill gold-pill-lg press min-w-[200px] justify-center disabled:opacity-80"
+            onClick={() => void joinVoice(channel.id)}
+            disabled={status === 'connecting'}
+            aria-describedby={failed ? 'join-error' : undefined}
+          >
+            {status === 'connecting' ? (
+              <>
+                <Spinner size={15} /> Connecting…
+              </>
+            ) : failed ? (
+              <>
+                <RotateCw size={16} /> Try again
+              </>
+            ) : (
+              <>
+                <Mic size={16} /> Join {channel.name}
+              </>
+            )}
+          </button>
+          {failed ? (
+            <p id="join-error" role="alert" className="text-[13px] text-dust mt-3 max-w-xs [text-wrap:balance]">
+              {failed}
+            </p>
+          ) : null}
+        </div>
       )}
     </div>
   );

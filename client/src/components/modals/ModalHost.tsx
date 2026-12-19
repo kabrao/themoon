@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Check, Copy, ExternalLink, Headphones, ImagePlus, Link2, MessagesSquare, Pin, Search, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, Headphones, ImagePlus, Link2, MessagesSquare, Search, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put, upload } from '../../lib/api';
 import { cn, formatFull, formatWhen, plural } from '../../lib/format';
 import { can, Permissions, useGuildPerms } from '../../lib/perms';
@@ -11,6 +11,7 @@ import { Limits } from '../../lib/types';
 import { closeModal, copyText, toastError, useUI, type ModalSpec } from '../../lib/ui';
 import { inviteUrl } from '../../lib/urls';
 import { Avatar } from '../Avatar';
+import { EmptyState } from '../chat/EmptyState';
 import { MessageContent } from '../chat/MessageContent';
 import { Button, Field, Input, Modal, Select, Spinner, Textarea } from '../ui';
 import { GuildSettings } from '../settings/GuildSettings';
@@ -596,10 +597,9 @@ function PinsModal({ channelId }: { channelId: string }) {
             <Spinner />
           </div>
         ) : pins.length === 0 ? (
-          <div className="text-center py-10">
-            <Pin size={32} className="mx-auto text-shade" />
-            <p className="text-dust mt-3">Nothing pinned yet. Pin important messages from their ⋯ menu.</p>
-          </div>
+          <EmptyState title="Nothing pinned yet">
+            Keep the good ones close: pin a message from its ⋯ menu and it will wait for you here.
+          </EmptyState>
         ) : (
           pins.map((m) => (
             <div key={m.id} className="group rounded-card bg-night-1 px-3 py-2.5 flex items-start gap-3">
@@ -726,10 +726,16 @@ function SearchModal({ channelId }: { channelId: string }) {
             <Spinner />
           </div>
         ) : results && results.length === 0 ? (
-          <div className="text-center py-10">
-            <Search size={32} className="mx-auto text-shade" />
-            <p className="text-dust mt-3">No messages with “{text}”.</p>
-          </div>
+          <EmptyState
+            title="Nothing found"
+            action={
+              <Button size="sm" variant="secondary" onClick={() => setQuery('')}>
+                Clear search
+              </Button>
+            }
+          >
+            No messages with “{text}” here. Try another word, or fewer of them.
+          </EmptyState>
         ) : (
           <>
             {results?.map((m) => (
