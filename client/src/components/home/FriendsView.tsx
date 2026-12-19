@@ -54,6 +54,15 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
       {/* in a narrow panel or on a phone the tabs get their own row under the title, so nothing runs off and × stays next to the title */}
       <header className="shrink-0 flex flex-wrap items-center gap-3 px-4 sm:px-5 pt-4 pb-3">
         <h2 className="font-display text-[20px] font-semibold shrink-0">Friends</h2>
+        {/* an action, so it sits by the title and not among the filters; press again to go back to the list */}
+        <button
+          onClick={() => setTab(tab === 'add' ? 'online' : 'add')}
+          aria-pressed={tab === 'add'}
+          className={cn('ghost-pill press shrink-0 !h-8 !px-3', tab === 'add' && '!bg-white/[0.09]')}
+        >
+          <UserPlus size={15} aria-hidden />
+          Add friend
+        </button>
         <nav ref={tabRow} className="relative flex items-center gap-1 shrink-0 p-1 rounded-control bg-night-0/50 border border-white/[0.04] @max-xl:order-last @max-xl:w-full">
           {glide ? <span style={glide} className="rounded-chip bg-white/[0.09]" aria-hidden /> : null}
           {tabs.map((t) => (
@@ -67,14 +76,6 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
               {t.key === 'pending' && pendingCount ? <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose text-snow text-[11px] font-semibold flex items-center justify-center">{pendingCount}</span> : null}
             </button>
           ))}
-          <button
-            data-glide="add"
-            onClick={() => setTab('add')}
-            className={cn('press relative h-8 px-3 rounded-chip text-sm flex items-center justify-center gap-1.5 whitespace-nowrap @max-xl:grow', tab === 'add' ? 'text-regolith' : 'text-dust hover:text-regolith')}
-          >
-            <UserPlus size={15} aria-hidden />
-            Add friend
-          </button>
         </nav>
         {onClose ? (
           <button onClick={onClose} aria-label="Close" className="press ml-auto shrink-0 w-9 h-9 rounded-control text-dust hover:text-regolith hover:bg-white/[0.07] flex items-center justify-center">
