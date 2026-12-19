@@ -21,7 +21,9 @@ export interface Prefs {
   userVolumes: Record<string, number>;
   /** per-user volume of their screen share's sound, 0..1 (keyed by user id) */
   streamVolumes: Record<string, number>;
-  screenQuality: '720p30' | '1080p30' | '1080p60' | '1440p30';
+  /** screen share size and frame rate */
+  screenSize: '720p' | '1080p' | '1440p';
+  screenFps: 30 | 60 | 120;
   desktopNotifications: boolean;
   sounds: boolean;
   /** per-guild: 'all' | 'mentions' | 'none' */
@@ -56,7 +58,8 @@ const DEFAULTS: Prefs = {
   voiceHotkeys: true,
   userVolumes: {},
   streamVolumes: {},
-  screenQuality: '1080p30',
+  screenSize: '1080p',
+  screenFps: 30,
   desktopNotifications: true,
   sounds: true,
   guildNotify: {},
@@ -78,7 +81,17 @@ function load(): Prefs {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const p = { ...DEFAULTS, ...JSON.parse(raw) } as Prefs;
+      const saved = JSON.parse(raw);
+      const p = { ...DEFAULTS, ...saved } as Prefs;
+      // screen share used to be one choice like "1080p60"; it's a size and a frame rate now
+      if (typeof saved.screenQuality === 'string' && !saved.screenSize) {
+        const m = /^(720p|1080p|1440p)(30|60)$/.exec(saved.screenQuality);
+        if (m) {
+          p.screenSize = m[1] as Prefs['screenSize'];
+          p.screenFps = Number(m[2]) as Prefs['screenFps'];
+        }
+      }
+      delete (p as any).screenQuality;
       // the first dark theme was called "signal": it's Cinematic night now
       if (p.theme !== 'luxe' && p.theme !== 'simple') p.theme = 'night';
       return p;

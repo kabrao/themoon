@@ -25,17 +25,36 @@ import { getState } from '../lib/store';
 import { toast } from '../lib/ui';
 import { MicProcessor, chainNeeded } from './micProcessor';
 
-export type ScreenQuality = '720p30' | '1080p30' | '1080p60' | '1440p30';
-
 const CAMERA_ENCODING = { maxBitrate: 2_500_000, maxFramerate: 30 };
 
-// The old bitrates (1.8 to 6 Mbps) made fast scenes in games break into blocks.
-export const SCREEN_PRESETS: Record<ScreenQuality, { label: string; width: number; height: number; fps: number; bitrate: number }> = {
-  '720p30': { label: '720p, 30 fps', width: 1280, height: 720, fps: 30, bitrate: 2_500_000 },
-  '1080p30': { label: '1080p, 30 fps', width: 1920, height: 1080, fps: 30, bitrate: 5_000_000 },
-  '1080p60': { label: '1080p, 60 fps (games)', width: 1920, height: 1080, fps: 60, bitrate: 8_000_000 },
-  '1440p30': { label: '1440p, 30 fps', width: 2560, height: 1440, fps: 30, bitrate: 8_000_000 },
+export type ScreenSize = '720p' | '1080p' | '1440p';
+export type ScreenFps = 30 | 60 | 120;
+
+export const SCREEN_SIZES: Record<ScreenSize, { label: string; width: number; height: number }> = {
+  '720p': { label: '720p', width: 1280, height: 720 },
+  '1080p': { label: '1080p', width: 1920, height: 1080 },
+  '1440p': { label: '1440p', width: 2560, height: 1440 },
 };
+export const SCREEN_FPS: ScreenFps[] = [30, 60, 120];
+
+// Bitrate for each size and frame rate. The old bitrates (1.8 to 6 Mbps) made fast scenes in games
+// break into blocks. More frames need more bits, but not twice as many: frames close together look alike.
+const SCREEN_BITRATES: Record<ScreenSize, Record<ScreenFps, number>> = {
+  '720p': { 30: 2_500_000, 60: 4_000_000, 120: 6_000_000 },
+  '1080p': { 30: 5_000_000, 60: 8_000_000, 120: 12_000_000 },
+  '1440p': { 30: 8_000_000, 60: 12_000_000, 120: 16_000_000 },
+};
+
+export function screenBitrate(size: ScreenSize, fps: ScreenFps) {
+  return SCREEN_BITRATES[size][fps];
+}
+
+/** Settings saved before size and frame rate were separate ("1080p60") still work. */
+export function normalizeScreen(p: { screenSize?: unknown; screenFps?: unknown }): { size: ScreenSize; fps: ScreenFps } {
+  const size = (Object.keys(SCREEN_SIZES) as ScreenSize[]).includes(p.screenSize as ScreenSize) ? (p.screenSize as ScreenSize) : '1080p';
+  const fps = SCREEN_FPS.includes(p.screenFps as ScreenFps) ? (p.screenFps as ScreenFps) : 30;
+  return { size, fps };
+}
 
 interface VoiceUI {
   status: 'idle' | 'connecting' | 'connected' | 'reconnecting';
@@ -601,21 +620,21 @@ export async function toggleCamera() {
 }
 
 let screenStarting = false;
-export async function startScreenShare(quality: ScreenQuality = getPrefs().screenQuality) {
+export async function startScreenShare() {
   const r = room;
   // One share at a time: the picker can be open while the menu is clicked again.
   if (!r || screenStarting || r.localParticipant.getTrackPublication(Track.Source.ScreenShare)) return;
   screenStarting = true;
   try {
-    await shareScreen(r, quality);
+    await shareScreen(r);
   } finally {
     screenStarting = false;
   }
 }
 
-async function shareScreen(r: Room, quality: ScreenQuality) {
-  const q = SCREEN_PRESETS[quality];
-  setPrefs({ screenQuality: quality });
+async function shareScreen(r: Room) {
+  const { size, fps } = normalizeScreen(getPrefs());
+  const q = { ...SCREEN_SIZES[size], fps, bitrate: screenBitrate(size, fps) };
   let tracks: LocalTrack[] = [];
   try {
     tracks = await r.localParticipant.createScreenTracks({
@@ -675,7 +694,7 @@ async function shareScreen(r: Room, quality: ScreenQuality) {
   }
 }
 
-function screenLowLayer(q: (typeof SCREEN_PRESETS)[ScreenQuality]) {
+function screenLowLayer(q: { fps: number }) {
   return new VideoPreset(640, 360, 500_000, Math.min(q.fps, 15));
 }
 
