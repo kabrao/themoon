@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { paintNightSky, rng } from '../../lib/sky';
+import { rng } from '../../lib/sky';
 import { usePrefs } from '../../lib/prefs';
 import { useSkyMove } from '../../lib/skyRouter';
 import { useVoice } from '../../voice/voice';
 
 /**
  * Cinematic night's sky, behind the whole app (home and every chat), like a live wallpaper:
- * - the painted night (Milky Way, fine stars, moonlight) drifts and turns very slowly,
+ * - the night sky picture (Milky Way, fine stars, moonlight; you pick which in settings) drifts and
+ *   turns very slowly,
  * - the brighter stars twinkle, the Milky Way's core breathes, and now and then a shooting star,
  * - it leans a little toward your mouse (the stars more than the far sky, so it has depth),
  * - it tilts down when you go into a chat and up when you come home, and takes part in the
@@ -23,12 +24,9 @@ export function LiveSky() {
   return <Sky />;
 }
 
-// the painted sky, kept between visits so it isn't painted twice for the same size
-let painted: { key: string; canvas: HTMLCanvasElement } | null = null;
-const OVER = 0.07; // the painted sky is this much bigger on each side, so drifting never shows an edge
-
 function Sky() {
   const live = usePrefs((p) => p.liveSky);
+  const picture = usePrefs((p) => p.skyPicture);
   const sharing = useVoice((s) => s.screen);
   const reduced = useMedia('(prefers-reduced-motion: reduce)');
   const hidden = useHidden();
@@ -37,43 +35,20 @@ function Sky() {
   const move = useSkyMove((s) => s.move);
 
   const root = useRef<HTMLDivElement>(null);
-  const base = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [ready, setReady] = useState('');
 
-  // paint the night for this window size (a moment after it settles)
+  // the twinkles and shooting stars are laid out for the window's size (a moment after it settles)
   useEffect(() => {
     const el = root.current;
-    const cv = base.current;
-    if (!el || !cv) return;
+    if (!el) return;
     let timer = 0;
-    const paint = () => {
-      const W = Math.round(el.clientWidth * (1 + OVER * 2));
-      const H = Math.round(el.clientHeight * (1 + OVER * 2));
-      if (W < 2 || H < 2) return;
-      // moonlight comes from tonight's moon by the greeting (or where it sits on home)
-      const ox = el.clientWidth * OVER;
-      const oy = el.clientHeight * OVER;
-      const moon = document.querySelector('.moon-emblem')?.getBoundingClientRect();
-      const mx = Math.round(ox + (moon ? moon.left + moon.width / 2 : Math.min(150, el.clientWidth * 0.09)));
-      const my = Math.round(oy + (moon ? moon.top + moon.height / 2 : 190));
-      const key = `${W}x${H}:${devicePixelRatio}`;
-      if (painted?.key !== key) {
-        const c = document.createElement('canvas');
-        paintNightSky(c, W, H, mx, my, 0);
-        painted = { key, canvas: c };
-      }
-      cv.width = painted.canvas.width;
-      cv.height = painted.canvas.height;
-      cv.getContext('2d')?.drawImage(painted.canvas, 0, 0);
-      cv.dataset.ready = '';
-      setSize({ w: el.clientWidth, h: el.clientHeight });
-    };
-    const later = (ms: number) => {
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(() => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => requestAnimationFrame(paint), ms);
-    };
-    later(painted ? 0 : 40);
-    const ro = new ResizeObserver(() => later(260));
+      timer = window.setTimeout(measure, 260);
+    });
     ro.observe(el);
     return () => {
       window.clearTimeout(timer);
@@ -115,7 +90,21 @@ function Sky() {
       <div className="ls-pan">
         <div className="ls-zoom">
           <div className="ls-drift">
-            <canvas ref={base} className="ls-base" />
+            {/* the sky itself is a picture painted ahead of time (client/scripts/sky-bake), so it's
+                sharp at any size and costs nothing to show; the browser picks the size it needs */}
+            <img
+              key={picture}
+              className="ls-base"
+              data-pic={picture}
+              src={`/sky/${picture}-1920.avif`}
+              srcSet={`/sky/${picture}-1920.avif 1920w, /sky/${picture}-4096.avif 4096w`}
+              sizes="114vw"
+              alt=""
+              decoding="async"
+              draggable={false}
+              data-ready={ready === picture ? '' : undefined}
+              onLoad={() => setReady(picture)}
+            />
             <span className="ls-glow" />
             <span className="ls-glow ls-glow-2" />
             <Twinkles w={size.w} h={size.h} still={still} />

@@ -1,5 +1,9 @@
 import { create } from 'zustand';
 
+/** the night sky pictures, baked ahead of time (client/scripts/sky-bake) */
+export type SkyPicture = 'today-hd' | 'core' | 'deep' | 'horizon';
+export const SKY_PICTURES: SkyPicture[] = ['today-hd', 'core', 'deep', 'horizon'];
+
 // Per-device settings, saved in this browser only.
 export interface Prefs {
   inputDeviceId: string;
@@ -43,6 +47,8 @@ export interface Prefs {
   soundVolume: number;
   /** Cinematic night's sky moves (twinkling stars, a slow drift, shooting stars). Off keeps it still to save power. */
   liveSky: boolean;
+  /** which night sky picture sits behind Cinematic night (see components/sky/LiveSky.tsx) */
+  skyPicture: SkyPicture;
   /** how moving between places looks (see lib/skyRouter.tsx) */
   transition: 'glide' | 'depth' | 'lift' | 'impact' | 'off';
   /** how fast those transitions play */
@@ -80,6 +86,7 @@ const DEFAULTS: Prefs = {
   uiSounds: true,
   soundVolume: 0.6,
   liveSky: true,
+  skyPicture: 'core',
   transition: 'glide',
   transitionSpeed: 'normal',
 };
@@ -101,6 +108,7 @@ function load(): Prefs {
         }
       }
       delete (p as any).screenQuality;
+      if (!SKY_PICTURES.includes(p.skyPicture)) p.skyPicture = DEFAULTS.skyPicture;
       // the first dark theme was called "signal": it's Cinematic night now
       if (p.theme !== 'luxe' && p.theme !== 'simple') p.theme = 'night';
       return p;

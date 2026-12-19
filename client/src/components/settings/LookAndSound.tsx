@@ -1,6 +1,6 @@
 import { Check, Volume2 } from 'lucide-react';
 import { cn } from '../../lib/format';
-import { setPrefs, usePrefs } from '../../lib/prefs';
+import { setPrefs, usePrefs, type SkyPicture } from '../../lib/prefs';
 import { sounds } from '../../lib/sounds';
 import { THEMES, type ThemeId } from '../../lib/theme';
 import { SPEEDS, TRANSITIONS, normalizeTransition } from '../../lib/skyRouter';
@@ -151,6 +151,7 @@ export function MotionSettings() {
           onChange={(v) => setPrefs({ liveSky: v })}
         />
       </div>
+      {prefs.theme === 'night' ? <SkyPictureChoice /> : null}
       <div className="mt-3 text-[15px] text-regolith">Moving between places</div>
       <div className="text-[13px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Moving between places">
@@ -197,5 +198,49 @@ export function MotionSettings() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+const SKY_CHOICES: { id: SkyPicture; name: string; description: string }[] = [
+  { id: 'core', name: 'Galactic core', description: 'The bright heart of the galaxy, warm and full of dust lanes.' },
+  { id: 'today-hd', name: 'Milky Way', description: 'A soft band of stars across the sky, with moonlight from the top.' },
+  { id: 'deep', name: 'Deep space', description: 'The calmest: dark, quiet and far away, with a few faint galaxies.' },
+  { id: 'horizon', name: 'Over the hills', description: 'The Milky Way rising over dark hills on a clear night.' },
+];
+
+/** Which night sky sits behind everything (Cinematic night only). */
+function SkyPictureChoice() {
+  const picture = usePrefs((p) => p.skyPicture);
+  return (
+    <>
+      <div className="mt-3 text-[15px] text-regolith">Night sky</div>
+      <div className="grid gap-2 grid-cols-2 sm:grid-cols-4 mt-3" role="radiogroup" aria-label="Night sky">
+        {SKY_CHOICES.map((c) => {
+          const on = picture === c.id;
+          return (
+            <button
+              key={c.id}
+              role="radio"
+              aria-checked={on}
+              onClick={() => setPrefs({ skyPicture: c.id })}
+              className={cn('theme-choice press text-left rounded-card overflow-hidden flex flex-col justify-start', on && 'is-on')}
+            >
+              <img src={`/sky/${c.id}-thumb.webp`} alt="" loading="lazy" draggable={false} className="block w-full aspect-[16/9] object-cover" />
+              <div className="px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-[14px]">{c.name}</span>
+                  {on ? (
+                    <span className="ml-auto w-5 h-5 rounded-full bg-moon text-ink flex items-center justify-center" aria-hidden>
+                      <Check size={13} strokeWidth={3} />
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-[12.5px] text-dust mt-1 leading-snug">{c.description}</p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 }
