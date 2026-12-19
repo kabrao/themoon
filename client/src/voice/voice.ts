@@ -664,11 +664,11 @@ async function shareScreen(r: Room) {
         await r.localParticipant.publishTrack(t, {
           source: Track.Source.ScreenShare,
           screenShareEncoding: { maxBitrate: q.bitrate, maxFramerate: q.fps, priority: 'high' },
-          // One small extra copy (360p, 15 fps), only for thumbnails and friends whose connection
-          // can't take the full stream. It used to be 720p at 30 fps, and since a stream tile is
-          // usually narrower than 1280 px, almost everyone got that copy instead of the real one:
-          // blurry text, and games stuck at 30 fps.
-          screenShareSimulcastLayers: [screenLowLayer(q)],
+          // Smaller extra copies for thumbnails and for friends whose connection can't take the full
+          // stream. With only a 360p copy, anyone whose download was below the full stream's bitrate
+          // (5 to 16 Mbps) fell all the way to 360p and stayed there: tested on a throttled 4 Mbps
+          // link, the viewer sat on 360p for the whole call. A 720p copy in the middle catches them.
+          screenShareSimulcastLayers: screenLayers(capturedSize(t, q), q.fps),
           // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games).
           degradationPreference: q.fps >= 60 ? 'balanced' : 'maintain-resolution',
           // VP8. H.264 was tried in 1.11.2: in the desktop app it ran on the CPU (no graphics card
@@ -733,8 +733,22 @@ async function loopFree(tracks: LocalTrack[]): Promise<boolean> {
   return surface === 'browser';
 }
 
-function screenLowLayer(q: { fps: number }) {
-  return new VideoPreset(640, 360, 500_000, Math.min(q.fps, 15));
+/**
+ * The extra copies, smallest first: 360p at 15 fps (thumbnails, very slow connections) and, when the
+ * share is bigger than 720p, a 720p copy at up to 30 fps. The 720p copy costs the sharer some CPU
+ * (about half of a 1080p encode), which is the price of not dropping slow friends to 360p.
+ */
+export function screenLayers(shortSide: number, fps: number) {
+  const layers = [new VideoPreset(640, 360, 400_000, Math.min(fps, 15))];
+  // Only when 720p is clearly smaller than what's shared (a small window gets no copy that's the same size).
+  if (shortSide >= 900) layers.push(new VideoPreset(1280, 720, fps >= 60 ? 2_000_000 : 1_500_000, Math.min(fps, 30)));
+  return layers;
+}
+
+/** The short side of what's really captured (a window can be smaller than the size picked in settings). */
+function capturedSize(t: LocalTrack, q: { width: number; height: number }) {
+  const set = t.mediaStreamTrack.getSettings();
+  return set.width && set.height ? Math.min(set.width, set.height) : Math.min(q.width, q.height);
 }
 
 export async function stopScreenShare() {

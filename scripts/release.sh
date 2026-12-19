@@ -186,6 +186,8 @@ fi
 step "building the website" build_site || { tail -30 /root/themoon-app-build.log; echo "The website/API build failed, so the live site wasn't changed (the desktop update wasn't published either)."; exit 1; }
 # Voice relay on port 443 for strict networks: turns itself on once, then does nothing.
 ./scripts/turn.sh </dev/null || echo "(The voice relay couldn't be turned on. Voice still works as before.)"
+# Bigger UDP buffers so bursts of screen share packets aren't thrown away: set once, then does nothing.
+./scripts/network-tune.sh </dev/null || echo "(The network buffers couldn't be raised. Streams still work as before.)"
 echo "    Restarting with the new version..."
 docker compose up -d </dev/null 2>&1 | tail -5 || { echo "Restarting failed."; rollback_hint; exit 1; }
 step "waiting for the new version to be healthy" wait_healthy || { echo "The new version didn't come up healthy."; rollback_hint; exit 1; }

@@ -72,13 +72,34 @@ function VideoView({ track, mirror, contain }: { track: VideoTrack; mirror?: boo
 }
 
 const LIMIT_WORDS: Record<string, string> = { cpu: 'held back by your computer', bandwidth: 'held back by your upload' };
+
+/**
+ * Says so when this stream doesn't take the direct UDP path to the voice server: a TCP connection or
+ * the relay on port 443 (for networks that block voice). Both work, but over TCP one lost packet holds
+ * up everything behind it, so big streams stutter and get cut down. Direct UDP shows nothing.
+ */
+function slowPath(report: RTCStatsReport): string {
+  let pairId: string | undefined;
+  report.forEach((s: any) => {
+    if (s.type === 'transport' && s.selectedCandidatePairId) pairId = s.selectedCandidatePairId;
+  });
+  let pair: any;
+  report.forEach((s: any) => {
+    if (s.type === 'candidate-pair' && (pairId ? s.id === pairId : s.nominated && s.state === 'succeeded')) pair = s;
+  });
+  const local: any = pair && report.get(pair.localCandidateId);
+  if (!local) return '';
+  if (local.candidateType === 'relay') return 'through the relay (slower)';
+  if (local.protocol === 'tcp') return 'over TCP (slower)';
+  return '';
+}
 const RID_RANK: Record<string, number> = { q: 1, h: 2, f: 3 };
 
 /** Live numbers for a stream (size, frames per second, bitrate), so "it looks bad" can be pinned down. */
 function StreamStats({ track, isLocal, always }: { track: VideoTrack; isLocal: boolean; always?: boolean }) {
   const [text, setText] = useState('');
   useEffect(() => {
-    // Per copy (your own stream is sent as a full-size copy and a small 360p one).
+    // Per copy (your own stream is sent as a full-size copy plus smaller 720p and 360p ones).
     let prev = new Map<string, { frames: number; bytes: number }>();
     let prevAt = 0;
     let alive = true;
@@ -132,11 +153,12 @@ function StreamStats({ track, isLocal, always }: { track: VideoTrack; isLocal: b
           const reason = why ? LIMIT_WORDS[why] : '';
           // The full-size copy stops when nobody is watching it big (it comes back on its own), or
           // when your upload or computer can't keep up.
-          if (fullPaused && widest.s.active === false) limit = 'only the small copy, nobody is watching it big';
-          else if (fullPaused) limit = 'only the small copy' + (reason ? `, ${reason}` : '');
+          const copy = h ? `only the ${h}p copy` : 'only a smaller copy';
+          if (fullPaused && widest.s.active === false) limit = `${copy}, nobody is watching it big`;
+          else if (fullPaused) limit = copy + (reason ? `, ${reason}` : '');
           else limit = reason;
         }
-        setText([isLocal ? 'You send' : '', `${w}×${h}`, `${fps} fps`, `${mbps.toFixed(1)} Mbps`, codec, limit].filter(Boolean).join(' · '));
+        setText([isLocal ? 'You send' : '', `${w}×${h}`, `${fps} fps`, `${mbps.toFixed(1)} Mbps`, codec, limit, slowPath(report)].filter(Boolean).join(' · '));
       } catch {
         /* stats are best effort */
       }
