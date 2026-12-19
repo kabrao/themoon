@@ -1,0 +1,73 @@
+/* Polish round 2: chat area. See /mnt/project-files/polish/AUDIT.md */
+
+/* One menu at a time: while a message's right-click menu is open, its hover toolbar steps aside */
+.msg-row.ctx-open .msg-toolbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Mentions of you: a faint, clearly warm wash of moon gold (not the grey of a hovered row), held a
+   little longer on the left and fading out along a curve, so there's no visible edge */
+.msg-mention {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.15) 0%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.11) 30%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.06) 60%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.025) 82%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.008) 100%
+  );
+}
+.msg-mention:hover,
+.msg-mention:focus-within {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.21) 0%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.14) 30%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.08) 60%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.035) 82%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.012) 100%
+  );
+}
+
+/* Tabs: room for "general  kabra's space" before anything is cut */
+.tab-item:not(.is-home) {
+  flex-basis: 240px;
+}
+
+/* The big Join on a room's page: the only action there, so it gets the large size */
+.gold-pill.gold-pill-lg {
+  height: 48px;
+  padding: 0 28px;
+  font-size: 15px;
+  gap: 8px;
+}
+
+/* The space menu is one card: the inner menu list sits flat inside it instead of floating as its own card */
+.space-menu > [role='menu'] {
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* The chat header lets go softly: no hard box edge, just a faint line that fades out toward both
+   sides, sitting over the messages' own top fade (.msg-scroll). */
+.chat-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  pointer-events: none;
+  background: var(--line);
+  opacity: 0.6;
+  /* several stops along a curve, so the ends melt away with no visible tip */
+  --head-fade: linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.15) 6%, rgb(0 0 0 / 0.5) 13%, rgb(0 0 0 / 0.85) 21%, #000 30%, #000 70%, rgb(0 0 0 / 0.85) 79%, rgb(0 0 0 / 0.5) 87%, rgb(0 0 0 / 0.15) 94%, transparent 100%);
+  -webkit-mask-image: var(--head-fade);
+  mask-image: var(--head-fade);
+}

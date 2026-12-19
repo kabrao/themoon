@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, Headphones, MessagesSquare } from 'lucide-react';
 import { ack, loadLatest, loadNewer, loadOlder, loadUntil } from '../../lib/chat';
-import { cn, formatDate, isSameDay, snowGt, snowflakeTime } from '../../lib/format';
+import { cn, formatDate, isSameDay, nightDay, snowGt, snowflakeTime } from '../../lib/format';
+import { hasSalt } from '../../lib/salt';
 import { windowFocused } from '../../lib/notify';
 import { dmName, getState, useStore, type ChatMessage } from '../../lib/store';
 import type { Channel } from '../../lib/types';
@@ -22,32 +23,47 @@ function Intro({ channel }: { channel: Channel }) {
   const name = useStore((s) => dmName(s, channel));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
   const username = useStore((s) => (other ? s.users[other]?.username : null));
+  // A compact intro: picture beside the name (34px serif), one 15px line, then the plain sentence.
   if (channel.type === 'dm') {
     return (
-      <div className="view-in px-4 sm:px-6 md:px-8 pt-16 pb-6">
-        <Avatar userId={other} size={88} className="ring-4 ring-moon/20" />
-        <h2 className="font-display text-[56px] leading-none mt-6">{name}</h2>
-        {username ? <p className="text-lg text-dust">@{username}</p> : null}
-        <p className="text-dust mt-3">This is the start of your conversation with {name}.</p>
+      <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
+        <div className="flex items-center gap-4">
+          <Avatar userId={other} size={64} className="ring-4 ring-moon/20 shrink-0" />
+          <div className="min-w-0">
+            <h2 className="font-display text-[34px] leading-[1.05] truncate">{name}</h2>
+            {username ? <p className="text-[15px] text-dust mt-0.5 truncate">@{username}</p> : null}
+          </div>
+        </div>
+        <p className="text-[13px] text-shade mt-4">This is the start of your conversation with {name}.</p>
       </div>
     );
   }
   if (channel.type === 'group_dm') {
     return (
-      <div className="view-in px-4 sm:px-6 md:px-8 pt-16 pb-6">
-        <GroupIcon size={88} />
-        <h2 className="font-display text-[56px] leading-none mt-6">{name}</h2>
-        <p className="text-dust mt-3">This is the start of the group.</p>
+      <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
+        <div className="flex items-center gap-4">
+          <span className="shrink-0">
+            <GroupIcon size={64} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-display text-[34px] leading-[1.05] truncate">{name}</h2>
+            <p className="text-[15px] text-dust mt-0.5">This is the start of the group.</p>
+          </div>
+        </div>
       </div>
     );
   }
   return (
-    <div className="view-in px-4 sm:px-6 md:px-8 pt-16 pb-6">
-      <span className="w-[72px] h-[72px] rounded-full ring-1 ring-moon/30 text-moon shadow-[0_0_60px_-10px_var(--accent-glow)] flex items-center justify-center">
-        {channel.type === 'voice' ? <Headphones size={36} /> : <MessagesSquare size={36} />}
-      </span>
-      <h2 className="font-display text-[56px] leading-none mt-6">Welcome to {channel.name}</h2>
-      <p className="text-dust mt-2">{channel.topic || `This is the very beginning of ${channel.name}. Say something nice.`}</p>
+    <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
+      <div className="flex items-center gap-4">
+        <span className="w-16 h-16 shrink-0 rounded-full ring-1 ring-moon/30 text-moon shadow-[0_0_60px_-10px_var(--accent-glow)] flex items-center justify-center">
+          {channel.type === 'voice' ? <Headphones size={30} /> : <MessagesSquare size={30} />}
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-display text-[34px] leading-[1.05] [text-wrap:balance]">Welcome to {channel.name}</h2>
+          <p className="text-[15px] text-dust mt-0.5 [text-wrap:pretty]">{channel.topic || `This is the very beginning of ${channel.name}. Say something nice.`}</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -99,6 +115,8 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
       if (stick.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
     });
     ro.observe(el);
+    // and when the list itself gets shorter (a reply bar or a banner pushes in from below)
+    if (scroller.current) ro.observe(scroller.current);
     return () => ro.disconnect();
   }, []);
 
@@ -207,7 +225,9 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     if (newDay) {
       rows.push(
         <div key={`d-${m.id}`} className="flex items-center gap-4 mx-4 sm:mx-6 md:mx-8 mt-8 mb-1 select-none" role="separator">
-          <span className="font-display text-[18px] text-dust">{formatDate(m.createdAt)}</span>
+          <span className="font-display text-[18px] text-dust" title={formatDate(m.createdAt)}>
+            {hasSalt('words') ? nightDay(m.createdAt) : formatDate(m.createdAt)}
+          </span>
           <span className="flex-1 h-px bg-white/[0.08]" />
         </div>,
       );
@@ -217,7 +237,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     if (showUnread) {
       rows.push(
         <div key={`u-${m.id}`} className="flex items-center gap-3 mx-4 sm:mx-6 md:mx-8 mt-4 -mb-1" role="separator" aria-label="New messages">
-          <span className="text-[12px] font-semibold text-gold leading-[18px] shrink-0">New</span>
+          <span className="text-[12px] font-semibold text-gold leading-[18px] shrink-0">{hasSalt('words') ? 'New since you left' : 'New'}</span>
           <span className="flex-1 h-px bg-gold/35" />
         </div>,
       );
@@ -231,10 +251,11 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
       isNormal(m) &&
       !m.replyToId &&
       (m.pending || prev.pending ? true : snowflakeTime(m.id) - snowflakeTime(prev.id) < GROUP_MS);
-    const fresh = m.pending ? !m.failed : m.authorId !== meId && new Date(m.createdAt).getTime() > openedAt;
+    // your own message stays fresh after the server confirms it (same row, see the key), so its landing isn't cut short
+    const fresh = m.pending ? !m.failed : new Date(m.createdAt).getTime() > openedAt && (m.authorId !== meId || !!m.nonce);
     rows.push(
       <MessageItem
-        key={m.nonce && (m.pending || m.failed) ? `n-${m.nonce}` : m.id}
+        key={m.nonce ? `n-${m.nonce}` : m.id}
         m={m}
         channel={channel}
         grouped={grouped}
@@ -249,8 +270,8 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
 
   return (
     <div className="relative flex-1 min-h-0">
-      <div ref={scroller} onScroll={onScroll} className="absolute inset-0 overflow-y-auto overflow-x-hidden scroll-thin" role="log" aria-label="Messages">
-        <div ref={content} className="min-h-full flex flex-col justify-end pb-6">
+      <div ref={scroller} onScroll={onScroll} className="msg-scroll absolute inset-0 overflow-y-auto overflow-x-hidden scroll-thin" role="log" aria-label="Messages">
+        <div ref={content} className="min-h-full flex flex-col justify-end pt-6 pb-6">
           {cm?.loaded && !cm.hasMore ? <Intro channel={channel} /> : null}
           {!cm?.loaded || (cm.loading && cm.hasMore) ? (
             <div className="flex justify-center py-6 text-shade">

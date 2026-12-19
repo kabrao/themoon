@@ -10,7 +10,7 @@ A theme is a whole look, not a palette: it changes how home is laid out (halos o
 | --- | --- | --- | --- |
 | **Cinematic night** (default) | `night` | A photo-like night sky: deep blue-black, a faint Milky Way, fine stars, film grain, silver moonlight from the moon's side. Muted silver text. | Soft halos of light with faces and name tags on a hairline orbit (`home/HaloRooms.tsx`) |
 | **Quiet luxury** | `luxe` | Warm charcoal ink, one soft gold light from the top right, almost no sky. Upright editorial serif headings, generous spacing. | Glass cards: faces, names, who's talking, Join (`home/RoomCards.tsx`) |
-| **Simple** | `simple` | Light and plain, indigo accent, no sky. | Cards, on white |
+| **Simple** | `simple` | Light and plain, a twilight-ink blue accent (`#2b4a8b`), clean amber for gold (`#a8620c`), teal-green live (`#0b7a5e`), no sky. | Cards, on white |
 
 The first dark theme's id was `signal` (and later the twilight look); saved `signal` (or anything unknown) becomes Cinematic night (`lib/prefs.ts`). The desktop app's window buttons follow the theme: the page sends its id over `app:theme`, `desktop/main.js` has a `TITLE_BAR_COLORS` entry per theme (the color of `dusk-0`).
 
@@ -73,6 +73,23 @@ Scale (px): 11 meta · 12 small · 13 secondary · 14 UI · 15 messages (user se
 
 Floating things (`.glass`) are nearly opaque (`--glass-bg` at 94%) with a blur behind, so text under them never shows through.
 
+## Craft details
+
+- **Lines:** on home, the chat list starts exactly on the greeting's line (`--list-in` = the moon + its gap). The small live rooms sit on one line, the same size, so their names and Join buttons are level.
+- **Shadows** are the night's blue-black (`rgb(1 4 18)`), never grey, in two layers: a close one and a soft one far below.
+- **Gradients that fade to nothing** (scrims, halos, masks) use several stops along a curve, not two, so there's no edge or banding in the dark.
+- **Text:** headings use `text-wrap: balance`, paragraphs `pretty`. The text cursor and selection are moonlight.
+- **Tooltips** draw a shortcut as a keycap: a label like "New tab (Ctrl T)" becomes "New tab [Ctrl T]".
+- **Chats:** messages fade softly under the header (`.msg-scroll`) instead of being cut by its line.
+
+## A pinch of salt (Dec 2026)
+
+Three small personality flavors, all on (kabra picked all three). A device can keep its own list in localStorage `themoon:salt` (words separated by spaces, `none` for none) and read by `lib/salt.ts` (`data-salt` on `<html>`):
+
+- `moonlight`: raised things (the box where you write, pills, buttons, keycaps, the gold button) get a lit edge on the moon's side and a soft sheen; faces get a thin rim of light on their upper left; the row you point at is lit from the left.
+- `words`: the app speaks in nights. "Still up, Kabra?" after midnight, "Late one tonight" after 10 PM; day lines say Tonight, Last night, Thursday night; message times show only the time (the day line says the day); "New since you left".
+- `moments`: your message gets a sweep of moonlight as it lands, the send arrow flies off and a new one rises, a reaction pops when it becomes yours and its count rolls, faces lift when you point at them, the moon turns a little toward you. Only things that change while you watch move.
+
 ## Motion
 
 - Hover and press: 160ms, `--ease-glide`. Buttons press to 97%.
@@ -82,7 +99,7 @@ Floating things (`.glass`) are nearly opaque (`--glass-bg` at 94%) with a blur b
 
 ## Focus
 
-Every interactive thing shows a 2px moon-gold ring with 2px offset on keyboard focus (`:focus-visible`), never on mouse click.
+Every interactive thing shows a 2px `moon` ring (silver, not gold) with 2px offset on keyboard focus (`:focus-visible`), never on mouse click.
 
 ## Components
 
@@ -91,14 +108,14 @@ Polish references (rules only, no brand copied): the Linear, Raycast, Arc and Ve
 
 - **Tabs** (`layout/TabStrip.tsx`, `lib/tabs.ts`): the top left starts with a locked **Tonight** button that always takes you home (it can't be closed or moved, and shows a small real moon only when you're not looking at home, so there's only ever one moon on screen). After a thin divider come your tabs, like a browser's. By default no tab is open: you're on Tonight. "+" (Ctrl T) opens a new tab on home (it reads "New tab" until you open something in it). Going anywhere (a row in All chats, a live room, a space, search, a notification, the topics row) moves the open tab there; from Tonight it opens the chat in a new tab instead, or goes to the tab that already has it. Each tab remembers its own place (and, for this visit, how far you'd scrolled up). The × (on hover or the open tab), a middle click or Ctrl W closes a tab and opens its neighbour; closing the last one goes back to Tonight. Ctrl Tab / Ctrl Shift Tab (or Ctrl PageDown / PageUp) move through Tonight and the tabs. A chat tab shows a small circle icon, the title (and the space for a topic), a mint count for a live room, and a gold dot or rose count for unread. The address bar always shows where you are (`TabSync` in `AppShell.tsx`), and when the app opens on plain home it goes back to the open tab. Kept in localStorage (`themoon:tabs:v3`, up to 24; 1.11.9's tabs carry over, starting on Tonight).
 - **Home** (`home/HomeView.tsx`): tabs on top (Find anything, friends and you on the right), tonight's real moon (`MoonMark`: a shaded moon with seas and craters, drawn once per size and phase in `lib/sky.ts`) beside the greeting, the line under it (your call first, then live rooms, else "First quarter moon tonight. Nobody's in a room yet, and 4 friends are online."). On the left "All chats" right on the page (no box): "N unread, M in all", a quiet New chat pill, unread first, an "Earlier" divider, then the rest, scrolling inside itself and fading out at the bottom. Live rooms on the right, drawn by the theme:
-  - *Cinematic night* (`HaloRooms.tsx`): the sky is a canvas (`home/NightSky.tsx`, painted once per window size, still, so reduced motion needs nothing), with a scrim behind the list and along the bottom. Each live room is a soft halo of light with its people as faces on a thin orbit (faint at the back, brighter at the front), names under them (over them behind the orbit), mute/camera badges, "+N" when it's full. The busiest room (or yours) is big, with the screen's only gold button ("Join Late night") and "Nour is talking, Salma has the camera on"; the others are smaller with a quiet Join. Nobody in a room: the friends who are online on a dotted orbit around "Nobody's in a room yet" and a gold Start a room (opens and joins your first space's first room).
+  - *Cinematic night* (`HaloRooms.tsx`): the sky is a canvas (`home/NightSky.tsx`, painted once per window size, still, so reduced motion needs nothing), with a scrim behind the list and along the bottom. Each live room is a soft halo of light with its people as faces on a thin orbit (faint at the back, brighter at the front), names under them (everyone on the front half of the orbit, spread evenly so faces never touch; the orbit fades out behind the room's name), mute/camera badges, "+N" when it's full. The busiest room (or yours) is big, with the screen's only gold button ("Join Late night") and "Nour is talking, Salma has the camera on"; the others are smaller with a quiet Join. Nobody in a room: the friends who are online on a dotted orbit around "Nobody's in a room yet" and a gold Start a room (opens and joins your first space's first room).
   - *Quiet luxury and Simple* (`RoomCards.tsx`): "Live rooms, 12 people in 3 rooms", the big glass card (serif name, where and how many with a mint dot, faces with names, a gold Join room, a footer with a little wave and who's talking), the others two by two with a quiet Join. Nobody in a room: one card with who's online, a gold Start a room, and chips for "Or open one of your rooms".
   At the bottom "Your spaces" under a hairline: the label on the left, then circle space icons (56px) with name and a short line (a live room in mint, new topics, who's online, Quiet tonight), a mint ring when a room is live, a count badge, and New space. It grows with the window: at 1800px and wider everything scales up (`--z` 1.2, and 1.36 from 2300px), and halo text grows with the sky (`--tk`). On phones it stacks: greeting, chats, rooms (halos one under another), spaces.
 - **Desktop window** (`desktop/main.js`): on Windows the page runs edge to edge, with no grey frame or title bar. The top band (on home, the tab row) is the title bar: you drag the window by its empty parts, and Windows draws its minimize, maximize and close buttons over its right end in the theme's `dusk-0` (`--wco-right` keeps the page clear of them).
-- **Inside a chat** (`layout/Horizon.tsx`): one band at the top, in `dusk-0`: the tab strip, then on the right a live room card (Join) or your call (who you're with, mic, deafen, leave), search and you. Inside a topic, a slim row under the tabs (`layout/SpaceRow.tsx`) holds the space switcher (circle icon, name, menu) and that space's topics and rooms; DMs have no row. Spaces never appear in the top bar. The chat itself is one centered column (max 1120px).
+- **Inside a chat** (`layout/Horizon.tsx`): one band at the top, in `dusk-0`: the tab strip, then on the right a live room card (a quiet Join: mint text on a hairline, never filled, so the page's gold action stays the only loud one) or your call (who you're with, mic, deafen, leave), search and you. Inside a topic, a slim row under the tabs (`layout/SpaceRow.tsx`) holds the space switcher (circle icon, name, menu) and that space's topics and rooms; DMs have no row. Spaces never appear in the top bar. The chat itself is one centered column (max 1120px).
 - **Shortcuts**: drawn as keys (`.keycap`).
 - **Header**: 58px, a circle picture (person, group or room), title in Instrument Serif, description in `shade` (hidden on phones), pins, people and search as 36px icon buttons.
-- **Message row**: avatar, name in the person's color, time next to it in `shade` (normal font; the date for older days); grouped messages hide the header and show the time on hover. Hover lights the row (`white/3%`). A small gold "New" divider marks where you left off. Mentions of you get a gold left bar (`.msg-mention`) and a faint gold tint. The toolbar floats at the top right.
+- **Message row**: avatar, name in the person's color, time next to it in `shade` (normal font; the date for older days); grouped messages hide the header and show the time on hover. Hover lights the row (`white/3%`). A small gold "New" divider marks where you left off. Mentions of you get a gold left bar (`.msg-mention`) and a faint, clearly warm gold wash (`--mention-wash-rgb`), and the @you chip turns gold (`.mention-me`, `--mention-me-fg/bg`); other people's mentions keep the lilac chip. The toolbar floats at the top right.
 - **Composer**: a raised `rounded-card` surface on `night-3` with `shadow-rise` and a hairline edge; focus turns the edge moon. The placeholder reads "Message general" (the chat name).
 - **Reactions**: pills, gold outline when you reacted.
 - **Voice**: tiles are `rounded-card`, speaking draws a mint ring; the control bar floats.

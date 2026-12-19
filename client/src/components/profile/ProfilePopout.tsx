@@ -27,8 +27,11 @@ export async function openDm(userId: string, navigate: (p: string) => void) {
 export function ProfilePopoutHost() {
   const p = useUI((s) => s.profile);
   if (!p) return null;
+  // On phones the card is nearly as wide as the screen, so it sits centred under (or over) what opened it
+  const narrow = window.innerWidth < 640;
+  const anchor = narrow ? { left: 0, right: window.innerWidth, top: p.rect.top, bottom: p.rect.bottom } : p.rect;
   return (
-    <Popover anchor={p.rect} onClose={() => openProfile(null)} side={p.side ?? 'right'} align="start">
+    <Popover anchor={anchor} onClose={() => openProfile(null)} side={narrow ? 'bottom' : (p.side ?? 'right')} align={narrow ? 'center' : 'start'}>
       <ProfileCard userId={p.userId} guildId={p.guildId} />
     </Popover>
   );
@@ -225,7 +228,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
           ) : null}
         </div>
 
-        {guildId && (myRoles.length || canRoles) ? (
+        {guildId && (myRoles.length || (canRoles && assignable.length)) ? (
           <div className="mt-3">
             <div className="text-xs text-shade mb-1.5">Roles</div>
             <div className="flex flex-wrap gap-1">

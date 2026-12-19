@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { sounds } from '../../lib/sounds';
 
@@ -35,15 +35,17 @@ export function Button({
     ghost: 'bg-transparent text-dust hover:text-regolith hover:bg-night-4',
     link: 'bg-transparent text-sky hover:underline px-0',
   };
-  const sizes = { sm: 'h-8 px-3 text-[13px]', md: 'h-10 px-4 text-sm', lg: 'h-12 px-6 text-[15px]' };
+  // One shape for every button: a soft rectangle. The corner grows a little with the height, so a
+  // small button reads as the same shape as a big one instead of turning into a pill.
+  const sizes = { sm: 'h-8 px-3 text-[13px] rounded-[9px]', md: 'h-10 px-4 text-sm rounded-control', lg: 'h-12 px-6 text-[15px] rounded-control' };
   return (
     <button
       {...rest}
       disabled={disabled || loading}
       className={cn(
-        'press inline-flex items-center justify-center gap-2 rounded-full font-medium disabled:opacity-50 select-none whitespace-nowrap',
+        'press inline-flex items-center justify-center gap-2 font-medium disabled:opacity-50 select-none whitespace-nowrap',
         styles[variant],
-        variant !== 'link' && sizes[size],
+        variant === 'link' ? 'rounded-chip' : sizes[size],
         className,
       )}
     >
@@ -127,12 +129,15 @@ export function Textarea({ className, ...rest }: React.ComponentProps<'textarea'
 
 export function Select({ className, children, ...rest }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select
-      {...rest}
-      className={cn('w-full h-11 px-3.5 rounded-control bg-night-0/70 border border-white/[0.08] text-regolith outline-none hover:border-white/[0.14] focus:border-moon/70 focus:shadow-[0_0_0_4px_rgb(var(--accent-rgb)/0.12)]', className)}
-    >
-      {children}
-    </select>
+    <span className="relative block">
+      <select
+        {...rest}
+        className={cn('w-full h-11 pl-3.5 pr-10 appearance-none rounded-control bg-night-0/70 border border-white/[0.08] text-regolith outline-none hover:border-white/[0.14] focus:border-moon/70 focus:shadow-[0_0_0_4px_rgb(var(--accent-rgb)/0.12)]', className)}
+      >
+        {children}
+      </select>
+      <ChevronDown size={16} aria-hidden className="absolute right-3.5 top-1/2 -translate-y-1/2 text-shade pointer-events-none" />
+    </span>
   );
 }
 
@@ -148,9 +153,15 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
         sounds.toggle(!checked);
         onChange(!checked);
       }}
-      className={cn('relative w-10 h-6 rounded-full transition-colors duration-300 shrink-0 disabled:opacity-50', checked ? 'bg-moon' : 'bg-white/[0.14]')}
+      // On: the track fills with the accent and the knob takes the accent's ink (dark on the light
+      // moon, white on Simple's indigo), so on and off never look alike. Disabled (say, blocked by
+      // the browser) is faded and can't be pressed, so it doesn't pass for a normal off switch.
+      className={cn(
+        'relative w-10 h-6 rounded-full transition-colors duration-300 shrink-0 disabled:opacity-35 disabled:cursor-not-allowed',
+        checked ? 'bg-moon' : 'bg-white/[0.14] ring-1 ring-inset ring-white/[0.06]',
+      )}
     >
-      <span className={cn('absolute top-1 left-1 w-4 h-4 rounded-full bg-snow shadow transition-transform duration-300 ease-[var(--ease-spring)]', checked && 'translate-x-4')} />
+      <span className={cn('absolute top-1 left-1 w-4 h-4 rounded-full shadow transition-[transform,background-color] duration-300 ease-[var(--ease-spring)]', checked ? 'translate-x-4 bg-ink' : 'bg-snow')} />
     </button>
   );
 }
@@ -159,7 +170,7 @@ export function SwitchRow({ title, description, checked, onChange, disabled }: {
   return (
     <div className="flex items-start gap-4 py-3">
       <div className="flex-1 min-w-0">
-        <div className="text-[15px] text-regolith">{title}</div>
+        <div className={cn('text-[15px]', disabled ? 'text-dust' : 'text-regolith')}>{title}</div>
         {description ? <div className="text-[13px] text-dust mt-0.5">{description}</div> : null}
       </div>
       <Switch checked={checked} onChange={onChange} label={title} disabled={disabled} />
@@ -203,7 +214,11 @@ export function Modal({
   }, [onClose]);
   return createPortal(
     <div
-      className="fade-in fixed inset-0 z-50 flex items-center justify-center bg-[#04050f]/70 backdrop-blur-[6px] p-4"
+      className={cn(
+        'fade-in fixed inset-0 z-50 flex justify-center bg-night-0/70 backdrop-blur-[6px] p-4',
+        // a sheet stays put while its content grows (typing, switching modes); on phones it stays centered
+        bare ? 'items-center' : 'items-start pt-[min(14vh,120px)] max-sm:items-center max-sm:pt-4',
+      )}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -213,14 +228,14 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          'pop-in relative max-h-[calc(100vh-2rem)] overflow-y-auto scroll-thin',
+          'pop-in relative max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-min(14vh,120px)-1rem)] overflow-y-auto scroll-thin',
           !bare && 'bg-night-2 rounded-sheet shadow-sheet w-full',
           !bare && (wide ? 'max-w-2xl' : 'max-w-md'),
           className,
         )}
       >
         {!bare ? (
-          <button data-close onClick={onClose} aria-label="Close" className="press absolute right-3.5 top-3.5 text-shade hover:text-regolith p-1.5 rounded-[10px] hover:bg-white/[0.07]">
+          <button data-close onClick={onClose} aria-label="Close" className="press absolute right-5 top-[22px] text-shade hover:text-regolith p-1.5 rounded-[10px] hover:bg-white/[0.07]">
             <X size={20} />
           </button>
         ) : null}
@@ -236,16 +251,23 @@ export function Modal({
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
 
+let lastTipHidden = 0;
+
 export function Tooltip({ label, side = 'top', children, delay = 250 }: { label: ReactNode; side?: Side; children: ReactElement<any>; delay?: number }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const show = (el: HTMLElement) => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setRect(el.getBoundingClientRect()), delay);
+    // moving from one tooltip to its neighbour shows the next one right away
+    const wait = Date.now() - lastTipHidden < 400 ? 0 : delay;
+    timer.current = setTimeout(() => setRect(el.getBoundingClientRect()), wait);
   };
   const hide = () => {
     if (timer.current) clearTimeout(timer.current);
-    setRect(null);
+    setRect((r) => {
+      if (r) lastTipHidden = Date.now();
+      return null;
+    });
   };
   useEffect(() => () => hide(), []);
   const props = children.props;
@@ -276,6 +298,19 @@ export function Tooltip({ label, side = 'top', children, delay = 250 }: { label:
       {child}
       {rect && label ? <TooltipBubble rect={rect} side={side} label={label} /> : null}
     </>
+  );
+}
+
+/** "New tab (Ctrl T)" reads as words and a key: the shortcut is drawn as a keycap, like everywhere else. */
+function withKeys(label: ReactNode): ReactNode {
+  if (typeof label !== 'string') return label;
+  const m = /^(.*\S)\s+\(((?:Ctrl|Alt|Shift|Esc|Enter)[^)]*)\)$/.exec(label);
+  if (!m) return label;
+  return (
+    <span className="inline-flex items-center gap-2">
+      {m[1]}
+      <kbd className="keycap">{m[2]}</kbd>
+    </span>
   );
 }
 
@@ -312,9 +347,9 @@ function TooltipBubble({ rect, side, label }: { rect: DOMRect; side: Side; label
       ref={ref}
       role="tooltip"
       style={{ left: pos.left, top: pos.top }}
-      className="fade-in fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-[10px] bg-night-0 border border-white/10 text-[12.5px] font-medium text-regolith shadow-pop max-w-xs"
+      className="fade-in fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-[10px] bg-night-0 border border-white/10 text-[12px] font-medium text-regolith shadow-pop max-w-xs"
     >
-      {label}
+      {withKeys(label)}
     </div>,
     document.body,
   );
@@ -340,7 +375,7 @@ export function Popover({
   offset?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; origin: string } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -361,7 +396,10 @@ export function Popover({
     }
     left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
     top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
-    setPos({ left, top });
+    // it grows out of the thing that opened it: the point on its edge nearest the anchor's middle
+    const ox = Math.max(0, Math.min(w, (anchor.left + anchor.right) / 2 - left));
+    const oy = Math.max(0, Math.min(h, (anchor.top + anchor.bottom) / 2 - top));
+    setPos({ left, top, origin: `${Math.round(ox)}px ${Math.round(oy)}px` });
   }, [anchor.left, anchor.top, anchor.right, anchor.bottom, side, align, offset]);
 
   useEffect(() => {
@@ -386,8 +424,8 @@ export function Popover({
   return createPortal(
     <div
       ref={ref}
-      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: -9999 }}
-      className={cn('fixed z-[60] pop-in', className)}
+      style={pos ? { left: pos.left, top: pos.top, transformOrigin: pos.origin } : { left: -9999, top: -9999 }}
+      className={cn('fixed z-[60]', pos && 'pop-from', className)}
     >
       {children}
     </div>,
@@ -406,6 +444,8 @@ export interface MenuItem {
   separator?: boolean;
   hint?: string;
   checked?: boolean;
+  /** a small, quiet label over the items that follow it (not clickable) */
+  heading?: string;
 }
 
 export function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
@@ -415,6 +455,10 @@ export function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () =>
       {visible.map((it, i) =>
         it.separator ? (
           <div key={i} className="h-px bg-white/6 my-1 mx-1" />
+        ) : it.heading ? (
+          <div key={i} className="px-2.5 pt-1.5 pb-1 text-[12px] font-medium text-shade select-none" role="presentation">
+            {it.heading}
+          </div>
         ) : (
           <button
             key={i}

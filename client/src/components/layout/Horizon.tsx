@@ -1,5 +1,5 @@
-import { useNavigate } from 'react-router';
-import { Search, Users } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
+import { ContactRound, Search } from 'lucide-react';
 import { jsonEq, useStore } from '../../lib/store';
 import { openSheet, openSwitcher } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
@@ -42,7 +42,7 @@ export function FriendsButton() {
   return (
     <Tooltip label={pending ? `Friends: ${pending} ${pending === 1 ? 'request' : 'requests'}` : 'Friends'} side="bottom">
       <button onClick={() => openSheet({ type: 'friends' })} aria-label={pending ? `Friends, ${pending} waiting` : 'Friends'} className="press relative w-9 h-9 rounded-full text-dust hover:text-regolith hover:bg-white/[0.06] flex items-center justify-center">
-        <Users size={18} />
+        <ContactRound size={18} />
         <CountBadge count={pending} className="absolute -top-1 -right-1 ring-2 ring-night-1" />
       </button>
     </Tooltip>
@@ -53,7 +53,9 @@ export function FriendsButton() {
 
 function useBandRoom() {
   const inRoom = useVoice((s) => (s.status !== 'idle' ? s.channelId : null));
-  const live = useStore((s) => liveRooms(s), jsonEq);
+  // the room you're looking at already has its own big Join on the page, so the band offers another one
+  const openId = useLocation().pathname.match(/^\/channels\/[^/]+\/([^/?#]+)/)?.[1] ?? null;
+  const live = useStore((s) => liveRooms(s), jsonEq).filter((r) => r.id !== openId);
   return { inRoom, room: live[0] ?? null, more: Math.max(0, live.length - 1) };
 }
 
@@ -78,7 +80,7 @@ function BandRoom() {
   return (
     <button
       onClick={() => join(navigate, room)}
-      className="max-md:hidden slide-up press mr-1 flex items-center gap-2.5 h-10 pl-2 pr-1 rounded-card bg-mint/[0.07] ring-1 ring-inset ring-mint/[0.22] hover:bg-mint/[0.11] text-left"
+      className="group max-md:hidden slide-up press mr-1 flex items-center gap-2.5 h-10 pl-2 pr-1 rounded-card ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.04] text-left transition-colors"
       aria-label={`Join ${room.name}, ${here}`}
     >
       <RoomDot size={24} />
@@ -94,7 +96,8 @@ function BandRoom() {
           <Avatar key={id} userId={id} size={24} className="ring-2 ring-night-1" />
         ))}
       </span>
-      <span className="h-[30px] px-3.5 rounded-full bg-mint text-ink text-[13px] font-semibold flex items-center">Join</span>
+      {/* a quiet Join: the page's own main action (gold) always outranks the band */}
+      <span className="band-join h-[30px] px-3.5 rounded-full text-[13px] font-medium flex items-center">Join</span>
     </button>
   );
 }
@@ -113,7 +116,7 @@ function PhoneVoice() {
   if (!room) return null;
   return (
     <div className="md:hidden px-2 pb-2">
-      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}, ${room.people.length} here`} className="press w-full flex items-center gap-2.5 h-11 pl-2 pr-1.5 rounded-full bg-mint/10 ring-1 ring-inset ring-mint/25">
+      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}, ${room.people.length} here`} className="group press w-full flex items-center gap-2.5 h-11 pl-2 pr-1.5 rounded-full ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.04]">
         <RoomDot size={26} />
         <span className="font-medium text-[13.5px] truncate">{room.name}</span>
         <span className="text-[12px] text-dust shrink-0">{room.people.length} here</span>
@@ -122,7 +125,7 @@ function PhoneVoice() {
             <Avatar key={id} userId={id} size={20} className="ring-2 ring-night-2" />
           ))}
         </span>
-        <span className="ml-auto h-8 px-3.5 rounded-full bg-mint text-ink text-[13px] font-semibold flex items-center">Join</span>
+        <span className="band-join ml-auto h-8 px-3.5 rounded-full text-[13px] font-medium flex items-center">Join</span>
       </button>
     </div>
   );

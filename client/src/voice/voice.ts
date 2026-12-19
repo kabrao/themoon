@@ -81,6 +81,8 @@ interface VoiceUI {
   /** your share can't film TheMoon itself (a window is shared, or the app keeps itself out), so the live preview is safe */
   shareLoopFree: boolean;
   error: string | null;
+  /** the room whose last join failed (its page shows `error` under a "Try again" button) */
+  failedChannelId: string | null;
 }
 
 export const useVoice = createWithEqualityFn<VoiceUI>()(() => ({
@@ -102,12 +104,27 @@ export const useVoice = createWithEqualityFn<VoiceUI>()(() => ({
   seen: {},
   shareLoopFree: false,
   error: null,
+  failedChannelId: null,
 }), Object.is);
 
 const vset = useVoice.setState;
 let room: Room | null = null;
 let muteBeforeDeaf = false;
 let joinSeq = 0;
+/** rooms whose page is on screen: a failed join there shows on the Join button, not as a toast */
+const watchedRooms = new Map<string, number>();
+export function watchVoiceRoom(channelId: string) {
+  watchedRooms.set(channelId, (watchedRooms.get(channelId) ?? 0) + 1);
+  return () => {
+    const n = (watchedRooms.get(channelId) ?? 1) - 1;
+    if (n > 0) watchedRooms.set(channelId, n);
+    else watchedRooms.delete(channelId);
+  };
+}
+function joinFailed(channelId: string, msg: string) {
+  vset({ error: msg, failedChannelId: channelId });
+  if (!watchedRooms.has(channelId)) toast(msg, 'error');
+}
 const audioEls = new Map<string, HTMLMediaElement>();
 let audioHost: HTMLDivElement | null = null;
 
@@ -438,6 +455,8 @@ function wireRoom(r: Room, channelId: string) {
     .on(RoomEvent.AudioPlaybackStatusChanged, () => vset({ needsAudioUnlock: !r.canPlaybackAudio }))
     .on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
       if (room !== r || useVoice.getState().channelId !== channelId) return;
+      // Still joining: we never had a connection to lose. joinVoice cleans up and shows the one error.
+      if (useVoice.getState().status === 'connecting') return;
       let msg: string | null = null;
       if (reason === DisconnectReason.DUPLICATE_IDENTITY) msg = 'You joined voice from somewhere else.';
       else if (reason === DisconnectReason.PARTICIPANT_REMOVED) msg = 'You were disconnected from voice.';
@@ -486,7 +505,7 @@ export async function joinVoice(channelId: string): Promise<boolean> {
   const seq = ++joinSeq;
   if (s.status !== 'idle') cleanup(true);
   const ch = getState().channels[channelId];
-  vset({ status: 'connecting', channelId, guildId: ch?.guildId ?? null, error: null, camera: false, screen: false });
+  vset({ status: 'connecting', channelId, guildId: ch?.guildId ?? null, error: null, failedChannelId: null, camera: false, screen: false });
   try {
     const { url, token } = await post<{ url: string; token: string }>('/voice/token', { channelId });
     if (seq !== joinSeq) return false;
@@ -548,7 +567,7 @@ export async function joinVoice(channelId: string): Promise<boolean> {
       // Timed out or refused: make sure the server doesn't keep us listed in the room.
       getSocket()?.emit('voice:leave');
       cleanup(false);
-      toast(ack.error ?? 'Couldn’t join voice.', 'error');
+      joinFailed(channelId, ack.error ?? 'Couldn’t join voice.');
       return false;
     }
     sounds.join();
@@ -558,8 +577,7 @@ export async function joinVoice(channelId: string): Promise<boolean> {
     if (seq !== joinSeq) return false;
     cleanup(false);
     const msg = errorMessage(err);
-    vset({ error: msg });
-    toast(/could not establish|failed to fetch|websocket|signal/i.test(msg) ? 'Couldn’t reach the voice server. It may be down or blocked by your network.' : msg, 'error');
+    joinFailed(channelId, /could not establish|failed to fetch|websocket|signal/i.test(msg) ? 'Couldn’t reach the voice server. It may be down or blocked by your network.' : msg);
     return false;
   }
 }

@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AppShell } from './components/layout/AppShell';
-import { Spinner } from './components/ui';
+import { Button, Spinner } from './components/ui';
 import { ApiError, get, onUnauthorized } from './lib/api';
 import { loggedIn, loggedOut, useSession } from './lib/session';
 import { setConfig, useStore } from './lib/store';
@@ -53,24 +53,20 @@ export default function App() {
 
   if (status === 'loading') {
     return (
-      <div className="sky h-full flex flex-col items-center justify-center gap-6">
-        <span className="drift">
-          <MoonMark size={72} glow />
-        </span>
+      <MoonScreen>
         <Spinner className="text-shade" />
-      </div>
+      </MoonScreen>
     );
   }
   if (status === 'error') {
     return (
-      <div className="sky h-full flex flex-col items-center justify-center gap-4 text-center px-6">
-        <MoonMark size={72} />
-        <h1 className="text-xl font-semibold">Can’t reach the server</h1>
+      <MoonScreen>
+        <h1 className="font-display text-[28px] leading-tight font-semibold">Can’t reach the server</h1>
         <p className="text-dust max-w-sm">The app couldn’t connect. It keeps trying on its own every few seconds. If it doesn’t come back, check your internet, or ask whoever runs the server if it’s up.</p>
-        <button className="text-sky hover:underline" onClick={() => location && window.location.reload()}>
+        <Button variant="secondary" onClick={() => location && window.location.reload()}>
           Try again
-        </button>
-      </div>
+        </Button>
+      </MoonScreen>
     );
   }
 
@@ -92,5 +88,20 @@ export default function App() {
         </>
       )}
     </Routes>
+  );
+}
+
+/** Loading and "can't reach the server" share this: the moon sits in the same spot on both, and whatever goes
+ *  under it (a spinner or the error text) hangs below it, so going from one to the other doesn't move the moon. */
+function MoonScreen({ children }: { children: ReactNode }) {
+  return (
+    <div className="sky h-full relative overflow-y-auto">
+      <div className="absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2">
+        <span className="drift block">
+          <MoonMark size={72} glow />
+        </span>
+      </div>
+      <div className="absolute inset-x-0 top-[calc(38%+60px)] flex flex-col items-center gap-4 text-center px-6 pb-6">{children}</div>
+    </div>
   );
 }
