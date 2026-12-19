@@ -8,6 +8,7 @@ import {
   Phone,
   PhoneMissed,
   Pin,
+  PinOff,
   RotateCw,
   SmilePlus,
   Trash2,
@@ -327,7 +328,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         ...(canReact ? [{ label: 'Add reaction', icon: <SmilePlus size={16} />, onClick: () => setReactAnchor(lastRect.current) }] : []),
         ...(can(perms, Permissions.SEND_MESSAGES) ? [{ label: 'Reply', icon: <CornerUpLeft size={16} />, onClick: () => setReplying(channel.id, { messageId: m.id, ping: true }) }] : []),
         ...(mine ? [{ label: 'Edit message', icon: <Pencil size={16} />, onClick: () => setEditing(m.id) }] : []),
-        ...(canPin ? [{ label: m.pinned ? 'Unpin message' : 'Pin message', icon: <Pin size={16} />, onClick: () => void togglePin(m) }] : []),
+        ...(canPin ? [{ label: m.pinned ? 'Unpin message' : 'Pin message', icon: m.pinned ? <PinOff size={16} /> : <Pin size={16} />, onClick: () => void togglePin(m) }] : []),
         ...(m.content ? [{ label: 'Copy text', icon: <Copy size={16} />, onClick: () => void copyText(decodeContent(m.content, guildId), 'Message copied') }] : []),
         ...(mine || canManage ? [{ separator: true }, { label: 'Delete message', icon: <Trash2 size={16} />, danger: true, onClick: () => confirmDelete(m) }] : []),
       ];
@@ -340,7 +341,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     const row = e.currentTarget as HTMLElement;
     row.classList.add('ctx-open');
     const done = (ev: Event) => {
-      if (ev instanceof KeyboardEvent && /^Arrow|^(Home|End|Shift|Control|Alt|Meta)$/.test(ev.key)) return;
+      if (ev instanceof KeyboardEvent && /^Arrow|^(Home|End|Shift|Control|Alt|Meta)$|^\S$/.test(ev.key)) return;
       row.classList.remove('ctx-open');
       window.removeEventListener('pointerdown', done, true);
       window.removeEventListener('keydown', done, true);

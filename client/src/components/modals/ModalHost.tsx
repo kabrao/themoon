@@ -13,13 +13,19 @@ import { inviteUrl } from '../../lib/urls';
 import { Avatar } from '../Avatar';
 import { EmptyState } from '../chat/EmptyState';
 import { MessageContent } from '../chat/MessageContent';
-import { Button, Field, Input, Modal, Select, Spinner, Textarea } from '../ui';
+import { Button, Field, Input, Modal, Presence, Select, Spinner, Textarea } from '../ui';
 import { GuildSettings } from '../settings/GuildSettings';
 import { UserSettings } from '../settings/UserSettings';
 
 export function ModalHost() {
   const modal = useUI((s) => s.modal);
-  if (!modal) return null;
+  // Presence keeps the last modal on screen for its short exit after it's closed. Settings draw their
+  // own sheet (SettingsShell), not a Modal, so they come and go as before.
+  if (modal?.type === 'guildSettings' || modal?.type === 'userSettings') return renderModal(modal);
+  return <Presence value={modal}>{renderModal}</Presence>;
+}
+
+function renderModal(modal: ModalSpec) {
   switch (modal.type) {
     case 'createGuild':
       return <CreateGuildModal />;

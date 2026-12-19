@@ -31,6 +31,13 @@ export interface Toast {
   id: number;
   text: string;
   kind: 'info' | 'error' | 'success';
+  /** an optional button on the toast, e.g. "Try again" */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 export interface ProfileAnchor {
@@ -85,10 +92,16 @@ export function closeModal() {
 }
 
 let toastId = 0;
-export function toast(text: string, kind: Toast['kind'] = 'info') {
+/** Show a toast. It hides itself after a few seconds (longer for errors and ones with a button;
+ * hovering or focusing it pauses that; see layout/Toasts.tsx). Returns its id. */
+export function toast(text: string, kind: Toast['kind'] = 'info', opts?: { action?: ToastAction }) {
   const id = ++toastId;
-  set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, kind }] }));
-  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), kind === 'error' ? 6000 : 3500);
+  set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, kind, action: opts?.action }] }));
+  return id;
+}
+
+export function dismissToast(id: number) {
+  set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
 }
 
 export function toastError(err: unknown) {
