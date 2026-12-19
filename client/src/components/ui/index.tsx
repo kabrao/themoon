@@ -236,16 +236,23 @@ export function Modal({
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
 
+let lastTipHidden = 0;
+
 export function Tooltip({ label, side = 'top', children, delay = 250 }: { label: ReactNode; side?: Side; children: ReactElement<any>; delay?: number }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const show = (el: HTMLElement) => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setRect(el.getBoundingClientRect()), delay);
+    // moving from one tooltip to its neighbour shows the next one right away
+    const wait = Date.now() - lastTipHidden < 400 ? 0 : delay;
+    timer.current = setTimeout(() => setRect(el.getBoundingClientRect()), wait);
   };
   const hide = () => {
     if (timer.current) clearTimeout(timer.current);
-    setRect(null);
+    setRect((r) => {
+      if (r) lastTipHidden = Date.now();
+      return null;
+    });
   };
   useEffect(() => () => hide(), []);
   const props = children.props;
@@ -353,7 +360,7 @@ export function Popover({
   offset?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; origin: string } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -374,7 +381,10 @@ export function Popover({
     }
     left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
     top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
-    setPos({ left, top });
+    // it grows out of the thing that opened it: the point on its edge nearest the anchor's middle
+    const ox = Math.max(0, Math.min(w, (anchor.left + anchor.right) / 2 - left));
+    const oy = Math.max(0, Math.min(h, (anchor.top + anchor.bottom) / 2 - top));
+    setPos({ left, top, origin: `${Math.round(ox)}px ${Math.round(oy)}px` });
   }, [anchor.left, anchor.top, anchor.right, anchor.bottom, side, align, offset]);
 
   useEffect(() => {
@@ -399,8 +409,8 @@ export function Popover({
   return createPortal(
     <div
       ref={ref}
-      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: -9999 }}
-      className={cn('fixed z-[60] pop-in', className)}
+      style={pos ? { left: pos.left, top: pos.top, transformOrigin: pos.origin } : { left: -9999, top: -9999 }}
+      className={cn('fixed z-[60]', pos && 'pop-from', className)}
     >
       {children}
     </div>,

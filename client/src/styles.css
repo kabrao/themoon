@@ -740,6 +740,21 @@ button:disabled {
 .pop-in {
   animation: pop-in 0.22s var(--ease-spring) both;
 }
+/* Menus and popovers grow out of what opened them (transform-origin is set from the anchor),
+   from 96%, fast at the start and with no bounce */
+@keyframes pop-from {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pop-from {
+  animation: pop-from 0.18s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
 
 @keyframes fade-in {
   from {
@@ -2737,3 +2752,4 @@ button.card-ring:hover {
   transform: rotate(-9deg) scale(1.04);
   filter: brightness(1.08) drop-shadow(0 0 30px var(--moon-glow));
 }
+
