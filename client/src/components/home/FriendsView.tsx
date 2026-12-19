@@ -50,18 +50,18 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
   ];
 
   return (
-    <div className="flex-1 flex flex-col min-h-0">
-      {/* on a phone the tabs get their own row under the title, so nothing runs off the screen and × stays in view */}
+    <div className="@container flex-1 flex flex-col min-h-0">
+      {/* in a narrow panel or on a phone the tabs get their own row under the title, so nothing runs off and × stays next to the title */}
       <header className="shrink-0 flex flex-wrap items-center gap-3 px-4 sm:px-5 pt-4 pb-3">
         <h2 className="font-display text-[20px] font-semibold shrink-0">Friends</h2>
-        <nav ref={tabRow} className="relative flex items-center gap-1 shrink-0 p-1 rounded-control bg-night-0/50 border border-white/[0.04] max-sm:order-last max-sm:w-full">
+        <nav ref={tabRow} className="relative flex items-center gap-1 shrink-0 p-1 rounded-control bg-night-0/50 border border-white/[0.04] @max-xl:order-last @max-xl:w-full">
           {glide ? <span style={glide} className="rounded-chip bg-white/[0.09]" aria-hidden /> : null}
           {tabs.map((t) => (
             <button
               key={t.key}
               data-glide={t.key}
               onClick={() => setTab(t.key)}
-              className={cn('press relative h-8 px-3 rounded-chip text-sm flex items-center justify-center gap-1.5 whitespace-nowrap max-sm:grow', tab === t.key ? 'text-regolith' : 'text-dust hover:text-regolith')}
+              className={cn('press relative h-8 px-3 rounded-chip text-sm flex items-center justify-center gap-1.5 whitespace-nowrap @max-xl:grow', tab === t.key ? 'text-regolith' : 'text-dust hover:text-regolith')}
             >
               {t.label}
               {t.key === 'pending' && pendingCount ? <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose text-snow text-[11px] font-semibold flex items-center justify-center">{pendingCount}</span> : null}
@@ -70,7 +70,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
           <button
             data-glide="add"
             onClick={() => setTab('add')}
-            className={cn('press relative h-8 px-3 rounded-chip text-sm flex items-center justify-center gap-1.5 whitespace-nowrap max-sm:grow', tab === 'add' ? 'text-regolith' : 'text-dust hover:text-regolith')}
+            className={cn('press relative h-8 px-3 rounded-chip text-sm flex items-center justify-center gap-1.5 whitespace-nowrap @max-xl:grow', tab === 'add' ? 'text-regolith' : 'text-dust hover:text-regolith')}
           >
             <UserPlus size={15} aria-hidden />
             Add friend
