@@ -2943,6 +2943,30 @@ html[data-vt='impact'] {
     opacity: 0;
   }
 }
+/* the spark burst at the hit: a drawn spray in --vt-c that flies out and fades */
+.vt-burst {
+  position: fixed;
+  pointer-events: none;
+  z-index: 100;
+  view-transition-name: vt-burst;
+}
+::view-transition-group(vt-burst) {
+  z-index: 4;
+  animation: none;
+}
+::view-transition-new(vt-burst) {
+  animation: vt-burst calc(0.4s * var(--vt-k)) cubic-bezier(0.1, 0.75, 0.3, 1) both;
+}
+@keyframes vt-burst {
+  0% {
+    transform: scale(0.25);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
 html[data-vt='impact']::view-transition-old(vt-hero) {
   animation: vt-hit-hero calc(0.42s * var(--vt-k)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -2952,13 +2976,13 @@ html[data-vt='impact']::view-transition-old(vt-hero) {
     filter: drop-shadow(0 0 0 transparent);
   }
   16% {
-    transform: scale(1.18);
-    filter: brightness(1.35) drop-shadow(0 0 18px var(--vt-c)) drop-shadow(0 0 4px var(--vt-c));
+    transform: scale(1.32);
+    filter: brightness(1.5) drop-shadow(0 0 26px var(--vt-c)) drop-shadow(0 0 6px var(--vt-c));
     opacity: 1;
   }
   32% {
-    transform: scale(1.12);
-    filter: brightness(1.2) drop-shadow(0 0 14px var(--vt-c));
+    transform: scale(1.2);
+    filter: brightness(1.3) drop-shadow(0 0 18px var(--vt-c));
     opacity: 1;
   }
   /* gone before the new place has landed, so it doesn't leave a smudge on it */
@@ -2978,11 +3002,14 @@ html[data-vt='impact']::view-transition-old(root) {
     transform: none;
   }
   14% {
-    transform: scale(0.985);
-    filter: brightness(0.55) saturate(0.6);
+    transform: scale(0.97) translate(6px, -4px);
+    filter: brightness(0.45) saturate(0.5);
+  }
+  28% {
+    transform: scale(0.99) translate(-5px, 3px);
   }
   100% {
-    transform: scale(1.07);
+    transform: scale(1.1);
     filter: brightness(0.5) saturate(0.6);
     opacity: 0;
   }
@@ -2998,7 +3025,7 @@ html[data-vt='impact']::view-transition-new(sky) {
     filter: brightness(0.6);
   }
   28% {
-    filter: brightness(1.6) saturate(1.5);
+    filter: brightness(2) saturate(1.8);
   }
   100% {
     filter: none;
@@ -3014,16 +3041,16 @@ html[data-vt='impact']::view-transition-new(root) {
   }
   14% {
     opacity: 1;
-    transform: scale(1.015) translate(-6px, 3px);
+    transform: scale(1.025) translate(-12px, 6px);
   }
   28% {
-    transform: scale(1.006) translate(5px, -3px);
+    transform: scale(1.01) translate(9px, -6px);
   }
   44% {
-    transform: translate(-3px, 2px);
+    transform: translate(-5px, 3px);
   }
   62% {
-    transform: translate(2px, -1px);
+    transform: translate(3px, -2px);
   }
   80% {
     transform: translate(-1px, 0);
@@ -3034,23 +3061,50 @@ html[data-vt='impact']::view-transition-new(root) {
   }
 }
 
-/* Boss-fight typing (lib/bossFx.ts, only with Impact): each key gives the box a tiny rumble and a
-   little more heat (a glow in the moon's colour that cools when you stop); sending hits. */
+/* Boss-fight typing (lib/bossFx.ts, only with Impact): sparks on one canvas, a combo counter that
+   grows and heats up, a glow on the message box in the heat's colour, shockwaves on send. */
+.boss-sparks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 70;
+}
+.boss-combo {
+  position: fixed;
+  pointer-events: none;
+  z-index: 71;
+  font-family: var(--font-display, serif);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 0 12px var(--glow),
+    0 2px 0 rgb(0 0 0 / 0.6);
+  transform-origin: 100% 100%;
+}
 .composer-box.boss-hot {
   box-shadow:
-    0 0 calc(var(--heat, 0) * 1.4px) color-mix(in srgb, var(--color-moon) calc(var(--heat, 0) * 3%), transparent),
+    0 0 calc(var(--heat, 0) * 1.6px) color-mix(in srgb, var(--heat-c, var(--color-moon)) calc(var(--heat, 0) * 3.2%), transparent),
     var(--tw-inset-ring-shadow, 0 0 #0000),
     var(--tw-ring-shadow, 0 0 #0000),
     var(--shadow-rise);
-  transition: box-shadow 0.25s ease-out;
+  transition: box-shadow 0.2s ease-out;
 }
 .boss-ring {
   position: fixed;
   pointer-events: none;
   z-index: 60;
   border-radius: 50%;
-  background: radial-gradient(circle closest-side, transparent 84%, rgb(228 231 238 / 0.85) 92%, transparent 97%);
-  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(from var(--ring, #e4e7ee) r g b / 0) 80%,
+    rgb(from var(--ring, #e4e7ee) r g b / 0.2) 91%,
+    var(--ring, #e4e7ee) 95%,
+    rgb(from var(--ring, #e4e7ee) r g b / 0) 97.5%
+  );
 }
 
 /* the band on top stays put between chats, so only the page moves */

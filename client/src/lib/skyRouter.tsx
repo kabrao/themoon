@@ -4,6 +4,7 @@ import { Router, UNSAFE_createBrowserHistory as createBrowserHistory, type Locat
 import { create } from 'zustand';
 import { getPrefs } from './prefs';
 import { HOME, useTabs } from './tabs';
+import { burst } from './bossFx';
 
 /**
  * Moving between places (home, a chat, a topic, a room) plays a short "space" transition instead
@@ -181,8 +182,39 @@ function showRing(fx: number, fy: number) {
 function dropRing() {
   ringEl?.remove();
   ringEl = null;
+  burstEl?.remove();
+  burstEl = null;
+}
+/** Impact's spark spray: short streaks thrown out from the hit, in its colour, drawn once. */
+let burstEl: HTMLCanvasElement | null = null;
+function showBurst(fx: number, fy: number, colour: string) {
+  const S = 520;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  c.className = 'vt-burst';
+  c.setAttribute('aria-hidden', 'true');
+  c.style.cssText = `left:${fx - S / 2}px;top:${fy - S / 2}px;width:${S}px;height:${S}px`;
+  const g = c.getContext('2d');
+  if (g) {
+    g.lineCap = 'round';
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r0 = 30 + Math.random() * 90;
+      const len = 14 + Math.random() * 60;
+      g.strokeStyle = Math.random() < 0.35 ? '#fff' : colour;
+      g.lineWidth = 1.2 + Math.random() * 2.6;
+      g.globalAlpha = 0.6 + Math.random() * 0.4;
+      g.beginPath();
+      g.moveTo(S / 2 + Math.cos(a) * r0, S / 2 + Math.sin(a) * r0);
+      g.lineTo(S / 2 + Math.cos(a) * (r0 + len), S / 2 + Math.sin(a) * (r0 + len));
+      g.stroke();
+    }
+  }
+  document.body.appendChild(c);
+  burstEl = c;
 }
 let lastImpact = 0;
+let impactColour = '#e4e7ee';
 let lastStart = 0;
 let running: VT | null = null;
 
@@ -266,20 +298,27 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         if (impact) {
           root.style.setProperty('--vt-ox', `${focus.x}px`);
           root.style.setProperty('--vt-oy', `${focus.y}px`);
-          root.style.setProperty('--vt-c', colourOf(hero?.el ?? lastPress.el));
+          impactColour = colourOf(hero?.el ?? lastPress.el);
+          root.style.setProperty('--vt-c', impactColour);
         }
         running?.skipTransition();
         const vt = doc.startViewTransition(() => {
           // the old picture of it is taken by now: let the page forget it before the new screen is captured
           dropHero();
           // the shockwave exists only in the new picture, so they get their own layer on top of the old page
-          if (impact) showRing(focus.x, focus.y);
+          if (impact) {
+            showRing(focus.x, focus.y);
+            showBurst(focus.x, focus.y, impactColour);
+          }
           flushSync(() => {
             useSkyMove.setState({ move, place: to === 'home' ? 'home' : 'chat' });
             setState(next);
           });
         });
         running = vt;
+        // embers drift down from the hit once the new place is live (the page is hidden behind the
+        // transition until then)
+        if (impact) vt.finished.then(() => burst(focus.x, focus.y, impactColour, 26, 300, -Math.PI / 2, Math.PI * 1.7, 520)).catch(() => {});
         vt.finished.finally(() => {
           if (running !== vt) return;
           running = null;
