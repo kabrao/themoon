@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, type Participant, type VideoTrack } from 'livekit-client';
 import { Eye, EyeOff, Headphones, HeadphoneOff, LayoutGrid, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
-import { cn } from '../../lib/format';
+import { cn, rangeFill } from '../../lib/format';
 import { displayName, jsonEq, useStore } from '../../lib/store';
 import { openProfile } from '../../lib/ui';
 import { bannerUrl, idColor } from '../../lib/urls';
@@ -267,6 +267,7 @@ function StreamVolume({ userId }: { userId: string }) {
         min={0}
         max={100}
         value={Math.round(volume * 100)}
+        style={rangeFill(volume * 100, 0, 100)}
         onChange={(e) => setStreamVolume(userId, Number(e.target.value) / 100)}
         className="w-20 accent-[var(--color-moon)]"
         aria-label="Stream volume"

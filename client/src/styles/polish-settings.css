@@ -72,3 +72,79 @@
     flex-basis: 12px;
   }
 }
+
+/* Polish round 4: sliders. One look for every <input type="range"> in all three themes: a thin
+   track in night-5, the part up to the thumb filled with the accent (--fill comes from
+   rangeFill() in lib/format.ts), an 18px thumb with a soft rim, the moon focus ring on the thumb,
+   and a clearly dimmed disabled state. */
+input[type='range'] {
+  --range-track: var(--color-night-5);
+  --range-fill: var(--color-moon);
+  --range-thumb: var(--color-regolith);
+  --range-rim: rgb(1 4 18 / 0.55);
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+[data-theme='simple'] input[type='range'] {
+  --range-thumb: #ffffff;
+  --range-rim: rgb(20 21 42 / 0.22);
+}
+input[type='range']:focus-visible {
+  outline: none;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--range-fill) var(--fill, 0%), var(--range-track) var(--fill, 0%));
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--range-track);
+}
+input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--range-fill);
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--range-thumb);
+  box-shadow: 0 0 0 1px var(--range-rim), 0 1px 3px rgb(1 4 18 / 0.35);
+  transition: transform 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--range-thumb);
+  box-shadow: 0 0 0 1px var(--range-rim), 0 1px 3px rgb(1 4 18 / 0.35);
+  transition: transform 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+input[type='range']:not(:disabled):hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+input[type='range']:not(:disabled):hover::-moz-range-thumb {
+  transform: scale(1.08);
+}
+input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--color-night-2), 0 0 0 4px var(--color-moon);
+}
+input[type='range']:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--color-night-2), 0 0 0 4px var(--color-moon);
+}
+input[type='range']:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}

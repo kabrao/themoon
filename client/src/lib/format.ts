@@ -135,3 +135,9 @@ export function initials(name: string): string {
 export function cn(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
 }
+
+/** Style for a slider (`<input type="range">`): how much of its track is filled, for the moon-colored part. */
+export function rangeFill(value: number, min: number, max: number): React.CSSProperties {
+  const pct = max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0;
+  return { ['--fill' as string]: `${pct}%` } as React.CSSProperties;
+}

@@ -16,14 +16,15 @@ const GOLD_FROM = 25;
 const GOLD_TO = 75;
 
 /**
- * 0..359. Spread with the golden angle so friends with close ids still look different.
- * Hues in the gold band are turned to the opposite side of the wheel (a calm blue), so everyone
- * else keeps the color they've always had.
+ * 0..359. Spread with the golden angle so friends with close ids still look different, then
+ * the whole wheel is squeezed evenly onto the hues outside the gold band, so no band of color
+ * gets a double share.
  */
 export function signatureHue(id: string | null | undefined): number {
   if (!id) return 220;
-  const h = Math.round((hash(id) * 137.508) % 360);
-  return h >= GOLD_FROM && h < GOLD_TO ? h + 180 : h;
+  const spread = (hash(id) * 137.508) % 360;
+  const h = (spread * (360 - (GOLD_TO - GOLD_FROM))) / 360;
+  return Math.round(h < GOLD_FROM ? h : h + (GOLD_TO - GOLD_FROM)) % 360;
 }
 
 /** Index into the pentatonic scale used by sounds.ts (0..9). */

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Copy, ImagePlus, Monitor, Plus, Shield, Smartphone } from 'lucide-react';
 import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
-import { cn, colorHex, formatBytes, formatStamp, hexToInt } from '../../lib/format';
+import { cn, colorHex, formatBytes, formatStamp, hexToInt, rangeFill } from '../../lib/format';
 import { requestNotificationPermission } from '../../lib/notify';
 import { setPrefs, usePrefs } from '../../lib/prefs';
 import { loggedOut, logout } from '../../lib/session';
@@ -651,6 +651,7 @@ function VoiceSettings() {
             max={2}
             step={0.05}
             value={prefs.inputGain}
+            style={rangeFill(prefs.inputGain, 0, 2)}
             onChange={(e) => setGain(Number(e.target.value))}
             aria-label="Input volume"
             className="w-full accent-[var(--color-moon)]"
@@ -686,7 +687,7 @@ function VoiceSettings() {
             </Button>
           </Field>
           <RangeField label="Release delay" value={`${prefs.pttReleaseDelay} ms`} hint="Keeps your mic on a moment after you let go.">
-            <input aria-label="Release delay" type="range" min={0} max={1000} step={20} value={prefs.pttReleaseDelay} onChange={(e) => setPrefs({ pttReleaseDelay: Number(e.target.value) })} className="w-full accent-[var(--color-moon)]" />
+            <input aria-label="Release delay" type="range" min={0} max={1000} step={20} value={prefs.pttReleaseDelay} style={rangeFill(prefs.pttReleaseDelay, 0, 1000)} onChange={(e) => setPrefs({ pttReleaseDelay: Number(e.target.value) })} className="w-full accent-[var(--color-moon)]" />
           </RangeField>
         </div>
       ) : null}
@@ -808,7 +809,7 @@ function Appearance() {
       <div className="mt-8" />
       <SubTitle>Text and avatars</SubTitle>
       <RangeField label="Chat text size" value={`${prefs.chatFontSize}px`}>
-          <input type="range" min={13} max={20} value={prefs.chatFontSize} onChange={(e) => setPrefs({ chatFontSize: Number(e.target.value) })} aria-label="Chat text size" className="w-full accent-[var(--color-moon)]" />
+          <input type="range" min={13} max={20} value={prefs.chatFontSize} style={rangeFill(prefs.chatFontSize, 13, 20)} onChange={(e) => setPrefs({ chatFontSize: Number(e.target.value) })} aria-label="Chat text size" className="w-full accent-[var(--color-moon)]" />
       </RangeField>
       <div className="divide-y divide-white/5 mt-4">
         <SwitchRow title="Always animate avatars" description="Otherwise animated avatars only move when you hover them." checked={prefs.animateAlways} onChange={(v) => setPrefs({ animateAlways: v })} />
