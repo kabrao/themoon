@@ -9,6 +9,7 @@ import type { Ban, CustomEmoji, Invite, Role } from '../../lib/types';
 import { EMOJI_NAME_REGEX, Limits, PERMISSION_INFO } from '../../lib/types';
 import { closeModal, confirmDialog, copyText, toast, toastError } from '../../lib/ui';
 import { emojiUrl, inviteUrl } from '../../lib/urls';
+import { PictureFramer } from './PictureFramer';
 import { Avatar, GuildIcon } from '../Avatar';
 import { Button, Field, Input, MenuList, Popover, Switch } from '../ui';
 import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
@@ -53,7 +54,6 @@ function Overview({ guildId }: { guildId: string }) {
   const guild = useStore((s) => s.guilds[guildId])!;
   const [name, setName] = useState(guild.name);
   const [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
   const save = async () => {
     setBusy(true);
     try {
@@ -65,15 +65,7 @@ function Overview({ guildId }: { guildId: string }) {
       setBusy(false);
     }
   };
-  const uploadIcon = async (f: File) => {
-    const fd = new FormData();
-    fd.append('file', f);
-    try {
-      await upload('POST', `/guilds/${guildId}/icon`, fd);
-    } catch (err) {
-      toastError(err);
-    }
-  };
+  const [framing, setFraming] = useState(false);
   return (
     <>
       <SectionTitle>Space overview</SectionTitle>
@@ -81,7 +73,7 @@ function Overview({ guildId }: { guildId: string }) {
         <div className="flex flex-col items-center gap-2">
           <GuildIcon guild={guild} size={96} animate />
           <div className="flex gap-1">
-            <Button size="sm" variant="secondary" onClick={() => ref.current?.click()}>
+            <Button size="sm" variant="secondary" onClick={() => setFraming(true)}>
               <ImagePlus size={15} /> {guild.icon ? 'Change' : 'Upload'}
             </Button>
             {guild.icon ? (
@@ -90,18 +82,10 @@ function Overview({ guildId }: { guildId: string }) {
               </Button>
             ) : null}
           </div>
-          <span className="text-xs text-shade">GIFs stay animated</span>
-          <input
-            ref={ref}
-            type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void uploadIcon(f);
-              e.target.value = '';
-            }}
-          />
+          <span className="text-xs text-shade">GIFs stay moving</span>
+          {framing ? (
+            <PictureFramer kind="icon" endpoint={`/guilds/${guildId}/icon`} name={guild.name} ownerId={guild.id} onClose={() => setFraming(false)} />
+          ) : null}
         </div>
         <div className="flex-1 space-y-4">
           <Field label="Space name">

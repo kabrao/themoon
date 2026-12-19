@@ -336,6 +336,64 @@ describe('profiles', () => {
     expect(ev.avatar).toBe(r.body.avatar);
   });
 
+  it('cuts the part of the picture you framed, and keeps GIFs moving', async () => {
+    // left half red, right half blue
+    const w = 200, h = 100;
+    const raw = Buffer.alloc(w * h * 3);
+    for (let i = 0; i < w * h; i++) raw[i * 3 + ((i % w) < 100 ? 0 : 2)] = 255;
+    const png = await sharp(raw, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer();
+    const fd = new FormData();
+    fd.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'a.png');
+    fd.append('crop', JSON.stringify({ x: 100, y: 0, w: 100, h: 100 }));
+    const r = await A.post('/api/users/@me/avatar', fd);
+    expect(r.status).toBe(200);
+    const pic = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()));
+    const { data, info } = await pic.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect(info.width).toBe(512);
+    const mid = ((256 * 512) + 256) * 3;
+    expect(data[mid + 2]).toBeGreaterThan(200); // blue
+    expect(data[mid]).toBeLessThan(60);
+
+    // zoomed out past the edges: the extra space is see-through
+    const fd2 = new FormData();
+    fd2.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'a.png');
+    fd2.append('crop', JSON.stringify({ x: 0, y: -50, w: 200, h: 200 }));
+    const r2 = await A.post('/api/users/@me/avatar', fd2);
+    expect(r2.status).toBe(200);
+    const raw2 = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r2.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()))
+      .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect(raw2.data[3]).toBe(0); // top-left corner is clear
+    expect(raw2.data[((256 * 512) + 256) * 4 + 3]).toBe(255); // middle is solid
+
+    // animated, cropped: still 3 frames
+    const gw = 60, gh = 40, n = 3;
+    const graw = Buffer.alloc(gw * gh * n * 3);
+    for (let f = 0; f < n; f++) for (let i = 0; i < gw * gh; i++) graw[(f * gw * gh + i) * 3] = f * 100;
+    const gif = await sharp(graw, { raw: { width: gw, height: gh * n, channels: 3, pageHeight: gh } as any }).gif({ delay: [100, 100, 100] }).toBuffer();
+    const fd3 = new FormData();
+    fd3.append('file', new Blob([new Uint8Array(gif)], { type: 'image/gif' }), 'a.gif');
+    fd3.append('crop', JSON.stringify({ x: 10, y: 0, w: 40, h: 40 }));
+    const r3 = await A.post('/api/users/@me/avatar', fd3);
+    expect(r3.status).toBe(200);
+    expect(r3.body.avatarAnimated).toBe(true);
+    const meta = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r3.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()), { animated: true }).metadata();
+    expect(meta.pages).toBe(3);
+    expect(meta.width).toBe(384);
+
+    // nonsense crops are refused
+    const fd4 = new FormData();
+    fd4.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'a.png');
+    fd4.append('crop', JSON.stringify({ x: 5000, y: 5000, w: 100, h: 100 }));
+    expect((await A.post('/api/users/@me/avatar', fd4)).status).toBe(400);
+  });
+
+  it('only takes GIF-search pictures from the GIF services', async () => {
+    for (const url of ['https://example.com/a.gif', 'http://static.klipy.com/a.gif', 'https://127.0.0.1/a.gif', 'file:///etc/passwd']) {
+      const r = await A.post('/api/users/@me/avatar/gif', { url });
+      expect(r.status, url).toBe(400);
+    }
+  });
+
   it('rejects SVG avatars', async () => {
     const fd = new FormData();
     fd.append('file', new Blob(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], { type: 'image/svg+xml' }), 'x.svg');

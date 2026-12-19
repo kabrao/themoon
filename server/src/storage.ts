@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileTypeFromFile } from 'file-type';
-import sharp, { type Metadata } from 'sharp';
+import sharp, { type Metadata, type Sharp } from 'sharp';
 import { config } from './config';
 import { badRequest } from './lib/errors';
 import { log } from './lib/log';
@@ -83,11 +83,41 @@ export async function detectMime(file: string): Promise<string | null> {
 }
 
 type ImageKind = 'avatar' | 'banner' | 'icon';
-const SIZES: Record<ImageKind, { w: number; h: number; dir: string }> = {
-  avatar: { w: 256, h: 256, dir: 'avatars' },
-  icon: { w: 256, h: 256, dir: 'icons' },
-  banner: { w: 960, h: 384, dir: 'banners' },
+/**
+ * Output sizes. Still pictures are big enough to stay sharp on 3x phone screens at the largest
+ * place a face is shown (the 112 px voice tile). Moving ones are a bit smaller so they stay light.
+ */
+const SIZES: Record<ImageKind, { w: number; h: number; aw: number; ah: number; dir: string }> = {
+  avatar: { w: 512, h: 512, aw: 384, ah: 384, dir: 'avatars' },
+  icon: { w: 512, h: 512, aw: 384, ah: 384, dir: 'icons' },
+  banner: { w: 1200, h: 480, aw: 960, ah: 384, dir: 'banners' },
 };
+
+/** The part of the picture someone framed, in the picture's own pixels (after phone rotation). It may reach past the edges ("fit the whole picture"). */
+export interface CropBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Read and check a crop sent as JSON text from the browser. Returns null when none was sent. */
+export function parseCrop(raw: unknown): CropBox | null {
+  if (raw == null || raw === '') return null;
+  let v: any = raw;
+  if (typeof raw === 'string') {
+    try {
+      v = JSON.parse(raw);
+    } catch {
+      throw badRequest('That crop didn\u2019t make sense. Try framing the picture again.');
+    }
+  }
+  const nums = ['x', 'y', 'w', 'h'].map((k) => Number(v?.[k]));
+  if (nums.some((n) => !Number.isFinite(n) || Math.abs(n) > 100_000)) throw badRequest('That crop didn\u2019t make sense. Try framing the picture again.');
+  const [x, y, w, h] = nums.map((n) => Math.round(n)) as [number, number, number, number];
+  if (w < 8 || h < 8) throw badRequest('That crop is too small. Zoom out a little.');
+  return { x, y, w, h };
+}
 
 const MAX_ANIMATED_PIXELS = 80_000_000; // total pixels across all frames
 
@@ -102,36 +132,93 @@ async function readImageMeta(file: string) {
   }
   const pages = meta.pages ?? 1;
   const width = meta.width ?? 0;
-  const height = meta.height ?? 0;
+  // for animated images sharp reports the height of one frame as pageHeight
+  const height = (pages > 1 ? (meta.pageHeight ?? meta.height) : meta.height) ?? 0;
   if (!width || !height) throw badRequest("That image couldn't be read. Try a different file.");
   return { mime, meta, pages, width, height, animated: pages > 1 };
 }
 
 /**
- * Process an avatar / banner / server icon: crop to size, convert to WebP, strip metadata.
- * Animated GIFs/WebPs stay animated, plus a still first frame for hover-to-play.
+ * Work out how to turn a crop box into an output picture of outW x outH with sharp's fixed order
+ * (extract, then resize, then extend). The part of the box inside the picture is cut out and
+ * scaled; whatever reaches past the edges becomes see-through padding, so the surface behind the
+ * avatar shows through in every theme.
  */
-export async function processProfileImage(tmpFile: string, kind: ImageKind, ownerId: string) {
+export function planCrop(crop: CropBox, width: number, height: number, outW: number, outH: number) {
+  // keep the shape the output needs; trust the box's width and centre, fix its height
+  const ratio = outW / outH;
+  const cy = crop.y + crop.h / 2;
+  const w = crop.w;
+  const h = w / ratio;
+  const y = cy - h / 2;
+  const x = crop.x;
+  if (w > Math.max(width, height) * 6) throw badRequest('That picture is zoomed out too far.');
+  const ix0 = Math.max(0, Math.round(x));
+  const iy0 = Math.max(0, Math.round(y));
+  const ix1 = Math.min(width, Math.round(x + w));
+  const iy1 = Math.min(height, Math.round(y + h));
+  if (ix1 - ix0 < 1 || iy1 - iy0 < 1) throw badRequest('That crop is outside the picture. Try framing it again.');
+  const scale = outW / w;
+  let left = Math.max(0, Math.round((ix0 - x) * scale));
+  let top = Math.max(0, Math.round((iy0 - y) * scale));
+  const rw = Math.max(1, Math.min(outW - left, Math.round((ix1 - ix0) * scale)));
+  const rh = Math.max(1, Math.min(outH - top, Math.round((iy1 - iy0) * scale)));
+  left = Math.min(left, outW - rw);
+  top = Math.min(top, outH - rh);
+  return {
+    extract: { left: ix0, top: iy0, width: ix1 - ix0, height: iy1 - iy0 },
+    resize: { width: rw, height: rh },
+    extend: { top, left, bottom: outH - top - rh, right: outW - left - rw },
+  };
+}
+
+const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
+
+function framed(img: Sharp, crop: CropBox | null, width: number, height: number, outW: number, outH: number): Sharp {
+  if (!crop) return img.resize(outW, outH, { fit: 'cover' });
+  const plan = planCrop(crop, width, height, outW, outH);
+  img = img.extract(plan.extract).resize(plan.resize.width, plan.resize.height, { fit: 'fill' });
+  const e = plan.extend;
+  if (e.top || e.left || e.bottom || e.right) img = img.extend({ ...e, background: CLEAR });
+  return img;
+}
+
+/**
+ * Process an avatar / banner / server icon: crop to size, convert to WebP, strip metadata.
+ * With a crop box the browser sent, cut exactly what the person framed; without one, cut the
+ * middle. Animated GIFs/WebPs stay animated (every frame is cut the same way), plus a still
+ * first frame for hover-to-play.
+ */
+export async function processProfileImage(tmpFile: string, kind: ImageKind, ownerId: string, crop: CropBox | null = null) {
   return withSlot(async () => {
     const info = await readImageMeta(tmpFile);
-    const { w, h, dir } = SIZES[kind];
+    const { dir } = SIZES[kind];
     const key = `${dir}/${ownerId}/${randomKey()}`;
     const out = storagePath(key + '.webp');
     await ensureDir(out);
-    if (info.animated) {
-      if (info.width * info.height * info.pages > MAX_ANIMATED_PIXELS) {
-        throw badRequest('That animated image is too big. Try a smaller or shorter GIF.');
+    try {
+      if (info.animated) {
+        if (info.width * info.height * info.pages > MAX_ANIMATED_PIXELS) {
+          throw badRequest('That animated image is too big. Try a smaller or shorter GIF.');
+        }
+        const { aw, ah } = SIZES[kind];
+        await framed(sharp(tmpFile, { animated: true, limitInputPixels: false }), crop, info.width, info.height, aw, ah)
+          .webp({ quality: 80, effort: 4, loop: 0 })
+          .toFile(out);
+        await framed(sharp(tmpFile, { pages: 1 }), crop, info.width, info.height, aw, ah)
+          .webp({ quality: 86 })
+          .toFile(storagePath(key + '_s.webp'));
+      } else {
+        const { w, h } = SIZES[kind];
+        // turn phone photos upright first, so the crop lands where the browser showed it
+        const { data, info: up } = await sharp(tmpFile, { limitInputPixels: 50_000_000 }).rotate().toBuffer({ resolveWithObject: true });
+        await framed(sharp(data), crop, up.width, up.height, w, h)
+          .webp({ quality: 88 })
+          .toFile(out);
       }
-      await sharp(tmpFile, { animated: true, limitInputPixels: false })
-        .resize(w, h, { fit: 'cover' })
-        .webp({ quality: 78, effort: 3, loop: 0 })
-        .toFile(out);
-      await sharp(tmpFile, { pages: 1 })
-        .resize(w, h, { fit: 'cover' })
-        .webp({ quality: 85 })
-        .toFile(storagePath(key + '_s.webp'));
-    } else {
-      await sharp(tmpFile).rotate().resize(w, h, { fit: 'cover' }).webp({ quality: 88 }).toFile(out);
+    } catch (err) {
+      await removeKeyFiles(key);
+      throw err;
     }
     return { key, animated: info.animated };
   });

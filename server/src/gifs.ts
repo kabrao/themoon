@@ -163,3 +163,37 @@ export function toGifEmbed(provider: 'klipy' | 'giphy', g: GifResult): GifEmbed 
     height: Math.max(1, Math.min(4096, Math.round(g.height))),
   };
 }
+
+/**
+ * Download a GIF from a GIF search result into a temp file, so it can be used as a picture.
+ * Only the known GIF CDNs are allowed, at every redirect, and the download stops at maxBytes.
+ */
+export async function downloadGif(url: string, dest: string, maxBytes: number): Promise<void> {
+  const { createWriteStream } = await import('node:fs');
+  let current = url;
+  for (let hop = 0; hop < 4; hop++) {
+    if (!isAllowedGifUrl(current)) throw new HttpError(400, "That GIF can't be used. Pick one from GIF search.");
+    const res = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { accept: 'image/*' } });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      if (!loc) break;
+      current = new URL(loc, current).toString();
+      continue;
+    }
+    if (!res.ok || !res.body) throw new HttpError(502, "Couldn't get that GIF. Try another one.");
+    if (Number(res.headers.get('content-length') || 0) > maxBytes) throw new HttpError(413, 'That GIF is too big. Try another one.');
+    const file = createWriteStream(dest);
+    let total = 0;
+    try {
+      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+        total += chunk.byteLength;
+        if (total > maxBytes) throw new HttpError(413, 'That GIF is too big. Try another one.');
+        if (!file.write(chunk)) await new Promise<void>((r) => file.once('drain', () => r()));
+      }
+    } finally {
+      await new Promise<void>((r) => file.end(() => r()));
+    }
+    return;
+  }
+  throw new HttpError(502, "Couldn't get that GIF. Try another one.");
+}

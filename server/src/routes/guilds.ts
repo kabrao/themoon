@@ -13,7 +13,7 @@ import { deleteVoiceRoom, removeFromVoiceRooms } from '../livekit';
 import { dropVoice, dropVoiceForChannel, emitToGuild, presenceOf } from '../realtime';
 import { toChannel, toEmoji, toGuild, toInvite, toMember, toPublicUser, toRole } from '../serialize';
 import { createGuild, deleteGuild, findUsableInvite, joinGuild, removeMember } from '../services/guilds';
-import { cleanupTmp, processEmoji, processProfileImage, removeAttachmentFiles, removeChannelFiles, removeKeyFiles } from '../storage';
+import { cleanupTmp, parseCrop, processEmoji, processProfileImage, removeAttachmentFiles, removeChannelFiles, removeKeyFiles } from '../storage';
 import { idParam, imageUpload } from './util';
 
 export const guildsRouter = Router();
@@ -45,7 +45,7 @@ guildsRouter.post('/guilds/:guildId/icon', imageUpload, async (req, res) => {
     const a = await guildAccess(idParam(req, 'guildId'), me(req));
     requirePerm(a, Permissions.MANAGE_GUILD);
     if (!req.file) throw badRequest('No file uploaded.');
-    const { key, animated } = await processProfileImage(req.file.path, 'icon', a.guild.id);
+    const { key, animated } = await processProfileImage(req.file.path, 'icon', a.guild.id, parseCrop(req.body?.crop));
     const row = await one('update guilds set icon = $2, icon_animated = $3 where id = $1 returning *', [a.guild.id, key, animated]);
     await removeKeyFiles(a.guild.icon);
     emitToGuild(a.guild.id, 'guild:update', toGuild(row));
