@@ -2899,130 +2899,158 @@ html[data-vt='lift']::view-transition-new(root) {
   }
 }
 
-/* Impact: an anime impact frame, built like the real thing. Animators hold 2 to 4 drawings on
-   contact, each for a couple of frames (no in-betweens, so everything here steps instead of easing),
-   in stark two-tone rather than grey, often flipping black and white, with the focus lines redrawn
-   for every drawing. Here, at normal speed (--d is one drawing, about 2 frames at 24 fps):
-   drawing 1 ink (black page, white text and lines), drawing 2 paper (flipped), drawing 3 ink again,
-   then a hard cut to the new place, which shakes in 3 steps and settles. The paper drawing is the
-   only bright one and lasts one drawing; Impact runs at most once every 1.5 s (skyRouter.tsx). */
+/* Impact: a hit that belongs to what you tapped. --vt-c is its colour (the space's circle, the
+   chat's picture; the moon's when it has none). It's fluid, all eased, about half a second:
+   - what you tapped punches up and glows in --vt-c, then flies at you and fades
+   - the page flinches (a quick dip and a shove away from the hit) and fades
+   - the sky dips, then flares in --vt-c and settles: the background feels the hit too
+   - a shockwave ring runs out from the hit across the screen, a fainter second one behind it
+   - the new place lands slightly too close and rumbles to a stop (a damped shake) */
 html[data-vt='impact'] {
-  --d: calc(0.075s * var(--vt-k));
+  --vt-c: #e4e7ee;
 }
-.vt-lines {
+.vt-ring {
   position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
   pointer-events: none;
   z-index: 100;
+  border-radius: 50%;
+  view-transition-name: vt-ring;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(from var(--vt-c) r g b / 0) 78%,
+    rgb(from var(--vt-c) r g b / 0.22) 92%,
+    color-mix(in srgb, var(--vt-c) 85%, white) 95.5%,
+    rgb(from var(--vt-c) r g b / 0) 97.5%
+  );
 }
-::view-transition-group(vt-lines-a),
-::view-transition-group(vt-lines-b),
-::view-transition-group(vt-lines-c) {
+::view-transition-group(vt-ring) {
   z-index: 2;
   animation: none;
 }
-::view-transition-new(vt-lines-a),
-::view-transition-new(vt-lines-b),
-::view-transition-new(vt-lines-c) {
-  opacity: 0;
-  animation: vt-one-drawing var(--d) steps(1, end) both;
+::view-transition-new(vt-ring) {
+  animation: vt-ring calc(0.42s * var(--vt-k)) cubic-bezier(0.1, 0.7, 0.3, 1) both;
 }
-::view-transition-new(vt-lines-b) {
-  animation-delay: var(--d);
-  filter: invert(1);
-}
-::view-transition-new(vt-lines-c) {
-  animation-delay: calc(var(--d) * 2);
-}
-@keyframes vt-one-drawing {
-  0%,
-  99.9% {
+@keyframes vt-ring {
+  0% {
+    transform: scale(0.04);
     opacity: 1;
   }
-}
-/* the three drawings of the page, the sky and what you tapped */
-html[data-vt='impact']::view-transition-old(root) {
-  animation: vt-ink-page calc(var(--d) * 3) steps(1, end) both;
-  transform-origin: var(--vt-ox) var(--vt-oy);
-}
-@keyframes vt-ink-page {
-  0% {
-    filter: grayscale(1) contrast(9) brightness(0.9);
-    transform: scale(1.02) translate(5px, -3px);
-  }
-  33.3% {
-    filter: grayscale(1) contrast(9) brightness(0.9) invert(1);
-    transform: scale(1.035) translate(-4px, 3px);
-  }
-  66.6% {
-    filter: grayscale(1) contrast(9) brightness(0.9);
-    transform: scale(1.05) translate(2px, 1px);
+  25% {
+    opacity: 0.85;
   }
   100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+html[data-vt='impact']::view-transition-old(vt-hero) {
+  animation: vt-hit-hero calc(0.42s * var(--vt-k)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes vt-hit-hero {
+  0% {
+    transform: none;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  16% {
+    transform: scale(1.18);
+    filter: brightness(1.35) drop-shadow(0 0 18px var(--vt-c)) drop-shadow(0 0 4px var(--vt-c));
+    opacity: 1;
+  }
+  32% {
+    transform: scale(1.12);
+    filter: brightness(1.2) drop-shadow(0 0 14px var(--vt-c));
+    opacity: 1;
+  }
+  /* gone before the new place has landed, so it doesn't leave a smudge on it */
+  68%,
+  100% {
+    transform: translate(calc(var(--hero-dx) * 0.22), calc(var(--hero-dy) * 0.22)) scale(calc(var(--hero-s) * 1.2));
+    filter: blur(3px) brightness(1.4) drop-shadow(0 0 20px var(--vt-c));
+    opacity: 0;
+  }
+}
+html[data-vt='impact']::view-transition-old(root) {
+  animation: vt-hit-page calc(0.34s * var(--vt-k)) cubic-bezier(0.3, 0.6, 0.3, 1) both;
+  transform-origin: var(--vt-ox) var(--vt-oy);
+}
+@keyframes vt-hit-page {
+  0% {
+    transform: none;
+  }
+  14% {
+    transform: scale(0.985);
+    filter: brightness(0.55) saturate(0.6);
+  }
+  100% {
+    transform: scale(1.07);
+    filter: brightness(0.5) saturate(0.6);
     opacity: 0;
   }
 }
 html[data-vt='impact']::view-transition-new(sky) {
-  animation: vt-ink-sky calc(var(--d) * 3) steps(1, end) both;
+  animation: vt-hit-sky calc(0.6s * var(--vt-k)) cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
-@keyframes vt-ink-sky {
+@keyframes vt-hit-sky {
   0% {
-    filter: grayscale(1) brightness(0.5) contrast(12);
+    filter: none;
   }
-  33.3% {
-    filter: grayscale(1) brightness(0.5) contrast(12) invert(1);
+  10% {
+    filter: brightness(0.6);
   }
-  66.6% {
-    filter: grayscale(1) brightness(0.5) contrast(12);
+  28% {
+    filter: brightness(1.6) saturate(1.5);
   }
   100% {
     filter: none;
   }
 }
-html[data-vt='impact']::view-transition-old(vt-hero) {
-  animation: vt-ink-hero calc(var(--d) * 3) steps(1, end) both;
-}
-@keyframes vt-ink-hero {
-  0% {
-    filter: brightness(0) invert(1);
-    transform: translate(calc(var(--hero-dx) * 0.1), calc(var(--hero-dy) * 0.1)) scale(1.3);
-  }
-  33.3% {
-    filter: brightness(0);
-    transform: translate(calc(var(--hero-dx) * 0.13), calc(var(--hero-dy) * 0.13)) scale(1.42) rotate(-1.5deg);
-  }
-  66.6% {
-    filter: brightness(0) invert(1);
-    transform: translate(calc(var(--hero-dx) * 0.16), calc(var(--hero-dy) * 0.16)) scale(1.5) rotate(1deg);
-  }
-  100% {
-    opacity: 0;
-  }
-}
-/* the cut: the new place is just there, shaking in three steps */
 html[data-vt='impact']::view-transition-new(root) {
-  animation: vt-cut-shake calc(var(--d) * 3) steps(1, end) calc(var(--d) * 3) both;
+  animation: vt-hit-land calc(0.44s * var(--vt-k)) linear calc(0.14s * var(--vt-k)) both;
 }
-@keyframes vt-cut-shake {
+@keyframes vt-hit-land {
   0% {
     opacity: 0;
+    transform: scale(1.05);
   }
-  0.1% {
+  14% {
     opacity: 1;
-    transform: translate(-7px, 4px) scale(1.012);
+    transform: scale(1.015) translate(-6px, 3px);
   }
-  33.3% {
-    transform: translate(5px, -3px);
+  28% {
+    transform: scale(1.006) translate(5px, -3px);
   }
-  66.6% {
-    transform: translate(-2px, 1px);
+  44% {
+    transform: translate(-3px, 2px);
+  }
+  62% {
+    transform: translate(2px, -1px);
+  }
+  80% {
+    transform: translate(-1px, 0);
   }
   100% {
     opacity: 1;
     transform: none;
   }
+}
+
+/* Boss-fight typing (lib/bossFx.ts, only with Impact): each key gives the box a tiny rumble and a
+   little more heat (a glow in the moon's colour that cools when you stop); sending hits. */
+.composer-box.boss-hot {
+  box-shadow:
+    0 0 calc(var(--heat, 0) * 1.4px) color-mix(in srgb, var(--color-moon) calc(var(--heat, 0) * 3%), transparent),
+    var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--shadow-rise);
+  transition: box-shadow 0.25s ease-out;
+}
+.boss-ring {
+  position: fixed;
+  pointer-events: none;
+  z-index: 60;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, transparent 84%, rgb(228 231 238 / 0.85) 92%, transparent 97%);
+  mix-blend-mode: screen;
 }
 
 /* the band on top stays put between chats, so only the page moves */

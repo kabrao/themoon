@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { startFreshness } from './lib/freshness';
 import { setMoonFavicon } from './lib/moon';
 import { SkyRouter } from './lib/skyRouter';
+import './lib/bossFx';
 import { usePrefs } from './lib/prefs';
 import { startTheme } from './lib/theme';
 import { useVoice } from './voice/voice';

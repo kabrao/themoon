@@ -17,9 +17,9 @@ import { HOME, useTabs } from './tabs';
  * - glide: it glides to the middle and grows, then melts away as the new place appears.
  * - depth: the page sinks back into the dark, it comes forward to the middle and holds a beat.
  * - lift: it lifts where it is and swells from there (the quickest).
- * - impact: an anime impact frame, built the way animators do it: on contact, three held drawings
- *   (black ink, flipped to paper for one drawing, black again) in stark two-tone, with focus lines
- *   redrawn for each drawing; then a hard cut to the new place with a stepped shake.
+ * - impact: a hit. What you tapped punches up and glows in its own colour, the page and sky flinch
+ *   (a dip, then a flare in that colour), a shockwave ring runs out from it, and the new place
+ *   lands with a rumble that settles. Typing rumbles too (lib/bossFx.ts).
  * - off: a quick fade, nothing else.
  * And a speed (relaxed, normal, quick) that scales every part of it the same way. Moves made from
  * the keyboard or from search are always quick and don't lift anything, so looking for something
@@ -30,7 +30,7 @@ export const TRANSITIONS: { id: TransitionStyle; name: string; description: stri
   { id: 'glide', name: 'Glide', description: 'What you tap glides to the middle and grows as the new place appears.' },
   { id: 'depth', name: 'Depth', description: 'The page sinks back and what you tap comes forward, then the new place rises.' },
   { id: 'lift', name: 'Lift', description: 'What you tap lifts where it is and swells. The quickest.' },
-  { id: 'impact', name: 'Impact', description: 'An ink-dark beat with speed lines, then a hard cut. Loud, for fun.' },
+  { id: 'impact', name: 'Impact', description: 'A hit in the colour of what you tap, a shockwave through the sky, a rumble. Typing rumbles too. Loud, for fun.' },
   { id: 'off', name: 'Off', description: 'A quick fade, nothing else.' },
 ];
 export function normalizeTransition(v: unknown): TransitionStyle {
@@ -125,45 +125,62 @@ function dropHero() {
   heroEl.style.removeProperty('view-transition-name');
   heroEl = null;
 }
-/** Impact's focus lines: three different hand-drawn-looking sets, one for each held drawing of the
- * impact (animators redraw them every drawing, which is what makes them crackle instead of slide). */
-let linesEls: HTMLCanvasElement[] = [];
-function drawLines(g: CanvasRenderingContext2D, W: number, H: number, fx: number, fy: number) {
-  const far = Math.hypot(Math.max(fx, W - fx), Math.max(fy, H - fy)) + 40;
-  const near = Math.min(W, H);
-  g.fillStyle = '#fff';
-  let a = Math.random() * 0.05;
-  while (a < Math.PI * 2) {
-    // each spike starts off screen and tapers to a point; the clear middle around the hit is ragged
-    const r0 = near * (0.27 + Math.random() * 0.17) * (Math.random() < 0.2 ? 1.35 : 1);
-    const w = (Math.random() < 0.1 ? 7 : 1.2 + Math.random() * 3.2) / far;
-    g.beginPath();
-    g.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0);
-    g.lineTo(fx + Math.cos(a - w) * far, fy + Math.sin(a - w) * far);
-    g.lineTo(fx + Math.cos(a + w) * far, fy + Math.sin(a + w) * far);
-    g.closePath();
-    g.fill();
-    a += 0.016 + Math.random() * 0.06;
+/** Impact's colour: the colour of what you tapped (a space's circle, a chat's picture), so the hit
+ * belongs to it; the moon's colour when it has none. */
+function colourOf(el: HTMLElement | null): string {
+  const fallback = '#e4e7ee';
+  if (!el) return fallback;
+  const solid = (c: string) => {
+    const m = /rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?/.exec(c);
+    if (!m || (m[4] !== undefined && +m[4] < 0.5)) return null;
+    const [r, g, b] = [+m[1], +m[2], +m[3]];
+    // greys (cards, the page) aren't a colour; skip them
+    return Math.max(r, g, b) - Math.min(r, g, b) > 30 ? `rgb(${r} ${g} ${b})` : null;
+  };
+  const img = el.querySelector('img');
+  if (img?.complete && img.naturalWidth) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 8;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g?.drawImage(img, 0, 0, 8, 8);
+      const d = g?.getImageData(0, 0, 8, 8).data;
+      if (d) {
+        let r = 0, gg = 0, b = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) (r += d[i], gg += d[i + 1], b += d[i + 2], n++);
+        if (n) {
+          const hit = solid(`rgb(${r / n | 0}, ${gg / n | 0}, ${b / n | 0})`);
+          if (hit) return hit;
+        }
+      }
+    } catch {
+      // a picture from another site can't be read; fall through
+    }
   }
-}
-function showLines(fx: number, fy: number) {
-  dropLines();
-  for (const id of ['a', 'b', 'c']) {
-    const c = document.createElement('canvas');
-    c.width = innerWidth;
-    c.height = innerHeight;
-    c.className = 'vt-lines';
-    c.style.setProperty('view-transition-name', `vt-lines-${id}`);
-    c.setAttribute('aria-hidden', 'true');
-    const g = c.getContext('2d');
-    if (g) drawLines(g, c.width, c.height, fx, fy);
-    document.body.appendChild(c);
-    linesEls.push(c);
+  for (const x of [el, ...el.querySelectorAll<HTMLElement>('.rounded-full, .space-icon *')]) {
+    const cs = getComputedStyle(x);
+    // a gradient's first colour counts too (generated pictures are gradients)
+    const hit = solid(cs.backgroundColor) ?? solid(cs.backgroundImage);
+    if (hit) return hit;
   }
+  return fallback;
 }
-function dropLines() {
-  for (const c of linesEls) c.remove();
-  linesEls = [];
+
+/** Impact's shockwave: two rings in that colour, as one layer (it only exists in the new picture). */
+let ringEl: HTMLDivElement | null = null;
+function showRing(fx: number, fy: number) {
+  dropRing();
+  const R = Math.hypot(Math.max(fx, innerWidth - fx), Math.max(fy, innerHeight - fy));
+  const d = document.createElement('div');
+  d.className = 'vt-ring';
+  d.setAttribute('aria-hidden', 'true');
+  d.style.cssText = `left:${fx - R}px;top:${fy - R}px;width:${R * 2}px;height:${R * 2}px`;
+  document.body.appendChild(d);
+  ringEl = d;
+}
+function dropRing() {
+  ringEl?.remove();
+  ringEl = null;
 }
 let lastImpact = 0;
 let lastStart = 0;
@@ -222,12 +239,12 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           rect: hero ? { l: hero.r.left, t: hero.r.top, w: hero.r.width, h: hero.r.height } : null,
         };
         const root = document.documentElement;
-        // Impact doesn't need a picture to lift: a tab or a word gets the speed lines too
-        // at most one every 1.5 s: it has a bright drawing in it, and it must never strobe
-        const impact = style === 'impact' && pressed && kind !== 'out' && now - lastImpact > 1500;
+        // Impact doesn't need a picture to lift: a tab or a word gets the hit too
+        // big hits back to back would just be noise: one every 0.7 s, the rest glide quietly
+        const impact = style === 'impact' && pressed && kind !== 'out' && now - lastImpact > 700;
         if (impact) lastImpact = now;
         const lively = !!hero || impact;
-        root.dataset.vt = impact ? 'impact' : hero ? style : 'plain';
+        root.dataset.vt = impact ? 'impact' : hero ? (style === 'impact' ? 'glide' : style) : 'plain';
         // keyboard and search moves are always quick
         root.style.setProperty('--vt-k', String(lively ? speedOf(getPrefs().transitionSpeed) : Math.min(QUICK, speedOf(getPrefs().transitionSpeed))));
         root.dataset.vtKind = kind;
@@ -249,13 +266,14 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         if (impact) {
           root.style.setProperty('--vt-ox', `${focus.x}px`);
           root.style.setProperty('--vt-oy', `${focus.y}px`);
+          root.style.setProperty('--vt-c', colourOf(hero?.el ?? lastPress.el));
         }
         running?.skipTransition();
         const vt = doc.startViewTransition(() => {
           // the old picture of it is taken by now: let the page forget it before the new screen is captured
           dropHero();
-          // the speed lines exist only in the new picture, so they get their own layer on top of the old page
-          if (impact) showLines(focus.x, focus.y);
+          // the shockwave exists only in the new picture, so they get their own layer on top of the old page
+          if (impact) showRing(focus.x, focus.y);
           flushSync(() => {
             useSkyMove.setState({ move, place: to === 'home' ? 'home' : 'chat' });
             setState(next);
@@ -266,7 +284,7 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           if (running !== vt) return;
           running = null;
           dropHero();
-          dropLines();
+          dropRing();
           delete root.dataset.vt;
           delete root.dataset.vtKind;
           delete root.dataset.vtDir;
