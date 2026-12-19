@@ -20,6 +20,7 @@ uniform float amount;
 uniform float mode;
 uniform sampler2D map;
 uniform vec2 texel;
+uniform vec2 mouse;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -73,27 +74,68 @@ void main() {
     gl_FragColor = vec4(col * a, a);
   } else {
     // ---- snow ----
-    float d = texture2D(map, uv).r;
-    if (d < 0.01) { gl_FragColor = vec4(0.0); return; }
-    // the snow's surface: the depth map plus soft lumps where it's deep
-    vec2 o = texel * res;
-    float lump = smoothstep(0.25, 0.8, d) * 0.1;
-    float hx1 = texture2D(map, uv + vec2(texel.x, 0.0)).r + lump * fbm((px + vec2(o.x, 0.0)) / 26.0);
-    float hx0 = texture2D(map, uv - vec2(texel.x, 0.0)).r + lump * fbm((px - vec2(o.x, 0.0)) / 26.0);
-    float hy1 = texture2D(map, uv + vec2(0.0, texel.y)).r + lump * fbm((px + vec2(0.0, o.y)) / 26.0);
-    float hy0 = texture2D(map, uv - vec2(0.0, texel.y)).r + lump * fbm((px - vec2(0.0, o.y)) / 26.0);
-    vec3 nrm = normalize(vec3(-(hx1 - hx0) * 9.0, -(hy1 - hy0) * 9.0, 1.0));
-    vec3 L = normalize(vec3(-0.55, 0.6, 0.75));
-    float diff = clamp(dot(nrm, L), 0.0, 1.0);
-    vec3 lit = vec3(0.98, 0.985, 1.0);
-    vec3 shade = vec3(0.6, 0.68, 0.86);
-    vec3 col = mix(shade, lit, smoothstep(0.25, 0.95, diff));
-    col *= 0.9 + 0.1 * noise(px * 0.7) + 0.05 * fbm(px / 40.0);
-    // glints: tiny ice crystals catching the light, twinkling slowly
-    float h = hash(floor(px / 2.0));
-    col += vec3(1.0) * step(0.9965, h) * (0.5 + 0.5 * sin(t * 2.0 + h * 60.0)) * diff;
-    float a = smoothstep(0.03, 0.7, d) * amount;
-    gl_FragColor = vec4(col * a, a);
+    // R = how deep the snow is, G = where it's been pressed down by the mouse.
+    vec4 m0 = texture2D(map, uv);
+    if (m0.r < 0.01) { gl_FragColor = vec4(0.0); return; }
+    // heights from a blurred map (no stamped brush edges), and a wide blur for occlusion
+    float h = 0.0, wide = 0.0;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      h += texture2D(map, uv + vec2(float(i), float(j)) * texel * 1.5).r;
+      wide += texture2D(map, uv + vec2(float(i), float(j)) * texel * 7.0).r;
+    }
+    h /= 9.0;
+    wide /= 9.0;
+    float pressed = m0.g;
+    vec2 st = texel * 2.5;
+    float hx = texture2D(map, uv + vec2(st.x, 0.0)).r - texture2D(map, uv - vec2(st.x, 0.0)).r;
+    float hy = texture2D(map, uv + vec2(0.0, st.y)).r - texture2D(map, uv - vec2(0.0, st.y)).r;
+    // grain at three sizes, much smoother where it's pressed
+    float gs = 0.12 * (1.0 - 0.7 * pressed) * smoothstep(0.1, 0.5, h);
+    // rotated so the noise never lines up into a grid
+    vec2 gpx = mat2(0.8, -0.6, 0.6, 0.8) * px * 2.0;
+    float g1 = noise(gpx / 6.0) - 0.5, g2 = noise(gpx / 18.0) - 0.5, g3 = noise(gpx / 48.0) - 0.5;
+    float g1x = noise((gpx + vec2(2.0, 0.0)) / 6.0) - 0.5 - g1;
+    float g2x = noise((gpx + vec2(6.0, 0.0)) / 18.0) - 0.5 - g2;
+    float g1y = noise((gpx + vec2(0.0, 2.0)) / 6.0) - 0.5 - g1;
+    float g2y = noise((gpx + vec2(0.0, 6.0)) / 18.0) - 0.5 - g2;
+    vec3 N = normalize(vec3(-hx * 5.0 - (g1x * 0.6 + g2x) * gs * 4.0, -hy * 5.0 - (g1y * 0.6 + g2y) * gs * 4.0, 1.0));
+    // low light from the top left, so the relief reads; wrap lighting so shadows never go black
+    vec3 L = normalize(vec3(-0.62, 0.55, 0.55));
+    float diff = clamp((dot(N, L) + 0.4) / 1.4, 0.0, 1.0);
+    // cheap self-shadow: is the snow higher a few steps toward the light?
+    float sh = 0.0;
+    for (int k = 1; k <= 5; k++) {
+      vec2 q = uv + normalize(L.xy) * texel * float(k) * 3.0;
+      sh = max(sh, texture2D(map, q).r - h - float(k) * 0.035);
+    }
+    float lit = diff * (1.0 - smoothstep(0.0, 0.12, sh) * 0.55);
+    // occlusion: lower than its surroundings reads as a trough, and troughs go blue
+    float ao = clamp((wide - h) * 3.5, 0.0, 1.0);
+    vec3 top = vec3(1.0, 0.985, 0.96);
+    vec3 blue = vec3(0.63, 0.75, 0.93);
+    vec3 col = mix(blue * 0.82, top, lit);
+    col = mix(col, blue * (0.75 + 0.25 * lit), ao * 0.7 * (1.0 - 0.7 * lit));
+    // a soft blue glow along steep walls, light passing through the snow
+    float steep = clamp(length(vec2(hx, hy)) * 7.0, 0.0, 1.0);
+    col += vec3(0.03, 0.07, 0.13) * steep * (1.0 - lit);
+    // pressed snow: smoother and a little grey
+    col = mix(col, col * vec3(0.86, 0.88, 0.92), pressed * 0.8);
+    col += (g3 * 0.04 + g1 * 0.02) * (1.0 - pressed);
+    // clumps on the banks thrown up beside a trail
+    float bank = clamp((h - wide) * 6.0, 0.0, 1.0) * (1.0 - pressed);
+    float clump = smoothstep(0.66, 0.78, noise(gpx / 7.0)) * bank;
+    float clumpSh = smoothstep(0.66, 0.78, noise((gpx + vec2(3.0, -3.0)) / 7.0)) * bank;
+    col = col * (1.0 - clumpSh * 0.25) + vec3(0.08) * clump;
+    // sparkle, the way sand glitters in Journey: a tiny mirror per cell that only flashes when
+    // it reflects the light straight at you; the mouse moving shifts which ones catch it
+    vec2 cell = floor(px / 1.5);
+    vec3 G = normalize(vec3(hash(cell) - 0.5, hash(cell + 7.1) - 0.5, 1.6));
+    vec3 V = normalize(vec3(mouse * 0.6, 1.0));
+    float spark = step(0.9985, dot(reflect(-L, G), V)) * (1.0 - pressed) * lit * smoothstep(0.3, 0.6, h);
+    col += vec3(1.0) * spark * 1.4;
+    // snow settles in patches of white that join up, not as a grey veil
+    float a = max(smoothstep(0.18, 0.4, h + (g2 + g3) * 0.35), pressed * smoothstep(0.0, 0.08, m0.r) * 0.94) * amount;
+    gl_FragColor = vec4(min(col, vec3(1.0)) * a, a);
   }
 }`;
 
@@ -135,7 +177,7 @@ function setup() {
   const loc = gl.getAttribLocation(prog, 'p');
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  for (const k of ['res', 't', 'amount', 'mode', 'map', 'texel']) u[k] = gl.getUniformLocation(prog, k);
+  for (const k of ['res', 't', 'amount', 'mode', 'map', 'texel', 'mouse']) u[k] = gl.getUniformLocation(prog, k);
   tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -149,7 +191,7 @@ function setup() {
 }
 
 /** Draw one frame. mode null takes it all away. upload: the map changed since the last frame. */
-export function winterFrame(mode: 'ice' | 'snow' | null, amount: number, map: HTMLCanvasElement | null, upload: boolean, t: number) {
+export function winterFrame(mode: 'ice' | 'snow' | null, amount: number, map: HTMLCanvasElement | null, upload: boolean, t: number, mouse = { x: 0.5, y: 0.5 }) {
   if (!mode || amount <= 0 || !map) {
     canvas?.remove();
     canvas = null;
@@ -172,6 +214,7 @@ export function winterFrame(mode: 'ice' | 'snow' | null, amount: number, map: HT
   gl.uniform2f(u.res, W, H);
   gl.uniform2f(u.texel, 1 / map.width, 1 / map.height);
   gl.uniform1f(u.t, t / 1000);
+  gl.uniform2f(u.mouse, mouse.x * 2 - 1, 1 - mouse.y * 2);
   gl.uniform1f(u.amount, amount);
   gl.uniform1f(u.mode, mode === 'ice' ? 0 : 1);
   gl.clearColor(0, 0, 0, 0);

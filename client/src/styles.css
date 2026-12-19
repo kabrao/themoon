@@ -3056,6 +3056,24 @@ html[data-vt='impact']::view-transition-new(root) {
   pointer-events: none;
   z-index: 65;
 }
+.boss-glass {
+  /* the broken pieces under the crack lines (lib/glassGL.ts) */
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 64;
+}
+.boss-melt {
+  /* the meltdown over the message list (lib/melt.ts) */
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 62;
+}
 .boss-frost {
   /* under the thick edges of the black ice the page goes a little soft; the middle stays sharp */
   position: fixed;

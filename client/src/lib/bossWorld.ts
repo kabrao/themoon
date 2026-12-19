@@ -2,16 +2,17 @@ import { getPrefs } from './prefs';
 import { CrackNet, type Pt } from './crackNet';
 import { winterFrame } from './winterGL';
 import { meltdown } from './melt';
+import { glassFrame, glassOff } from './glassGL';
 
 /**
  * The boss-fight world, only with Impact (not Simple, not reduced motion, not in a hidden window).
  * The screen is a sheet of glass that reacts to what you do:
- * - Glass: every key taps the glass where you're typing. The first tap cracks it; every tap after
- *   pushes the cracks further, so they keep spreading across the screen while you type, and they
- *   bend the page behind them like real broken glass. Sending breaks it: the pieces fall away.
- *   Stop typing and the cracks fade.
+ * - Glass: every key taps the glass where you're typing. The first tap breaks it like a windshield;
+ *   every tap after pushes the cracks further, so they keep spreading while you type. The pieces
+ *   reflect the sky and catch a light that follows the mouse (glassGL.ts). Sending breaks it: the
+ *   pieces fall away. Stop typing and the cracks fade.
  * - Meltdown: hop between places fast (3 moves in 12 seconds) and the chat you land in melts:
- *   its messages run down in glowing drips, then set back into place (melt.ts).
+ *   a lava flow creeps down over its messages, crusts over, cools and lifts away (melt.ts).
  * - Weather when you're idle: usually black ice slowly freezes over the whole page (thick at the
  *   edges, clear in the middle), and moving the mouse cracks it, the cracks running on by
  *   themselves; now and then it snows instead, and the snow settles over the whole screen like a
@@ -89,7 +90,7 @@ let moves: number[] = [];
 let lastMelt = -1e9;
 
 // ---- glass ----
-const pane = new CrackNet(2400, 1);
+const pane = new CrackNet(2400, 1.6, { glass: true });
 let paneMain: HTMLElement | null = null;
 let shards: Shard[] = [];
 let breakFlash = -1e9;
@@ -99,23 +100,27 @@ function tap(at: Pt, box: HTMLElement) {
   const level = Math.min(1, typed / 140);
   // a fresh hit where you're typing once you've moved on from the last one, otherwise this tap
   // drives the cracks further
-  if (pane.nearestHit(at) > 170) pane.hit(at, t, Math.round(rnd(6, 10)), 1 + level * 0.5);
+  // (like a real windshield: one or two impact points, not a hit under every word)
+  if (!pane.hits.length || (pane.nearestHit(at) > 380 && pane.hits.length < 3)) pane.hit(at, t, Math.round(rnd(7, 11)), 1 + level * 0.5);
   pane.grow(7 + level * 12, t);
   paneMain = box.closest('main');
 }
 
 // Paths for a crack network, rebuilt only when it changes.
-type Paths = { v: number; dark: Path2D; lit: Path2D[]; ring: Path2D };
+// With a light (the mouse), each crack's wall catches it by how it faces that light.
+type Paths = { v: number; lx: number; ly: number; dark: Path2D; lit: Path2D[]; ring: Path2D };
 const paths = new WeakMap<CrackNet, Paths>();
-function build(net: CrackNet): Paths {
+function build(net: CrackNet, light?: Pt): Paths {
   const had = paths.get(net);
-  if (had && had.v === net.version) return had;
-  const p: Paths = { v: net.version, dark: new Path2D(), lit: [new Path2D(), new Path2D(), new Path2D(), new Path2D()], ring: new Path2D() };
+  if (had && had.v === net.version && (!light || Math.hypot(had.lx - light.x, had.ly - light.y) < 10)) return had;
+  const p: Paths = { v: net.version, lx: light?.x ?? 0, ly: light?.y ?? 0, dark: new Path2D(), lit: [new Path2D(), new Path2D(), new Path2D(), new Path2D()], ring: new Path2D() };
   for (const s of net.segs) {
     p.dark.moveTo(s.ax + 0.8, s.ay + 0.8);
     p.dark.lineTo(s.bx + 0.8, s.by + 0.8);
     const a = Math.atan2(s.by - s.ay, s.bx - s.ax);
-    const lit = Math.pow(Math.abs(Math.sin(a - LIGHT)), 3);
+    const toLight = light ? Math.atan2(light.y - (s.ay + s.by) / 2, light.x - (s.ax + s.bx) / 2) : LIGHT;
+    const near = light ? Math.max(0.25, 1 - Math.hypot(light.x - s.ax, light.y - s.ay) / 900) : 1;
+    const lit = Math.pow(Math.abs(Math.sin(a - toLight)), 3) * near;
     const q = s.ring ? p.ring : p.lit[Math.min(3, Math.floor(lit * 4))];
     q.moveTo(s.ax, s.ay);
     q.lineTo(s.bx, s.by);
@@ -221,6 +226,7 @@ function shatter() {
   }
   if (pane.segs.length) breakFlash = t;
   pane.clear();
+  glassOff();
   unbend();
   typed = 0;
 }
@@ -238,10 +244,13 @@ function drawGlass(t: number, dt: number) {
   const fade = calm < 5000 ? 1 : Math.max(0, 1 - (calm - 5000) / 3000);
   if (fade <= 0 && pane.segs.length) {
     pane.clear();
+    glassOff();
     unbend();
   }
   if (pane.segs.length) {
-    const p = build(pane);
+    const light = lastMouse ?? { x: innerWidth * 0.3, y: innerHeight * 0.2 };
+    glassFrame(pane, light, fade, t);
+    const p = build(pane, light);
     g.lineCap = 'round';
     g.lineJoin = 'round';
     // a dark hairline under each crack, a faint wide sheen, then the bright edge where it faces the light
@@ -283,15 +292,6 @@ function drawGlass(t: number, dt: number) {
       g.stroke();
     }
     g.globalAlpha = 1;
-    // each hit is a crushed, milky spot
-    for (const h of pane.hits) {
-      const r = 14;
-      const glow = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, r);
-      glow.addColorStop(0, `rgb(235 242 255 / ${0.4 * fade})`);
-      glow.addColorStop(1, 'rgb(235 242 255 / 0)');
-      g.fillStyle = glow;
-      g.fillRect(h.x - r, h.y - r, r * 2, r * 2);
-    }
     if (localStorage.getItem("themoon:boss-bend") === "on") refract(t);
   }
   // a white flash where the glass breaks
@@ -448,7 +448,7 @@ function drawWeather(t: number, dt: number) {
         const add = Math.floor(snowOwed);
         snowOwed -= add;
         wg.globalCompositeOperation = 'lighter';
-        wg.fillStyle = `rgb(${add} ${add} ${add})`;
+        wg.fillStyle = `rgb(${add} 0 0)`;
         wg.fillRect(0, 0, wmap.width, wmap.height);
         wg.globalCompositeOperation = 'source-over';
         wDirty = true;
@@ -459,7 +459,7 @@ function drawWeather(t: number, dt: number) {
         flakes.push({ x: rnd(-20, innerWidth), y: -20, r: near ? rnd(7, 14) : z > 0.6 ? rnd(1.6, 3) : rnd(0.7, 1.5), vy: near ? rnd(120, 180) : 30 + z * 70, sway: rnd(0, 6), land: rnd(0.1, 1.05) * innerHeight });
       }
     }
-    winterFrame('snow', melt, wmap, wDirty, t);
+    winterFrame('snow', melt, wmap, wDirty, t, lastMouse ? { x: lastMouse.x / innerWidth, y: lastMouse.y / innerHeight } : undefined);
     wDirty = false;
     flakes = flakes.filter((f) => {
       f.y += f.vy * dt;
@@ -479,7 +479,7 @@ function drawWeather(t: number, dt: number) {
       if (f.y >= f.land && wg) {
         // it settles into the snow
         wg.globalCompositeOperation = 'lighter';
-        wg.fillStyle = 'rgb(40 40 40)';
+        wg.fillStyle = 'rgb(40 0 0)';
         wg.beginPath();
         wg.arc(f.x / 2, f.y / 2, f.r * 0.8, 0, Math.PI * 2);
         wg.fill();
@@ -493,7 +493,8 @@ function drawWeather(t: number, dt: number) {
 }
 function plough(a: Pt, b: Pt) {
   if (!wg) return;
-  // the mouse pushes the snow aside: a trough down to the page, banked up on both sides
+  // the mouse pushes the snow aside: a trough with a crisp lip, packed down at the bottom, and the
+  // snow it moved banked up on both sides
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const l = Math.hypot(dx, dy) || 1;
@@ -502,23 +503,30 @@ function plough(a: Pt, b: Pt) {
   wg.save();
   wg.scale(0.5, 0.5);
   wg.lineCap = 'round';
-  wg.filter = 'blur(3px)';
+  // banks: a little more depth just outside the trough
+  wg.filter = 'blur(2px)';
   wg.globalCompositeOperation = 'lighter';
-  wg.strokeStyle = 'rgb(46 46 46)';
-  wg.lineWidth = 12;
+  wg.strokeStyle = 'rgb(55 0 0)';
+  wg.lineWidth = 10;
   for (const side of [1, -1]) {
     wg.beginPath();
-    wg.moveTo(a.x + nx * side * 22, a.y + ny * side * 22);
-    wg.lineTo(b.x + nx * side * 22, b.y + ny * side * 22);
+    wg.moveTo(a.x + nx * side * 21, a.y + ny * side * 21);
+    wg.lineTo(b.x + nx * side * 21, b.y + ny * side * 21);
     wg.stroke();
   }
-  wg.globalCompositeOperation = 'source-over';
-  wg.filter = 'blur(4px)';
-  wg.strokeStyle = 'rgb(0 0 0 / 0.9)';
+  // the trough: depth capped low (red only; darken keeps the lowest, so overlaps don't stripe)
+  wg.filter = 'blur(1px)';
+  wg.globalCompositeOperation = 'darken';
+  wg.strokeStyle = 'rgb(80 255 255)';
   wg.lineWidth = 30;
   wg.beginPath();
   wg.moveTo(a.x, a.y);
   wg.lineTo(b.x, b.y);
+  wg.stroke();
+  // and mark it packed (green)
+  wg.globalCompositeOperation = 'lighter';
+  wg.strokeStyle = 'rgb(0 255 0)';
+  wg.lineWidth = 28;
   wg.stroke();
   wg.restore();
   wDirty = true;
@@ -566,6 +574,7 @@ function loop() {
       drawGlass(t, dt);
     } else {
       pane.clear();
+      glassOff();
       unbend();
       shards = [];
       if (weather) endWeather();
