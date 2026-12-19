@@ -45,7 +45,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
     return `${channel.recipientIds?.length ?? 0} people`;
   });
   return (
-    <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 md:h-[58px] border-b hairline bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
+    <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 md:h-[58px] chat-head bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
       {channel.type === 'dm' ? (
         <span className="orbit still rounded-full ml-1" style={sigStyle(other)}>
           <Avatar userId={other} size={32} status cutout="var(--color-night-1)" />

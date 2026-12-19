@@ -23,32 +23,47 @@ function Intro({ channel }: { channel: Channel }) {
   const name = useStore((s) => dmName(s, channel));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
   const username = useStore((s) => (other ? s.users[other]?.username : null));
+  // A compact intro: picture beside the name (34px serif), one 15px line, then the plain sentence.
   if (channel.type === 'dm') {
     return (
-      <div className="view-in px-4 sm:px-6 md:px-8 pt-16 pb-6">
-        <Avatar userId={other} size={88} className="ring-4 ring-moon/20 ml-1" />
-        <h2 className="font-display text-[56px] leading-none mt-6">{name}</h2>
-        {username ? <p className="text-lg text-dust">@{username}</p> : null}
-        <p className="text-dust mt-3">This is the start of your conversation with {name}.</p>
+      <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
+        <div className="flex items-center gap-4">
+          <Avatar userId={other} size={64} className="ring-4 ring-moon/20 shrink-0" />
+          <div className="min-w-0">
+            <h2 className="font-display text-[34px] leading-[1.05] truncate">{name}</h2>
+            {username ? <p className="text-[15px] text-dust mt-0.5 truncate">@{username}</p> : null}
+          </div>
+        </div>
+        <p className="text-[13px] text-shade mt-4">This is the start of your conversation with {name}.</p>
       </div>
     );
   }
   if (channel.type === 'group_dm') {
     return (
-      <div className="view-in px-4 sm:px-6 md:px-8 pt-16 pb-6">
-        <GroupIcon size={88} />
-        <h2 className="font-display text-[56px] leading-none mt-6">{name}</h2>
-        <p className="text-dust mt-3">This is the start of the group.</p>
+      <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
+        <div className="flex items-center gap-4">
+          <span className="shrink-0">
+            <GroupIcon size={64} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-display text-[34px] leading-[1.05] truncate">{name}</h2>
+            <p className="text-[15px] text-dust mt-0.5">This is the start of the group.</p>
+          </div>
+        </div>
       </div>
     );
   }
   return (
-    <div className="view-in px-4 sm:px-6 md:px-8 pt-16 pb-6">
-      <span className="w-[72px] h-[72px] rounded-full ring-1 ring-moon/30 text-moon shadow-[0_0_60px_-10px_var(--accent-glow)] flex items-center justify-center">
-        {channel.type === 'voice' ? <Headphones size={36} /> : <MessagesSquare size={36} />}
-      </span>
-      <h2 className="font-display text-[56px] leading-none mt-6">Welcome to {channel.name}</h2>
-      <p className="text-dust mt-2">{channel.topic || `This is the very beginning of ${channel.name}. Say something nice.`}</p>
+    <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
+      <div className="flex items-center gap-4">
+        <span className="w-16 h-16 shrink-0 rounded-full ring-1 ring-moon/30 text-moon shadow-[0_0_60px_-10px_var(--accent-glow)] flex items-center justify-center">
+          {channel.type === 'voice' ? <Headphones size={30} /> : <MessagesSquare size={30} />}
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-display text-[34px] leading-[1.05] [text-wrap:balance]">Welcome to {channel.name}</h2>
+          <p className="text-[15px] text-dust mt-0.5 [text-wrap:pretty]">{channel.topic || `This is the very beginning of ${channel.name}. Say something nice.`}</p>
+        </div>
+      </div>
     </div>
   );
 }
