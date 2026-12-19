@@ -375,6 +375,22 @@ describe('profiles', () => {
     expect((await A.waitFor('activity', (e) => e.userId === bId)).activity.title).toHaveLength(128);
     B.socket.emit('activity:set', null);
     expect((await A.waitFor('activity', (e) => e.userId === bId)).activity).toBeNull();
+
+    // Blocking hides it both ways; other people still see it.
+    expect((await A.put(`/api/users/@me/blocks/${bId}`)).status).toBeLessThan(300);
+    A.events.length = 0;
+    C.events.length = 0;
+    B.socket.emit('activity:set', { kind: 'listening', title: 'Secret song', by: '', source: 'Spotify' });
+    expect((await C.waitFor('activity', (e) => e.userId === bId)).activity.title).toBe('Secret song');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(A.events.some((e) => e.name === 'activity' && e.data.userId === bId)).toBe(false);
+    const lateA = new Client('alice-late-2');
+    lateA.cookie = A.cookie;
+    expect((await lateA.connect()).activities[bId]).toBeUndefined();
+    lateA.close();
+    await A.del(`/api/users/@me/blocks/${bId}`);
+    B.socket.emit('activity:set', null);
+    await C.waitFor('activity', (e) => e.userId === bId && !e.activity);
   });
 });
 

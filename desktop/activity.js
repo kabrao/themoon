@@ -14,7 +14,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' })[0]
-function Await($op, [Type]$type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); $null = $t.Wait(5000); $t.Result }
+function Await($op, [Type]$type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); if (-not $t.Wait(5000)) { return $null }; $t.Result }
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 if (-not $mgr) { [Console]::Out.WriteLine('{"error":"unavailable"}'); exit }
@@ -26,7 +26,7 @@ while ($true) {
     $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
     if (-not $p) { continue }
     $app = [string]$s.SourceAppUserModelId
-    if ($app -match '(?i)chrome|msedge|firefox|brave|opera|vivaldi') { $browser = $true }
+    if ($app -match '(?i)chrome|msedge|firefox|brave|opera|vivaldi|308046B0AF4A39CB') { $browser = $true }
     $null = $list.Add(@{ app = $app; title = [string]$p.Title; artist = [string]$p.Artist; album = [string]$p.AlbumTitle })
   }
   $titles = New-Object System.Collections.ArrayList
@@ -43,7 +43,9 @@ const BROWSERS = [
   [/msedge/i, 'Edge'],
   [/chromium/i, 'Chromium'],
   [/chrome/i, 'Chrome'],
-  [/firefox/i, 'Firefox'],
+  // Windows names Firefox by a hash of its install folder; the usual one is 308046B0AF4A39CB.
+  [/firefox|308046B0AF4A39CB/i, 'Firefox'],
+  [/plasma-browser-integration/i, 'a browser'],
   [/brave/i, 'Brave'],
   [/opera/i, 'Opera'],
   [/vivaldi/i, 'Vivaldi'],
@@ -53,6 +55,7 @@ const APPS = [
   [/applemusic|itunes/i, 'Apple Music'],
   [/zunemusic|zunevideo|mediaplayer/i, 'Media Player'],
   [/vlc/i, 'VLC'],
+  [/\bmpv\b/i, 'mpv'],
   [/foobar/i, 'foobar2000'],
   [/musicbee/i, 'MusicBee'],
   [/aimp/i, 'AIMP'],
@@ -63,13 +66,6 @@ const APPS = [
 ];
 
 const match = (list, id) => (list.find(([re]) => re.test(id)) || [])[1];
-
-/** A readable name for an app the list doesn't know, from its id ("Foo.exe", "Company.App_x!App"). */
-function appName(id) {
-  const base = String(id).split('!')[0].split(/[\\/]/).pop().replace(/\.exe$/i, '').replace(/_[a-z0-9]{10,}$/i, '');
-  const last = base.split('.').pop() || '';
-  return last.length >= 2 && last.length <= 32 ? last : '';
-}
 
 /**
  * Turns one playing session into what friends see, or null to leave it out.
@@ -89,7 +85,9 @@ function describe(s, windows, opts) {
     if (/Spotify/i.test(win)) return { kind: 'listening', title, by, source: 'Spotify' };
     return { kind: by ? 'listening' : 'watching', title, by, source: browser };
   }
-  const app = match(APPS, s.app) || appName(s.app);
+  // Only players we know. Anything else (another browser, a chat app's voice note, TheMoon itself,
+  // a phone linked through KDE Connect) could be private, so it's left out.
+  const app = match(APPS, s.app);
   if (!app) return null;
   return { kind: /video/i.test(s.app) ? 'watching' : 'listening', title, by, source: app };
 }
@@ -108,8 +106,10 @@ function startWindows(onSessions, onError) {
     stdio: ['ignore', 'pipe', 'ignore'],
   });
   let buf = '';
+  let stopped = false;
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', (chunk) => {
+    if (stopped) return;
     buf += chunk;
     if (buf.length > 1_000_000) buf = '';
     let i;
@@ -119,6 +119,7 @@ function startWindows(onSessions, onError) {
       if (!line.startsWith('{')) continue;
       try {
         const j = JSON.parse(line);
+        if (stopped) return;
         if (j.error) return onError(j.error);
         onSessions(arr(j.sessions), arr(j.windows).map(String));
       } catch {
@@ -126,11 +127,14 @@ function startWindows(onSessions, onError) {
       }
     }
   });
-  child.on('error', () => onError('unavailable'));
+  child.on('error', () => !stopped && onError('unavailable'));
   child.on('exit', (code) => {
-    if (code !== null && code !== 0) onError('stopped');
+    if (!stopped && code !== null && code !== 0) onError('stopped');
   });
-  return () => child.kill();
+  return () => {
+    stopped = true;
+    child.kill();
+  };
 }
 
 // PowerShell's ConvertTo-Json turns a one-item array into the item itself.

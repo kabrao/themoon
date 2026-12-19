@@ -100,7 +100,7 @@ export async function buildReady(userId: string): Promise<ReadyPayload> {
     privateChannels: dmRows.map((c) => toChannel(c, recipientsBy.get(c.id) ?? [], c.hidden)),
     users: users.map(toPublicUser),
     presences: presencesFor(userIds),
-    activities: activitiesFor(userIds),
+    activities: await activitiesFor(userId, userIds),
     voiceStates: voiceStatesFor(new Set(guildIds), new Set(dmIds)),
     calls: callsFor(new Set(dmIds)),
     readStates: readStates.map((r) => ({

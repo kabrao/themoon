@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Copy, ImagePlus, LogOut, Monitor, Shield, Smartphone } from 'lucide-react';
 import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
 import { cn, colorHex, formatBytes, formatStamp, hexToInt } from '../../lib/format';
-import { activitySupport, useMyActivity } from '../../lib/activity';
+import { activitySupport, setSharing, useMyActivity } from '../../lib/activity';
 import { requestNotificationPermission } from '../../lib/notify';
 import { setPrefs, usePrefs } from '../../lib/prefs';
 import { loggedOut, logout } from '../../lib/session';
@@ -789,6 +789,8 @@ const PLAYING_ERRORS: Record<string, string> = {
 function PlayingSettings() {
   const prefs = usePrefs();
   const mine = useMyActivity();
+  const meId = useStore((s) => s.me?.id);
+  const on = !!meId && prefs.shareActivity && prefs.shareActivityUser === meId;
   const invisible = useStore((s) => s.me?.status === 'invisible');
   return (
     <>
@@ -801,18 +803,18 @@ function PlayingSettings() {
             <SwitchRow
               title="Show what I’m playing"
               description="The song and artist from Spotify and other music apps, read from your computer’s now playing. Only on this computer."
-              checked={prefs.shareActivity}
-              onChange={(v) => setPrefs({ shareActivity: v })}
+              checked={on}
+              onChange={setSharing}
             />
             <SwitchRow
               title="Include browsers"
               description="YouTube and anything else playing in Chrome, Edge or Firefox. Your computer can’t tell which site a video is from, so every site counts."
-              checked={prefs.shareActivity && prefs.shareBrowserMedia}
-              disabled={!prefs.shareActivity}
+              checked={on && prefs.shareBrowserMedia}
+              disabled={!on}
               onChange={(v) => setPrefs({ shareBrowserMedia: v })}
             />
           </div>
-          {prefs.shareActivity ? (
+          {on ? (
             <div className="mt-6">
               <div className="text-[13px] font-medium text-dust mb-1.5">What people see now</div>
               {mine.error ? (

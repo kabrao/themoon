@@ -155,7 +155,10 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
     }
   },
   'relationship:remove': ({ userId }) => S.removeRelationship(userId),
-  'block:update': ({ userId, blocked, user }) => S.setBlocked(userId, blocked, user),
+  'block:update': ({ userId, blocked, user }) => {
+    S.setBlocked(userId, blocked, user);
+    if (blocked) S.setActivity(userId, null);
+  },
 };
 
 function dispatch(event: string, args: any[]) {

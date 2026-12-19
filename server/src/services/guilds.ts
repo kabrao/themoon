@@ -42,7 +42,7 @@ async function sendGuildToUser(guildId: string, userId: string) {
     ...bundle,
     users,
     presences: presencesFor(users.map((u) => u.id)),
-    activities: activitiesFor(users.map((u) => u.id)),
+    activities: await activitiesFor(userId, users.map((u) => u.id)),
     voiceStates: voiceStatesFor(new Set([guildId]), new Set()),
   });
   return bundle;

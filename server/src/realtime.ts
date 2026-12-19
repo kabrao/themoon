@@ -11,7 +11,7 @@ import type {
 } from '../../shared/types';
 import { Limits, Permissions, hasPermission } from '../../shared/types';
 import { channelAccess } from './access';
-import { blockedEither, blockersAmong } from './blocks';
+import { blockedEither, blockedEitherWay, blockersAmong } from './blocks';
 import { parseCookies, resolveSession, SESSION_COOKIE } from './auth';
 import { config } from './config';
 import { one, q } from './db';
@@ -179,22 +179,27 @@ export function setStatusSetting(userId: string, status: StatusSetting) {
 
 // ---------------------------------------------------------------- activity (what someone is playing)
 
-// Only in memory: what each person's desktop app last said they're playing, and which connection
-// said it. Gone when that connection closes. Hidden while they look offline (invisible).
-const activities = new Map<string, { socketId: string; activity: Activity }>();
+// Only in memory: what each person's devices last said they're playing, one entry per connection
+// (the newest wins). Gone when that connection closes. Hidden while they look offline (invisible),
+// and never shown to anyone they blocked or who blocked them.
+const activities = new Map<string, Map<string, { activity: Activity; at: number }>>();
 const lastActivity = new Map<string, string>();
 
 export function activityOf(userId: string): Activity | null {
   if (presenceOf(userId) === 'offline') return null;
-  return activities.get(userId)?.activity ?? null;
+  let best: { activity: Activity; at: number } | null = null;
+  for (const e of activities.get(userId)?.values() ?? []) if (!best || e.at > best.at) best = e;
+  return best?.activity ?? null;
 }
 
-export function activitiesFor(userIds: Iterable<string>): Record<string, Activity> {
+/** What these people are playing, as `viewerId` may see it. */
+export async function activitiesFor(viewerId: string, userIds: Iterable<string>): Promise<Record<string, Activity>> {
   const out: Record<string, Activity> = {};
   for (const id of userIds) {
     const a = activityOf(id);
     if (a) out[id] = a;
   }
+  if (Object.keys(out).length) for (const id of await blockedEitherWay(viewerId)) delete out[id];
   return out;
 }
 
@@ -204,7 +209,11 @@ async function broadcastActivity(userId: string) {
   if ((lastActivity.get(userId) ?? '') === key) return;
   if (key) lastActivity.set(userId, key);
   else lastActivity.delete(userId);
-  await emitToAudience(userId, 'activity', { userId, activity: a });
+  if (!io) return;
+  const [rooms, hidden] = await Promise.all([audienceRooms(userId), blockedEitherWay(userId)]);
+  let target = io.to(rooms);
+  if (hidden.length) target = target.except(hidden.map(room.user));
+  target.emit('activity', { userId, activity: a });
 }
 
 /** One line of text from a player: no control characters, no runs of spaces, cut to size. */
@@ -226,10 +235,14 @@ export function parseActivity(raw: unknown): Activity | null {
 }
 
 function setActivity(userId: string, socketId: string, a: Activity | null) {
-  const cur = activities.get(userId);
-  if (a) activities.set(userId, { socketId, activity: a });
-  else if (!cur || cur.socketId === socketId) activities.delete(userId);
-  else return; // another device of theirs is still playing something
+  let mine = activities.get(userId);
+  if (a) {
+    if (!mine) activities.set(userId, (mine = new Map()));
+    mine.set(socketId, { activity: a, at: Date.now() });
+  } else {
+    mine?.delete(socketId);
+    if (mine && mine.size === 0) activities.delete(userId);
+  }
   void broadcastActivity(userId).catch((e) => log.warn('activity broadcast failed', e));
 }
 
@@ -701,12 +714,13 @@ async function onConnection(socket: Sock) {
   });
   socket.on('activity:set', (a) => {
     // A desktop app checks every few seconds and only sends changes, so this is plenty.
-    if (!allow(socket, 'activity:set', 10, 10_000)) return;
+    if (!allow(socket, 'activity:set', 30, 10_000)) return;
     setActivity(userId, socket.id, parseActivity(a));
   });
   socket.on('disconnect', () => {
     idleSockets.delete(socket.id);
-    if (activities.get(userId)?.socketId === socket.id) activities.delete(userId);
+    const mine = activities.get(userId);
+    if (mine?.delete(socket.id) && mine.size === 0) activities.delete(userId);
     const s = userSockets.get(userId);
     s?.delete(socket.id);
     if (!s || s.size === 0) {
