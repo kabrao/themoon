@@ -173,7 +173,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
           </div>
           {list.length === 0 ? (
             <div className="flex flex-col items-center text-center pt-16">
-              <span className="drift">
+              <span>
                 <MoonMark size={72} glow />
               </span>
               <p className="font-display text-[26px] leading-tight mt-5">

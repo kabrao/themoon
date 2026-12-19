@@ -195,7 +195,7 @@ function TabSync() {
 function EmptyGuild() {
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-      <span className="drift">
+      <span>
         <MoonMark size={64} />
       </span>
       <h2 className="font-display mt-5 text-[22px] font-semibold">No topics yet</h2>
