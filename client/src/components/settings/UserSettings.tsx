@@ -669,6 +669,19 @@ function VoiceSettings() {
         </div>
       ) : null}
 
+      <div className="divide-y divide-white/5 mt-4">
+        <SwitchRow
+          title="Mute and deafen shortcuts"
+          description={
+            (window as any).themoonDesktop?.voiceHotkeys
+              ? 'Ctrl+Shift+M mutes and Ctrl+Shift+D deafens while you’re in a call, even from a game or another app.'
+              : 'Ctrl+Shift+M mutes and Ctrl+Shift+D deafens while you’re in a call and this tab is focused.'
+          }
+          checked={prefs.voiceHotkeys}
+          onChange={(v) => setPrefs({ voiceHotkeys: v })}
+        />
+      </div>
+
       <h3 className="text-base font-semibold mt-10 mb-1">Voice processing</h3>
       <div className="mt-3">
       <Field label="Noise suppression">
@@ -706,7 +719,7 @@ function VoiceSettings() {
       </div>
 
       <h3 className="text-base font-semibold mt-10 mb-3">Screen share</h3>
-      <Field label="Default quality" hint="1080p 60 fps needs a fast upload (around 6 Mbit/s).">
+      <Field label="Default quality" hint="1080p 60 fps and 1440p need a fast upload (around 8 Mbit/s).">
         <Select value={prefs.screenQuality} onChange={(e) => setPrefs({ screenQuality: e.target.value as ScreenQuality })}>
           {(Object.keys(SCREEN_PRESETS) as ScreenQuality[]).map((k) => (
             <option key={k} value={k}>

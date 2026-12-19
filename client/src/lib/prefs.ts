@@ -15,8 +15,12 @@ export interface Prefs {
   inputMode: 'voice' | 'ptt';
   pttKey: string; // KeyboardEvent.code
   pttReleaseDelay: number;
+  /** Ctrl+Shift+M / Ctrl+Shift+D mute and deafen while in a call */
+  voiceHotkeys: boolean;
   /** per-user volume 0..1 (keyed by user id) */
   userVolumes: Record<string, number>;
+  /** per-user volume of their screen share's sound, 0..1 (keyed by user id) */
+  streamVolumes: Record<string, number>;
   screenQuality: '720p30' | '1080p30' | '1080p60' | '1440p30';
   desktopNotifications: boolean;
   sounds: boolean;
@@ -49,7 +53,9 @@ const DEFAULTS: Prefs = {
   inputMode: 'voice',
   pttKey: 'Backquote',
   pttReleaseDelay: 200,
+  voiceHotkeys: true,
   userVolumes: {},
+  streamVolumes: {},
   screenQuality: '1080p30',
   desktopNotifications: true,
   sounds: true,

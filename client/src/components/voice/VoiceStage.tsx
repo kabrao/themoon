@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, type Participant, type VideoTrack } from 'livekit-client';
-import { Eye, EyeOff, Headphones, HeadphoneOff, LayoutGrid, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { Eye, EyeOff, Headphones, HeadphoneOff, LayoutGrid, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, useStore } from '../../lib/store';
 import { openProfile } from '../../lib/ui';
 import { bannerUrl, idColor } from '../../lib/urls';
-import { getRoom, leaveVoice, stopScreenShare, toggleCamera, toggleDeafen, toggleMute, useVoice } from '../../voice/voice';
+import { usePrefs } from '../../lib/prefs';
+import { getRoom, leaveVoice, setStreamVolume, stopScreenShare, toggleCamera, toggleDeafen, toggleMute, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { Tooltip } from '../ui';
 import { ScreenShareMenu } from './ScreenShareMenu';
@@ -17,6 +18,8 @@ export interface Tile {
   isLocal: boolean;
   track: VideoTrack | null;
   micMuted: boolean;
+  /** a screen share that also sends sound */
+  hasSound?: boolean;
 }
 
 function buildTiles(): Tile[] {
@@ -30,7 +33,8 @@ function buildTiles(): Tile[] {
     const camTrack = cam && !cam.isMuted && cam.track ? (cam.track as VideoTrack) : null;
     tiles.push({ key: p.identity, kind: 'user', identity: p.identity, isLocal: p.isLocal, track: camTrack, micMuted: !mic || mic.isMuted });
     const ss = p.getTrackPublication(Track.Source.ScreenShare);
-    if (ss) tiles.push({ key: `${p.identity}:screen`, kind: 'screen', identity: p.identity, isLocal: p.isLocal, track: (ss.track as VideoTrack) ?? null, micMuted: false });
+    const sound = p.getTrackPublication(Track.Source.ScreenShareAudio);
+    if (ss) tiles.push({ key: `${p.identity}:screen`, kind: 'screen', identity: p.identity, isLocal: p.isLocal, track: (ss.track as VideoTrack) ?? null, micMuted: false, hasSound: !!sound });
   }
   return tiles;
 }
@@ -203,6 +207,45 @@ function SelfShare({ track, small }: { track: VideoTrack; small?: boolean }) {
   );
 }
 
+/** Volume for the sound of someone's stream, apart from their voice. Click the speaker to mute it. */
+function StreamVolume({ userId }: { userId: string }) {
+  const volume = usePrefs((p) => p.streamVolumes[userId] ?? 1);
+  const [before, setBefore] = useState(1);
+  const muted = volume === 0;
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className="absolute right-2 bottom-2 h-8 pl-1 pr-2.5 rounded-full bg-night-0/75 text-regolith flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity"
+    >
+      <Tooltip label={muted ? 'Turn stream sound on' : 'Turn stream sound off'}>
+        <button
+          aria-label={muted ? 'Turn stream sound on' : 'Turn stream sound off'}
+          className="w-7 h-7 rounded-full flex items-center justify-center hover:text-snow"
+          onClick={() => {
+            if (muted) setStreamVolume(userId, before || 1);
+            else {
+              setBefore(volume);
+              setStreamVolume(userId, 0);
+            }
+          }}
+        >
+          {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+        </button>
+      </Tooltip>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={Math.round(volume * 100)}
+        onChange={(e) => setStreamVolume(userId, Number(e.target.value) / 100)}
+        className="w-20 accent-[var(--color-moon)]"
+        aria-label="Stream volume"
+      />
+    </div>
+  );
+}
+
 function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guildId: string | null; focused: boolean; small?: boolean; onClick: () => void }) {
   const speaking = useVoice((s) => tile.kind === 'user' && !!s.speaking[tile.identity]);
   const user = useStore((s) => s.users[tile.identity]);
@@ -269,6 +312,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
           <MicOff size={14} className="text-rose shrink-0" />
         ) : null}
       </div>
+      {tile.track && tile.kind === 'screen' && !tile.isLocal && tile.hasSound && !small ? <StreamVolume userId={tile.identity} /> : null}
       {tile.track && tile.kind === 'screen' && !small ? <StreamStats track={tile.track} isLocal={tile.isLocal} always={selfShare} /> : null}
       {selfShare ? null : tile.track && tile.kind === 'screen' && !small ? (
         // Streams always show a clear button (double-click works too). Esc leaves full screen.

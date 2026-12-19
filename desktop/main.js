@@ -4,6 +4,7 @@ const { app, BrowserWindow, Menu, Tray, desktopCapturer, ipcMain, nativeImage, n
 const fs = require('node:fs');
 const path = require('node:path');
 const { setupGlobalPtt } = require('./ptt');
+const { setupVoiceHotkeys } = require('./hotkeys');
 const { setupUpdates } = require('./updates');
 
 const APP_ID = 'app.themoon.desktop';
@@ -46,6 +47,13 @@ let win = null;
 let tray = null;
 let quitting = false;
 let globalPtt = null;
+let voiceHotkeys = null;
+
+/** Let go of push to talk and the mute/deafen shortcuts (the page that wanted them is gone). */
+function stopKeyWatchers() {
+  if (globalPtt) globalPtt.stop();
+  if (voiceHotkeys) voiceHotkeys.stop();
+}
 let updates = null;
 
 if (!app.requestSingleInstanceLock()) {
@@ -150,13 +158,14 @@ function createWindow() {
     }
   });
 
-  // A reload or a new page means nobody is listening for push to talk any more.
+  // A reload or a new page means nobody is listening for push to talk or the shortcuts any more.
   win.webContents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument && globalPtt) globalPtt.stop();
+    if (details.isMainFrame && !details.isSameDocument) stopKeyWatchers();
   });
-  win.webContents.on('render-process-gone', () => globalPtt && globalPtt.stop());
+  win.webContents.on('render-process-gone', stopKeyWatchers);
   win.on('closed', () => {
     if (globalPtt) globalPtt.stop();
+    if (voiceHotkeys) voiceHotkeys.stop();
     win = null;
   });
 }
@@ -377,6 +386,7 @@ function createTray() {
 app.whenReady().then(() => {
   setupPermissions();
   globalPtt = setupGlobalPtt(ipcMain, () => win, isServerUrl);
+  voiceHotkeys = setupVoiceHotkeys(ipcMain, () => win, isServerUrl);
   updates = setupUpdates({
     getWindow: () => win,
     serverOrigin,
@@ -384,6 +394,7 @@ app.whenReady().then(() => {
     beforeQuit: () => {
       quitting = true;
       if (globalPtt) globalPtt.stop();
+      if (voiceHotkeys) voiceHotkeys.stop();
     },
   });
   Menu.setApplicationMenu(null);
@@ -400,6 +411,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   quitting = true;
   if (globalPtt) globalPtt.stop();
+  if (voiceHotkeys) voiceHotkeys.stop();
 });
 
 app.on('window-all-closed', () => {

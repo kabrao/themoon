@@ -78,7 +78,7 @@ services:
 
   livekit:
     logging: *logging
-    image: livekit/livekit-server:v1.13.11
+    image: livekit/livekit-server:v1.14.1
     restart: unless-stopped
     command: --config /etc/livekit.yaml
     ports:

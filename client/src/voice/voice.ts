@@ -9,6 +9,7 @@ import {
   VideoPresets,
   createLocalAudioTrack,
   type LocalAudioTrack,
+  type LocalTrack,
   type LocalTrackPublication,
   type Participant,
   type RemoteTrack,
@@ -102,23 +103,29 @@ function host(): HTMLDivElement {
   return audioHost;
 }
 
-function volumeFor(identity: string): number {
-  const v = getPrefs().userVolumes[identity];
+function volumeFor(identity: string, stream: boolean): number {
+  const p = getPrefs();
+  const v = (stream ? p.streamVolumes : p.userVolumes)[identity];
   return typeof v === 'number' ? Math.max(0, Math.min(1, v)) : 1;
 }
 
 function applyAudio() {
   const deaf = useVoice.getState().selfDeaf;
   for (const [key, el] of audioEls) {
-    const identity = key.split('|')[0];
+    const [identity, , source] = key.split('|');
     el.muted = deaf;
-    el.volume = volumeFor(identity);
+    el.volume = volumeFor(identity, source === Track.Source.ScreenShareAudio);
   }
+}
+
+function audioKey(pub: RemoteTrackPublication, p: RemoteParticipant) {
+  // The source is in the key so a stream's sound can have its own volume, apart from their voice.
+  return `${p.identity}|${pub.trackSid}|${pub.source}`;
 }
 
 function attachAudio(track: RemoteTrack, pub: RemoteTrackPublication, p: RemoteParticipant) {
   if (track.kind !== Track.Kind.Audio) return;
-  const key = `${p.identity}|${pub.trackSid}`;
+  const key = audioKey(pub, p);
   audioEls.get(key)?.remove();
   const el = track.attach();
   el.setAttribute('data-voice', key);
@@ -128,7 +135,7 @@ function attachAudio(track: RemoteTrack, pub: RemoteTrackPublication, p: RemoteP
 }
 
 function detachAudio(track: RemoteTrack, pub: RemoteTrackPublication, p: RemoteParticipant) {
-  const key = `${p.identity}|${pub.trackSid}`;
+  const key = audioKey(pub, p);
   const el = audioEls.get(key);
   if (el) {
     track.detach(el);
@@ -150,6 +157,9 @@ export function micConstraints() {
     echoCancellation: p.echoCancellation,
     // With strong noise suppression on, RNNoise does the job; doing both makes voices sound watery.
     noiseSuppression: p.strongNoise ? false : p.noiseSuppression,
+    // LiveKit turns the system's "voice isolation" on by default. On top of RNNoise that's a third
+    // clean-up pass, which is what makes voices sound underwater.
+    voiceIsolation: p.strongNoise ? false : p.noiseSuppression,
     autoGainControl: p.autoGainControl,
     channelCount: 1,
     sampleRate: 48000,
@@ -158,6 +168,23 @@ export function micConstraints() {
 
 /** 64 kbps Opus (LiveKit's default is 48). Clear voice, still tiny next to video. */
 const MIC_PUBLISH = { audioPreset: { maxBitrate: 64_000 }, dtx: false, red: true };
+
+/**
+ * The sound of a screen share (a game, a video, music): stereo and clean. The browser's voice
+ * clean-up is off because it treats music as noise. `restrictOwnAudio` asks the browser to leave out
+ * TheMoon's own sound, so friends don't hear their own voices come back through your stream. Chrome
+ * honours it; the desktop app's Windows system sound ("loopback") may still include it.
+ */
+const SCREEN_AUDIO_CAPTURE = {
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: false,
+  channelCount: 2,
+  restrictOwnAudio: true,
+  suppressLocalAudioPlayback: false,
+};
+/** 128 kbps stereo Opus, like a music stream (it used to go out as 64 kbps mono, the same as a mic). */
+const SCREEN_AUDIO_PUBLISH = { audioPreset: { maxBitrate: 128_000 }, forceStereo: true, dtx: false, red: false };
 
 // ---- mic clean-up (RNNoise + volume) and a level meter
 let audioCtx: AudioContext | null = null;
@@ -355,6 +382,11 @@ function wireRoom(r: Room, channelId: string) {
     .on(RoomEvent.TrackUnmuted, bump)
     .on(RoomEvent.LocalTrackPublished, bump)
     .on(RoomEvent.LocalTrackUnpublished, (pub: LocalTrackPublication) => {
+      if (pub.source === Track.Source.ScreenShare) {
+        // The picture stopped (say from the "Stop sharing" bar): take the stream's sound down with it.
+        const sound = r.localParticipant.getTrackPublication(Track.Source.ScreenShareAudio);
+        if (sound?.track) void r.localParticipant.unpublishTrack(sound.track).catch(() => {});
+      }
       if (pub.source === Track.Source.ScreenShare && useVoice.getState().screen) {
         vset({ screen: false });
         sounds.streamStop();
@@ -568,41 +600,75 @@ export async function toggleCamera() {
   }
 }
 
+let screenStarting = false;
 export async function startScreenShare(quality: ScreenQuality = getPrefs().screenQuality) {
-  if (!room) return;
+  const r = room;
+  // One share at a time: the picker can be open while the menu is clicked again.
+  if (!r || screenStarting || r.localParticipant.getTrackPublication(Track.Source.ScreenShare)) return;
+  screenStarting = true;
+  try {
+    await shareScreen(r, quality);
+  } finally {
+    screenStarting = false;
+  }
+}
+
+async function shareScreen(r: Room, quality: ScreenQuality) {
   const q = SCREEN_PRESETS[quality];
   setPrefs({ screenQuality: quality });
+  let tracks: LocalTrack[] = [];
   try {
-    await room.localParticipant.setScreenShareEnabled(
-      true,
-      {
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-        resolution: { width: q.width, height: q.height, frameRate: q.fps },
-        // 'detail' keeps text sharp. 'motion' is for games, where smoothness matters more.
-        contentHint: q.fps >= 60 ? 'motion' : 'detail',
-        selfBrowserSurface: 'exclude',
-        surfaceSwitching: 'include',
-        systemAudio: 'include',
-      },
-      {
-        screenShareEncoding: { maxBitrate: q.bitrate, maxFramerate: q.fps, priority: 'high' },
-        // One small extra copy (360p, 15 fps), only for thumbnails and friends whose connection
-        // can't take the full stream. It used to be 720p at 30 fps, and since a stream tile is
-        // usually narrower than 1280 px, almost everyone got that copy instead of the real one:
-        // blurry text, and games stuck at 30 fps.
-        screenShareSimulcastLayers: [screenLowLayer(q)],
-        // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games).
-        degradationPreference: q.fps >= 60 ? 'balanced' : 'maintain-resolution',
-        // VP8. H.264 was tried in 1.11.2: in the desktop app it ran on the CPU (no graphics card
-        // encoder) and only the 360p copy got through, at 0.1 Mbps.
-        videoCodec: 'vp8',
-      },
-    );
+    tracks = await r.localParticipant.createScreenTracks({
+      audio: SCREEN_AUDIO_CAPTURE as any,
+      resolution: { width: q.width, height: q.height, frameRate: q.fps },
+      // 'detail' keeps text sharp. 'motion' is for games, where smoothness matters more.
+      contentHint: q.fps >= 60 ? 'motion' : 'detail',
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'include',
+      systemAudio: 'include',
+    });
+    if (room !== r) throw new Error('left');
+    // Video and sound are published one by one, so each gets its own settings (the sound in stereo).
+    for (const t of tracks) {
+      if (t.kind === Track.Kind.Video) {
+        await r.localParticipant.publishTrack(t, {
+          source: Track.Source.ScreenShare,
+          screenShareEncoding: { maxBitrate: q.bitrate, maxFramerate: q.fps, priority: 'high' },
+          // One small extra copy (360p, 15 fps), only for thumbnails and friends whose connection
+          // can't take the full stream. It used to be 720p at 30 fps, and since a stream tile is
+          // usually narrower than 1280 px, almost everyone got that copy instead of the real one:
+          // blurry text, and games stuck at 30 fps.
+          screenShareSimulcastLayers: [screenLowLayer(q)],
+          // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games).
+          degradationPreference: q.fps >= 60 ? 'balanced' : 'maintain-resolution',
+          // VP8. H.264 was tried in 1.11.2: in the desktop app it ran on the CPU (no graphics card
+          // encoder) and only the 360p copy got through, at 0.1 Mbps.
+          videoCodec: 'vp8',
+        });
+      } else {
+        await r.localParticipant.publishTrack(t, { source: Track.Source.ScreenShareAudio, ...SCREEN_AUDIO_PUBLISH });
+      }
+    }
+    // Stopped from the "Stop sharing" bar while the sound was still starting: take the sound down too.
+    if (!r.localParticipant.getTrackPublication(Track.Source.ScreenShare)) throw new Error('stopped');
     vset({ screen: true });
     sounds.streamStart();
     emitFlags();
     bump();
   } catch (err) {
+    if ((err as Error)?.message === 'stopped') {
+      for (const t of tracks) {
+        await r.localParticipant.unpublishTrack(t).catch(() => {});
+        t.stop();
+      }
+      return;
+    }
+    // Undo a half-started share (say the sound published but the picture didn't).
+    for (const t of tracks) {
+      if (room === r && [...r.localParticipant.trackPublications.values()].some((pub) => pub.track === t)) await r.localParticipant.unpublishTrack(t).catch(() => {});
+      t.stop();
+    }
+    if (room !== r) return;
     const name = (err as any)?.name;
     if (name === 'NotAllowedError' || name === 'AbortError') return; // user cancelled the picker
     toast(`Couldn’t share your screen: ${errorMessage(err)}`, 'error');
@@ -624,6 +690,12 @@ export async function stopScreenShare() {
 
 export function setUserVolume(userId: string, volume: number) {
   setPrefs((p) => ({ userVolumes: { ...p.userVolumes, [userId]: volume } }));
+  applyAudio();
+}
+
+/** The volume of someone's stream sound (a game, a video), separate from their voice. */
+export function setStreamVolume(userId: string, volume: number) {
+  setPrefs((p) => ({ streamVolumes: { ...p.streamVolumes, [userId]: volume } }));
   applyAudio();
 }
 
@@ -738,6 +810,41 @@ if (globalPtt) {
 usePrefs.subscribe((p, prev) => {
   if (p.inputMode !== prev.inputMode) void syncMic();
 });
+
+// ---- mute and deafen shortcuts: Ctrl+Shift+M and Ctrl+Shift+D while you're in a call.
+// In the desktop app they also work from other apps and games.
+type VoiceHotkeys = { watch: (on: boolean) => void; onPress: (cb: (action: 'mute' | 'deafen') => void) => () => void };
+const voiceHotkeys: VoiceHotkeys | undefined = (window as any).themoonDesktop?.voiceHotkeys;
+const lastHotkey = { mute: 0, deafen: 0 };
+function hotkey(action: 'mute' | 'deafen') {
+  if (useVoice.getState().status === 'idle' || !getPrefs().voiceHotkeys) return;
+  // Holding the keys can repeat the press, and the app and the page can both hear one press:
+  // act once, then wait for a short gap with no presses before acting again.
+  const now = Date.now();
+  const recent = now - lastHotkey[action] < 500;
+  lastHotkey[action] = now;
+  if (recent) return;
+  void (action === 'mute' ? toggleMute() : toggleDeafen());
+}
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || !(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey) return;
+  const action = e.code === 'KeyM' ? 'mute' : e.code === 'KeyD' ? 'deafen' : null;
+  if (!action || useVoice.getState().status === 'idle' || !getPrefs().voiceHotkeys) return;
+  e.preventDefault();
+  hotkey(action);
+});
+if (voiceHotkeys) {
+  voiceHotkeys.onPress(hotkey);
+  let watching = false;
+  const updateHotkeys = () => {
+    const want = useVoice.getState().status !== 'idle' && getPrefs().voiceHotkeys;
+    if (want === watching) return;
+    watching = want;
+    voiceHotkeys.watch(want);
+  };
+  useVoice.subscribe(updateHotkeys);
+  usePrefs.subscribe(updateHotkeys);
+}
 
 // ---- socket hooks: re-announce after reconnect; obey server "leave" orders
 setVoiceHooks({
