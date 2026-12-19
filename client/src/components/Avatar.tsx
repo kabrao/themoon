@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cn, initials } from '../lib/format';
 import { moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
 import { moonImage } from '../lib/sky';
+import { moonPhoto, moonPhotoNow } from '../lib/moonPhoto';
 import { usePrefs } from '../lib/prefs';
 import { useStore } from '../lib/store';
 import type { Guild, PresenceStatus, PublicUser } from '../lib/types';
@@ -136,7 +137,16 @@ export function MoonMark({ size = 40, glow = false, phase }: { size?: number | s
   const p = phase ?? moonPhase();
   const illum = moonIllumination(p);
   const px = typeof size === 'number' ? size : 160;
-  const [src] = useState(() => moonImage(Math.round(Math.min(320, px * Math.min(2, window.devicePixelRatio || 1))), p));
+  const S = Math.round(Math.min(640, px * Math.min(2, window.devicePixelRatio || 1)));
+  // the real moon from NASA's maps once they've loaded; the drawn one stands in for the first moment
+  const [src, setSrc] = useState(() => moonPhotoNow(S, p) ?? moonImage(S, p));
+  useEffect(() => {
+    let live = true;
+    void moonPhoto(S, p).then((url) => live && url && setSrc(url));
+    return () => {
+      live = false;
+    };
+  }, [S, p]);
   return (
     <img
       src={src}
