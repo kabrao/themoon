@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, type Participant, type VideoTrack } from 'livekit-client';
 import { Eye, EyeOff, Headphones, HeadphoneOff, LayoutGrid, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '../../lib/format';
-import { displayName, useStore } from '../../lib/store';
+import { displayName, jsonEq, useStore } from '../../lib/store';
 import { openProfile } from '../../lib/ui';
 import { bannerUrl, idColor } from '../../lib/urls';
 import { usePrefs } from '../../lib/prefs';
@@ -136,7 +136,7 @@ function StreamStats({ track, isLocal, always }: { track: VideoTrack; isLocal: b
           else if (fullPaused) limit = 'only the small copy' + (reason ? `, ${reason}` : '');
           else limit = reason;
         }
-        setText([`${w}×${h}`, `${fps} fps`, `${mbps.toFixed(1)} Mbps`, codec, limit].filter(Boolean).join(' · '));
+        setText([isLocal ? 'You send' : '', `${w}×${h}`, `${fps} fps`, `${mbps.toFixed(1)} Mbps`, codec, limit].filter(Boolean).join(' · '));
       } catch {
         /* stats are best effort */
       }
@@ -207,6 +207,35 @@ function SelfShare({ track, small }: { track: VideoTrack; small?: boolean }) {
   );
 }
 
+/**
+ * While you share: what each friend really gets (measured on their side), not what you picked.
+ * A friend who isn't watching (the stream is off their screen) drops off the list after a few seconds.
+ */
+function ViewerStats({ guildId }: { guildId: string | null }) {
+  const seen = useVoice((s) => s.seen);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 2000);
+    return () => window.clearInterval(id);
+  }, []);
+  const names = useStore((s) => Object.fromEntries(Object.keys(seen).map((id) => [id, displayName(s, id, guildId)])), jsonEq);
+  const rows = Object.entries(seen).filter(([, v]) => now - v.at < 8000);
+  return (
+    <div onClick={(e) => e.stopPropagation()} className="absolute left-2 top-10 max-w-[calc(100%-1rem)] px-2.5 py-1.5 rounded-xl bg-night-0/75 text-[11px] tabular-nums text-regolith space-y-0.5">
+      <div className="text-dust font-medium">What friends see</div>
+      {rows.length ? (
+        rows.map(([id, v]) => (
+          <div key={id} className="truncate">
+            <span className="text-snow">{names[id] ?? 'Someone'}</span> · {v.width}×{v.height} · {v.fps} fps · {(v.kbps / 1000).toFixed(1)} Mbps
+          </div>
+        ))
+      ) : (
+        <div className="text-dust">Nobody is watching it right now.</div>
+      )}
+    </div>
+  );
+}
+
 /** Volume for the sound of someone's stream, apart from their voice. Click the speaker to mute it. */
 function StreamVolume({ userId }: { userId: string }) {
   const volume = usePrefs((p) => p.streamVolumes[userId] ?? 1);
@@ -264,11 +293,14 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
     return () => document.removeEventListener('fullscreenchange', on);
   }, []);
   const selfShare = tile.isLocal && tile.kind === 'screen';
+  // Your own share shows live when it can't film itself (see shareLoopFree); otherwise a calm card.
+  const loopFree = useVoice((s) => s.shareLoopFree);
+  const selfCard = selfShare && !loopFree;
   const fullscreen = (e: React.MouseEvent) => {
     e.stopPropagation();
     const el = box.current;
-    // No full screen for your own share: it would be the hall of mirrors at full size.
-    if (!el || !tile.track || selfShare) return;
+    // No full screen for your own share when it would film itself: the hall of mirrors at full size.
+    if (!el || !tile.track || selfCard) return;
     if (document.fullscreenElement) void document.exitFullscreen();
     else void el.requestFullscreen?.();
   };
@@ -289,7 +321,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
       )}
       style={!tile.track ? { background: `linear-gradient(160deg, ${accent}33, var(--color-night-3) 70%)` } : undefined}
     >
-      {tile.track && selfShare ? (
+      {tile.track && selfCard ? (
         <SelfShare track={tile.track} small={small} />
       ) : tile.track ? (
         <VideoView track={tile.track} mirror={tile.isLocal && tile.kind === 'user'} contain={tile.kind === 'screen'} />
@@ -314,7 +346,8 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
       </div>
       {tile.track && tile.kind === 'screen' && !tile.isLocal && tile.hasSound && !small ? <StreamVolume userId={tile.identity} /> : null}
       {tile.track && tile.kind === 'screen' && !small ? <StreamStats track={tile.track} isLocal={tile.isLocal} always={selfShare} /> : null}
-      {selfShare ? null : tile.track && tile.kind === 'screen' && !small ? (
+      {selfShare && tile.track && !small ? <ViewerStats guildId={guildId} /> : null}
+      {selfCard ? null : tile.track && tile.kind === 'screen' && !small ? (
         // Streams always show a clear button (double-click works too). Esc leaves full screen.
         <button
           onClick={fullscreen}
