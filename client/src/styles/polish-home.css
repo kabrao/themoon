@@ -128,3 +128,8 @@ svg.lucide:is([width='9'], [width='10'], [width='11'], [width='12'], [width='13'
 .face-flag > svg.lucide {
   stroke-width: 1.3px;
 }
+
+/* quiet halo Joins get soft corners; only the gold key action stays a round pill */
+.halo-btn:not(.btn-moon) {
+  border-radius: 11px;
+}

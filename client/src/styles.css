@@ -1367,11 +1367,12 @@ button:disabled {
 .home-call {
   max-width: 440px;
 }
-/* a quiet outlined pill: New chat, Join, Open the room */
+/* a quiet outlined button: New chat, Join, Open the room. Soft corners, not a pill: the round
+   pill shape is kept for the one gold key action, so shape means something */
 .ghost-pill {
   height: 32px;
   padding: 0 14px;
-  border-radius: 9999px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   gap: 6px;

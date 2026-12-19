@@ -20,11 +20,64 @@ const GOLD_TO = 75;
  * the whole wheel is squeezed evenly onto the hues outside the gold band, so no band of color
  * gets a double share.
  */
+const SPAN = 360 - (GOLD_TO - GOLD_FROM);
+/** A hash lands anywhere, so with ten friends two of them often share a color. Worked in the
+ * 0..SPAN line (the wheel with the gold band cut out) so distances are fair. */
+function rawSpot(id: string): number {
+  return ((hash(id) * 137.508) % 360) * (SPAN / 360);
+}
+const toHue = (spot: number) => Math.round(spot < GOLD_FROM ? spot : spot + (GOLD_TO - GOLD_FROM)) % 360;
+
+const placed = new Map<string, number>();
+let placedKey = '';
+
+/**
+ * Everyone this device knows (friends, people in your spaces) gets a hue at least ~24° from the
+ * others. People are placed oldest account first (ids grow with time), each at their own hash spot
+ * or the nearest free one, so a person keeps their color when someone new turns up, and the same
+ * group of friends sees the same colors on every device.
+ */
+export function placeSignatures(ids: string[]): void {
+  const sorted = [...new Set(ids)].sort((a, b) => (a.length - b.length) || (a < b ? -1 : a > b ? 1 : 0));
+  const key = sorted.join(',');
+  if (key === placedKey) return;
+  placedKey = key;
+  placed.clear();
+  const gap = Math.min(24, (SPAN / Math.max(1, sorted.length)) * 0.8);
+  const taken: number[] = [];
+  const dist = (a: number, b: number) => {
+    const d = Math.abs(a - b) % SPAN;
+    return Math.min(d, SPAN - d);
+  };
+  for (const id of sorted) {
+    const base = rawSpot(id);
+    let best = base;
+    let bestScore = -1;
+    // look outwards from the person's own spot, nearest first
+    for (let step = 0; step <= SPAN / 2; step += 2) {
+      for (const cand of step ? [base + step, base - step] : [base]) {
+        const c = ((cand % SPAN) + SPAN) % SPAN;
+        const room = taken.length ? Math.min(...taken.map((t) => dist(t, c))) : SPAN;
+        if (room >= gap) {
+          best = c;
+          bestScore = Infinity;
+          break;
+        }
+        if (room > bestScore) {
+          bestScore = room;
+          best = c;
+        }
+      }
+      if (bestScore === Infinity) break;
+    }
+    taken.push(best);
+    placed.set(id, toHue(best));
+  }
+}
+
 export function signatureHue(id: string | null | undefined): number {
   if (!id) return 220;
-  const spread = (hash(id) * 137.508) % 360;
-  const h = (spread * (360 - (GOLD_TO - GOLD_FROM))) / 360;
-  return Math.round(h < GOLD_FROM ? h : h + (GOLD_TO - GOLD_FROM)) % 360;
+  return placed.get(id) ?? toHue(rawSpot(id));
 }
 
 /** Index into the pentatonic scale used by sounds.ts (0..9). */
