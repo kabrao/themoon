@@ -29,6 +29,8 @@ import { Attachments, GifEmbedView, YouTubeEmbed, youtubeId } from './Attachment
 import { MessageContent, plainPreview } from './MessageContent';
 import { Reactions } from './Reactions';
 import { collectLinks, parseMarkdown } from '../../lib/markdown';
+import { personProps } from '../profile/personMenu';
+import { moderationItems } from '../profile/personMenu';
 
 export interface MessageItemProps {
   m: ChatMessage;
@@ -64,6 +66,7 @@ function NameButton({ userId, guildId, className }: { userId: string | null; gui
       className={cn('font-medium hover:underline', !color && 'sig-text', className)}
       style={color ? { color } : sigStyle(userId)}
       onClick={(e) => userId && openProfile({ userId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
+      {...personProps(userId, guildId)}
     >
       {name}
     </button>
@@ -329,6 +332,11 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         ...(canPin ? [{ label: m.pinned ? 'Unpin message' : 'Pin message', icon: <Pin size={16} />, onClick: () => void togglePin(m) }] : []),
         ...(m.content ? [{ label: 'Copy text', icon: <Copy size={16} />, onClick: () => void copyText(decodeContent(m.content, guildId), 'Message copied') }] : []),
         ...(mine || canManage ? [{ separator: true }, { label: 'Delete message', icon: <Trash2 size={16} />, danger: true, onClick: () => confirmDelete(m) }] : []),
+        // Mods: deal with the person who wrote it, right from the message.
+        ...(() => {
+          const mod = !mine && m.authorId ? moderationItems(guildId, m.authorId, { nameInLabel: true }) : [];
+          return mod.length ? [{ separator: true }, ...mod] : [];
+        })(),
       ];
 
   const onContext = (e: React.MouseEvent) => {
@@ -390,6 +398,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
             className="press mt-0.5 w-[38px] h-[38px] rounded-full"
             aria-label="Open profile"
             onClick={(e) => m.authorId && openProfile({ userId: m.authorId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
+            {...personProps(m.authorId, guildId)}
           >
             <Avatar user={author} userId={m.authorId} size={38} />
           </button>

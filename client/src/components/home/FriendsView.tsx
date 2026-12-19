@@ -11,6 +11,7 @@ import { Avatar, statusLabel } from '../Avatar';
 import { MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import { Button, IconButton, Input } from '../ui';
+import { personProps } from '../profile/personMenu';
 
 type Tab = 'online' | 'all' | 'pending' | 'add';
 
@@ -97,6 +98,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
               <div
                 key={r.id}
                 className="lift group flex items-center gap-3 p-3 rounded-card card hover:border-white/15 cursor-pointer"
+                {...personProps(r.id, null)}
                 onClick={() => r.type === 'friend' && void openDm(r.id, (p) => { openSheet(null); navigate(p); })}
               >
                 <Avatar userId={r.id} size={44} status={r.status} cutout="var(--color-night-1)" />

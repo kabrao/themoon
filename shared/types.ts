@@ -306,6 +306,8 @@ export interface Ban {
   user: PublicUser;
   reason: string;
   createdAt: string;
+  /** Who banned them (null if that account is gone) */
+  bannedById: Snowflake | null;
 }
 
 export interface GifResult {

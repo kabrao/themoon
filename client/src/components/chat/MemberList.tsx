@@ -5,6 +5,9 @@ import type { Channel, PresenceStatus } from '../../lib/types';
 import { openProfile } from '../../lib/ui';
 import { Avatar, statusLabel } from '../Avatar';
 import { Tooltip } from '../ui';
+import { personProps } from '../profile/personMenu';
+import { isTimedOut } from '../../lib/types';
+import { timeoutEnds } from '../../lib/format';
 
 interface Row {
   id: string;
@@ -54,6 +57,10 @@ function buildSections(s: State, guildId: string): Section[] {
 }
 
 function MemberCard({ row, guildId }: { row: Row; guildId: string | null }) {
+  const timeout = useStore((s) => {
+    const t = guildId ? s.members[guildId]?.[row.id]?.timeoutUntil : null;
+    return isTimedOut(t) ? t! : null;
+  });
   return (
     <button
       className={cn(
@@ -61,6 +68,7 @@ function MemberCard({ row, guildId }: { row: Row; guildId: string | null }) {
         row.status === 'offline' && 'opacity-50 hover:opacity-100',
       )}
       onClick={(e) => openProfile({ userId: row.id, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'left' })}
+      {...personProps(row.id, guildId)}
     >
       <Avatar userId={row.id} size={40} status={row.status} cutout="var(--color-night-1)" />
       <span className="min-w-0 flex-1">
@@ -74,7 +82,9 @@ function MemberCard({ row, guildId }: { row: Row; guildId: string | null }) {
             </Tooltip>
           ) : null}
         </span>
-        {row.custom ? (
+        {timeout ? (
+          <span className="block text-xs text-amber truncate">Timed out until {timeoutEnds(timeout)}</span>
+        ) : row.custom ? (
           <span className="mt-0.5 inline-block max-w-full truncate text-xs text-lilac bg-lilac/10 rounded-full px-2 py-px">{row.custom}</span>
         ) : (
           <span className="block text-xs text-shade">{statusLabel(row.status)}</span>

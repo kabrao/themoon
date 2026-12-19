@@ -13,6 +13,7 @@ export type ModalSpec =
   | { type: 'image'; src: string; original?: string; name?: string }
   | { type: 'pins'; channelId: string }
   | { type: 'search'; channelId: string }
+  | { type: 'nickname'; guildId: string; userId: string; back?: ModalSpec }
   | { type: 'moderate'; guildId: string; userId: string; action: 'timeout' | 'kick' | 'ban'; onDone?: () => void; back?: ModalSpec }
   | {
       type: 'confirm';
