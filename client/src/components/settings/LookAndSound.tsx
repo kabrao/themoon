@@ -106,7 +106,7 @@ export function SoundSettings() {
         onChange={(v) => setPrefs({ uiSounds: v })}
       />
       {/* Same shape as the other sliders: label left, value at the slider's right end; Play sits just after the slider */}
-      <div className="py-3 grid grid-cols-[minmax(0,28rem)_auto] items-center gap-x-3 gap-y-2">
+      <div className="py-3 grid grid-cols-[minmax(0,28rem)_auto] justify-start items-center gap-x-3 gap-y-2">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-[15px] text-regolith">Volume</span>
           <span className="text-[13px] text-shade tabular-nums">{Math.round(prefs.soundVolume * 100)}%</span>
