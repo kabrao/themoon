@@ -643,8 +643,25 @@ export async function startScreenShare() {
   }
 }
 
+/** Can this browser send H.264 at all? (The graphics card setting needs it.) */
+export function canSendH264() {
+  try {
+    return !!RTCRtpSender.getCapabilities?.('video')?.codecs.some((c) => c.mimeType.toLowerCase() === 'video/h264');
+  } catch {
+    return false;
+  }
+}
+
 async function shareScreen(r: Room) {
-  const { size, fps } = normalizeScreen(getPrefs());
+  const prefs = getPrefs();
+  // Graphics card test: graphics cards can't encode VP8, but they can encode H.264. The browser
+  // runs one encoder per copy of the stream and quietly moves a copy to the CPU when the card
+  // refuses its size: in 1.11.2 that was most likely the tiny 360p copy (too small) and 1440p (too
+  // big for this encoder). So here the stream stays at 1080p or less, and the only extra copy is 720p.
+  const gpu = !!prefs.screenGpu && canSendH264();
+  const picked = normalizeScreen(prefs);
+  const size: ScreenSize = gpu && picked.size === '1440p' ? '1080p' : picked.size;
+  const fps = picked.fps;
   const q = { ...SCREEN_SIZES[size], fps, bitrate: screenBitrate(size, fps) };
   let tracks: LocalTrack[] = [];
   try {
@@ -668,13 +685,17 @@ async function shareScreen(r: Room) {
           // stream. With only a 360p copy, anyone whose download was below the full stream's bitrate
           // (5 to 16 Mbps) fell all the way to 360p and stayed there: tested on a throttled 4 Mbps
           // link, the viewer sat on 360p for the whole call. A 720p copy in the middle catches them.
-          screenShareSimulcastLayers: screenLayers(capturedSize(t, q), q.fps),
+          screenShareSimulcastLayers: gpu ? gpuLayers(capturedSize(t, q), q.fps) : screenLayers(capturedSize(t, q), q.fps),
+          simulcast: gpu ? capturedSize(t, q) >= 900 : true,
           // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games).
           degradationPreference: q.fps >= 60 ? 'balanced' : 'maintain-resolution',
-          // VP8. H.264 was tried in 1.11.2: in the desktop app it ran on the CPU (no graphics card
-          // encoder) and only the 360p copy got through, at 0.1 Mbps.
-          videoCodec: 'vp8',
+          // VP8 by default. H.264 was tried for everyone in 1.11.2: in the desktop app it ran on the
+          // CPU and only the 360p copy got through, at 0.1 Mbps. Now it's only the opt-in test above.
+          // Friends whose app can't play H.264 get a VP8 copy (LiveKit's backup codec).
+          videoCodec: gpu ? 'h264' : 'vp8',
+          ...(gpu ? { backupCodec: { codec: 'vp8' as const } } : {}),
         });
+        if (gpu) void reportEncoder(t);
       } else {
         await r.localParticipant.publishTrack(t, { source: Track.Source.ScreenShareAudio, ...SCREEN_AUDIO_PUBLISH });
       }
@@ -743,6 +764,31 @@ export function screenLayers(shortSide: number, fps: number) {
   // Only when 720p is clearly smaller than what's shared (a small window gets no copy that's the same size).
   if (shortSide >= 900) layers.push(new VideoPreset(1280, 720, fps >= 60 ? 2_000_000 : 1_500_000, Math.min(fps, 30)));
   return layers;
+}
+
+/** For the graphics card test: one 720p copy, nothing smaller (graphics cards refuse tiny sizes). */
+function gpuLayers(shortSide: number, fps: number) {
+  return shortSide >= 900 ? [new VideoPreset(1280, 720, fps >= 60 ? 2_000_000 : 1_500_000, Math.min(fps, 30))] : [];
+}
+
+/** Tell the sharer, once, whether the graphics card really took the stream. */
+async function reportEncoder(t: LocalTrack) {
+  await new Promise((res) => setTimeout(res, 5000));
+  try {
+    const report = await t.sender?.getStats();
+    let gpuUsed: boolean | undefined;
+    let any = false;
+    report?.forEach((s: any) => {
+      if (s.type !== 'outbound-rtp' || s.kind !== 'video' || !s.framesEncoded) return;
+      any = true;
+      if (s.powerEfficientEncoder === false) gpuUsed = false;
+      else if (s.powerEfficientEncoder === true && gpuUsed !== false) gpuUsed = true;
+    });
+    if (!any || gpuUsed === undefined) return;
+    toast(gpuUsed ? 'Your graphics card is encoding your stream.' : 'Your graphics card didn’t take the stream, so the CPU is encoding it.', gpuUsed ? 'success' : 'error');
+  } catch {
+    /* best effort */
+  }
 }
 
 /** The short side of what's really captured (a window can be smaller than the size picked in settings). */
