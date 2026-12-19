@@ -142,7 +142,7 @@ function CreateGuildModal() {
               }}
               className={cn('flex-1 h-8 rounded-chip text-sm font-medium', mode === m ? 'bg-night-4 text-regolith' : 'text-dust hover:text-regolith')}
             >
-              {m === 'create' ? 'Create my own' : 'I have an invite'}
+              {m === 'create' ? 'Start one' : 'Join with a link'}
             </button>
           ))}
         </div>

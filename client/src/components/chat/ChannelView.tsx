@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Headphones, MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
+import { MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { setViewingChannel } from '../../lib/notify';
 import { guildPerms, Permissions } from '../../lib/perms';
@@ -54,10 +54,6 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
         // on phones the group's name needs the room more than its icon does
         <span className="max-sm:hidden shrink-0">
           <GroupIcon size={32} />
-        </span>
-      ) : channel.type === 'voice' ? (
-        <span className="shrink-0 w-8 h-8 rounded-full bg-mint/10 text-mint ring-1 ring-inset ring-mint/30 flex items-center justify-center">
-          <Headphones size={16} />
         </span>
       ) : null}
       <div className="min-w-0 flex-1 flex items-baseline gap-3.5">
