@@ -2713,21 +2713,31 @@ html[data-theme='night'] body {
   background: linear-gradient(0deg, rgb(70 84 130 / 0.16), transparent);
   animation: ls-breathe 21s ease-in-out infinite alternate;
 }
-/* Warp: the sky rushes toward you and settles */
-.live-sky[data-warp] .ls-zoom {
-  animation: ls-warp-a 0.75s cubic-bezier(0.3, 0, 0.2, 1);
+/* Warp, Landing and Telescope push the sky toward you and let it settle (two names per style, so
+   two moves in a row both play) */
+.live-sky[data-zoom^='warp'] .ls-zoom {
+  animation: ls-zoom-a 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  --zoom: 1.32;
 }
-.live-sky[data-warp='1'] .ls-zoom {
-  animation-name: ls-warp-b;
+.live-sky[data-zoom^='landing'] .ls-zoom {
+  animation: ls-zoom-a 0.9s cubic-bezier(0.5, 0, 0.2, 1);
+  --zoom: 1.45;
 }
-@keyframes ls-warp-a {
-  35% {
-    transform: scale(1.09);
+.live-sky[data-zoom^='telescope'] .ls-zoom {
+  animation: ls-zoom-a 0.9s cubic-bezier(0.5, 0, 0.2, 1);
+  --zoom: 1.22;
+}
+.live-sky[data-zoom$='-1'] .ls-zoom {
+  animation-name: ls-zoom-b;
+}
+@keyframes ls-zoom-a {
+  45% {
+    transform: scale(var(--zoom));
   }
 }
-@keyframes ls-warp-b {
-  35% {
-    transform: scale(1.09);
+@keyframes ls-zoom-b {
+  45% {
+    transform: scale(var(--zoom));
   }
 }
 /* Still: one calm picture, nothing moving */
@@ -2772,53 +2782,185 @@ html[data-theme='night'] body {
   view-transition-name: sky-fx;
 }
 
-/* Warp: the old screen falls past you, the new one arrives from far away */
+/* Warp: the old screen is left behind at light speed, the new one arrives out of the flash */
 html[data-vt='warp']::view-transition-old(root) {
-  animation: vt-warp-out 0.3s cubic-bezier(0.5, 0, 0.9, 0.5) both;
+  animation: vt-warp-out 0.28s cubic-bezier(0.6, 0, 0.9, 0.4) both;
+  transform-origin: var(--vt-x) var(--vt-y);
 }
 html[data-vt='warp']::view-transition-new(root) {
-  animation: vt-warp-in 0.46s cubic-bezier(0.16, 1, 0.3, 1) 0.07s both;
+  animation: vt-warp-in 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.21s both;
+  transform-origin: var(--vt-x) var(--vt-y);
 }
 @keyframes vt-warp-out {
   to {
     opacity: 0;
-    transform: scale(1.14);
-    filter: blur(6px);
+    transform: scale(1.4);
+    filter: blur(5px) brightness(1.6);
   }
 }
 @keyframes vt-warp-in {
   from {
     opacity: 0;
-    transform: scale(0.9);
-    filter: blur(8px);
+    transform: scale(0.84);
+    filter: blur(7px) brightness(1.9);
   }
 }
-html[data-vt-kind='out'][data-vt='warp']::view-transition-old(root) {
-  animation-name: vt-warp-back-out;
-}
-html[data-vt-kind='out'][data-vt='warp']::view-transition-new(root) {
-  animation-name: vt-warp-back-in;
-}
-@keyframes vt-warp-back-out {
-  to {
-    opacity: 0;
-    transform: scale(0.88);
-    filter: blur(6px);
-  }
-}
-@keyframes vt-warp-back-in {
-  from {
-    opacity: 0;
-    transform: scale(1.1);
-    filter: blur(8px);
-  }
-}
-.vt-warp {
+.vt-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  mix-blend-mode: screen;
+}
+
+/* Landing: dive into what you clicked; it swells into a planet, you pass through its glowing air */
+html[data-vt='landing']::view-transition-old(root) {
+  animation: vt-land-out 0.3s cubic-bezier(0.55, 0, 0.85, 0.35) both;
+  transform-origin: var(--vt-x) var(--vt-y);
+}
+html[data-vt='landing']::view-transition-new(root) {
+  animation: vt-land-in 0.44s cubic-bezier(0.2, 0.9, 0.3, 1) 0.26s both;
+}
+@keyframes vt-land-out {
+  to {
+    opacity: 0.2;
+    transform: scale(2.4);
+    filter: blur(3px);
+  }
+}
+@keyframes vt-land-in {
+  from {
+    opacity: 0;
+    transform: scale(1.1);
+    filter: blur(5px);
+  }
+}
+.vt-planet {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0;
+  /* the painted moon goes on top of this (TransitionFx.tsx); this is how it looks before that's ready */
+  background: radial-gradient(circle at 34% 30%, rgb(214 216 222), rgb(120 124 136) 55%, rgb(40 44 56) 80%);
+  background-size: cover;
+  filter: brightness(0.72) contrast(1.05);
+  box-shadow:
+    0 0 30px 8px rgb(210 220 245 / 0.45),
+    0 0 90px 30px rgb(160 180 230 / 0.2);
+}
+.vt-fx.is-on .vt-planet {
+  animation: vt-planet 0.7s cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+@keyframes vt-planet {
+  0% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  8% {
+    opacity: 1;
+  }
+  36% {
+    opacity: 1;
+    transform: scale(var(--cover));
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: scale(calc(var(--cover) * 1.6));
+  }
+}
+/* the air: a soft blue-white glow as you pass through */
+.vt-air {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle at var(--cx) var(--cy), rgb(215 228 255 / 0.4), rgb(140 170 240 / 0.18) 40%, transparent 75%);
+}
+.vt-fx.is-on .vt-air {
+  animation: vt-air 0.72s ease-in-out both;
+}
+@keyframes vt-air {
+  28% {
+    opacity: 0;
+  }
+  44% {
+    opacity: 0.8;
+  }
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Telescope: a lens narrows over what you clicked, magnifies it, then opens on the new place in focus */
+@property --ap {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+html[data-vt='telescope']::view-transition-old(root) {
+  animation: vt-scope-out 0.4s cubic-bezier(0.45, 0, 0.7, 0.4) both;
+  transform-origin: var(--vt-x) var(--vt-y);
+}
+html[data-vt='telescope']::view-transition-new(root) {
+  animation: vt-scope-in 0.4s cubic-bezier(0.2, 0.8, 0.3, 1) 0.34s both;
+  transform-origin: var(--vt-x) var(--vt-y);
+}
+@keyframes vt-scope-out {
+  80% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+    filter: blur(6px);
+  }
+}
+@keyframes vt-scope-in {
+  from {
+    opacity: 0.4;
+    transform: scale(1.5);
+    filter: blur(9px);
+  }
+}
+.vt-fx.is-on {
+  animation: vt-aperture 0.76s cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+html:not([data-vt='telescope']) .vt-fx.is-on {
+  animation: none;
+}
+@keyframes vt-aperture {
+  0% {
+    --ap: calc(var(--vt-r) + 80px);
+  }
+  42% {
+    --ap: min(24vmin, 190px);
+  }
+  52% {
+    --ap: min(24vmin, 190px);
+  }
+  100% {
+    --ap: calc(var(--vt-r) + 120px);
+  }
+}
+.vt-scope {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--vt-x) var(--vt-y), transparent calc(var(--ap) - 1px), rgb(2 3 8 / 0.97) calc(var(--ap) + 18px));
+}
+.vt-lens {
+  position: absolute;
+  left: calc(var(--vt-x) - var(--ap));
+  top: calc(var(--vt-y) - var(--ap));
+  width: calc(var(--ap) * 2);
+  height: calc(var(--ap) * 2);
+  border-radius: 50%;
+  border: 1.5px solid rgb(225 232 255 / 0.55);
+  box-shadow:
+    0 0 0 1.5px rgb(255 140 120 / 0.18),
+    0 0 0 3px rgb(120 150 255 / 0.12),
+    inset 0 0 60px 18px rgb(2 3 8 / 0.55),
+    inset 0 0 0 1px rgb(120 150 255 / 0.3);
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.07), transparent 38%);
 }
 
 /* Moonlight: the new screen opens as a circle of light from where you clicked */

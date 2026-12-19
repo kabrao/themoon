@@ -22,7 +22,8 @@ import { SpaceRow } from './SpaceRow';
 import { HOME, activeTab, closeTab, cycleTab, newTab, pruneTabs, setActivePath } from '../../lib/tabs';
 import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
-import { LiveSky, TransitionFx } from '../sky/LiveSky';
+import { LiveSky } from '../sky/LiveSky';
+import { TransitionFx } from '../sky/TransitionFx';
 
 export { lastChannelKey };
 

@@ -44,7 +44,7 @@ export interface Prefs {
   /** Cinematic night's sky moves (twinkling stars, a slow drift, shooting stars). Off keeps it still to save power. */
   liveSky: boolean;
   /** how moving between places looks (see lib/skyRouter.tsx) */
-  transition: 'warp' | 'moonlight' | 'drift' | 'off';
+  transition: 'warp' | 'landing' | 'telescope' | 'moonlight' | 'drift' | 'off';
 }
 
 const DEFAULTS: Prefs = {
@@ -78,7 +78,7 @@ const DEFAULTS: Prefs = {
   uiSounds: true,
   soundVolume: 0.6,
   liveSky: true,
-  transition: 'moonlight',
+  transition: 'warp',
 };
 
 const KEY = 'themoon:prefs';

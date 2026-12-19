@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { paintNightSky, rng } from '../../lib/sky';
 import { usePrefs } from '../../lib/prefs';
-import { useSkyMove, type SkyMove } from '../../lib/skyRouter';
+import { useSkyMove } from '../../lib/skyRouter';
 import { useVoice } from '../../voice/voice';
 
 /**
@@ -121,7 +121,7 @@ function Sky() {
 
   const style = { '--pan-x': `${pan}%`, '--pan-y': place === 'home' ? '0%' : '-2.4%' } as CSSProperties;
   return (
-    <div ref={root} className="live-sky" data-still={still ? '' : undefined} data-warp={move?.style === 'warp' ? move.id % 2 : undefined} style={style} aria-hidden>
+    <div ref={root} className="live-sky" data-still={still ? '' : undefined} data-zoom={move && move.style !== 'drift' && move.style !== 'moonlight' ? `${move.style}-${move.id % 2}` : undefined} style={style} aria-hidden>
       <div className="ls-pan">
         <div className="ls-zoom">
           <div className="ls-drift">
@@ -142,7 +142,7 @@ function Sky() {
   );
 }
 
-const STAR_COLORS = ['255 246 232', '222 232 255', '255 228 205', '236 242 255', '200 215 255', '255 236 214'];
+export const STAR_COLORS = ['255 246 232', '222 232 255', '255 228 205', '236 242 255', '200 215 255', '255 236 214'];
 
 /**
  * The brighter stars that twinkle: a fixed scatter for this size, thicker along the Milky Way.
@@ -318,94 +318,4 @@ function useHidden() {
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
   return h;
-}
-
-/**
- * The light that plays over a transition, on top of everything for half a second: Warp's
- * streaks of starlight, Moonlight's glowing edge. It's its own layer in the transition
- * (view-transition-name: sky-fx), so it animates live while the screens swap.
- */
-export function TransitionFx() {
-  const move = useSkyMove((s) => s.move);
-  const go = useSkyMove((s) => s.go);
-  if (!move || move.style === 'drift') return null;
-  // it's in place (and captured as its own layer) from the start; its light plays once the screens start to swap
-  const on = go === move.id;
-  return move.style === 'warp' ? <WarpStreaks key={move.id} move={move} on={on} /> : <MoonRing key={move.id} move={move} on={on} />;
-}
-
-function MoonRing({ move, on }: { move: SkyMove; on: boolean }) {
-  const r = Math.hypot(Math.max(move.x, innerWidth - move.x), Math.max(move.y, innerHeight - move.y));
-  return (
-    <div className={on ? 'vt-fx is-on' : 'vt-fx'} aria-hidden>
-      <span className="vt-ring" style={{ left: move.x - r, top: move.y - r, width: r * 2, height: r * 2 }} />
-      <span className="vt-spark" style={{ left: move.x, top: move.y }} />
-    </div>
-  );
-}
-
-function WarpStreaks({ move, on }: { move: SkyMove; on: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    if (!on) return;
-    const cv = ref.current;
-    const c = cv?.getContext('2d');
-    if (!cv || !c) return;
-    const W = (cv.width = innerWidth);
-    const H = (cv.height = innerHeight);
-    // the vanishing point leans toward where you clicked
-    const vx = W / 2 + (move.x - W / 2) * 0.45;
-    const vy = H / 2 + (move.y - H / 2) * 0.45;
-    const far = Math.hypot(W, H);
-    const R = rng(move.id * 97 + 11);
-    const lines = Array.from({ length: 150 }, () => ({
-      a: R() * Math.PI * 2,
-      r: 30 + R() * far * 0.5,
-      v: 0.6 + R() * 1.1,
-      w: 0.6 + R() * 1.4,
-      c: STAR_COLORS[Math.floor(R() * STAR_COLORS.length)].replace(/ /g, ','),
-    }));
-    // on the page's animation clock, so it stays in step with the CSS half of the transition
-    const clock = () => Number(document.timeline?.currentTime ?? performance.now());
-    const start = clock();
-    const dur = 560;
-    let raf = 0;
-    const frame = () => {
-      const t = Math.min(1, (clock() - start) / dur);
-      c.clearRect(0, 0, W, H);
-      // rushing in fast, then easing out; brightest a third of the way through
-      const k = 1 - Math.pow(1 - t, 3);
-      const glow = Math.sin(Math.min(1, t * 1.25) * Math.PI);
-      c.lineCap = 'round';
-      for (const l of lines) {
-        const r0 = l.r * (1 + k * 1.6 * l.v);
-        const r1 = r0 + (40 + 520 * glow) * l.v * (0.4 + l.r / far);
-        const cos = Math.cos(l.a);
-        const sin = Math.sin(l.a);
-        const g = c.createLinearGradient(vx + cos * r0, vy + sin * r0, vx + cos * r1, vy + sin * r1);
-        g.addColorStop(0, `rgba(${l.c},0)`);
-        g.addColorStop(1, `rgba(${l.c},${(0.75 * glow).toFixed(3)})`);
-        c.strokeStyle = g;
-        c.lineWidth = l.w;
-        c.beginPath();
-        c.moveTo(vx + cos * r0, vy + sin * r0);
-        c.lineTo(vx + cos * r1, vy + sin * r1);
-        c.stroke();
-      }
-      // a soft flash at the vanishing point
-      const fl = c.createRadialGradient(vx, vy, 0, vx, vy, far * 0.35);
-      fl.addColorStop(0, `rgba(225,232,255,${(0.16 * glow).toFixed(3)})`);
-      fl.addColorStop(1, 'rgba(225,232,255,0)');
-      c.fillStyle = fl;
-      c.fillRect(0, 0, W, H);
-      if (t < 1) raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [move, on]);
-  return (
-    <div className="vt-fx" aria-hidden>
-      <canvas ref={ref} className="vt-warp" />
-    </div>
-  );
 }

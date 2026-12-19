@@ -12,20 +12,26 @@ import { HOME, useTabs } from './tabs';
  * through the transition (styles: `[data-vt]` in styles.css, the sky's part in sky/LiveSky.tsx).
  *
  * Styles (Settings → Look, sound and updates):
- * - warp: the stars stretch past you, the old screen falls away and the new one arrives from far.
+ * - warp: a jump to light speed: star trails rush past, the old screen falls behind you and the
+ *   new one arrives out of the flash.
+ * - landing: you dive into what you clicked, like coming down onto a planet through its glow.
+ * - telescope: the view narrows to a lens, zooms in on what you clicked, then the new place comes
+ *   into focus as the lens opens.
  * - moonlight: the new screen opens as a circle of light from where you clicked.
  * - drift: the sky turns sideways like a camera, the screens slide with depth.
  * - off: the old quick fade.
  */
-export type TransitionStyle = 'warp' | 'moonlight' | 'drift' | 'off';
+export type TransitionStyle = 'warp' | 'landing' | 'telescope' | 'moonlight' | 'drift' | 'off';
 export const TRANSITIONS: { id: TransitionStyle; name: string; description: string }[] = [
-  { id: 'warp', name: 'Warp', description: 'The stars stretch past you and the new place arrives from far away.' },
+  { id: 'warp', name: 'Warp', description: 'A jump to light speed: star trails rush past and the new place arrives out of the flash.' },
+  { id: 'landing', name: 'Landing', description: 'You dive into what you clicked, like coming down onto a planet.' },
+  { id: 'telescope', name: 'Telescope', description: 'The view narrows to a lens, zooms in, then the new place comes into focus.' },
   { id: 'moonlight', name: 'Moonlight', description: 'The new place opens as a circle of light from where you clicked.' },
   { id: 'drift', name: 'Drift', description: 'The sky turns like a camera and places slide in with depth.' },
   { id: 'off', name: 'Off', description: 'A quick fade, nothing else.' },
 ];
 export function normalizeTransition(v: unknown): TransitionStyle {
-  return v === 'warp' || v === 'drift' || v === 'off' || v === 'moonlight' ? v : 'moonlight';
+  return TRANSITIONS.some((t) => t.id === v) ? (v as TransitionStyle) : 'warp';
 }
 
 /** What's playing right now, for the sky and the overlay (null when nothing is). */
@@ -39,6 +45,8 @@ export interface SkyMove {
   dir: 1 | -1;
   /** 'in' going into a chat from home, 'out' back home, 'across' chat to chat */
   kind: 'in' | 'out' | 'across';
+  /** the thing you clicked (a row, a tab, a room), for Landing to dive into */
+  rect: { l: number; t: number; w: number; h: number } | null;
 }
 export const useSkyMove = create<{ move: SkyMove | null; place: 'home' | 'chat'; /** the move whose screens have started to swap */ go: number }>(() => ({
   move: null,
@@ -46,10 +54,18 @@ export const useSkyMove = create<{ move: SkyMove | null; place: 'home' | 'chat';
   place: placeOf(location.pathname) === 'home' ? 'home' : 'chat',
 }));
 
-// where you last pressed, so Moonlight opens from there (keyboard moves open from the middle)
-let lastPress = { x: 0, y: 0, t: 0 };
+// where you last pressed and what, so a transition starts from there (keyboard moves start from the middle)
+let lastPress: { x: number; y: number; t: number; rect: SkyMove['rect'] } = { x: 0, y: 0, t: 0, rect: null };
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (e) => (lastPress = { x: e.clientX, y: e.clientY, t: performance.now() }), { capture: true, passive: true });
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      const el = (e.target as Element | null)?.closest?.('a, button, [role="button"], [role="tab"], [data-flip], li');
+      const r = el?.getBoundingClientRect();
+      lastPress = { x: e.clientX, y: e.clientY, t: performance.now(), rect: r && r.width < innerWidth * 0.9 ? { l: r.left, t: r.top, w: r.width, h: r.height } : null };
+    },
+    { capture: true, passive: true },
+  );
 }
 
 /** The "place" a path is: home, or the chat / space it shows (so ?query changes don't count). */
@@ -125,6 +141,7 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           y: pressed ? lastPress.y : innerHeight / 2,
           dir,
           kind,
+          rect: pressed ? lastPress.rect : null,
         };
         const root = document.documentElement;
         root.dataset.vt = style;
@@ -135,6 +152,9 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         // the farthest corner from where it starts, so Moonlight's circle covers the screen
         const far = Math.hypot(Math.max(move.x, innerWidth - move.x), Math.max(move.y, innerHeight - move.y));
         root.style.setProperty('--vt-r', `${Math.ceil(far)}px`);
+        // the clicked thing's box, as an inset() from each edge, for Landing
+        const box = move.rect ?? { l: move.x - 40, t: move.y - 24, w: 80, h: 48 };
+        root.style.setProperty('--vt-box', `${box.t}px ${innerWidth - box.l - box.w}px ${innerHeight - box.t - box.h}px ${box.l}px`);
         running?.skipTransition();
         const vt = doc.startViewTransition(() => {
           flushSync(() => {
