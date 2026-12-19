@@ -50,6 +50,19 @@ export function formatStamp(iso: string | number): string {
   return `${shortDate.format(d)} ${timeFmt.format(d)}`;
 }
 
+const dayMonth = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+/** When a timeout ends: "4:20 PM" today, "tomorrow at 4:20 PM", or "Thu, Dec 24 at 4:20 PM". */
+export function timeoutEnds(iso: string | number): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const tom = new Date(now);
+  tom.setDate(now.getDate() + 1);
+  if (sameDay(d, now)) return timeFmt.format(d);
+  if (sameDay(d, tom)) return `tomorrow at ${timeFmt.format(d)}`;
+  return `${dayMonth.format(d)} at ${timeFmt.format(d)}`;
+}
+
 export function isSameDay(a: string | number, b: string | number) {
   return sameDay(new Date(a), new Date(b));
 }
