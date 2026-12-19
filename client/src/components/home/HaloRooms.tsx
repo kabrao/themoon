@@ -19,12 +19,13 @@ import { FaceFlag, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStat
 const U = 16; // one "rem" of the sky, before it scales with the window
 const MAX_SHOWN = 4;
 
-// where the rooms sit, as fractions of the field: the key room first
+// where the rooms sit, as fractions of the field: the key room first. The small rooms share one
+// line, so their names and Join buttons sit level with each other.
 const SLOTS: [number, number][][] = [
   [[0.5, 0.4]],
   [[0.4, 0.3], [0.78, 0.72]],
-  [[0.53, 0.3], [0.21, 0.72], [0.8, 0.7]],
-  [[0.5, 0.27], [0.16, 0.75], [0.5, 0.8], [0.84, 0.75]],
+  [[0.53, 0.3], [0.21, 0.71], [0.8, 0.71]],
+  [[0.5, 0.27], [0.16, 0.79], [0.5, 0.79], [0.84, 0.79]],
 ];
 // how wide a small room may be (its orbit's half width), as a fraction of the field, so rooms never touch
 const SMALL_MAX = [0, 0.3, 0.2, 0.13];
@@ -89,10 +90,12 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
     } else {
       const K = Math.max(0.72, Math.min(1.7, size.w / 736, size.h / 640));
       const slots = SLOTS[shown.length - 1];
+      // small rooms are all the size of the busiest small one, so they line up
+      const smallN = Math.max(0, ...shown.slice(1).map((r) => Math.min(r.people.length, 5)));
       placed = shown.map((room, i) => {
         const key = i === 0;
         const n = room.people.length;
-        const want = (key ? (n >= 5 || shown.length === 1 ? 12.5 : 10.5) : 7.4 + 0.3 * Math.min(n, 5)) * U * K;
+        const want = (key ? (n >= 5 || shown.length === 1 ? 12.5 : 10.5) : 7.4 + 0.3 * smallN) * U * K;
         const rx = Math.min(want, size.w * (key ? 0.3 : SMALL_MAX[shown.length - 1]), size.h * (key ? 0.62 : 0.5));
         const scale = rx / want;
         return {

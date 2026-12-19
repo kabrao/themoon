@@ -88,6 +88,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
   });
   const ta = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const sendBtn = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
   const canSend = can(perms, Permissions.SEND_MESSAGES);
@@ -306,6 +307,13 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
       return;
     }
     const content = text;
+    // the arrow flies off and a new one rises in its place (only seen with the "moments" flavor)
+    const b = sendBtn.current;
+    if (b) {
+      b.classList.remove('is-sent');
+      void b.offsetWidth;
+      b.classList.add('is-sent');
+    }
     const list = files.map((f) => (f.spoiler && !/^SPOILER_/i.test(f.file.name) ? new File([f.file], `SPOILER_${f.file.name}`, { type: f.file.type }) : f.file));
     const reply = replying;
     files.forEach((f) => f.url && URL.revokeObjectURL(f.url));
@@ -525,11 +533,13 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               </button>
             </Tooltip>
             <button
+              ref={sendBtn}
               aria-label="Send"
+              onAnimationEnd={(e) => e.currentTarget.classList.remove('is-sent')}
               onClick={() => void send()}
               disabled={!text.trim() && !files.length}
               className={cn(
-                'press w-10 h-10 ml-1 rounded-full flex items-center justify-center transition-all duration-200',
+                'send-btn press w-10 h-10 ml-1 rounded-full flex items-center justify-center transition-all duration-200',
                 text.trim() || files.length ? 'bg-moon text-ink scale-100 shadow-[0_0_24px_-4px_var(--accent-glow)]' : 'bg-white/[0.04] text-shade scale-95 pointer-events-none',
               )}
             >

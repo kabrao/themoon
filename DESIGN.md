@@ -73,6 +73,23 @@ Scale (px): 11 meta · 12 small · 13 secondary · 14 UI · 15 messages (user se
 
 Floating things (`.glass`) are nearly opaque (`--glass-bg` at 94%) with a blur behind, so text under them never shows through.
 
+## Craft details
+
+- **Lines:** on home, the chat list starts exactly on the greeting's line (`--list-in` = the moon + its gap). The small live rooms sit on one line, the same size, so their names and Join buttons are level.
+- **Shadows** are the night's blue-black (`rgb(1 4 18)`), never grey, in two layers: a close one and a soft one far below.
+- **Gradients that fade to nothing** (scrims, halos, masks) use several stops along a curve, not two, so there's no edge or banding in the dark.
+- **Text:** headings use `text-wrap: balance`, paragraphs `pretty`. The text cursor and selection are moonlight.
+- **Tooltips** draw a shortcut as a keycap: a label like "New tab (Ctrl T)" becomes "New tab [Ctrl T]".
+- **Chats:** messages fade softly under the header (`.msg-scroll`) instead of being cut by its line.
+
+## A pinch of salt (being tried, Dec 2026)
+
+Three small personality flavors, off by default, turned on per device with localStorage `themoon:salt` (words separated by spaces) and read by `lib/salt.ts` (`data-salt` on `<html>`):
+
+- `moonlight`: raised things (the box where you write, pills, buttons, keycaps, the gold button) get a lit edge on the moon's side and a soft sheen; faces get a thin rim of light on their upper left; the row you point at is lit from the left.
+- `words`: the app speaks in nights. "Still up, Kabra?" after midnight, "Late one tonight" after 10 PM; day lines say Tonight, Last night, Thursday night; message times show only the time (the day line says the day); "New since you left".
+- `moments`: your message gets a sweep of moonlight as it lands, the send arrow flies off and a new one rises, a reaction pops when it becomes yours and its count rolls, faces lift when you point at them, the moon turns a little toward you. Only things that change while you watch move.
+
 ## Motion
 
 - Hover and press: 160ms, `--ease-glide`. Buttons press to 97%.

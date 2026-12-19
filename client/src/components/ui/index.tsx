@@ -213,7 +213,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          'pop-in relative max-h-[calc(100vh-2rem)] overflow-y-auto scroll-thin',
+          'pop-in relative max-h-[calc(100dvh-2rem)] overflow-y-auto scroll-thin',
           !bare && 'bg-night-2 rounded-sheet shadow-sheet w-full',
           !bare && (wide ? 'max-w-2xl' : 'max-w-md'),
           className,
@@ -279,6 +279,19 @@ export function Tooltip({ label, side = 'top', children, delay = 250 }: { label:
   );
 }
 
+/** "New tab (Ctrl T)" reads as words and a key: the shortcut is drawn as a keycap, like everywhere else. */
+function withKeys(label: ReactNode): ReactNode {
+  if (typeof label !== 'string') return label;
+  const m = /^(.*\S)\s+\(((?:Ctrl|Alt|Shift|Esc|Enter)[^)]*)\)$/.exec(label);
+  if (!m) return label;
+  return (
+    <span className="inline-flex items-center gap-2">
+      {m[1]}
+      <kbd className="keycap">{m[2]}</kbd>
+    </span>
+  );
+}
+
 function TooltipBubble({ rect, side, label }: { rect: DOMRect; side: Side; label: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: -9999, top: -9999 });
@@ -314,7 +327,7 @@ function TooltipBubble({ rect, side, label }: { rect: DOMRect; side: Side; label
       style={{ left: pos.left, top: pos.top }}
       className="fade-in fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-[10px] bg-night-0 border border-white/10 text-[12.5px] font-medium text-regolith shadow-pop max-w-xs"
     >
-      {label}
+      {withKeys(label)}
     </div>,
     document.body,
   );

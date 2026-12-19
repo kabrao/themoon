@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { decodeContent, deleteMessageApi, editMessage, forgetRetry, retrySend, toggleReaction, togglePin } from '../../lib/chat';
 import { cn, formatDuration, formatFull, formatStamp, formatTime } from '../../lib/format';
+import { hasSalt } from '../../lib/salt';
 import { can, Permissions } from '../../lib/perms';
 import { sigStyle } from '../../lib/signature';
 import { dropPending, displayName, roleColor, useStore, type ChatMessage } from '../../lib/store';
@@ -78,7 +79,7 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
   const metaUser = typeof m.meta?.userId === 'string' ? (m.meta.userId as string) : null;
   const time = (
     <Tooltip label={formatFull(m.createdAt)}>
-      <span className="text-xs text-shade ml-2">{formatStamp(m.createdAt)}</span>
+      <span className="text-xs text-shade ml-2">{hasSalt('words') ? formatTime(m.createdAt) : formatStamp(m.createdAt)}</span>
     </Tooltip>
   );
   let icon = <ArrowRight size={16} className="text-mint" />;
@@ -376,6 +377,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         mentionsMe && 'msg-mention',
         highlight && 'flash',
         fresh && 'msg-in',
+        fresh && mine && 'is-mine',
       )}
     >
       <div className="w-[38px] shrink-0">
@@ -401,7 +403,8 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
           <div className="flex items-baseline gap-2 leading-5 mb-0.5">
             <NameButton userId={m.authorId} guildId={guildId} className="text-[14.5px] font-semibold" />
             <Tooltip label={formatFull(m.createdAt)}>
-              <span className="text-[12px] text-shade select-none tabular-nums">{sameDayAsToday(m.createdAt) ? time : formatStamp(m.createdAt)}</span>
+              <span className="text-[12px] text-shade select-none tabular-nums">{/* the day line above already says "Last night", so the words flavor shows only the time */}
+                {sameDayAsToday(m.createdAt) || hasSalt('words') ? time : formatStamp(m.createdAt)}</span>
             </Tooltip>
           </div>
         ) : null}
@@ -451,7 +454,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       </div>
 
       {!local && !editing ? (
-        <div className="absolute right-4 sm:right-6 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
+        <div className="absolute right-4 sm:right-6 md:right-8 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
           {canReact ? (
             <IconButton label="Add reaction" onClick={(e) => setReactAnchor(e.currentTarget.getBoundingClientRect())}>
               <SmilePlus size={17} />

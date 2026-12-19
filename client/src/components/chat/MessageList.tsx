@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, Headphones, MessagesSquare } from 'lucide-react';
 import { ack, loadLatest, loadNewer, loadOlder, loadUntil } from '../../lib/chat';
-import { cn, formatDate, isSameDay, snowGt, snowflakeTime } from '../../lib/format';
+import { cn, formatDate, isSameDay, nightDay, snowGt, snowflakeTime } from '../../lib/format';
+import { hasSalt } from '../../lib/salt';
 import { windowFocused } from '../../lib/notify';
 import { dmName, getState, useStore, type ChatMessage } from '../../lib/store';
 import type { Channel } from '../../lib/types';
@@ -207,7 +208,9 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     if (newDay) {
       rows.push(
         <div key={`d-${m.id}`} className="flex items-center gap-4 mx-4 sm:mx-6 md:mx-8 mt-8 mb-1 select-none" role="separator">
-          <span className="font-display text-[18px] text-dust">{formatDate(m.createdAt)}</span>
+          <span className="font-display text-[18px] text-dust" title={formatDate(m.createdAt)}>
+            {hasSalt('words') ? nightDay(m.createdAt) : formatDate(m.createdAt)}
+          </span>
           <span className="flex-1 h-px bg-white/[0.08]" />
         </div>,
       );
@@ -217,7 +220,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     if (showUnread) {
       rows.push(
         <div key={`u-${m.id}`} className="flex items-center gap-3 mx-4 sm:mx-6 md:mx-8 mt-4 -mb-1" role="separator" aria-label="New messages">
-          <span className="text-[12px] font-semibold text-gold leading-[18px] shrink-0">New</span>
+          <span className="text-[12px] font-semibold text-gold leading-[18px] shrink-0">{hasSalt('words') ? 'New since you left' : 'New'}</span>
           <span className="flex-1 h-px bg-gold/35" />
         </div>,
       );
@@ -231,10 +234,11 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
       isNormal(m) &&
       !m.replyToId &&
       (m.pending || prev.pending ? true : snowflakeTime(m.id) - snowflakeTime(prev.id) < GROUP_MS);
-    const fresh = m.pending ? !m.failed : m.authorId !== meId && new Date(m.createdAt).getTime() > openedAt;
+    // your own message stays fresh after the server confirms it (same row, see the key), so its landing isn't cut short
+    const fresh = m.pending ? !m.failed : new Date(m.createdAt).getTime() > openedAt && (m.authorId !== meId || !!m.nonce);
     rows.push(
       <MessageItem
-        key={m.nonce && (m.pending || m.failed) ? `n-${m.nonce}` : m.id}
+        key={m.nonce ? `n-${m.nonce}` : m.id}
         m={m}
         channel={channel}
         grouped={grouped}
@@ -249,7 +253,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
 
   return (
     <div className="relative flex-1 min-h-0">
-      <div ref={scroller} onScroll={onScroll} className="absolute inset-0 overflow-y-auto overflow-x-hidden scroll-thin" role="log" aria-label="Messages">
+      <div ref={scroller} onScroll={onScroll} className="msg-scroll absolute inset-0 overflow-y-auto overflow-x-hidden scroll-thin" role="log" aria-label="Messages">
         <div ref={content} className="min-h-full flex flex-col justify-end pb-6">
           {cm?.loaded && !cm.hasMore ? <Intro channel={channel} /> : null}
           {!cm?.loaded || (cm.loading && cm.hasMore) ? (

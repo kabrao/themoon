@@ -50,6 +50,22 @@ export function formatStamp(iso: string | number): string {
   return `${shortDate.format(d)} ${timeFmt.format(d)}`;
 }
 
+const weekdayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
+
+/** A day said the way friends say it at night: "Tonight", "Last night", "Thursday night", or a date. */
+export function nightDay(iso: string | number, now = new Date()): string {
+  const d = new Date(iso);
+  const h = d.getHours();
+  const evening = h >= 18 || h < 4;
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  if (sameDay(d, now)) return evening ? 'Tonight' : 'Today';
+  if (sameDay(d, yest)) return evening ? 'Last night' : 'Yesterday';
+  const days = (now.getTime() - d.getTime()) / 86_400_000;
+  if (days > 0 && days < 6.5) return `${weekdayFmt.format(d)}${evening ? ' night' : ''}`;
+  return dateFmt.format(d);
+}
+
 export function isSameDay(a: string | number, b: string | number) {
   return sameDay(new Date(a), new Date(b));
 }

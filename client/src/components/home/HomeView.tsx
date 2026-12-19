@@ -8,7 +8,8 @@ import { Avatar, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import { MeButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
-import { timeGreeting } from '../layout/bits';
+import { nightGreeting, timeGreeting } from '../layout/bits';
+import { hasSalt } from '../../lib/salt';
 import { liveRooms, type LiveRoom } from '../layout/convo';
 import { ChatList, useChatCounts } from '../layout/ChatList';
 import { TabStrip } from '../layout/TabStrip';
@@ -35,7 +36,8 @@ export function HomeView() {
     return ch ? (ch.guildId ? ch.name : 'the call') : '';
   });
   const friendsAround = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline').length);
-  const greeting = `${timeGreeting()}, ${me?.displayName || me?.username || ''}`;
+  const myName = me?.displayName || me?.username || '';
+  const greeting = hasSalt('words') ? nightGreeting(myName) : `${timeGreeting()}, ${myName}`;
   const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
   const halos = usePrefs((p) => p.theme === 'night');
 
