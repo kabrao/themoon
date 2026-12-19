@@ -23,7 +23,7 @@ import { getSocket, setVoiceHooks } from '../lib/socket';
 import type { StreamSeen } from '../lib/types';
 import { ring, sounds, unlockAudio } from '../lib/sounds';
 import { getState } from '../lib/store';
-import { toast } from '../lib/ui';
+import { confirmDialog, toast } from '../lib/ui';
 import { MicProcessor, chainNeeded } from './micProcessor';
 
 const CAMERA_ENCODING = { maxBitrate: 2_500_000, maxFramerate: 30 };
@@ -225,7 +225,8 @@ function micChainOptions() {
   return { strongNoise: p.strongNoise, gain: p.inputGain };
 }
 
-async function setupMicTrack(track: LocalAudioTrack) {
+/** Put RNNoise and the volume on the mic (or take them off). Do this before publishing, so friends never hear the raw mic. */
+async function applyMicChain(track: LocalAudioTrack) {
   const opts = micChainOptions();
   try {
     if (chainNeeded(opts)) {
@@ -238,6 +239,10 @@ async function setupMicTrack(track: LocalAudioTrack) {
     console.warn('mic clean-up failed, sending the plain mic', err);
     toast('Strong noise suppression couldn’t start, so your mic is sent as is.', 'error');
   }
+}
+
+async function setupMicTrack(track: LocalAudioTrack, chainReady = false) {
+  if (!chainReady) await applyMicChain(track);
   startMicMeter(track);
   // Switching mics swaps the underlying track: point the meter at the new one.
   if (!meteredTracks.has(track)) {
@@ -249,6 +254,36 @@ async function setupMicTrack(track: LocalAudioTrack) {
       }, 300);
     });
   }
+}
+
+/**
+ * A mic started while we're still connecting (getUserMedia and RNNoise take a few hundred ms), so
+ * it's ready to publish the moment the room is. null: it failed, so applyMic tries again and shows why.
+ */
+let preparedMic: Promise<LocalAudioTrack | null> | null = null;
+function prepareMic() {
+  dropPreparedMic();
+  const s = useVoice.getState();
+  // Muted or deafened: don't open the mic early (the browser would show it as recording).
+  if (s.selfDeaf || s.selfMute) return;
+  preparedMic = (async () => {
+    try {
+      const track = await createLocalAudioTrack(micConstraints());
+      await applyMicChain(track);
+      return track;
+    } catch {
+      return null;
+    }
+  })();
+}
+function takePreparedMic(): Promise<LocalAudioTrack | null> | null {
+  const p = preparedMic;
+  preparedMic = null;
+  return p;
+}
+function dropPreparedMic() {
+  const p = takePreparedMic();
+  if (p) void p.then((t) => t?.stop());
 }
 const meteredTracks = new WeakSet<LocalAudioTrack>();
 
@@ -346,22 +381,29 @@ async function applyMic() {
   const send = micShouldSend();
   try {
     const pub = r.localParticipant.getTrackPublication(Track.Source.Microphone);
-    if (!send && !pub && getPrefs().inputMode === 'ptt' && !useVoice.getState().selfMute) {
+    if (!pub) {
       // Push to talk: get the mic ready now (published but muted), so pressing the key only has to
       // unmute it. Otherwise the first press waits for the mic to start and your first words get cut.
-      const track = await createLocalAudioTrack(micConstraints());
+      const pttReady = getPrefs().inputMode === 'ptt' && !useVoice.getState().selfMute && !useVoice.getState().selfDeaf;
+      if (!send && !pttReady) {
+        dropPreparedMic();
+        return;
+      }
+      const prepared = await takePreparedMic();
+      const track = prepared ?? (await createLocalAudioTrack(micConstraints()));
       if (room !== r) {
         track.stop();
         return;
       }
-      await track.mute();
+      // Clean-up first, publish second: publishing first sent a few hundred ms of raw mic.
+      if (!prepared) await applyMicChain(track);
+      if (!micShouldSend()) await track.mute();
       await r.localParticipant.publishTrack(track, { source: Track.Source.Microphone, ...MIC_PUBLISH });
-      await setupMicTrack(track);
+      if (room !== r) return;
+      await setupMicTrack(track, true);
       return;
     }
-    const had = !!pub;
-    const res = await r.localParticipant.setMicrophoneEnabled(send, micConstraints(), MIC_PUBLISH);
-    if (!had && res?.track && room === r) await setupMicTrack(res.track as LocalAudioTrack);
+    await r.localParticipant.setMicrophoneEnabled(send, micConstraints(), MIC_PUBLISH);
   } catch (err) {
     if (room !== r) return;
     vset({ selfMute: true });
@@ -454,6 +496,7 @@ function cleanup(emitLeave: boolean) {
   for (const el of audioEls.values()) el.remove();
   audioEls.clear();
   stopMicMeter();
+  dropPreparedMic();
   silentWarned = false;
   if (useVoice.getState().screen) void captureShield?.(false);
   const r = room;
@@ -479,14 +522,44 @@ function cleanup(emitLeave: boolean) {
   });
 }
 
-export async function joinVoice(channelId: string): Promise<boolean> {
+/**
+ * video: also turn the camera on, started as soon as the room connects (not after the whole join).
+ * force: switch without asking, even out of a call with someone.
+ */
+export async function joinVoice(channelId: string, opts: { video?: boolean; force?: boolean } = {}): Promise<boolean> {
   const s = useVoice.getState();
   if (s.channelId === channelId && s.status !== 'idle') return true;
+  if (!opts.force && s.status !== 'idle' && s.channelId && !s.guildId) {
+    // In a DM call with someone: clicking a room used to drop them without a word.
+    const st = getState();
+    const fromId = s.channelId;
+    const others = Object.values(st.voice).filter((v) => v.channelId === fromId && v.userId !== st.me?.id);
+    if (others.length) {
+      const name = others.length === 1 ? (st.users[others[0].userId]?.displayName || st.users[others[0].userId]?.username) : null;
+      confirmDialog({
+        title: 'Leave your call?',
+        body: name ? `You’ll leave your call with ${name}.` : 'You’ll leave the call you’re in.',
+        confirmLabel: 'Leave and join',
+        onConfirm: () => void joinVoice(channelId, { ...opts, force: true }),
+      });
+      return false;
+    }
+  }
   unlockAudio();
   const seq = ++joinSeq;
   if (s.status !== 'idle') cleanup(true);
   const ch = getState().channels[channelId];
   vset({ status: 'connecting', channelId, guildId: ch?.guildId ?? null, error: null, camera: false, screen: false });
+  // Start the mic (and RNNoise) while the token and connection are on their way, instead of after.
+  prepareMic();
+  // Tell the server right away, alongside the token and the connection. A DM call starts ringing the
+  // other person now instead of after all of that (it used to wait for the mic too: 1 to 3 seconds).
+  const flags0 = useVoice.getState();
+  const joinAck: Promise<{ ok: boolean; error?: string }> | null =
+    getSocket()
+      ?.timeout(8000)
+      .emitWithAck('voice:join', { channelId, selfMute: flags0.selfMute, selfDeaf: flags0.selfDeaf, selfVideo: false, selfStream: false })
+      .catch(() => ({ ok: false, error: 'The server didn’t answer.' })) ?? null;
   try {
     const { url, token } = await post<{ url: string; token: string }>('/voice/token', { channelId });
     if (seq !== joinSeq) return false;
@@ -530,14 +603,10 @@ export async function joinVoice(channelId: string): Promise<boolean> {
         if (pub.track && pub.kind === Track.Kind.Audio) attachAudio(pub.track as RemoteTrack, pub, rp);
       }
     }
+    const camera = opts.video ? toggleCamera() : null;
     await syncMic();
-    // Left or switched rooms while the mic was starting: don't tell the server we joined.
-    if (seq !== joinSeq || room !== r) return false;
-    const flags = useVoice.getState();
-    const ack = await getSocket()
-      ?.timeout(8000)
-      .emitWithAck('voice:join', { channelId, selfMute: flags.selfMute, selfDeaf: flags.selfDeaf, selfVideo: false, selfStream: false })
-      .catch(() => ({ ok: false, error: 'The server didn’t answer.' }));
+    await camera;
+    const ack = await joinAck;
     if (seq !== joinSeq) {
       // Left while the server was answering. If nothing else is connecting, undo the join
       // (a new join to another room replaces it on the server by itself).
@@ -551,11 +620,15 @@ export async function joinVoice(channelId: string): Promise<boolean> {
       toast(ack.error ?? 'Couldn’t join voice.', 'error');
       return false;
     }
+    // Mute, deafen or camera may have changed while we were connecting: make sure the server knows.
+    emitFlags();
     sounds.join();
     bump();
     return true;
   } catch (err) {
     if (seq !== joinSeq) return false;
+    // The server may already list us (we told it while connecting): take that back.
+    if (joinAck) void joinAck.then((a) => a?.ok && seq === joinSeq && getSocket()?.emit('voice:leave'));
     cleanup(false);
     const msg = errorMessage(err);
     vset({ error: msg });
@@ -945,9 +1018,71 @@ if (voiceHotkeys) {
 }
 
 // ---- socket hooks: re-announce after reconnect; obey server "leave" orders
+// ---- a DM call where nobody else is left (or nobody answered) hangs up by itself after a while
+const ALONE_HANGUP_MS = 3 * 60_000;
+let aloneSince: number | null = null;
+setInterval(() => {
+  const s = useVoice.getState();
+  const st = getState();
+  const call = s.channelId ? st.calls[s.channelId] : null;
+  const alone =
+    s.status === 'connected' &&
+    !!s.channelId &&
+    !s.guildId &&
+    !Object.values(st.voice).some((v) => v.channelId === s.channelId && v.userId !== st.me?.id) &&
+    !(call?.ringing ?? []).some((id) => id !== st.me?.id);
+  if (!alone) {
+    aloneSince = null;
+    return;
+  }
+  aloneSince ??= Date.now();
+  if (Date.now() - aloneSince < ALONE_HANGUP_MS) return;
+  aloneSince = null;
+  leaveVoice();
+  toast('Nobody else was in the call, so it ended.');
+}, 10_000);
+
+// ---- reloading the page during a call puts you back in it (it used to drop you, camera off)
+const REJOIN_KEY = 'themoon.rejoinVoice';
+// beforeunload as well as pagehide: LiveKit hangs up on beforeunload, and this listener is added
+// first (at load), so it still sees the call.
+function rememberCallForReload() {
+  const s = useVoice.getState();
+  if (s.status === 'idle' || !s.channelId) return;
+  try {
+    sessionStorage.setItem(REJOIN_KEY, JSON.stringify({ channelId: s.channelId, camera: s.camera, selfMute: s.selfMute, selfDeaf: s.selfDeaf, at: Date.now() }));
+  } catch {
+    /* storage full or blocked */
+  }
+}
+window.addEventListener('beforeunload', rememberCallForReload);
+window.addEventListener('pagehide', rememberCallForReload);
+function rejoinAfterReload() {
+  let saved: { channelId?: unknown; camera?: unknown; selfMute?: unknown; selfDeaf?: unknown; at?: unknown } | null = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(REJOIN_KEY) || 'null');
+    sessionStorage.removeItem(REJOIN_KEY);
+  } catch {
+    return;
+  }
+  if (!saved || typeof saved.channelId !== 'string' || typeof saved.at !== 'number' || Date.now() - saved.at > 30_000) return;
+  const channelId = saved.channelId;
+  const st = getState();
+  const ch = st.channels[channelId];
+  if (!ch) return;
+  // A DM call that ended meanwhile: don't start a new one (that would ring them again).
+  if (!ch.guildId && !st.calls[channelId]) return;
+  vset({ selfMute: saved.selfMute === true, selfDeaf: saved.selfDeaf === true });
+  void joinVoice(channelId, { video: saved.camera === true });
+}
+
 setVoiceHooks({
   onReady: () => {
     const s = useVoice.getState();
+    if (s.status === 'idle' && !s.channelId) {
+      rejoinAfterReload();
+      return;
+    }
     if (s.status === 'idle' || !s.channelId) return;
     getSocket()?.emit(
       'voice:join',

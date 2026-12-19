@@ -6,7 +6,7 @@ import { guildPerms, Permissions } from '../../lib/perms';
 import { dmName, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 import { openModal, openSheet, useUI } from '../../lib/ui';
-import { joinVoice, toggleCamera, useVoice } from '../../voice/voice';
+import { joinVoice, useVoice } from '../../voice/voice';
 import { sigStyle } from '../../lib/signature';
 import { Avatar } from '../Avatar';
 import { GroupIcon } from '../layout/bits';
@@ -77,7 +77,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
               label="Start video call"
               tooltipSide="bottom"
               onClick={async () => {
-                if (await joinVoice(channel.id)) void toggleCamera();
+                void joinVoice(channel.id, { video: true });
               }}
             >
               <Video size={21} />

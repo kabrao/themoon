@@ -125,13 +125,17 @@ export async function disconnectUserExcept(userId: string, keepSessionHash?: str
 
 const userSockets = new Map<string, Set<string>>();
 const idleSockets = new Set<string>();
+/** Connections whose window is hidden: they still count as online, but their phone gets notified. */
+const hiddenSockets = new Set<string>();
 const statusSetting = new Map<string, StatusSetting>();
 const lastPresence = new Map<string, PresenceStatus>();
 const offlineTimers = new Map<string, NodeJS.Timeout>();
 
 export function presenceOf(userId: string): PresenceStatus {
   const socks = userSockets.get(userId);
-  if (!socks || socks.size === 0) return 'offline';
+  // Just dropped (a reload, a blip): they're still shown as before for a few seconds. Saying "offline"
+  // here told anyone loading the page then that they were offline, and nothing ever corrected it.
+  if (!socks || socks.size === 0) return offlineTimers.has(userId) ? (lastPresence.get(userId) ?? 'offline') : 'offline';
   const setting = statusSetting.get(userId) ?? 'online';
   if (setting === 'invisible') return 'offline';
   if (setting === 'dnd') return 'dnd';
@@ -152,7 +156,7 @@ export function isOnline(userId: string): boolean {
 export function isActive(userId: string): boolean {
   const socks = userSockets.get(userId);
   if (!socks) return false;
-  for (const s of socks) if (!idleSockets.has(s)) return true;
+  for (const s of socks) if (!idleSockets.has(s) && !hiddenSockets.has(s)) return true;
   return false;
 }
 
@@ -266,6 +270,7 @@ export async function dropVoiceForChannel(channelId: string, reason: string) {
 interface InternalCall extends CallState {
   recipientIds: string[];
   participants: Set<string>;
+  declinedBy: Set<string>;
   ringTimer?: NodeJS.Timeout;
 }
 
@@ -273,7 +278,7 @@ const calls = new Map<string, InternalCall>();
 const RING_MS = 45_000;
 
 function publicCall(c: InternalCall): CallState {
-  return { channelId: c.channelId, ringing: c.ringing, startedBy: c.startedBy, startedAt: c.startedAt, messageId: c.messageId };
+  return { channelId: c.channelId, ringing: c.ringing, declined: [...c.declinedBy], startedBy: c.startedBy, startedAt: c.startedAt, messageId: c.messageId };
 }
 
 export function callsFor(channelIds: Set<string>): CallState[] {
@@ -321,6 +326,7 @@ function resumeCall(v: InternalVoice, row: OngoingCallRow): InternalCall {
     messageId: row.id,
     recipientIds: v.recipientIds ?? [],
     participants: new Set([...before, v.userId, ...usersInVoiceChannel(v.channelId)]),
+    declinedBy: new Set(),
   };
   calls.set(v.channelId, call);
   return call;
@@ -360,42 +366,59 @@ async function callJoin(v: InternalVoice, ongoing: OngoingCallRow | null, startC
   if (!call) {
     // Starting a call rings everyone (and their phones), so don't let anyone start them nonstop.
     if (!startCounted && !hit('call-start', v.userId, CALL_STARTS, 60_000)) return false;
-    // Start a new call: drop a "call" system message into the DM.
+    // Start a new call. Put it in memory and ring first, then write the "call" message: the ring
+    // used to wait for six database writes. Being in memory right away also means two people
+    // calling each other at the same moment end up in one call, not two.
     const messageId = snowflake();
     const startedAt = new Date().toISOString();
-    await q(
-      `insert into messages (id, channel_id, author_id, type, content, meta) values ($1, $2, $3, 'call', '', $4)`,
-      [messageId, v.channelId, v.userId, JSON.stringify({ participants: [v.userId], endedAt: null })],
-    );
-    await q('update channels set last_message_id = $2 where id = $1', [v.channelId, messageId]);
-    await q('update channel_recipients set hidden = false where channel_id = $1', [v.channelId]);
-    // counts as an unread DM for the people being called
-    await q(
-      `insert into read_states (user_id, channel_id, last_read_id, mention_count)
-         select user_id, $1, 0, 1 from channel_recipients where channel_id = $1 and user_id <> $2
-       on conflict (user_id, channel_id) do update set mention_count = read_states.mention_count + 1`,
-      [v.channelId, v.userId],
-    );
-    await q(
-      `insert into read_states (user_id, channel_id, last_read_id) values ($1, $2, $3)
-       on conflict (user_id, channel_id) do update set last_read_id = greatest(read_states.last_read_id, $3)`,
-      [v.userId, v.channelId, messageId],
-    );
     const blockers = await blockersAmong(v.userId, recipients);
-    call = {
+    const existing = calls.get(v.channelId);
+    if (existing) {
+      // The other person started it while we were checking blocks: just join theirs.
+      existing.participants.add(v.userId);
+      existing.ringing = existing.ringing.filter((id) => id !== v.userId);
+      emitToUsers(existing.recipientIds, 'call:update', publicCall(existing));
+      return true;
+    }
+    const newCall: InternalCall = {
       channelId: v.channelId,
-      ringing: recipients.filter((id) => id !== v.userId && !blockers.has(id) && !usersInVoiceChannel(v.channelId).includes(id)),
+      ringing: recipients.filter(
+        (id) => id !== v.userId && !blockers.has(id) && !usersInVoiceChannel(v.channelId).includes(id) && presenceOf(id) !== 'dnd',
+      ),
       startedBy: v.userId,
       startedAt,
       messageId,
       recipientIds: recipients,
       participants: new Set([v.userId, ...usersInVoiceChannel(v.channelId)]),
+      declinedBy: new Set(),
     };
-    calls.set(v.channelId, call);
+    call = newCall;
+    calls.set(v.channelId, newCall);
+    emitToUsers(recipients, 'call:update', publicCall(newCall));
+    startRing(newCall);
+    await q(
+      `insert into messages (id, channel_id, author_id, type, content, meta) values ($1, $2, $3, 'call', '', $4)`,
+      [messageId, v.channelId, v.userId, JSON.stringify({ participants: [v.userId], endedAt: null })],
+    );
+    await Promise.all([
+      q('update channels set last_message_id = $2 where id = $1', [v.channelId, messageId]),
+      q('update channel_recipients set hidden = false where channel_id = $1', [v.channelId]),
+      // counts as an unread DM for the people being called
+      q(
+        `insert into read_states (user_id, channel_id, last_read_id, mention_count)
+           select user_id, $1, 0, 1 from channel_recipients where channel_id = $1 and user_id <> $2
+         on conflict (user_id, channel_id) do update set mention_count = read_states.mention_count + 1`,
+        [v.channelId, v.userId],
+      ),
+      q(
+        `insert into read_states (user_id, channel_id, last_read_id) values ($1, $2, $3)
+         on conflict (user_id, channel_id) do update set last_read_id = greatest(read_states.last_read_id, $3)`,
+        [v.userId, v.channelId, messageId],
+      ),
+    ]);
     const msg = await loadMessage(messageId, null);
     if (msg) emitToUsers(recipients, 'message:create', msg);
     emitToUsers([v.userId], 'read:update', { channelId: v.channelId, lastReadId: messageId, mentionCount: 0 });
-    startRing(call);
     void pushCall(call, v.userId).catch((e) => log.warn('call push failed', e));
   } else {
     call.participants.add(v.userId);
@@ -426,7 +449,11 @@ async function callMaybeEnd(channelId: string) {
   calls.delete(channelId);
   await q('update messages set meta = $2 where id = $1', [
     call.messageId,
-    JSON.stringify({ participants: [...call.participants], endedAt: new Date().toISOString() }),
+    JSON.stringify({
+      participants: [...call.participants],
+      declined: [...call.declinedBy].filter((id) => !call.participants.has(id)),
+      endedAt: new Date().toISOString(),
+    }),
   ]).catch((e) => log.warn('call end update failed', e));
   const msg = await loadMessage(call.messageId, null).catch(() => null);
   if (msg) emitToUsers(call.recipientIds, 'message:update', msg);
@@ -559,7 +586,8 @@ async function handleCallRing(socket: Sock, channelId: unknown) {
   if (!hit('ring', userId, 5, 60_000)) return;
   const inCall = new Set(usersInVoiceChannel(channelId));
   const blockers = await blockersAmong(userId, call.recipientIds);
-  call.ringing = call.recipientIds.filter((id) => !inCall.has(id) && !blockers.has(id));
+  call.ringing = call.recipientIds.filter((id) => !inCall.has(id) && !blockers.has(id) && presenceOf(id) !== 'dnd');
+  call.declinedBy.clear();
   startRing(call);
   emitToUsers(call.recipientIds, 'call:update', publicCall(call));
 }
@@ -570,6 +598,7 @@ function handleCallDecline(socket: Sock, channelId: unknown) {
   const userId = socket.data.userId;
   if (!call || !call.ringing.includes(userId)) return;
   call.ringing = call.ringing.filter((id) => id !== userId);
+  call.declinedBy.add(userId);
   emitToUsers(call.recipientIds, 'call:update', publicCall(call));
 }
 
@@ -640,8 +669,14 @@ async function onConnection(socket: Sock) {
     else idleSockets.delete(socket.id);
     void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
   });
+  socket.on('presence:hidden', (hidden) => {
+    if (!allow(socket, 'presence:hidden')) return;
+    if (hidden === true) hiddenSockets.add(socket.id);
+    else hiddenSockets.delete(socket.id);
+  });
   socket.on('disconnect', () => {
     idleSockets.delete(socket.id);
+    hiddenSockets.delete(socket.id);
     const s = userSockets.get(userId);
     s?.delete(socket.id);
     if (!s || s.size === 0) {
