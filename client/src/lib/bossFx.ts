@@ -1,12 +1,12 @@
 import { getPrefs } from './prefs';
+import { feel } from './bossWorld';
 
 /**
  * Boss-fight effects, only when Moving between places is set to Impact (not Simple, not reduced
  * motion). Typing: every key rumbles the message box, throws sparks from where you're typing and
  * adds to a combo; the faster you go the hotter it gets (white, moon, amber, red), the harder it
  * shakes and the bigger the counter. Sending: the box punches, two shockwaves and a burst of sparks
- * go off, the chat shakes, and your message slams in. Moving between places calls burst() for the
- * embers after the hit (skyRouter.tsx).
+ * go off, the chat shakes, and your message slams in.
  *
  * Sparks are drawn on one canvas over the app that only runs while sparks are alive, so it costs
  * nothing when you're not typing. Styles: .boss-* in styles.css.
@@ -32,9 +32,10 @@ function ensureCanvas() {
   return canvas;
 }
 
-function frame(t: number) {
+function frame() {
   const c = canvas;
   if (!c) return;
+  const t = performance.now();
   const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016);
   lastT = t;
   const g = c.getContext('2d');
@@ -163,7 +164,10 @@ function rumble(box: HTMLElement, ta: HTMLTextAreaElement, back: boolean) {
   }
   const p = caretPoint(ta);
   if (back) burst(p.x, p.y, '#8a93a8', 3, 160, Math.PI / 2, 1.6, 600);
-  else burst(p.x, p.y, heatColour(), 3 + Math.floor(heat / 3), 220 + heat * 14, -Math.PI / 2, 1.9, 700);
+  else {
+    burst(p.x, p.y, heatColour(), 3 + Math.floor(heat / 3), 220 + heat * 14, -Math.PI / 2, 1.9, 700);
+    feel('key', box);
+  }
   box.classList.add('boss-hot');
   box.style.setProperty('--heat', heat.toFixed(1));
   box.style.setProperty('--heat-c', heatColour());
@@ -225,6 +229,7 @@ function hit(box: HTMLElement, ta: HTMLTextAreaElement) {
     { duration: 520, easing: 'linear' },
   );
   slamNext(c, power);
+  feel('send', box);
   heat = 0;
   combo = 0;
   dropCombo(true);

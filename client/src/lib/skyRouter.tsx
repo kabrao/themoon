@@ -4,7 +4,7 @@ import { Router, UNSAFE_createBrowserHistory as createBrowserHistory, type Locat
 import { create } from 'zustand';
 import { getPrefs } from './prefs';
 import { HOME, useTabs } from './tabs';
-import { burst } from './bossFx';
+import { feel } from './bossWorld';
 
 /**
  * Moving between places (home, a chat, a topic, a room) plays a short "space" transition instead
@@ -274,7 +274,10 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         // Impact doesn't need a picture to lift: a tab or a word gets the hit too
         // big hits back to back would just be noise: one every 0.7 s, the rest glide quietly
         const impact = style === 'impact' && pressed && kind !== 'out' && now - lastImpact > 700;
-        if (impact) lastImpact = now;
+        if (impact) {
+          lastImpact = now;
+          feel('move');
+        }
         const lively = !!hero || impact;
         root.dataset.vt = impact ? 'impact' : hero ? (style === 'impact' ? 'glide' : style) : 'plain';
         // keyboard and search moves are always quick
@@ -316,9 +319,6 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           });
         });
         running = vt;
-        // embers drift down from the hit once the new place is live (the page is hidden behind the
-        // transition until then)
-        if (impact) vt.finished.then(() => burst(focus.x, focus.y, impactColour, 26, 300, -Math.PI / 2, Math.PI * 1.7, 520)).catch(() => {});
         vt.finished.finally(() => {
           if (running !== vt) return;
           running = null;
