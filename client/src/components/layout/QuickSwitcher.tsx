@@ -187,7 +187,7 @@ function QuickSwitcher() {
             className="flex-1 bg-transparent outline-none text-[17px] placeholder:text-shade"
             aria-label="Search places"
           />
-          <kbd className="text-[11px] text-shade border border-white/10 rounded-md px-1.5 py-0.5 font-sans">Esc</kbd>
+          <kbd className="keycap">Esc</kbd>
         </div>
         <div ref={list} className="max-h-[50vh] overflow-y-auto scroll-thin p-2" role="listbox">
           {!q ? <div className="px-3 pt-1 pb-2 text-xs font-medium text-shade">Recent and unread</div> : null}
@@ -216,8 +216,13 @@ function QuickSwitcher() {
           ) : null}
         </div>
         <div className="flex items-center gap-4 px-4 h-9 border-t border-white/[0.06] text-[11px] text-shade">
-          <span>↑ ↓ to move</span>
-          <span>Enter to open</span>
+          <span className="flex items-center gap-1">
+            <kbd className="keycap">↑</kbd>
+            <kbd className="keycap">↓</kbd> to move
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="keycap">Enter</kbd> to open
+          </span>
           <span className="ml-auto truncate">{me ? `Signed in as @${me.username}` : ''}</span>
         </div>
       </div>

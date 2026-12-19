@@ -25,7 +25,7 @@ import { confirmDialog, copyText, openModal, openProfile, setEditing, setReplyin
 import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { EmojiPickerPopover } from '../pickers/EmojiPicker';
-import { IconButton, MenuList, Popover, Spinner, Textarea, Tooltip, openContextMenu, type MenuItem } from '../ui';
+import { IconButton, MenuList, Popover, Spinner, Tooltip, openContextMenu, type MenuItem } from '../ui';
 import { Attachments, GifEmbedView, YouTubeEmbed, youtubeId } from './Attachments';
 import { MessageContent, plainPreview } from './MessageContent';
 import { Reactions } from './Reactions';
@@ -222,7 +222,7 @@ function EditBox({ m, channel }: { m: Message; channel: Channel }) {
   };
   return (
     <div className="mt-1">
-      <Textarea
+      <textarea
         ref={ref}
         value={text}
         rows={1}
@@ -241,7 +241,7 @@ function EditBox({ m, channel }: { m: Message; channel: Channel }) {
             void save();
           }
         }}
-        className="bg-night-0/70 border-white/10 text-[15px]"
+        className="w-full px-3.5 py-2.5 rounded-card bg-night-3 ring-1 ring-inset ring-white/[0.07] border-0 outline-none focus:ring-moon/45 text-regolith text-[15px] leading-[22px] resize-none scroll-thin transition-shadow duration-150"
         aria-label="Edit message"
       />
       <div className="text-xs text-shade mt-1">
@@ -336,6 +336,17 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     if (!menu.length || (e.target as HTMLElement).closest('a, img, video')) return;
     lastRect.current = new DOMRect(e.clientX, e.clientY, 0, 0);
     openContextMenu(e, menu);
+    // one menu at a time: hide the hover toolbar until the menu closes (next click or key)
+    const row = e.currentTarget as HTMLElement;
+    row.classList.add('ctx-open');
+    const done = (ev: Event) => {
+      if (ev instanceof KeyboardEvent && /^Arrow|^(Home|End|Shift|Control|Alt|Meta)$/.test(ev.key)) return;
+      row.classList.remove('ctx-open');
+      window.removeEventListener('pointerdown', done, true);
+      window.removeEventListener('keydown', done, true);
+    };
+    window.addEventListener('pointerdown', done, true);
+    window.addEventListener('keydown', done, true);
   };
   const endHold = () => {
     window.clearTimeout(hold.current?.t);
@@ -409,7 +420,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
           </div>
         ) : null}
         {editing ? (
-          <div className="w-full max-w-[760px] px-3.5 py-2 rounded-card bubble">
+          <div className="w-full max-w-[760px]">
             <EditBox m={m} channel={channel} />
           </div>
         ) : m.content ? (
@@ -454,7 +465,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       </div>
 
       {!local && !editing ? (
-        <div className="absolute right-4 sm:right-6 md:right-8 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
+        <div className="msg-toolbar absolute right-4 sm:right-6 md:right-8 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
           {canReact ? (
             <IconButton label="Add reaction" onClick={(e) => setReactAnchor(e.currentTarget.getBoundingClientRect())}>
               <SmilePlus size={17} />
