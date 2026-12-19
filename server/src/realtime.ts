@@ -9,14 +9,14 @@ import type {
   VoiceState,
 } from '../../shared/types';
 import { Permissions, hasPermission } from '../../shared/types';
-import { channelAccess } from './access';
+import { channelAccess, guildAccess } from './access';
 import { blockedEither, blockersAmong } from './blocks';
 import { parseCookies, resolveSession, SESSION_COOKIE } from './auth';
 import { config } from './config';
 import { one, q } from './db';
 import { log } from './lib/log';
 import { hit } from './lib/rateLimit';
-import { removeFromVoiceRoom } from './livekit';
+import { removeFromVoiceRoom, updateVoicePermissions } from './livekit';
 import { isSnowflake, snowflake } from './lib/snowflake';
 import { buildReady } from './ready';
 import { pushToUsers } from './push';
@@ -182,6 +182,8 @@ interface InternalVoice extends VoiceState {
   recipientIds: string[] | null;
   /** Whether this person may turn on camera / screen share here */
   canVideo: boolean;
+  /** Whether this person may talk here (if not, they always show as muted) */
+  canSpeak: boolean;
 }
 
 const voice = new Map<string, InternalVoice>();
@@ -234,6 +236,42 @@ export async function dropVoice(userId: string, opts: { forceLeave?: string; onl
   if (opts.forceLeave && io) io.to(v.socketId).emit('voice:force-leave', { reason: opts.forceLeave });
   emitVoice(v, 'voice:remove', { userId, channelId: v.channelId });
   if (!v.guildId) await callMaybeEnd(v.channelId);
+}
+
+/**
+ * Roles changed in a space: re-check everyone in its rooms right away, so taking away Speak, Camera
+ * or Join rooms works on people who are already in a call (not only the next time they join).
+ * onlyUserId: just that person (their roles changed). Best effort; errors are logged.
+ */
+export async function refreshVoicePermissions(guildId: string, onlyUserId?: string) {
+  const inRoom = [...voice.values()].filter((v) => v.guildId === guildId && (!onlyUserId || v.userId === onlyUserId));
+  await Promise.all(
+    inRoom.map(async (v) => {
+      try {
+        const access = await guildAccess(guildId, v.userId).catch(() => null);
+        if (voice.get(v.userId) !== v) return; // they left or moved while we checked
+        if (!access || !hasPermission(access.perms, Permissions.CONNECT)) {
+          await dropVoice(v.userId, { forceLeave: "You can't be in this room anymore.", onlyChannelId: v.channelId });
+          await removeFromVoiceRoom(v.channelId, v.userId);
+          return;
+        }
+        const canVideo = hasPermission(access.perms, Permissions.VIDEO);
+        const canSpeak = hasPermission(access.perms, Permissions.SPEAK);
+        const before = { m: v.selfMute, sv: v.selfVideo, ss: v.selfStream };
+        v.canVideo = canVideo;
+        v.canSpeak = canSpeak;
+        if (!canVideo) {
+          v.selfVideo = false;
+          v.selfStream = false;
+        }
+        if (!canSpeak) v.selfMute = true;
+        if (before.m !== v.selfMute || before.sv !== v.selfVideo || before.ss !== v.selfStream) emitVoice(v, 'voice:state', publicVoice(v));
+        await updateVoicePermissions(v.channelId, v.userId, access.perms);
+      } catch (err) {
+        log.warn('voice permission refresh failed', err);
+      }
+    }),
+  );
 }
 
 /**
@@ -491,7 +529,7 @@ async function handleVoiceJoin(socket: Sock, p: any, reply: Reply) {
     userId,
     channelId: p.channelId,
     guildId: access.channel.guild_id ?? null,
-    selfMute: bool(p.selfMute),
+    selfMute: bool(p.selfMute) || !hasPermission(access.perms, Permissions.SPEAK),
     selfDeaf: bool(p.selfDeaf),
     selfVideo: bool(p.selfVideo) && hasPermission(access.perms, Permissions.VIDEO),
     selfStream: bool(p.selfStream) && hasPermission(access.perms, Permissions.VIDEO),
@@ -499,6 +537,7 @@ async function handleVoiceJoin(socket: Sock, p: any, reply: Reply) {
     socketId: socket.id,
     recipientIds: access.isDm ? access.recipientIds : null,
     canVideo: hasPermission(access.perms, Permissions.VIDEO),
+    canSpeak: hasPermission(access.perms, Permissions.SPEAK),
   };
   voice.set(userId, v);
   emitVoice(v, 'voice:state', publicVoice(v));
@@ -523,7 +562,7 @@ function handleVoiceUpdate(socket: Sock, p: any) {
   const v = voice.get(socket.data.userId);
   if (!v || v.socketId !== socket.id || !p) return;
   const next = {
-    selfMute: bool(p.selfMute),
+    selfMute: bool(p.selfMute) || !v.canSpeak,
     selfDeaf: bool(p.selfDeaf),
     selfVideo: bool(p.selfVideo) && v.canVideo,
     selfStream: bool(p.selfStream) && v.canVideo,

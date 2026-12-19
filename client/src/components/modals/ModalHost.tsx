@@ -6,8 +6,8 @@ import { cn, formatStamp, plural } from '../../lib/format';
 import { can, Permissions, useGuildPerms } from '../../lib/perms';
 import { displayName, jsonEq, useStore } from '../../lib/store';
 import type { Channel, GuildBundle, Invite, Message } from '../../lib/types';
-import { Limits } from '../../lib/types';
-import { closeModal, copyText, toastError, useUI, type ModalSpec } from '../../lib/ui';
+import { Limits, TIMEOUT_CHOICES } from '../../lib/types';
+import { closeModal, copyText, openModal, toastError, useUI, type ModalSpec } from '../../lib/ui';
 import { inviteUrl } from '../../lib/urls';
 import { Avatar } from '../Avatar';
 import { MessageContent } from '../chat/MessageContent';
@@ -41,6 +41,8 @@ export function ModalHost() {
       return <SearchModal channelId={modal.channelId} />;
     case 'confirm':
       return <ConfirmModal spec={modal} />;
+    case 'moderate':
+      return <ModerateModal spec={modal} />;
     default:
       return null;
   }
@@ -73,6 +75,100 @@ function ConfirmModal({ spec }: { spec: Extract<ModalSpec, { type: 'confirm' }> 
             }}
           >
             {spec.confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ time out / kick / ban
+
+const DELETE_CHOICES: [number, string][] = [
+  [0, 'Keep their messages'],
+  [1, 'Delete the last hour'],
+  [24, 'Delete the last day'],
+  [168, 'Delete the last 7 days'],
+];
+
+function ModerateModal({ spec }: { spec: Extract<ModalSpec, { type: 'moderate' }> }) {
+  const { guildId, userId, action } = spec;
+  const name = useStore((s) => displayName(s, userId, guildId));
+  const space = useStore((s) => s.guilds[guildId]?.name ?? 'the space');
+  const [minutes, setMinutes] = useState(60);
+  const [hours, setHours] = useState(0);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Opened from Space settings: go back there afterwards instead of closing everything.
+  const leave = () => (spec.back ? openModal(spec.back) : closeModal());
+  const title = action === 'timeout' ? `Time out ${name}?` : action === 'kick' ? `Remove ${name}?` : `Ban ${name}?`;
+  const body =
+    action === 'timeout'
+      ? `They can still read and listen, but can’t send messages, react, talk or share their screen in ${space} until it ends.`
+      : action === 'kick'
+        ? `They’ll be removed from ${space}. They can come back with a new invite.`
+        : `They’ll be removed from ${space} and can’t come back until someone unbans them.`;
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const why = reason.trim();
+      if (action === 'timeout') await put(`/guilds/${guildId}/members/${userId}/timeout`, { minutes, reason: why });
+      else if (action === 'kick') await del(`/guilds/${guildId}/members/${userId}${why ? `?reason=${encodeURIComponent(why)}` : ''}`);
+      else await put(`/guilds/${guildId}/bans/${userId}`, { reason: why, deleteMessageHours: hours });
+      leave();
+      spec.onDone?.();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal onClose={leave} title={title}>
+      <div className="px-6 pt-2 pb-6 space-y-4">
+        <p className="text-dust text-[15px]">{body}</p>
+        {action === 'timeout' ? (
+          <Field label="For how long">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {TIMEOUT_CHOICES.map((c) => (
+                <button
+                  key={c.minutes}
+                  type="button"
+                  onClick={() => setMinutes(c.minutes)}
+                  aria-pressed={minutes === c.minutes}
+                  className={cn(
+                    'h-10 rounded-lg text-sm border transition-colors',
+                    minutes === c.minutes ? 'border-moon text-moon bg-moon/10' : 'border-night-5 text-dust hover:text-regolith',
+                  )}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </Field>
+        ) : null}
+        {action === 'ban' ? (
+          <Field label="Their recent messages">
+            <Select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+              {DELETE_CHOICES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        <Field label="Reason (optional)" hint="Only people who manage the space see this, in its history.">
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="What happened?" />
+        </Field>
+        {error ? <p className="text-sm text-rose">{error}</p> : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={leave}>
+            Cancel
+          </Button>
+          <Button variant={action === 'timeout' ? 'primary' : 'danger'} loading={busy} onClick={() => void go()}>
+            {action === 'timeout' ? 'Time out' : action === 'kick' ? 'Remove' : 'Ban'}
           </Button>
         </div>
       </div>
@@ -216,7 +312,22 @@ function InviteModal({ guildId }: { guildId: string }) {
     }
   };
   useEffect(() => {
-    void make(604800, 0);
+    // Reuse a link you made before (no use limit, still good for a day or more) instead of making a
+    // new one every time this opens. That's what used to pile up dozens of invites.
+    let cancelled = false;
+    void (async () => {
+      const myId = useStore.getState().me?.id;
+      const mine = await get<Invite[]>(`/guilds/${guildId}/invites`).catch(() => [] as Invite[]);
+      const reusable = mine.find(
+        (i) => i.inviterId === myId && !i.maxUses && (!i.expiresAt || Date.parse(i.expiresAt) - Date.now() > 86_400_000),
+      );
+      if (cancelled) return;
+      if (reusable) setInvite(reusable);
+      else await make(604800, 0);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [guildId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const url = invite ? inviteUrl(invite.code) : '';
