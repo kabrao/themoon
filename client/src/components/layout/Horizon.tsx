@@ -17,7 +17,7 @@ import { TabStrip } from './TabStrip';
 export function Horizon() {
   return (
     <header className="horizon-band shrink-0 relative z-20 flex flex-col" aria-label="Your chats">
-      <div className="horizon-row flex items-stretch gap-2 pl-1 pr-2 md:pl-3 md:pr-4 h-[52px]">
+      <div className="horizon-row flex items-stretch gap-2 pl-1 pr-2 md:pl-3 md:pr-4 h-[52px] max-sm:h-[46px]">
         <div className="min-w-0 flex-1 flex">
           <TabStrip />
         </div>
@@ -102,30 +102,33 @@ function BandRoom() {
   );
 }
 
-/** On phones the room or call sits on its own line under the tabs. */
+/**
+ * On phones the room or call sits on its own slim line under the tabs: one compact row (room
+ * light, name, count, a few small faces, a quiet Join), so seeing who's live costs ~32px, not 52.
+ */
 function PhoneVoice() {
   const navigate = useNavigate();
   const { inRoom, room } = useBandRoom();
   if (inRoom) {
     return (
-      <div className="md:hidden px-2 pb-2">
+      <div className="phone-band is-call md:hidden px-2 pb-1">
         <CallPill />
       </div>
     );
   }
   if (!room) return null;
   return (
-    <div className="md:hidden px-2 pb-2">
-      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}, ${room.people.length} here`} className="group press w-full flex items-center gap-2.5 h-11 pl-2 pr-1.5 rounded-full ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.04]">
-        <RoomDot size={26} />
-        <span className="font-medium text-[13.5px] truncate">{room.name}</span>
-        <span className="text-[12px] text-dust shrink-0">{room.people.length} here</span>
-        <span className="flex -space-x-1.5">
+    <div className="phone-band md:hidden px-2 pb-1">
+      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}, ${room.people.length} here`} className="group press w-full flex items-center gap-2 h-7 pl-1 pr-1 rounded-full ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.04]">
+        <RoomDot size={20} />
+        <span className="font-medium text-[13px] leading-none truncate min-w-0">{room.name}</span>
+        <span className="text-[12px] leading-none text-dust shrink-0">{room.people.length} here</span>
+        <span className="flex -space-x-1 shrink-0">
           {room.people.slice(0, 4).map((id) => (
-            <Avatar key={id} userId={id} size={20} className="ring-2 ring-night-2" />
+            <Avatar key={id} userId={id} size={16} className="ring-[1.5px] ring-night-2" />
           ))}
         </span>
-        <span className="band-join ml-auto h-8 px-3.5 rounded-full text-[13px] font-medium flex items-center">Join</span>
+        <span className="band-join ml-auto shrink-0 h-[22px] px-3 rounded-full text-[12px] font-medium flex items-center">Join</span>
       </button>
     </div>
   );

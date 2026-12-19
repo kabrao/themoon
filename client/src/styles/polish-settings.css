@@ -72,3 +72,58 @@
     flex-basis: 12px;
   }
 }
+
+/* Polish round 4: slimmer phone chrome. Four bars sat above the first message (tabs 52, live band
+   52, space row 42, header 56 = ~202px of an 844px phone). Now: tabs 46, live band 32 (one compact
+   line), space row 34, header 40 = ~152px. Desktop is unchanged. */
+@media (max-width: 767px) {
+  /* in a call, the band's call pill is one line too: 36px (a little taller than the live room, so
+     mute, deafen and leave stay easy to hit), with the room and who's there side by side */
+  .phone-band.is-call > div {
+    height: 36px;
+    border-radius: 9999px;
+    padding-left: 2px;
+  }
+  .phone-band.is-call > div > button {
+    height: 32px;
+    gap: 8px;
+    border-radius: 9999px;
+  }
+  .phone-band.is-call > div > button > .min-w-0 {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .phone-band.is-call > div > button > .min-w-0 > span {
+    margin-top: 0;
+  }
+  .phone-band.is-call .font-display {
+    font-size: 15px;
+  }
+  .phone-band.is-call > div > button:not(:first-child) {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 639px) {
+  .topic-tab {
+    height: 34px;
+    padding: 0 10px;
+  }
+  .topic-tab.is-active::after {
+    left: 10px;
+    right: 10px;
+  }
+}
+
+/* Topic row: a partly hidden topic fades out fully at the edge instead of showing a sharp,
+   readable sliver ("ht") next to the space chip. A short fully clear strip, then a longer ramp. */
+.topic-scroller[data-fade='l'] {
+  mask-image: linear-gradient(90deg, transparent 0, transparent 14px, #000 44px);
+}
+.topic-scroller[data-fade='r'] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent calc(100% - 14px), transparent);
+}
+.topic-scroller[data-fade='lr'] {
+  mask-image: linear-gradient(90deg, transparent 0, transparent 14px, #000 44px, #000 calc(100% - 44px), transparent calc(100% - 14px), transparent);
+}

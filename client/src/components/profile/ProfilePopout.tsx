@@ -217,7 +217,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
           <div>
-            <div className="text-shade">Member since</div>
+            <div className="text-shade">On TheMoon since</div>
             <div className="text-dust mt-0.5">{formatDate(user.createdAt)}</div>
           </div>
           {member ? (

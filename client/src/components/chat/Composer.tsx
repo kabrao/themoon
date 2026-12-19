@@ -460,8 +460,9 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               onClick={() => setReplying(channel.id, { ...replying, ping: !replying.ping })}
               className={cn('text-xs font-semibold flex items-center gap-1', replying.ping ? 'text-sky' : 'text-shade')}
               aria-pressed={replying.ping}
+              title={replying.ping ? 'They get a notification for your reply' : 'Your reply won’t notify them'}
             >
-              <AtSign size={14} /> {replying.ping ? 'Ping on' : 'Ping off'}
+              <AtSign size={14} /> {replying.ping ? 'Notify on' : 'Notify off'}
             </button>
             <button aria-label="Cancel reply" onClick={() => setReplying(channel.id, undefined)} className="text-shade hover:text-regolith">
               <X size={16} />
