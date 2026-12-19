@@ -126,6 +126,8 @@
 }
 .topic-scroller[data-fade='lr'] {
   mask-image: linear-gradient(90deg, transparent 0, transparent 14px, #000 44px, #000 calc(100% - 44px), transparent calc(100% - 14px), transparent);
+}
+
 /* Polish round 4: sliders. One look for every <input type="range"> in all three themes: a thin
    track in night-5, the part up to the thumb filled with the accent (--fill comes from
    rangeFill() in lib/format.ts), an 18px thumb with a soft rim, the moon focus ring on the thumb,
