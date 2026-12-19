@@ -179,9 +179,9 @@ function DeleteAccount({ me }: { me: SelfUser }) {
     }
   };
   return (
-    <div className="mt-12 pt-6 border-t border-white/5 max-w-md">
+    <div className="mt-12 pt-6 border-t border-white/5">
       <h3 className="text-base font-semibold mb-2">Delete my account</h3>
-      <p className="text-sm text-dust">
+      <p className="text-sm text-dust max-w-[68ch]">
         This removes your account, your messages and your files for good, and takes you out of every space and group. It can’t be undone. If you own a space, give it to someone else or delete it first.
       </p>
       {!open ? (
@@ -189,7 +189,7 @@ function DeleteAccount({ me }: { me: SelfUser }) {
           Delete my account
         </Button>
       ) : (
-        <form onSubmit={submit} className="space-y-3 mt-4">
+        <form onSubmit={submit} className="space-y-3 mt-4 max-w-md">
           <Field label="Your password">
             <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus />
           </Field>
@@ -727,7 +727,7 @@ function VoiceSettings() {
 
       <h3 className="text-base font-semibold mt-10 mb-3">Camera</h3>
       <Field label="Which camera">
-        <Select className="max-w-md" value={prefs.videoDeviceId} onChange={(e) => void switchDevice('videoinput', e.target.value)}>
+        <Select value={prefs.videoDeviceId} onChange={(e) => void switchDevice('videoinput', e.target.value)}>
           <option value="">Default</option>
           {cams.map((d) => (
             <option key={d.deviceId} value={d.deviceId}>

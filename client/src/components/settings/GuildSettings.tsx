@@ -17,7 +17,8 @@ export function GuildSettings({ guildId, section }: { guildId: string; section?:
   const guild = useStore((s) => s.guilds[guildId]);
   const perms = useGuildPerms(guildId);
   const isOwner = useStore((s) => s.guilds[guildId]?.ownerId === s.me?.id);
-  const [active, setActive] = useState(section ?? 'overview');
+  // "delete" used to be its own tab; it now lives at the bottom of Overview
+  const [active, setActive] = useState(section === 'delete' ? 'overview' : (section ?? 'overview'));
   if (!guild) return null;
   const items = [
     ...(can(perms, Permissions.MANAGE_GUILD) ? [{ key: 'overview', label: 'Overview' }] : []),
@@ -29,27 +30,23 @@ export function GuildSettings({ guildId, section }: { guildId: string; section?:
     { key: 'myprofile', label: 'My profile here' },
   ];
   const current = items.some((i) => i.key === active) ? active : items[0].key;
-  const groups = [
-    { title: guild.name, items },
-    ...(isOwner ? [{ items: [{ key: 'delete', label: 'Delete space', danger: true }] }] : []),
-  ];
+  const groups = [{ title: guild.name, items }];
   return (
-    <SettingsShell title={guild.name} groups={groups} active={active === 'delete' ? 'delete' : current} onSelect={setActive} onClose={closeModal}>
-      {active === 'delete' && isOwner ? <DeleteGuild guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'overview' ? <Overview guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'roles' ? <Roles guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'emoji' ? <Emojis guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'members' ? <Members guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'invites' ? <Invites guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'bans' ? <Bans guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'myprofile' ? <MyServerProfile guildId={guildId} /> : null}
+    <SettingsShell title={guild.name} groups={groups} active={current} onSelect={setActive} onClose={closeModal}>
+      {current === 'overview' ? <Overview guildId={guildId} isOwner={isOwner} /> : null}
+      {current === 'roles' ? <Roles guildId={guildId} /> : null}
+      {current === 'emoji' ? <Emojis guildId={guildId} /> : null}
+      {current === 'members' ? <Members guildId={guildId} /> : null}
+      {current === 'invites' ? <Invites guildId={guildId} /> : null}
+      {current === 'bans' ? <Bans guildId={guildId} /> : null}
+      {current === 'myprofile' ? <MyServerProfile guildId={guildId} /> : null}
     </SettingsShell>
   );
 }
 
 // ------------------------------------------------------------------ overview
 
-function Overview({ guildId }: { guildId: string }) {
+function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
   const guild = useStore((s) => s.guilds[guildId])!;
   const [name, setName] = useState(guild.name);
   const [busy, setBusy] = useState(false);
@@ -111,6 +108,7 @@ function Overview({ guildId }: { guildId: string }) {
           </Button>
         </div>
       </div>
+      {isOwner ? <DeleteGuild guildId={guildId} /> : null}
     </>
   );
 }
@@ -670,19 +668,22 @@ function MyServerProfile({ guildId }: { guildId: string }) {
   );
 }
 
+/** The danger zone at the bottom of Overview, only for the owner: type the space's name, then delete. */
 function DeleteGuild({ guildId }: { guildId: string }) {
   const navigate = useNavigate();
   const guild = useStore((s) => s.guilds[guildId])!;
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <>
-      <SectionTitle>Delete space</SectionTitle>
+    <section className="mt-12 pt-6 border-t border-white/5" aria-labelledby="delete-space-title">
+      <h3 id="delete-space-title" className="text-base font-semibold mb-3">
+        Delete this space
+      </h3>
       <Card className="border-rose/30">
-        <p className="text-[15px]">
-          This deletes <strong>{guild.name}</strong> for everyone: every topic, room, message, file and emoji. It can’t be undone.
+        <p className="text-sm text-dust max-w-[68ch]">
+          This deletes <strong className="text-regolith">{guild.name}</strong> for everyone: every topic, room, message, file and emoji. It can’t be undone.
         </p>
-        <div className="mt-5">
+        <div className="mt-4 max-w-md">
           <Field label="Type the space name to confirm">
             <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="" />
           </Field>
@@ -707,6 +708,6 @@ function DeleteGuild({ guildId }: { guildId: string }) {
           Delete space forever
         </Button>
       </Card>
-    </>
+    </section>
   );
 }

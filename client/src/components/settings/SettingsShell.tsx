@@ -142,7 +142,7 @@ export function SectionTitle({ children, sub }: { children: ReactNode; sub?: Rea
   return (
     <div className="mb-6">
       <h2 className="settings-h font-display">{children}</h2>
-      {sub ? <p className="text-sm text-dust mt-1">{sub}</p> : null}
+      {sub ? <p className="text-sm text-dust mt-1 max-w-[68ch]">{sub}</p> : null}
     </div>
   );
 }
@@ -157,10 +157,11 @@ export function SubTitle({ children, sub }: { children: ReactNode; sub?: ReactNo
   );
 }
 
-/** A slider with its label on the left and its value on the right, on a row as wide as the slider. */
+/** A slider with its label on the left and its value on the right. It fills the column, so the value
+ *  lines up with the switches' right edge. */
 export function RangeField({ label, value, hint, children }: { label: ReactNode; value: ReactNode; hint?: ReactNode; children: ReactNode }) {
   return (
-    <div className="max-w-md">
+    <div>
       <div className="flex items-baseline justify-between gap-3 mb-1.5">
         <span className="text-[13px] font-medium text-dust">{label}</span>
         <span className="text-[13px] text-shade tabular-nums">{value}</span>
