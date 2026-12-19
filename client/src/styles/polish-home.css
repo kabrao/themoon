@@ -54,3 +54,60 @@
   background: color-mix(in oklab, var(--color-mint) 12%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-mint) 55%, transparent);
 }
+
+/* Phones: browser-style tabs are too narrow to read ("La…"), so only the open tab shows, at full
+   width, and a count button (like a phone browser's) lists the rest. Tonight shrinks to its moon. */
+.tab-count {
+  display: none;
+}
+@media (max-width: 639px) {
+  .tab-strip {
+    flex: 1 1 auto;
+  }
+  .tab-scroller {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+  .tab-scroller .tab-item:not(.is-active) {
+    display: none;
+  }
+  .tab-scroller .tab-item.is-active {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+  .tab-new,
+  .tab-scroller .tab-sub {
+    display: none;
+  }
+  .tab-tonight.has-moon:not(.is-active) .font-display {
+    display: none;
+  }
+  .tab-tonight.has-moon:not(.is-active) {
+    padding-right: 2px;
+  }
+  .tab-count {
+    display: flex;
+    width: 36px;
+    height: 36px;
+    margin-left: 2px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    color: var(--color-dust);
+  }
+  .tab-count:active {
+    background: rgb(255 255 255 / 0.06);
+  }
+  .tab-count-box {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border: 1.6px solid currentColor;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 17px;
+    text-align: center;
+  }
+}
