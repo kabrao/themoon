@@ -44,7 +44,7 @@ export interface Prefs {
   /** Cinematic night's sky moves (twinkling stars, a slow drift, shooting stars). Off keeps it still to save power. */
   liveSky: boolean;
   /** how moving between places looks (see lib/skyRouter.tsx) */
-  transition: 'glide' | 'depth' | 'lift' | 'off';
+  transition: 'glide' | 'depth' | 'lift' | 'impact' | 'off';
   /** how fast those transitions play */
   transitionSpeed: 'relaxed' | 'normal' | 'quick';
 }

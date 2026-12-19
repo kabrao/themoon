@@ -2899,6 +2899,109 @@ html[data-vt='lift']::view-transition-new(root) {
   }
 }
 
+/* Impact: an anime impact frame. The page and the sky snap to dark ink (never white: no flash) with
+   speed lines aimed at what you tapped and a short shake, hold a beat, then a hard cut to the new
+   place, which settles in from a little too close. */
+.vt-lines {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 100;
+  view-transition-name: vt-lines;
+}
+::view-transition-group(vt-lines) {
+  z-index: 2;
+  animation: none;
+}
+::view-transition-new(vt-lines) {
+  animation: vt-lines calc(0.24s * var(--vt-k)) linear both;
+  transform-origin: var(--vt-ox) var(--vt-oy);
+}
+@keyframes vt-lines {
+  0% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  99.9% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+html[data-vt='impact']::view-transition-new(sky) {
+  animation: vt-ink-sky calc(0.24s * var(--vt-k)) linear both;
+}
+@keyframes vt-ink-sky {
+  0%,
+  99.9% {
+    filter: grayscale(1) contrast(1.8) brightness(0.45);
+  }
+}
+html[data-vt='impact']::view-transition-old(root) {
+  animation: vt-ink calc(0.24s * var(--vt-k)) linear both;
+  transform-origin: var(--vt-ox) var(--vt-oy);
+}
+@keyframes vt-ink {
+  0% {
+    filter: grayscale(1) contrast(2.4) brightness(0.55);
+    transform: scale(1.03) translate(4px, -3px);
+  }
+  12% {
+    transform: scale(1.035) translate(-4px, 3px);
+  }
+  24% {
+    transform: scale(1.04) translate(2px, 2px);
+  }
+  36% {
+    transform: scale(1.045);
+  }
+  99.9% {
+    filter: grayscale(1) contrast(2.4) brightness(0.55);
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+html[data-vt='impact']::view-transition-old(vt-hero) {
+  animation: vt-ink-hero calc(0.24s * var(--vt-k)) linear both;
+}
+@keyframes vt-ink-hero {
+  0% {
+    transform: translate(calc(var(--hero-dx) * 0.14), calc(var(--hero-dy) * 0.14)) scale(1.45);
+    filter: grayscale(1) contrast(1.5) brightness(1.25) drop-shadow(0 0 1px #fff) drop-shadow(0 12px 22px rgb(0 0 0 / 0.8));
+  }
+  99.9% {
+    transform: translate(calc(var(--hero-dx) * 0.18), calc(var(--hero-dy) * 0.18)) scale(1.58);
+    filter: grayscale(1) contrast(1.5) brightness(1.25) drop-shadow(0 0 1px #fff) drop-shadow(0 12px 22px rgb(0 0 0 / 0.8));
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+html[data-vt='impact']::view-transition-new(root) {
+  animation: vt-cut-in calc(0.34s * var(--vt-k)) cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.24s * var(--vt-k)) both;
+}
+@keyframes vt-cut-in {
+  0% {
+    opacity: 0;
+  }
+  0.1% {
+    opacity: 1;
+    transform: scale(1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* the band on top stays put between chats, so only the page moves */
 .horizon-band {
   view-transition-name: band;

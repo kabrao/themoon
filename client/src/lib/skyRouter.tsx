@@ -17,16 +17,19 @@ import { HOME, useTabs } from './tabs';
  * - glide: it glides to the middle and grows, then melts away as the new place appears.
  * - depth: the page sinks back into the dark, it comes forward to the middle and holds a beat.
  * - lift: it lifts where it is and swells from there (the quickest).
+ * - impact: an anime-style impact frame: the page snaps to dark ink with speed lines aimed at what
+ *   you tapped, holds a beat, then hard-cuts to the new place. Kept dark, so it never flashes white.
  * - off: a quick fade, nothing else.
  * And a speed (relaxed, normal, quick) that scales every part of it the same way. Moves made from
  * the keyboard or from search are always quick and don't lift anything, so looking for something
  * never waits on an animation.
  */
-export type TransitionStyle = 'glide' | 'depth' | 'lift' | 'off';
+export type TransitionStyle = 'glide' | 'depth' | 'lift' | 'impact' | 'off';
 export const TRANSITIONS: { id: TransitionStyle; name: string; description: string }[] = [
   { id: 'glide', name: 'Glide', description: 'What you tap glides to the middle and grows as the new place appears.' },
   { id: 'depth', name: 'Depth', description: 'The page sinks back and what you tap comes forward, then the new place rises.' },
   { id: 'lift', name: 'Lift', description: 'What you tap lifts where it is and swells. The quickest.' },
+  { id: 'impact', name: 'Impact', description: 'An ink-dark beat with speed lines, then a hard cut. Loud, for fun.' },
   { id: 'off', name: 'Off', description: 'A quick fade, nothing else.' },
 ];
 export function normalizeTransition(v: unknown): TransitionStyle {
@@ -121,6 +124,50 @@ function dropHero() {
   heroEl.style.removeProperty('view-transition-name');
   heroEl = null;
 }
+/** Impact's speed lines: thin white wedges from the edges toward the focus, a fresh random set each time. */
+let linesEl: HTMLCanvasElement | null = null;
+function showLines(fx: number, fy: number) {
+  dropLines();
+  const W = innerWidth;
+  const H = innerHeight;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  c.className = 'vt-lines';
+  c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d');
+  if (g) {
+    const far = Math.hypot(Math.max(fx, W - fx), Math.max(fy, H - fy)) + 20;
+    const near = Math.min(W, H);
+    let a = Math.random() * 0.1;
+    while (a < Math.PI * 2) {
+      // uneven gaps and widths, so it reads as drawn, not as a pattern
+      const r0 = near * (0.34 + Math.random() * 0.2);
+      const half = (0.0007 + Math.random() * 0.0028) * (Math.random() < 0.12 ? 2.2 : 1);
+      g.fillStyle = `rgb(235 238 245 / ${0.4 + Math.random() * 0.45})`;
+      g.beginPath();
+      g.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0);
+      g.lineTo(fx + Math.cos(a - half) * far, fy + Math.sin(a - half) * far);
+      g.lineTo(fx + Math.cos(a + half) * far, fy + Math.sin(a + half) * far);
+      g.closePath();
+      g.fill();
+      a += 0.03 + Math.random() * 0.09;
+    }
+    // the lines thin out toward the middle, like ink running dry
+    const fade = g.createRadialGradient(fx, fy, near * 0.3, fx, fy, near * 0.75);
+    fade.addColorStop(0, 'rgb(0 0 0 / 1)');
+    fade.addColorStop(1, 'rgb(0 0 0 / 0)');
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = fade;
+    g.fillRect(0, 0, W, H);
+  }
+  document.body.appendChild(c);
+  linesEl = c;
+}
+function dropLines() {
+  linesEl?.remove();
+  linesEl = null;
+}
 let lastStart = 0;
 let running: VT | null = null;
 
@@ -177,9 +224,12 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           rect: hero ? { l: hero.r.left, t: hero.r.top, w: hero.r.width, h: hero.r.height } : null,
         };
         const root = document.documentElement;
-        root.dataset.vt = hero ? style : 'plain';
+        // Impact doesn't need a picture to lift: a tab or a word gets the speed lines too
+        const impact = style === 'impact' && pressed && kind !== 'out';
+        const lively = !!hero || impact;
+        root.dataset.vt = impact ? 'impact' : hero ? style : 'plain';
         // keyboard and search moves are always quick
-        root.style.setProperty('--vt-k', String(hero ? speedOf(getPrefs().transitionSpeed) : Math.min(QUICK, speedOf(getPrefs().transitionSpeed))));
+        root.style.setProperty('--vt-k', String(lively ? speedOf(getPrefs().transitionSpeed) : Math.min(QUICK, speedOf(getPrefs().transitionSpeed))));
         root.dataset.vtKind = kind;
         root.dataset.vtDir = dir > 0 ? 'fwd' : 'back';
         // the thing you pressed becomes its own layer that glides to the middle and grows
@@ -195,10 +245,17 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           el.style.setProperty('view-transition-name', 'vt-hero');
           heroEl = el;
         }
+        const focus = hero ? { x: hero.r.left + hero.r.width / 2, y: hero.r.top + hero.r.height / 2 } : { x: move.x, y: move.y };
+        if (impact) {
+          root.style.setProperty('--vt-ox', `${focus.x}px`);
+          root.style.setProperty('--vt-oy', `${focus.y}px`);
+        }
         running?.skipTransition();
         const vt = doc.startViewTransition(() => {
           // the old picture of it is taken by now: let the page forget it before the new screen is captured
           dropHero();
+          // the speed lines exist only in the new picture, so they get their own layer on top of the old page
+          if (impact) showLines(focus.x, focus.y);
           flushSync(() => {
             useSkyMove.setState({ move, place: to === 'home' ? 'home' : 'chat' });
             setState(next);
@@ -209,6 +266,7 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           if (running !== vt) return;
           running = null;
           dropHero();
+          dropLines();
           delete root.dataset.vt;
           delete root.dataset.vtKind;
           delete root.dataset.vtDir;
