@@ -154,7 +154,7 @@ export function MotionSettings() {
       {prefs.theme === 'night' ? <SkyPictureChoice /> : null}
       <div className="mt-3 text-[15px] text-regolith">Moving between places</div>
       <div className="text-[13px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
-      <div className="grid gap-2 sm:grid-cols-4 mt-3" role="radiogroup" aria-label="Moving between places">
+      <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Moving between places">
         {TRANSITIONS.map((t) => {
           const on = current === t.id;
           return (

@@ -50,7 +50,7 @@ export interface Prefs {
   /** which night sky picture sits behind Cinematic night (see components/sky/LiveSky.tsx) */
   skyPicture: SkyPicture;
   /** how moving between places looks (see lib/skyRouter.tsx) */
-  transition: 'glide' | 'depth' | 'lift' | 'off';
+  transition: 'glide' | 'depth' | 'lift' | 'impact' | 'off';
   /** how fast those transitions play */
   transitionSpeed: 'relaxed' | 'normal' | 'quick';
 }

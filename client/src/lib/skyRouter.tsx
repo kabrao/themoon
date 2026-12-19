@@ -17,16 +17,20 @@ import { HOME, useTabs } from './tabs';
  * - glide: it glides to the middle and grows, then melts away as the new place appears.
  * - depth: the page sinks back into the dark, it comes forward to the middle and holds a beat.
  * - lift: it lifts where it is and swells from there (the quickest).
+ * - impact: an anime impact frame, built the way animators do it: on contact, three held drawings
+ *   (black ink, flipped to paper for one drawing, black again) in stark two-tone, with focus lines
+ *   redrawn for each drawing; then a hard cut to the new place with a stepped shake.
  * - off: a quick fade, nothing else.
  * And a speed (relaxed, normal, quick) that scales every part of it the same way. Moves made from
  * the keyboard or from search are always quick and don't lift anything, so looking for something
  * never waits on an animation.
  */
-export type TransitionStyle = 'glide' | 'depth' | 'lift' | 'off';
+export type TransitionStyle = 'glide' | 'depth' | 'lift' | 'impact' | 'off';
 export const TRANSITIONS: { id: TransitionStyle; name: string; description: string }[] = [
   { id: 'glide', name: 'Glide', description: 'What you tap glides to the middle and grows as the new place appears.' },
   { id: 'depth', name: 'Depth', description: 'The page sinks back and what you tap comes forward, then the new place rises.' },
   { id: 'lift', name: 'Lift', description: 'What you tap lifts where it is and swells. The quickest.' },
+  { id: 'impact', name: 'Impact', description: 'An ink-dark beat with speed lines, then a hard cut. Loud, for fun.' },
   { id: 'off', name: 'Off', description: 'A quick fade, nothing else.' },
 ];
 export function normalizeTransition(v: unknown): TransitionStyle {
@@ -121,6 +125,47 @@ function dropHero() {
   heroEl.style.removeProperty('view-transition-name');
   heroEl = null;
 }
+/** Impact's focus lines: three different hand-drawn-looking sets, one for each held drawing of the
+ * impact (animators redraw them every drawing, which is what makes them crackle instead of slide). */
+let linesEls: HTMLCanvasElement[] = [];
+function drawLines(g: CanvasRenderingContext2D, W: number, H: number, fx: number, fy: number) {
+  const far = Math.hypot(Math.max(fx, W - fx), Math.max(fy, H - fy)) + 40;
+  const near = Math.min(W, H);
+  g.fillStyle = '#fff';
+  let a = Math.random() * 0.05;
+  while (a < Math.PI * 2) {
+    // each spike starts off screen and tapers to a point; the clear middle around the hit is ragged
+    const r0 = near * (0.27 + Math.random() * 0.17) * (Math.random() < 0.2 ? 1.35 : 1);
+    const w = (Math.random() < 0.1 ? 7 : 1.2 + Math.random() * 3.2) / far;
+    g.beginPath();
+    g.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0);
+    g.lineTo(fx + Math.cos(a - w) * far, fy + Math.sin(a - w) * far);
+    g.lineTo(fx + Math.cos(a + w) * far, fy + Math.sin(a + w) * far);
+    g.closePath();
+    g.fill();
+    a += 0.016 + Math.random() * 0.06;
+  }
+}
+function showLines(fx: number, fy: number) {
+  dropLines();
+  for (const id of ['a', 'b', 'c']) {
+    const c = document.createElement('canvas');
+    c.width = innerWidth;
+    c.height = innerHeight;
+    c.className = 'vt-lines';
+    c.style.setProperty('view-transition-name', `vt-lines-${id}`);
+    c.setAttribute('aria-hidden', 'true');
+    const g = c.getContext('2d');
+    if (g) drawLines(g, c.width, c.height, fx, fy);
+    document.body.appendChild(c);
+    linesEls.push(c);
+  }
+}
+function dropLines() {
+  for (const c of linesEls) c.remove();
+  linesEls = [];
+}
+let lastImpact = 0;
 let lastStart = 0;
 let running: VT | null = null;
 
@@ -177,9 +222,14 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           rect: hero ? { l: hero.r.left, t: hero.r.top, w: hero.r.width, h: hero.r.height } : null,
         };
         const root = document.documentElement;
-        root.dataset.vt = hero ? style : 'plain';
+        // Impact doesn't need a picture to lift: a tab or a word gets the speed lines too
+        // at most one every 1.5 s: it has a bright drawing in it, and it must never strobe
+        const impact = style === 'impact' && pressed && kind !== 'out' && now - lastImpact > 1500;
+        if (impact) lastImpact = now;
+        const lively = !!hero || impact;
+        root.dataset.vt = impact ? 'impact' : hero ? style : 'plain';
         // keyboard and search moves are always quick
-        root.style.setProperty('--vt-k', String(hero ? speedOf(getPrefs().transitionSpeed) : Math.min(QUICK, speedOf(getPrefs().transitionSpeed))));
+        root.style.setProperty('--vt-k', String(lively ? speedOf(getPrefs().transitionSpeed) : Math.min(QUICK, speedOf(getPrefs().transitionSpeed))));
         root.dataset.vtKind = kind;
         root.dataset.vtDir = dir > 0 ? 'fwd' : 'back';
         // the thing you pressed becomes its own layer that glides to the middle and grows
@@ -195,10 +245,17 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           el.style.setProperty('view-transition-name', 'vt-hero');
           heroEl = el;
         }
+        const focus = hero ? { x: hero.r.left + hero.r.width / 2, y: hero.r.top + hero.r.height / 2 } : { x: move.x, y: move.y };
+        if (impact) {
+          root.style.setProperty('--vt-ox', `${focus.x}px`);
+          root.style.setProperty('--vt-oy', `${focus.y}px`);
+        }
         running?.skipTransition();
         const vt = doc.startViewTransition(() => {
           // the old picture of it is taken by now: let the page forget it before the new screen is captured
           dropHero();
+          // the speed lines exist only in the new picture, so they get their own layer on top of the old page
+          if (impact) showLines(focus.x, focus.y);
           flushSync(() => {
             useSkyMove.setState({ move, place: to === 'home' ? 'home' : 'chat' });
             setState(next);
@@ -209,6 +266,7 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           if (running !== vt) return;
           running = null;
           dropHero();
+          dropLines();
           delete root.dataset.vt;
           delete root.dataset.vtKind;
           delete root.dataset.vtDir;
