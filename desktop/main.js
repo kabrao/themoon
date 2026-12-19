@@ -50,6 +50,8 @@ let globalPtt = null;
 let voiceHotkeys = null;
 /** Was the last picked share a whole screen (not one window)? */
 let lastShareWasScreen = false;
+/** Was it TheMoon's own window? */
+let lastShareIsSelf = false;
 
 /**
  * While you share a whole screen, keep TheMoon's own window out of the picture (Windows 10 2004+
@@ -64,11 +66,11 @@ function setCaptureShield(on) {
       win.setContentProtection(want);
     } catch (err) {
       console.warn('capture shield failed', err);
-      return lastShareWasScreen ? 'screen' : 'window';
+      return lastShareWasScreen || lastShareIsSelf ? 'screen' : 'window';
     }
   }
   // 'shielded': TheMoon is left out; 'window': one window is shared; 'screen': a whole screen, TheMoon included
-  return want ? 'shielded' : lastShareWasScreen ? 'screen' : 'window';
+  return want ? 'shielded' : lastShareWasScreen || lastShareIsSelf ? 'screen' : 'window';
 }
 
 /** Let go of push to talk, the mute/deafen shortcuts and the capture shield (the page that wanted them is gone). */
@@ -240,6 +242,8 @@ function setupPermissions() {
       const source = sources.find((s) => s.id === chosen.id);
       if (!source) return callback({});
       lastShareWasScreen = source.id.startsWith('screen:');
+      // Sharing TheMoon's own window: it would film its own preview, and it can't be hidden from itself.
+      lastShareIsSelf = !!win && !win.isDestroyed() && source.id === win.getMediaSourceId();
       const streams = { video: source };
       // Windows can capture system sound. (macOS and Linux can't do this through Electron.)
       if (chosen.audio && process.platform === 'win32') streams.audio = 'loopback';

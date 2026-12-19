@@ -681,7 +681,13 @@ async function shareScreen(r: Room) {
     }
     // Stopped from the "Stop sharing" bar while the sound was still starting: take the sound down too.
     if (!r.localParticipant.getTrackPublication(Track.Source.ScreenShare)) throw new Error('stopped');
-    vset({ screen: true, shareLoopFree: await loopFree(tracks) });
+    const safe = await loopFree(tracks);
+    // Stopped or left while the app answered: undo the shield and the share.
+    if (room !== r || !r.localParticipant.getTrackPublication(Track.Source.ScreenShare)) {
+      void captureShield?.(false);
+      throw new Error('stopped');
+    }
+    vset({ screen: true, shareLoopFree: safe });
     sounds.streamStart();
     emitFlags();
     bump();
@@ -723,7 +729,8 @@ async function loopFree(tracks: LocalTrack[]): Promise<boolean> {
   }
   const video = tracks.find((t) => t.kind === Track.Kind.Video);
   const surface = (video?.mediaStreamTrack.getSettings() as any)?.displaySurface;
-  return surface === 'window' || surface === 'browser';
+  // Only another tab is safe: a shared window may be the one TheMoon itself is in.
+  return surface === 'browser';
 }
 
 function screenLowLayer(q: { fps: number }) {

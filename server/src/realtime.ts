@@ -612,7 +612,7 @@ async function onConnection(socket: Sock) {
   socket.on('stream:seen', (p) => {
     // A viewer's measurements, every few seconds. Only passed on between two people in the same
     // call, and only to someone who is actually sharing their screen there.
-    if (!allow(socket, 'stream:seen', 5, 5000) || !p || !isSnowflake(p.to)) return;
+    if (!allow(socket, 'stream:seen', 20, 5000) || !p || !isSnowflake(p.to)) return;
     const me = voice.get(userId);
     const them = voice.get(p.to);
     if (!me || me.socketId !== socket.id || !them || them.channelId !== me.channelId || !them.selfStream) return;
