@@ -1,13 +1,15 @@
 import { getPrefs } from './prefs';
+import { lavaFrame } from './lavaGL';
 
 /**
  * The boss-fight world, only with Impact (not Simple, not reduced motion, not in a hidden window).
  * The screen reacts to what you do, on one canvas over the app that only draws while something is
  * showing:
- * - Glass: typing cracks the screen around the message box, more the longer you go; sending
- *   shatters it (the shards drop away). Stop typing and the cracks fade.
+ * - Glass: typing hits the screen above the message box, each hit a spiderweb of cracks that catch
+ *   the light; sending shatters them into shards that tumble away. Stop typing and the cracks fade.
  * - Lava: everything you do (keys, sends, moving between places) heats things up. Hot, the edges
- *   glow; hotter, lava drips from the top and pools along the bottom. It cools when you calm down.
+ *   glow; hotter, molten lava rises along the bottom with heat haze above it (lavaGL.ts). It cools
+ *   when you calm down.
  * - Weather when you're idle: usually frost creeps in from the edges, and when you come back the
  *   frost cracks along your mouse and then melts. Now and then it snows instead: flakes fall and
  *   settle, and your mouse leaves footprints in it.
@@ -25,7 +27,6 @@ const idleMs = () => +(localStorage.getItem('themoon:boss-idle-ms') ?? '') || 20
 
 type Pt = { x: number; y: number };
 type Crack = { pts: Pt[]; born: number; grow: number; fall: number; vy: number };
-type Drip = { x: number; len: number; max: number; w: number; v: number };
 type Flake = { x: number; y: number; r: number; vy: number; sway: number };
 type Print = { x: number; y: number; a: number; left: boolean; born: number };
 
@@ -41,8 +42,6 @@ let lastAct = now();
 let lastHot = now(); // only keys, sends and moves heat things up; the mouse doesn't
 let typed = 0; // keys since the last send, for the glass
 let cracks: Crack[] = [];
-let drips: Drip[] = [];
-let pool = 0;
 let weather: 'frost' | 'snow' | null = null;
 let freeze = 0; // 0..1, how far the frost or snow has come in
 let melting = false;
@@ -83,46 +82,231 @@ export function feel(kind: 'key' | 'send' | 'move', box?: HTMLElement) {
   wake();
   if (kind === 'key' && box) {
     typed++;
-    if (typed % 9 === 0 && cracks.length < 14) crackFrom(box);
+    if (typed % 12 === 0) crackFrom(box);
   }
   if (kind === 'send') shatter();
   ensure();
 }
 
 // ---- glass ----
+// A hit makes a spiderweb: jagged rays from a crushed centre, rings joining them. Each crack is drawn
+// the way a real one looks: a dark hairline, a thin bright edge that only catches the light where it
+// faces it (light from the top left), and a faint prism fringe. Sending breaks the webs into shards
+// that tumble away, glinting as they turn.
+type Web = { c: Pt; R: number; born: number; rays: Pt[][]; rings: Pt[][]; crumbs: Pt[][] };
+type Shard = { pts: Pt[]; x: number; y: number; vx: number; vy: number; rot: number; spin: number; born: number };
+let webs: Web[] = [];
+let shards: Shard[] = [];
+const LIGHT = -Math.PI * 0.75; // light from the top left
+
+function rayAt(ray: Pt[], c: Pt, r: number): Pt {
+  // the point where a ray crosses radius r from the centre
+  for (let i = 1; i < ray.length; i++) {
+    const d = Math.hypot(ray[i].x - c.x, ray[i].y - c.y);
+    if (d >= r) {
+      const d0 = Math.hypot(ray[i - 1].x - c.x, ray[i - 1].y - c.y);
+      const k = d === d0 ? 1 : (r - d0) / (d - d0);
+      return { x: ray[i - 1].x + (ray[i].x - ray[i - 1].x) * k, y: ray[i - 1].y + (ray[i].y - ray[i - 1].y) * k };
+    }
+  }
+  return ray[ray.length - 1];
+}
+function jag(a: Pt, b: Pt, bow: number): Pt[] {
+  // a crack between two points: a few kinks and a slight bow, never a straight line
+  const n = Math.max(2, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 9));
+  const nx = -(b.y - a.y);
+  const ny = b.x - a.x;
+  const l = Math.hypot(nx, ny) || 1;
+  const pts = [a];
+  for (let i = 1; i < n; i++) {
+    const k = i / n;
+    const off = Math.sin(k * Math.PI) * bow + rnd(-1.6, 1.6);
+    pts.push({ x: a.x + (b.x - a.x) * k + (nx / l) * off, y: a.y + (b.y - a.y) * k + (ny / l) * off });
+  }
+  pts.push(b);
+  return pts;
+}
 function crackFrom(box: HTMLElement) {
   const r = box.getBoundingClientRect();
-  // the first ones start on the box's edge, later ones also branch off older cracks
-  const old = cracks.filter((c) => !c.fall);
-  const from: Pt =
-    old.length && Math.random() < 0.5
-      ? old[Math.floor(Math.random() * old.length)].pts.at(-1)!
-      : { x: rnd(r.left + 20, r.right - 20), y: r.top + rnd(-2, 4) };
   const level = Math.min(1, typed / 120);
-  const n = 2 + Math.floor(Math.random() * 2) + Math.round(level * 2);
-  for (let k = 0; k < n; k++) {
-    let a = -Math.PI / 2 + rnd(-1.4, 1.4);
-    const pts = [from];
-    let p = from;
-    const len = rnd(60, 160) * (1 + level * 1.5);
-    for (let d = 0; d < len; ) {
-      const step = rnd(8, 22);
-      a += rnd(-0.5, 0.5);
-      p = { x: p.x + Math.cos(a) * step, y: p.y + Math.sin(a) * step };
-      pts.push(p);
+  // spread the hits out along the box, never two on top of each other
+  let c: Pt = { x: rnd(r.left + 40, r.right - 40), y: r.top - rnd(6, 40) };
+  for (let i = 0; i < 8 && webs.some((w) => Math.abs(w.c.x - c.x) < 170); i++) c = { x: rnd(r.left + 40, r.right - 40), y: r.top - rnd(6, 40) };
+  const R = rnd(70, 120) * (1 + level * 0.9);
+  const n = 9 + Math.floor(Math.random() * 6);
+  const rays: Pt[][] = [];
+  const angles: number[] = [];
+  for (let k = 0; k < n; k++) angles.push(((k + rnd(-0.3, 0.3)) / n) * Math.PI * 2);
+  for (const a0 of angles) {
+    let a = a0;
+    // rays heading down over the message box stay short, so what you type stays readable
+    const len = R * rnd(0.5, 1.15) * (Math.sin(a0) > 0.3 ? 0.35 : 1);
+    const pts: Pt[] = [{ x: c.x + Math.cos(a) * rnd(3, 7), y: c.y + Math.sin(a) * rnd(3, 7) }];
+    for (let d = 6; d < len; ) {
+      const step = rnd(8, 18);
+      a += rnd(-0.12, 0.12);
+      const p = pts[pts.length - 1];
+      pts.push({ x: p.x + Math.cos(a) * step, y: p.y + Math.sin(a) * step });
       d += step;
     }
-    cracks.push({ pts, born: now(), grow: rnd(90, 180), fall: 0, vy: 0 });
+    rays.push(pts);
   }
+  const rings: Pt[][] = [];
+  for (const f of [0.12, 0.24, 0.4, 0.62]) {
+    for (let k = 0; k < n; k++) {
+      if (Math.random() < 0.2 + f * 0.4) continue;
+      const r0 = R * f * rnd(0.85, 1.15);
+      const A = rays[k];
+      const B = rays[(k + 1) % n];
+      const lenA = Math.hypot(A[A.length - 1].x - c.x, A[A.length - 1].y - c.y);
+      const lenB = Math.hypot(B[B.length - 1].x - c.x, B[B.length - 1].y - c.y);
+      if (r0 > lenA || r0 > lenB) continue;
+      // a concentric crack is a rough arc around the hit, not a straight bridge
+      const pa = rayAt(A, c, r0);
+      const pb = rayAt(B, c, r0 * rnd(0.92, 1.08));
+      const a0 = Math.atan2(pa.y - c.y, pa.x - c.x);
+      let a1 = Math.atan2(pb.y - c.y, pb.x - c.x);
+      while (a1 < a0) a1 += Math.PI * 2;
+      const r1 = Math.hypot(pb.x - c.x, pb.y - c.y);
+      const m = Math.max(3, Math.round(((a1 - a0) * r0) / 7));
+      const arc = [pa];
+      for (let i = 1; i < m; i++) {
+        const k = i / m;
+        const rr = r0 + (r1 - r0) * k + rnd(-1.8, 1.8);
+        arc.push({ x: c.x + Math.cos(a0 + (a1 - a0) * k) * rr, y: c.y + Math.sin(a0 + (a1 - a0) * k) * rr });
+      }
+      arc.push(pb);
+      rings.push(arc);
+    }
+  }
+  // the crushed middle: tiny chips
+  const crumbs: Pt[][] = [];
+  for (let i = 0; i < 16; i++) {
+    const a = rnd(0, Math.PI * 2);
+    const d = rnd(1, 9);
+    const p = { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
+    const b = a + rnd(1, 2.2);
+    crumbs.push([p, { x: p.x + Math.cos(b) * rnd(2, 5), y: p.y + Math.sin(b) * rnd(2, 5) }]);
+  }
+  webs.push({ c, R, born: now(), rays, rings, crumbs });
+  if (webs.length > 4) webs.shift();
 }
 function shatter() {
   const t = now();
+  for (const w of webs) {
+    // pieces between neighbouring rays, cut at the rings
+    const n = w.rays.length;
+    const bands = [0, 0.12, 0.24, 0.4, 0.62, 1].map((f) => w.R * f);
+    for (let k = 0; k < n; k++) {
+      const A = w.rays[k];
+      const B = w.rays[(k + 1) % n];
+      for (let i = 0; i < bands.length - 1; i++) {
+        const lenA = Math.hypot(A[A.length - 1].x - w.c.x, A[A.length - 1].y - w.c.y);
+        if (bands[i] > lenA) break;
+        const pts = [rayAt(A, w.c, bands[i]), rayAt(A, w.c, bands[i + 1]), rayAt(B, w.c, bands[i + 1]), rayAt(B, w.c, bands[i])];
+        const x = pts.reduce((s, p) => s + p.x, 0) / 4;
+        const y = pts.reduce((s, p) => s + p.y, 0) / 4;
+        const out = Math.atan2(y - w.c.y, x - w.c.x);
+        const push = rnd(60, 220);
+        shards.push({ pts: pts.map((p) => ({ x: p.x - x, y: p.y - y })), x, y, vx: Math.cos(out) * push, vy: Math.sin(out) * push - rnd(80, 260), rot: 0, spin: rnd(-6, 6), born: t });
+      }
+    }
+  }
+  webs = [];
   for (const c of cracks) if (!c.fall) (c.fall = t), (c.vy = rnd(-120, 40));
   typed = 0;
+}
+
+// a crack in the light: dark hairline, then a bright edge only where it faces the light
+function crackLine(pts: Pt[], m: number, alpha: number, width = 1) {
+  if (!g || m < 2) return;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.strokeStyle = `rgb(2 4 10 / ${0.55 * alpha})`;
+  g.lineWidth = 2.4 * width;
+  path(pts, m, 0.8);
+  g.strokeStyle = `rgb(200 220 255 / ${0.07 * alpha})`;
+  g.lineWidth = 5 * width;
+  path(pts, m, 0);
+  // bright edge, in a few strengths so it stays cheap
+  const buckets: Path2D[] = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+  for (let i = 1; i < m; i++) {
+    const a = Math.atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x);
+    const lit = Math.pow(Math.abs(Math.sin(a - LIGHT)), 3);
+    const b = buckets[Math.min(3, Math.floor(lit * 4))];
+    b.moveTo(pts[i - 1].x, pts[i - 1].y);
+    b.lineTo(pts[i].x, pts[i].y);
+  }
+  g.lineWidth = 0.9 * width;
+  for (let k = 0; k < 4; k++) {
+    const a = alpha * (0.35 + 0.22 * k);
+    g.strokeStyle = `rgb(245 249 255 / ${a})`;
+    g.stroke(buckets[k]);
+  }
+  // a faint prism fringe on the most lit edges
+  g.save();
+  g.lineWidth = 0.7 * width;
+  g.translate(0.9, 0);
+  g.strokeStyle = `rgb(120 200 255 / ${0.35 * alpha})`;
+  g.stroke(buckets[3]);
+  g.translate(-1.8, 0);
+  g.strokeStyle = `rgb(255 190 150 / ${0.25 * alpha})`;
+  g.stroke(buckets[3]);
+  g.restore();
+}
+function cut(pts: Pt[], c: Pt, reach: number) {
+  // how many points of a ray are within reach of the centre (the web grows outward)
+  let m = 0;
+  while (m < pts.length && Math.hypot(pts[m].x - c.x, pts[m].y - c.y) <= reach) m++;
+  return m;
 }
 function drawCracks(t: number, dt: number) {
   if (!g) return;
   const calm = t - lastAct > 2500;
+  const fade = calm ? Math.max(0, 1 - (t - lastAct - 2500) / 3500) : 1;
+  if (fade <= 0) webs = [];
+  for (const w of webs) {
+    // the crack runs out from the hit fast, like a real one
+    const grow = Math.min(1, (t - w.born) / 220);
+    const reach = w.R * 1.2 * (1 - Math.pow(1 - grow, 3));
+    // the crushed middle catches light as a soft white spot
+    const glow = g.createRadialGradient(w.c.x, w.c.y, 0, w.c.x, w.c.y, 16);
+    glow.addColorStop(0, `rgb(235 242 255 / ${0.32 * fade})`);
+    glow.addColorStop(1, 'rgb(235 242 255 / 0)');
+    g.fillStyle = glow;
+    g.fillRect(w.c.x - 16, w.c.y - 16, 32, 32);
+    for (const cr of w.crumbs) crackLine(cr, 2, fade * 0.8, 0.8);
+    for (const ray of w.rays) crackLine(ray, cut(ray, w.c, reach), fade);
+    for (const ring of w.rings) {
+      const d = Math.hypot(ring[0].x - w.c.x, ring[0].y - w.c.y);
+      if (reach > d) crackLine(ring, Math.min(ring.length, 1 + Math.ceil(((reach - d) / 30) * ring.length)), fade * 0.85, 0.85);
+    }
+  }
+  shards = shards.filter((s) => {
+    const age = t - s.born;
+    s.vy += 1500 * dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.rot += s.spin * dt;
+    const a = Math.max(0, 1 - age / 750);
+    g!.save();
+    g!.translate(s.x, s.y);
+    g!.rotate(s.rot);
+    g!.beginPath();
+    g!.moveTo(s.pts[0].x, s.pts[0].y);
+    for (const p of s.pts.slice(1)) g!.lineTo(p.x, p.y);
+    g!.closePath();
+    // a glint as the piece turns toward the light
+    const glint = Math.pow(Math.max(0, Math.cos(s.rot * 2 + s.spin)), 6);
+    g!.fillStyle = `rgb(220 232 255 / ${(0.05 + 0.3 * glint) * a})`;
+    g!.fill();
+    g!.lineWidth = 1;
+    g!.strokeStyle = `rgb(245 249 255 / ${(0.45 + 0.5 * glint) * a})`;
+    g!.stroke();
+    g!.restore();
+    return age < 750 && s.y < innerHeight + 80;
+  });
+  // the frost's mouse cracks and anything older
   cracks = cracks.filter((c) => {
     if (c.fall) {
       c.vy += 1800 * dt;
@@ -135,15 +319,8 @@ function drawCracks(t: number, dt: number) {
     const shown = Math.min(1, (t - c.born) / c.grow);
     const m = Math.max(2, Math.ceil(c.pts.length * shown));
     let alpha = c.fall ? 1 - (t - c.fall) / 600 : 1;
-    if (calm && !c.fall) alpha *= Math.max(0, 1 - (t - lastAct - 2500) / 3500);
-    // a dark line under a bright one: reads as a crack in glass, not a scribble
-    g.lineJoin = 'round';
-    g.strokeStyle = `rgb(0 0 0 / ${0.45 * alpha})`;
-    g.lineWidth = 2.2;
-    path(c.pts, m, 1);
-    g.strokeStyle = `rgb(235 240 255 / ${0.75 * alpha})`;
-    g.lineWidth = 1;
-    path(c.pts, m, 0);
+    if (calm && !c.fall) alpha *= fade;
+    crackLine(c.pts, m, alpha);
   }
 }
 function path(pts: Pt[], m: number, off: number) {
@@ -154,93 +331,12 @@ function path(pts: Pt[], m: number, off: number) {
   g.stroke();
 }
 
-// ---- lava ----
+// ---- lava (drawn by the graphics card, lavaGL.ts) ----
+let lavaLive = false;
 function drawLava(t: number, dt: number) {
-  if (!g || !canvas) return;
-  const W = canvas.width;
-  const H = canvas.height;
-  // cools quickly once you calm down: a few seconds from melting to nothing
+  // cools quickly once you calm down: a few seconds from molten to nothing
   if (t - lastHot > 1200) heat = Math.max(0, heat - 14 * dt);
-  const glow = Math.max(0, (heat - 30) / 70);
-  if (glow > 0) {
-    const grad = g.createLinearGradient(0, H, 0, H * 0.55);
-    grad.addColorStop(0, `rgb(255 90 20 / ${0.42 * glow})`);
-    grad.addColorStop(1, 'rgb(255 90 20 / 0)');
-    g.fillStyle = grad;
-    g.fillRect(0, H * 0.55, W, H * 0.45);
-    for (const x0 of [0, W]) {
-      const side = g.createLinearGradient(x0, 0, x0 === 0 ? W * 0.12 : W * 0.88, 0);
-      side.addColorStop(0, `rgb(255 70 10 / ${0.28 * glow})`);
-      side.addColorStop(1, 'rgb(255 70 10 / 0)');
-      g.fillStyle = side;
-      g.fillRect(x0 === 0 ? 0 : W * 0.88, 0, W * 0.12, H);
-    }
-  }
-  // melting: a molten lip along the top with a few uneven drips, a pool along the bottom
-  const melt = Math.max(0, (heat - 60) / 40);
-  if (melt > 0 && drips.length < 2 + melt * 9 && Math.random() < dt * (1 + melt * 4)) {
-    drips.push({ x: rnd(0, W), len: 0, max: rnd(18, 70) * (0.6 + melt * 0.8), w: rnd(2.5, 9), v: rnd(14, 40) });
-  }
-  drips = drips.filter((d) => {
-    d.len = Math.min(d.max, d.len + d.v * dt * (melt > 0 ? 1 : -3));
-    return d.len > 0;
-  });
-  const lip = melt * 7;
-  if (lip > 0.5 || drips.length) {
-    g.beginPath();
-    g.moveTo(0, 0);
-    for (let x = 0; x <= W; x += 18) g.lineTo(x, lip + Math.sin(x / 41 + t / 900) * lip * 0.4 + Math.sin(x / 13) * lip * 0.2);
-    g.lineTo(W, 0);
-    g.closePath();
-    const tg = g.createLinearGradient(0, 0, 0, lip * 1.6 + 2);
-    tg.addColorStop(0, '#a3200c');
-    tg.addColorStop(0.6, '#ff7a1a');
-    tg.addColorStop(1, '#ffc35a');
-    g.fillStyle = tg;
-    g.shadowColor = '#ff6a00';
-    g.shadowBlur = 12;
-    g.fill();
-    g.shadowBlur = 0;
-  }
-  for (const d of drips) lavaDrop(d.x + Math.sin(t / 600 + d.x) * 1.5, lip * 0.6, d.w, d.len);
-  pool += ((melt * 34) - pool) * Math.min(1, dt * (melt > 0 ? 0.8 : 1.5));
-  if (pool > 1) {
-    g.beginPath();
-    g.moveTo(0, H);
-    for (let x = 0; x <= W; x += 24) g.lineTo(x, H - pool - Math.sin(x / 70 + t / 500) * 4 - Math.sin(x / 23 + t / 300) * 2);
-    g.lineTo(W, H);
-    g.closePath();
-    const lg = g.createLinearGradient(0, H - pool - 8, 0, H);
-    lg.addColorStop(0, '#ffd166');
-    lg.addColorStop(0.25, '#ff7a1a');
-    lg.addColorStop(1, '#a3200c');
-    g.fillStyle = lg;
-    g.shadowColor = '#ff6a00';
-    g.shadowBlur = 18;
-    g.fill();
-    g.shadowBlur = 0;
-  }
-}
-function lavaDrop(x: number, y: number, w: number, len: number) {
-  if (!g) return;
-  // a thin neck that swells into a round bead at the end, like something molten about to fall
-  const bead = w * (0.7 + Math.min(1, len / 60) * 0.5);
-  const lg = g.createLinearGradient(x - bead, 0, x + bead, 0);
-  lg.addColorStop(0, '#8f1a0a');
-  lg.addColorStop(0.45, '#ffb347');
-  lg.addColorStop(0.6, '#ffe08a');
-  lg.addColorStop(1, '#8f1a0a');
-  g.fillStyle = lg;
-  g.shadowColor = '#ff6a00';
-  g.shadowBlur = 10;
-  g.beginPath();
-  g.moveTo(x - w, y);
-  g.quadraticCurveTo(x - w * 0.25, y + len * 0.5, x - bead * 0.55, y + len - bead);
-  g.arc(x, y + len - bead * 0.55, bead * 0.62, Math.PI * 0.85, Math.PI * 0.15, true);
-  g.quadraticCurveTo(x + w * 0.25, y + len * 0.5, x + w, y);
-  g.closePath();
-  g.fill();
-  g.shadowBlur = 0;
+  lavaLive = lavaFrame(heat / 100, t, dt);
 }
 
 // ---- weather ----
@@ -249,44 +345,74 @@ function wake() {
   if (weather && freeze > 0) melting = true;
 }
 function makeFrost(W: number, H: number) {
+  // feathery ice: crystals grow in from the edges and branch like ferns, finer at every level, over
+  // a fine grain of frozen droplets. Drawn once, then only shown through a growing frame.
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const x = c.getContext('2d');
   if (!x) return c;
-  x.strokeStyle = 'rgb(232 242 255 / 0.9)';
   x.lineCap = 'round';
-  for (let i = 0; i < 1400; i++) {
-    // crystals crowd the edges
-    const edge = Math.floor(Math.random() * 4);
-    const d = Math.pow(Math.random(), 2.2) * Math.min(W, H) * 0.45;
-    const px = edge === 0 ? d : edge === 1 ? W - d : Math.random() * W;
-    const py = edge === 2 ? d : edge === 3 ? H - d : Math.random() * H;
-    let a = Math.random() * Math.PI * 2;
-    const len = rnd(10, 46);
-    x.globalAlpha = rnd(0.25, 0.8);
-    x.lineWidth = rnd(0.9, 2);
-    x.beginPath();
-    x.moveTo(px, py);
+  const grow = (px: number, py: number, a: number, len: number, w: number, depth: number) => {
     let qx = px;
     let qy = py;
-    for (let s = 0; s < 3; s++) {
-      const nx = qx + Math.cos(a) * len / 3;
-      const ny = qy + Math.sin(a) * len / 3;
+    const steps = 4;
+    for (let s = 0; s < steps; s++) {
+      const nx = qx + (Math.cos(a) * len) / steps;
+      const ny = qy + (Math.sin(a) * len) / steps;
+      x.lineWidth = w;
+      x.globalAlpha = 0.25 + 0.4 * w;
+      x.beginPath();
+      x.moveTo(qx, qy);
       x.lineTo(nx, ny);
-      // little fern twigs
-      x.moveTo(nx, ny);
-      x.lineTo(nx + Math.cos(a + 0.8) * len / 5, ny + Math.sin(a + 0.8) * len / 5);
-      x.moveTo(nx, ny);
-      x.lineTo(nx + Math.cos(a - 0.8) * len / 5, ny + Math.sin(a - 0.8) * len / 5);
-      x.moveTo(nx, ny);
+      x.stroke();
+      if (depth > 0) {
+        const side = len * rnd(0.28, 0.42);
+        grow(nx, ny, a + rnd(0.9, 1.15), side, w * 0.6, depth - 1);
+        grow(nx, ny, a - rnd(0.9, 1.15), side, w * 0.6, depth - 1);
+      }
       qx = nx;
       qy = ny;
-      a += rnd(-0.3, 0.3);
+      a += rnd(-0.12, 0.12);
     }
-    x.stroke();
+  };
+  x.strokeStyle = 'rgb(236 245 255)';
+  for (let i = 0; i < 260; i++) {
+    const edge = Math.floor(Math.random() * 4);
+    const d = Math.pow(Math.random(), 2.4) * Math.min(W, H) * 0.32;
+    const px = edge === 0 ? d : edge === 1 ? W - d : Math.random() * W;
+    const py = edge === 2 ? d : edge === 3 ? H - d : Math.random() * H;
+    // grow inward, roughly away from the nearest edge
+    const inward = edge === 0 ? 0 : edge === 1 ? Math.PI : edge === 2 ? Math.PI / 2 : -Math.PI / 2;
+    grow(px, py, inward + rnd(-1.1, 1.1), rnd(30, 110), rnd(0.8, 1.6), 2);
+  }
+  // frozen droplets: a fine grain, densest at the edges
+  x.fillStyle = 'rgb(240 248 255)';
+  for (let i = 0; i < 9000; i++) {
+    const edge = Math.floor(Math.random() * 4);
+    const d = Math.pow(Math.random(), 1.8) * Math.min(W, H) * 0.4;
+    const px = edge === 0 ? d : edge === 1 ? W - d : Math.random() * W;
+    const py = edge === 2 ? d : edge === 3 ? H - d : Math.random() * H;
+    x.globalAlpha = rnd(0.08, 0.45);
+    x.fillRect(px, py, rnd(0.6, 1.6), rnd(0.6, 1.6));
   }
   return c;
+}
+// the frosted glass itself: the page behind the edges goes soft and milky, like breath on a window
+let frostGlass: HTMLDivElement | null = null;
+function glass(amount: number) {
+  if (amount <= 0) {
+    frostGlass?.remove();
+    frostGlass = null;
+    return;
+  }
+  if (!frostGlass?.isConnected) {
+    frostGlass = document.createElement('div');
+    frostGlass.className = 'boss-frost';
+    frostGlass.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(frostGlass);
+  }
+  frostGlass.style.setProperty('--f', amount.toFixed(3));
 }
 function edgeMask(W: number, H: number, amount: number, colour: string) {
   if (!g) return;
@@ -314,6 +440,7 @@ function drawWeather(t: number, dt: number) {
   else freeze = Math.min(1, freeze + dt / 3.5);
   if (freeze <= 0 && melting) {
     weather = null;
+    glass(0);
     cracks = cracks.filter((c) => c.fall);
     prints = [];
     flakes = [];
@@ -321,35 +448,62 @@ function drawWeather(t: number, dt: number) {
   }
   if (weather === 'frost') {
     if (!frostTex) frostTex = makeFrost(W, H);
-    // the frost texture, shown through a frame that grows with freeze
+    glass(freeze);
+    // the ice, shown through a frame that grows with freeze
     g.save();
-    g.globalAlpha = freeze;
+    g.globalAlpha = Math.min(1, freeze * 1.2);
     g.drawImage(frostTex, 0, 0);
     g.globalCompositeOperation = 'destination-in';
     edgeMask(W, H, freeze, 'rgb(0 0 0 / 1)');
     g.restore();
-    edgeMask(W, H, freeze, `rgb(215 232 255 / ${0.4 * freeze})`);
+    edgeMask(W, H, freeze, `rgb(205 225 250 / ${0.16 * freeze})`);
   } else {
-    // snow: a soft white dusting at the edges, flakes falling, a drift along the bottom
-    edgeMask(W, H, freeze * 0.9, `rgb(240 245 255 / ${0.42 * freeze})`);
-    if (!melting && flakes.length < 160 * freeze && Math.random() < 0.9) flakes.push({ x: rnd(0, W), y: -6, r: rnd(1, 3.2), vy: rnd(30, 80), sway: rnd(0, 6) });
-    g.fillStyle = 'rgb(255 255 255 / 0.85)';
+    // snow: flakes at three depths (far ones small and sharp, near ones big and out of focus), a
+    // soft drift along the bottom, footprints pressed into it
+    edgeMask(W, H, freeze * 0.8, `rgb(235 242 255 / ${0.22 * freeze})`);
+    if (!melting && flakes.length < 220 * freeze && Math.random() < 0.95) {
+      const z = Math.random();
+      const near = z > 0.92;
+      flakes.push({ x: rnd(-20, W), y: -20, r: near ? rnd(7, 14) : z > 0.6 ? rnd(1.6, 3) : rnd(0.7, 1.5), vy: near ? rnd(110, 170) : 25 + z * 70, sway: rnd(0, 6) });
+    }
     flakes = flakes.filter((f) => {
       f.y += f.vy * dt;
-      f.x += Math.sin(t / 700 + f.sway) * 12 * dt;
-      g!.beginPath();
-      g!.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      g!.fill();
-      return f.y < H - freeze * 20;
+      f.x += (Math.sin(t / 900 + f.sway) * 10 + 8) * dt * (f.r > 6 ? 2 : 1);
+      if (f.r > 6) {
+        // close to the eye: a soft round blur
+        const b = g!.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+        b.addColorStop(0, 'rgb(255 255 255 / 0.28)');
+        b.addColorStop(0.6, 'rgb(255 255 255 / 0.12)');
+        b.addColorStop(1, 'rgb(255 255 255 / 0)');
+        g!.fillStyle = b;
+        g!.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
+      } else {
+        g!.fillStyle = `rgb(255 255 255 / ${f.r > 1.5 ? 0.9 : 0.55})`;
+        g!.beginPath();
+        g!.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        g!.fill();
+      }
+      return f.y < H - (f.r > 6 ? -20 : freeze * 24);
     });
-    const drift = freeze * 38;
-    g.fillStyle = `rgb(240 245 255 / ${0.9 * freeze})`;
+    // the drift: lit from above, shadowed blue underneath, with a bright rim on its top
+    const drift = freeze * 42;
+    const top = (x: number) => H - drift - Math.sin(x / 110 + 1) * 6 - Math.sin(x / 37) * 2.5;
+    const dg = g.createLinearGradient(0, H - drift - 10, 0, H);
+    dg.addColorStop(0, `rgb(248 251 255 / ${0.95 * freeze})`);
+    dg.addColorStop(0.5, `rgb(214 226 245 / ${0.92 * freeze})`);
+    dg.addColorStop(1, `rgb(160 178 210 / ${0.9 * freeze})`);
+    g.fillStyle = dg;
     g.beginPath();
     g.moveTo(0, H);
-    for (let x = 0; x <= W; x += 30) g.lineTo(x, H - drift - Math.sin(x / 90) * 5 - Math.sin(x / 31) * 2);
+    for (let x = 0; x <= W; x += 16) g.lineTo(x, top(x));
     g.lineTo(W, H);
     g.fill();
-    // footprints, fading with time
+    g.strokeStyle = `rgb(255 255 255 / ${0.8 * freeze})`;
+    g.lineWidth = 1.2;
+    g.beginPath();
+    for (let x = 0; x <= W; x += 16) (x ? g.lineTo(x, top(x)) : g.moveTo(x, top(x)));
+    g.stroke();
+    // footprints: packed snow left behind, a soft print with a brighter rim and a few loose crumbs
     prints = prints.filter((p) => t - p.born < 8000);
     for (const p of prints) {
       const a = (1 - (t - p.born) / 8000) * Math.min(1, freeze * 1.5);
@@ -357,13 +511,24 @@ function drawWeather(t: number, dt: number) {
       g.translate(p.x, p.y);
       g.rotate(p.a + Math.PI / 2);
       g.translate(p.left ? -6 : 6, 0);
-      g.fillStyle = `rgb(150 165 195 / ${0.8 * a})`;
       g.beginPath();
-      g.ellipse(0, 0, 5.5, 9.5, 0, 0, Math.PI * 2);
+      // a shoe sole: wide toe, narrow waist, round heel
+      g.moveTo(0, -9);
+      g.bezierCurveTo(5.2, -9, 5.4, -1, 3.4, 3);
+      g.bezierCurveTo(2.6, 5, 4.2, 8, 3.4, 11);
+      g.bezierCurveTo(2.8, 14, -2.8, 14, -3.4, 11);
+      g.bezierCurveTo(-4.2, 8, -2.6, 5, -3.4, 3);
+      g.bezierCurveTo(-5.4, -1, -5.2, -9, 0, -9);
+      const f = g.createLinearGradient(-4, -9, 4, 12);
+      f.addColorStop(0, `rgb(235 242 255 / ${0.34 * a})`);
+      f.addColorStop(1, `rgb(200 214 240 / ${0.22 * a})`);
+      g.fillStyle = f;
       g.fill();
-      g.beginPath();
-      g.ellipse(0, 13.5, 4.4, 4.8, 0, 0, Math.PI * 2);
-      g.fill();
+      g.lineWidth = 0.8;
+      g.strokeStyle = `rgb(250 252 255 / ${0.55 * a})`;
+      g.stroke();
+      g.fillStyle = `rgb(245 249 255 / ${0.5 * a})`;
+      for (let i = 0; i < 5; i++) g.fillRect(Math.sin(p.born + i * 7) * 7, Math.cos(p.born * 3 + i) * 12, 1.2, 1.2);
       g.restore();
     }
   }
@@ -381,12 +546,12 @@ function onMove(e: PointerEvent) {
     if (weather === 'frost' && mouseRun > 26) {
       // the frost cracks along where the mouse goes, with short side branches
       mouseRun = 0;
-      const pts = [prev, { x: (prev.x + p.x) / 2 + rnd(-6, 6), y: (prev.y + p.y) / 2 + rnd(-6, 6) }, p];
+      const pts = jag(prev, p, rnd(-6, 6));
       cracks.push({ pts, born: now(), grow: 60, fall: 0, vy: 0 });
       if (Math.random() < 0.6) {
         const b = a + (Math.random() < 0.5 ? 1 : -1) * rnd(0.7, 1.3);
         const l = rnd(14, 46);
-        cracks.push({ pts: [p, { x: p.x + Math.cos(b) * l * 0.5 + rnd(-4, 4), y: p.y + Math.sin(b) * l * 0.5 + rnd(-4, 4) }, { x: p.x + Math.cos(b) * l, y: p.y + Math.sin(b) * l }], born: now(), grow: 100, fall: 0, vy: 0 });
+        cracks.push({ pts: jag(p, { x: p.x + Math.cos(b) * l, y: p.y + Math.sin(b) * l }, rnd(-3, 3)), born: now(), grow: 100, fall: 0, vy: 0 });
       }
     } else if (weather === 'snow' && mouseRun > 30) {
       mouseRun = 0;
@@ -424,13 +589,15 @@ function loop() {
       drawCracks(t, dt);
     } else {
       cracks = [];
-      drips = [];
+      webs = [];
+      shards = [];
       heat = 0;
-      pool = 0;
+      lavaLive = lavaFrame(0, t, 1);
       weather = null;
+      glass(0);
     }
   }
-  const busy = cracks.length || drips.length || pool > 1 || heat > 30 || weather;
+  const busy = cracks.length || webs.length || shards.length || lavaLive || heat > 0 || weather;
   if (busy) raf = requestAnimationFrame(loop);
   else {
     canvas.remove();

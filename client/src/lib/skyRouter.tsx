@@ -210,23 +210,244 @@ function rareWave() {
 }
 const BOAT = `<svg viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg"><path d="M58 8 L58 70" stroke="#3b2a1e" stroke-width="3"/><path d="M60 10 C84 22 92 46 88 66 L60 66 Z" fill="#f4efe4"/><path d="M56 16 C40 30 36 50 38 64 L56 64 Z" fill="#e6dfd0"/><path d="M58 8 L74 12 L58 16 Z" fill="#e4e7ee"/><path d="M14 68 L106 68 C100 84 88 92 60 92 C32 92 20 84 14 68 Z" fill="#6b3f22"/><path d="M14 68 L106 68 L103 74 L17 74 Z" fill="#8a5530"/></svg>`;
 let waveEl: HTMLDivElement | null = null;
+
+// The wave is painted once (the first time it's needed, or in a quiet moment after load) into a
+// canvas, then just slides across: a deep body with streaks of moving water, a see-through lip lit
+// from behind, lacy foam on the crest and a mist of spray. Shapes in a 700 x 900 box, stretched.
+const SEA = {
+  swell: 'M0 470 C160 450 330 400 470 330 C540 296 590 300 640 360 C670 400 690 600 700 900 L0 900 Z',
+  body: 'M0 330 C180 300 360 230 470 150 C520 112 560 90 600 92 C650 95 690 120 698 160 C700 175 690 182 680 176 C668 168 650 160 632 172 C612 186 602 220 604 280 C606 420 630 620 660 900 L0 900 Z',
+  face: 'M632 172 C612 186 602 220 604 280 C606 420 630 620 660 900 L606 900 C578 640 564 420 568 280 C572 214 596 178 632 172 Z',
+  foam: 'M440 168 C500 120 560 84 604 86 C656 90 700 122 699 166 C699 182 686 186 678 178 C672 170 664 166 654 170 C660 150 640 130 610 128 C570 126 530 150 490 176 C470 186 450 184 440 168 Z',
+  crest: 'M300 250 C380 200 440 160 500 120 C540 96 570 86 604 86 C656 90 700 122 699 166',
+};
+function noiseCanvas(w: number, h: number, cell: number, octaves: number) {
+  // value noise, a few octaves: the raw stuff of water streaks and foam
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d')!;
+  const img = x.createImageData(w, h);
+  const G = 64;
+  const grid = new Float32Array(G * G).map(() => Math.random());
+  const at = (i: number, j: number) => grid[((j % G) + G) % G * G + (((i % G) + G) % G)];
+  const vn = (px: number, py: number) => {
+    const i = Math.floor(px);
+    const j = Math.floor(py);
+    let fx = px - i;
+    let fy = py - j;
+    fx = fx * fx * (3 - 2 * fx);
+    fy = fy * fy * (3 - 2 * fy);
+    const a = at(i, j) + (at(i + 1, j) - at(i, j)) * fx;
+    const b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx;
+    return a + (b - a) * fy;
+  };
+  for (let py = 0; py < h; py++)
+    for (let px = 0; px < w; px++) {
+      let v = 0;
+      let amp = 0.5;
+      let f = 1 / cell;
+      for (let o = 0; o < octaves; o++) {
+        v += amp * vn(px * f + o * 17.3, py * f + o * 9.1);
+        amp *= 0.5;
+        f *= 2;
+      }
+      const k = (py * w + px) * 4;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.min(255, v * 255);
+      img.data[k + 3] = 255;
+    }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+let seaPic: HTMLCanvasElement | null = null;
+function paintSea() {
+  const W = Math.round(innerWidth * 0.7);
+  const H = innerHeight;
+  if (seaPic && seaPic.width === Math.round(W * 1.15) && seaPic.height === H) return seaPic;
+  // 15% wider than the wave's box, so the lip and its spray can reach past it
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * 1.15);
+  c.height = H;
+  const g = c.getContext('2d');
+  if (!g) return c;
+  const sx = W / 700;
+  const sy = H / 900;
+  const P = (d: string) => {
+    const out = new Path2D();
+    out.addPath(new Path2D(d), new DOMMatrix([sx, 0, 0, sy, 0, 0]));
+    return out;
+  };
+  const swell = P(SEA.swell);
+  const body = P(SEA.body);
+  const face = P(SEA.face);
+  const foam = P(SEA.foam);
+  const lin = (x0: number, y0: number, x1: number, y1: number, stops: [number, string][]) => {
+    const gr = g.createLinearGradient(x0 * sx, y0 * sy, x1 * sx, y1 * sy);
+    for (const [o, col] of stops) gr.addColorStop(o, col);
+    return gr;
+  };
+  const streaks = noiseCanvas(256, 128, 22, 4);
+  const lace = noiseCanvas(256, 256, 6, 4);
+
+  // the wave's shadow thrown ahead of it, then the swell behind, then the body
+  g.save();
+  g.filter = `blur(${Math.round(30 * sx)}px)`;
+  g.translate(28 * sx, 10 * sy);
+  g.fillStyle = 'rgb(0 0 0 / 0.5)';
+  g.fill(body);
+  g.restore();
+  g.fillStyle = lin(0, 0, 700, 0, [[0, 'rgb(5 24 46 / 0.75)'], [1, 'rgb(10 46 80 / 0.9)']]);
+  g.fill(swell);
+  g.fillStyle = lin(0, 0, 700, 300, [[0, 'rgb(6 30 56 / 0)'], [0.25, '#07264a'], [0.7, '#0e4a78'], [1, '#1a75a6']]);
+  g.fill(body);
+  // moving water: noise stretched along the slope of the wave, laid over softly
+  g.save();
+  g.clip(body);
+  g.globalCompositeOperation = 'soft-light';
+  g.globalAlpha = 0.75;
+  g.translate(W * 0.3, H * 0.5);
+  g.rotate(-0.42);
+  g.drawImage(streaks, -W, -H * 0.9, W * 2.4, H * 1.8);
+  g.restore();
+  // glints running along the slope
+  g.save();
+  g.clip(body);
+  g.lineCap = 'round';
+  for (let i = 0; i < 40; i++) {
+    const y0 = 260 + Math.random() * 640;
+    const x0 = Math.random() * 520;
+    const len = 40 + Math.random() * 140;
+    const dy = -len * (0.45 + Math.random() * 0.15);
+    g.strokeStyle = `rgb(190 235 250 / ${(0.03 + Math.random() * 0.09).toFixed(3)})`;
+    g.lineWidth = 0.6 + Math.random() * 1.6;
+    g.beginPath();
+    g.moveTo(x0 * sx, y0 * sy);
+    g.quadraticCurveTo((x0 + len * 0.5) * sx, (y0 + dy * 0.4) * sy, (x0 + len) * sx, (y0 + dy) * sy);
+    g.stroke();
+  }
+  g.restore();
+  // the face: thin water lit from behind, green-blue, with water pouring down it
+  g.fillStyle = lin(600, 900, 640, 170, [[0, '#0d466e'], [0.5, '#1d7aa3'], [0.82, '#45aecb'], [1, '#9fe4ec']]);
+  g.fill(face);
+  g.save();
+  g.clip(face);
+  // the face melts into the body on its left: no hard edge, it's all one sheet of water
+  g.fillStyle = lin(566, 0, 640, 0, [[0, 'rgb(11 62 100 / 0.95)'], [0.45, 'rgb(11 62 100 / 0.35)'], [1, 'rgb(11 62 100 / 0)']]);
+  g.fillRect(0, 0, c.width, H);
+  g.globalCompositeOperation = 'soft-light';
+  g.globalAlpha = 0.5;
+  g.drawImage(streaks, 560 * sx, 160 * sy, 110 * sx, 760 * sy);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  for (let i = 0; i < 14; i++) {
+    const k = Math.random();
+    g.strokeStyle = `rgb(225 250 255 / ${(0.04 + Math.random() * 0.14).toFixed(3)})`;
+    g.lineWidth = 0.5 + Math.random() * 1.8;
+    g.beginPath();
+    const x0 = 572 + k * 50;
+    g.moveTo(x0 * sx, (190 + Math.random() * 40) * sy);
+    g.bezierCurveTo((x0 - 6) * sx, 320 * sy, (x0 + 4) * sx, 520 * sy, (x0 + 30 + k * 20) * sx, (500 + Math.random() * 400) * sy);
+    g.stroke();
+  }
+  g.restore();
+  // shadow under the lip
+  g.save();
+  g.clip(body);
+  const sh = g.createRadialGradient(640 * sx, 200 * sy, 0, 640 * sx, 200 * sy, 90 * sx);
+  sh.addColorStop(0, 'rgb(2 12 26 / 0.55)');
+  sh.addColorStop(1, 'rgb(2 12 26 / 0)');
+  g.fillStyle = sh;
+  g.fillRect(0, 0, W, H);
+  g.restore();
+
+  // foam: a solid core on the crest, lace spilling down from it (noise, thresholded)
+  const f = document.createElement('canvas');
+  f.width = c.width;
+  f.height = H;
+  const fg = f.getContext('2d')!;
+  fg.filter = `blur(${Math.max(4, 10 * sx)}px)`;
+  fg.strokeStyle = '#fff';
+  fg.lineWidth = 34 * sx;
+  fg.lineCap = 'round';
+  fg.stroke(P(SEA.crest));
+  fg.lineWidth = 26 * sx;
+  fg.stroke(P('M640 150 C620 190 610 240 612 300'));
+  fg.filter = 'none';
+  const lt = document.createElement('canvas');
+  lt.width = lace.width;
+  lt.height = lace.height;
+  const lx = lt.getContext('2d')!;
+  const li = lace.getContext('2d')!.getImageData(0, 0, lace.width, lace.height);
+  for (let i = 0; i < li.data.length; i += 4) {
+    const v = li.data[i] / 255;
+    const a = Math.max(0, Math.min(1, (v - 0.5) / 0.2)) * 0.8;
+    li.data[i] = li.data[i + 1] = li.data[i + 2] = 255;
+    li.data[i + 3] = a * 255;
+  }
+  lx.putImageData(li, 0, 0);
+  // tile the lace over the whole picture first, then keep the foam only where there's lace
+  const tiles = document.createElement('canvas');
+  tiles.width = c.width;
+  tiles.height = H;
+  const tg = tiles.getContext('2d')!;
+  for (let ty = 0; ty < H; ty += 384) for (let tx = 0; tx < c.width; tx += 384) tg.drawImage(lt, tx, ty, 384, 384);
+  fg.globalCompositeOperation = 'destination-in';
+  fg.drawImage(tiles, 0, 0);
+  // lace only lies on the water, never out in the air
+  fg.fillStyle = '#000';
+  const onWater = new Path2D();
+  onWater.addPath(body);
+  onWater.addPath(foam);
+  fg.fill(onWater);
+  g.save();
+  g.filter = 'blur(0.7px)';
+  g.drawImage(f, 0, 0);
+  g.restore();
+  g.save();
+  g.shadowColor = 'rgb(255 255 255 / 0.6)';
+  g.shadowBlur = 14;
+  g.fillStyle = lin(440, 90, 700, 180, [[0, 'rgb(230 245 250 / 0.85)'], [0.6, '#f4fbff'], [1, '#ffffff']]);
+  g.fill(foam);
+  g.restore();
+  // spray and mist off the lip
+  g.save();
+  g.filter = 'blur(0.6px)';
+  for (let i = 0; i < 180; i++) {
+    const a = Math.random() * Math.PI - Math.PI * 0.9;
+    const d = Math.pow(Math.random(), 1.6) * 120;
+    const px = 650 + Math.cos(a) * d + Math.random() * 40;
+    const py = 120 + Math.sin(a) * d * 0.8;
+    g.fillStyle = `rgb(245 252 255 / ${(0.2 + Math.random() * 0.7).toFixed(2)})`;
+    g.beginPath();
+    g.arc(px * sx, py * sy, (0.5 + Math.random() * 2.2) * Math.min(sx, 1.2), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.filter = 'none';
+  for (let i = 0; i < 6; i++) {
+    const mx = (600 + Math.random() * 100) * sx;
+    const my = (60 + Math.random() * 100) * sy;
+    const r = (30 + Math.random() * 50) * sx;
+    const m = g.createRadialGradient(mx, my, 0, mx, my, r);
+    m.addColorStop(0, 'rgb(240 250 255 / 0.18)');
+    m.addColorStop(1, 'rgb(240 250 255 / 0)');
+    g.fillStyle = m;
+    g.fillRect(mx - r, my - r, r * 2, r * 2);
+  }
+  g.restore();
+  seaPic = c;
+  return c;
+}
 function showWave() {
   const d = document.createElement('div');
   d.className = 'vt-wave';
   d.setAttribute('aria-hidden', 'true');
-  d.innerHTML = `<svg class="vt-wave-sea" viewBox="0 0 700 900" preserveAspectRatio="none" overflow="visible" xmlns="http://www.w3.org/2000/svg">
-<defs>
-<linearGradient id="wv-body" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#0a2340" stop-opacity="0"/><stop offset="0.22" stop-color="#0c2c50"/><stop offset="0.75" stop-color="#14507c"/><stop offset="1" stop-color="#1e6f9e"/></linearGradient>
-<linearGradient id="wv-face" x1="0" x2="1" y1="1" y2="0"><stop offset="0" stop-color="#1a6a96"/><stop offset="0.6" stop-color="#3aa0c4"/><stop offset="1" stop-color="#9fe3ef"/></linearGradient>
-</defs>
-<path d="M0 470 C160 450 330 400 470 330 C540 296 590 300 640 360 C670 400 690 600 700 900 L0 900 Z" fill="#0f3a62" opacity="0.85"/>
-<path d="M0 330 C180 300 360 230 470 150 C520 112 560 90 600 92 C650 95 690 120 698 160 C700 175 690 182 680 176 C668 168 650 160 632 172 C612 186 602 220 604 280 C606 420 630 620 660 900 L0 900 Z" fill="url(#wv-body)"/>
-<path d="M632 172 C612 186 602 220 604 280 C606 420 630 620 660 900 L606 900 C578 640 564 420 568 280 C572 214 596 178 632 172 Z" fill="url(#wv-face)"/>
-<g stroke="#cfeef7" fill="none" stroke-linecap="round"><path d="M200 380 C320 340 430 280 520 210" stroke-width="2" opacity="0.35"/><path d="M120 520 C280 480 440 420 560 330" stroke-width="2" opacity="0.28"/><path d="M80 680 C260 640 440 590 590 520" stroke-width="2" opacity="0.22"/><path d="M612 230 C608 300 612 380 622 460" stroke-width="3" opacity="0.6"/><path d="M626 300 C626 360 632 420 642 500" stroke-width="2" opacity="0.45"/></g>
-<path d="M440 168 C500 120 560 84 604 86 C656 90 700 122 699 166 C699 182 686 186 678 178 C672 170 664 166 654 170 C660 150 640 130 610 128 C570 126 530 150 490 176 C470 186 450 184 440 168 Z" fill="#f4fbff"/>
-<path d="M654 170 C650 190 646 214 648 236 C652 214 660 196 668 186 Z" fill="#f4fbff" opacity="0.8"/>
-<g fill="#f4fbff">${Array.from({ length: 46 }, () => `<circle cx="${(600 + Math.random() * 170).toFixed(0)}" cy="${(50 + Math.random() * 170).toFixed(0)}" r="${(1.2 + Math.random() * 4.5).toFixed(1)}" opacity="${(0.35 + Math.random() * 0.6).toFixed(2)}"/>`).join('')}</g>
-</svg>`;
+  const sea = paintSea();
+  const pic = document.createElement('canvas');
+  pic.className = 'vt-wave-sea';
+  pic.width = sea.width;
+  pic.height = sea.height;
+  pic.getContext('2d')?.drawImage(sea, 0, 0);
+  d.appendChild(pic);
   const r = document.createElement('div');
   r.className = 'vt-wave-rider';
   if (rider) r.appendChild(rider.cloneNode());
@@ -234,6 +455,10 @@ function showWave() {
   d.appendChild(r);
   document.body.appendChild(d);
   waveEl = d;
+}
+// paint the wave in a quiet moment after load, so the rare move that shows it doesn't wait
+if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+  setTimeout(() => requestIdleCallback(() => getPrefs().transition === 'impact' && paintSea()), 4000);
 }
 /** Impact's spark spray: short streaks thrown out from the hit, in its colour, drawn once. */
 let burstEl: HTMLCanvasElement | null = null;

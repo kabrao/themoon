@@ -2591,6 +2591,11 @@ html[data-theme='night'] body {
     background: rgb(6 9 17 / 0.84);
   }
 }
+/* with Impact's lava behind the app (lavaGL.ts), the chat's veil thins toward the bottom so the
+   lava shows through under the messages; the message box stays solid */
+html[data-lava][data-theme='night'] main.sky {
+  background: linear-gradient(to bottom, rgb(6 9 17 / 0.8), rgb(6 9 17 / 0.8) calc(100% - 34vh), rgb(6 9 17 / calc(0.8 - var(--lava, 0) * 0.62)));
+}
 .ls-pan,
 .ls-zoom,
 .ls-drift {
@@ -3079,6 +3084,29 @@ html[data-vt='impact']::view-transition-new(root) {
   pointer-events: none;
   z-index: 65;
 }
+.boss-frost {
+  /* frosted glass at the edges: the page behind goes soft and milky; the middle stays clear */
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 64;
+  background: rgb(210 228 255 / 0.05);
+  backdrop-filter: blur(7px) brightness(1.12) saturate(0.7);
+  -webkit-backdrop-filter: blur(7px) brightness(1.12) saturate(0.7);
+  --edge: calc(92% - var(--f, 0) * 20%);
+  mask-image: radial-gradient(ellipse at center, transparent calc(var(--edge) * 0.68), #000 var(--edge));
+  opacity: min(1, calc(var(--f, 0) * 1.6));
+}
+.boss-lava {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 32vh;
+  pointer-events: none;
+  /* over the sky (z 0, earlier in the page), under the app (z 1) */
+  z-index: 0;
+}
 .boss-combo {
   position: fixed;
   pointer-events: none;
@@ -3130,11 +3158,12 @@ html[data-vt='impact']::view-transition-new(root) {
   view-transition-name: vt-wave;
 }
 .vt-wave-sea {
+  /* painted 15% wider than the box so the lip's spray isn't cut off; its shadow is painted in */
   position: absolute;
-  inset: 0;
-  width: 100%;
+  left: 0;
+  top: 0;
+  width: 115%;
   height: 100%;
-  filter: drop-shadow(30px 0 40px rgb(0 0 0 / 0.5));
   /* the back of the wave trails off instead of ending in an edge */
   mask-image: linear-gradient(to right, transparent 0%, black 38%);
 }
