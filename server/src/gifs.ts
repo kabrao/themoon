@@ -170,29 +170,37 @@ export function toGifEmbed(provider: 'klipy' | 'giphy', g: GifResult): GifEmbed 
  */
 export async function downloadGif(url: string, dest: string, maxBytes: number): Promise<void> {
   const { createWriteStream } = await import('node:fs');
+  const { Readable, Transform } = await import('node:stream');
+  const { pipeline } = await import('node:stream/promises');
   let current = url;
   for (let hop = 0; hop < 4; hop++) {
     if (!isAllowedGifUrl(current)) throw new HttpError(400, "That GIF can't be used. Pick one from GIF search.");
     const res = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { accept: 'image/*' } });
     if (res.status >= 300 && res.status < 400) {
+      await res.body?.cancel().catch(() => {});
       const loc = res.headers.get('location');
       if (!loc) break;
       current = new URL(loc, current).toString();
       continue;
     }
-    if (!res.ok || !res.body) throw new HttpError(502, "Couldn't get that GIF. Try another one.");
-    if (Number(res.headers.get('content-length') || 0) > maxBytes) throw new HttpError(413, 'That GIF is too big. Try another one.');
-    const file = createWriteStream(dest);
-    let total = 0;
-    try {
-      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-        total += chunk.byteLength;
-        if (total > maxBytes) throw new HttpError(413, 'That GIF is too big. Try another one.');
-        if (!file.write(chunk)) await new Promise<void>((r) => file.once('drain', () => r()));
-      }
-    } finally {
-      await new Promise<void>((r) => file.end(() => r()));
+    if (!res.ok || !res.body) {
+      await res.body?.cancel().catch(() => {});
+      throw new HttpError(502, "Couldn't get that GIF. Try another one.");
     }
+    if (Number(res.headers.get('content-length') || 0) > maxBytes) {
+      await res.body.cancel().catch(() => {});
+      throw new HttpError(413, 'That GIF is too big. Try another one.');
+    }
+    let total = 0;
+    const cap = new Transform({
+      transform(chunk: Buffer, _enc, done) {
+        total += chunk.length;
+        if (total > maxBytes) done(new HttpError(413, 'That GIF is too big. Try another one.'));
+        else done(null, chunk);
+      },
+    });
+    // pipeline passes on errors from any step (network, size cap, disk) and closes everything
+    await pipeline(Readable.fromWeb(res.body as any), cap, createWriteStream(dest));
     return;
   }
   throw new HttpError(502, "Couldn't get that GIF. Try another one.");

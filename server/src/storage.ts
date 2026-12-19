@@ -210,9 +210,11 @@ export async function processProfileImage(tmpFile: string, kind: ImageKind, owne
           .toFile(storagePath(key + '_s.webp'));
       } else {
         const { w, h } = SIZES[kind];
-        // turn phone photos upright first, so the crop lands where the browser showed it
-        const { data, info: up } = await sharp(tmpFile, { limitInputPixels: 50_000_000 }).rotate().toBuffer({ resolveWithObject: true });
-        await framed(sharp(data), crop, up.width, up.height, w, h)
+        // turn phone photos upright first (in the same chain, before the cut), so the crop lands
+        // where the browser showed it; autoOrient is the upright size
+        const upW = info.meta.autoOrient?.width ?? info.width;
+        const upH = info.meta.autoOrient?.height ?? info.height;
+        await framed(sharp(tmpFile, { limitInputPixels: 50_000_000 }).rotate(), crop, upW, upH, w, h)
           .webp({ quality: 88 })
           .toFile(out);
       }

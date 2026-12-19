@@ -387,6 +387,22 @@ describe('profiles', () => {
     expect((await A.post('/api/users/@me/avatar', fd4)).status).toBe(400);
   });
 
+  it('crops phone photos the way they show upright', async () => {
+    // stored sideways (left red, right blue) with an EXIF note to turn it: upright it's red on top
+    const raw = Buffer.alloc(200 * 100 * 3);
+    for (let i = 0; i < 200 * 100; i++) raw[i * 3 + ((i % 200) < 100 ? 0 : 2)] = 255;
+    const jpg = await sharp(raw, { raw: { width: 200, height: 100, channels: 3 } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    const fd = new FormData();
+    fd.append('file', new Blob([new Uint8Array(jpg)], { type: 'image/jpeg' }), 'p.jpg');
+    fd.append('crop', JSON.stringify({ x: 0, y: 0, w: 100, h: 100 }));
+    const r = await A.post('/api/users/@me/avatar', fd);
+    expect(r.status).toBe(200);
+    const px = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()))
+      .removeAlpha().resize(4, 4).raw().toBuffer();
+    expect(px[0]).toBeGreaterThan(200); // red
+    expect(px[2]).toBeLessThan(60);
+  });
+
   it('only takes GIF-search pictures from the GIF services', async () => {
     for (const url of ['https://example.com/a.gif', 'http://static.klipy.com/a.gif', 'https://127.0.0.1/a.gif', 'file:///etc/passwd']) {
       const r = await A.post('/api/users/@me/avatar/gif', { url });

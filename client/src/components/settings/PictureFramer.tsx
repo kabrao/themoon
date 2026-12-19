@@ -65,6 +65,9 @@ export function PictureFramer({
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
+  // while saving, a paste or drop must not swap the picture under the upload
+  const savingRef = useRef(false);
+  savingRef.current = saving !== null;
   const aspect = kind === 'banner' ? 5 / 2 : 1;
   const round = kind !== 'banner';
 
@@ -83,7 +86,7 @@ export function PictureFramer({
   };
 
   const takeFile = useCallback((f: File | null | undefined) => {
-    if (!f) return;
+    if (!f || savingRef.current) return;
     if (!ACCEPTED.has(f.type)) {
       setError('That file isn’t a picture we can use. Try a PNG, JPG, GIF, WebP or AVIF.');
       return;
@@ -107,7 +110,7 @@ export function PictureFramer({
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.kind === 'file' && i.type.startsWith('image/'));
-      if (!item) return;
+      if (!item || savingRef.current) return;
       e.preventDefault();
       takeFile(item.getAsFile());
     };
