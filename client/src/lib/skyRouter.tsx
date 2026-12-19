@@ -184,6 +184,56 @@ function dropRing() {
   ringEl = null;
   burstEl?.remove();
   burstEl = null;
+  waveEl?.remove();
+  waveEl = null;
+}
+
+/**
+ * The rare wave: about one move in 40 with Impact (never twice in 10 minutes), a big wave rolls
+ * across the screen carrying a picture, and the new place is behind it. The picture is
+ * /easter/wave-rider.png when that file exists (drop one in client/public/easter/), otherwise a
+ * small boat of our own. For testing, localStorage themoon:easter = 'wave' plays it every time.
+ */
+const RIDER = '/easter/wave-rider.png';
+let rider: HTMLImageElement | null = null;
+if (typeof window !== 'undefined') {
+  const img = new Image();
+  img.onload = () => (rider = img);
+  img.src = RIDER;
+}
+function rareWave() {
+  if (localStorage.getItem('themoon:easter') === 'wave') return true;
+  const last = +(localStorage.getItem('themoon:easter-last') ?? 0);
+  if (Date.now() - last < 10 * 60_000 || Math.random() > 1 / 40) return false;
+  localStorage.setItem('themoon:easter-last', String(Date.now()));
+  return true;
+}
+const BOAT = `<svg viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg"><path d="M58 8 L58 70" stroke="#3b2a1e" stroke-width="3"/><path d="M60 10 C84 22 92 46 88 66 L60 66 Z" fill="#f4efe4"/><path d="M56 16 C40 30 36 50 38 64 L56 64 Z" fill="#e6dfd0"/><path d="M58 8 L74 12 L58 16 Z" fill="#e4e7ee"/><path d="M14 68 L106 68 C100 84 88 92 60 92 C32 92 20 84 14 68 Z" fill="#6b3f22"/><path d="M14 68 L106 68 L103 74 L17 74 Z" fill="#8a5530"/></svg>`;
+let waveEl: HTMLDivElement | null = null;
+function showWave() {
+  const d = document.createElement('div');
+  d.className = 'vt-wave';
+  d.setAttribute('aria-hidden', 'true');
+  d.innerHTML = `<svg class="vt-wave-sea" viewBox="0 0 700 900" preserveAspectRatio="none" overflow="visible" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="wv-body" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#0a2340" stop-opacity="0"/><stop offset="0.22" stop-color="#0c2c50"/><stop offset="0.75" stop-color="#14507c"/><stop offset="1" stop-color="#1e6f9e"/></linearGradient>
+<linearGradient id="wv-face" x1="0" x2="1" y1="1" y2="0"><stop offset="0" stop-color="#1a6a96"/><stop offset="0.6" stop-color="#3aa0c4"/><stop offset="1" stop-color="#9fe3ef"/></linearGradient>
+</defs>
+<path d="M0 470 C160 450 330 400 470 330 C540 296 590 300 640 360 C670 400 690 600 700 900 L0 900 Z" fill="#0f3a62" opacity="0.85"/>
+<path d="M0 330 C180 300 360 230 470 150 C520 112 560 90 600 92 C650 95 690 120 698 160 C700 175 690 182 680 176 C668 168 650 160 632 172 C612 186 602 220 604 280 C606 420 630 620 660 900 L0 900 Z" fill="url(#wv-body)"/>
+<path d="M632 172 C612 186 602 220 604 280 C606 420 630 620 660 900 L606 900 C578 640 564 420 568 280 C572 214 596 178 632 172 Z" fill="url(#wv-face)"/>
+<g stroke="#cfeef7" fill="none" stroke-linecap="round"><path d="M200 380 C320 340 430 280 520 210" stroke-width="2" opacity="0.35"/><path d="M120 520 C280 480 440 420 560 330" stroke-width="2" opacity="0.28"/><path d="M80 680 C260 640 440 590 590 520" stroke-width="2" opacity="0.22"/><path d="M612 230 C608 300 612 380 622 460" stroke-width="3" opacity="0.6"/><path d="M626 300 C626 360 632 420 642 500" stroke-width="2" opacity="0.45"/></g>
+<path d="M440 168 C500 120 560 84 604 86 C656 90 700 122 699 166 C699 182 686 186 678 178 C672 170 664 166 654 170 C660 150 640 130 610 128 C570 126 530 150 490 176 C470 186 450 184 440 168 Z" fill="#f4fbff"/>
+<path d="M654 170 C650 190 646 214 648 236 C652 214 660 196 668 186 Z" fill="#f4fbff" opacity="0.8"/>
+<g fill="#f4fbff">${Array.from({ length: 46 }, () => `<circle cx="${(600 + Math.random() * 170).toFixed(0)}" cy="${(50 + Math.random() * 170).toFixed(0)}" r="${(1.2 + Math.random() * 4.5).toFixed(1)}" opacity="${(0.35 + Math.random() * 0.6).toFixed(2)}"/>`).join('')}</g>
+</svg>`;
+  const r = document.createElement('div');
+  r.className = 'vt-wave-rider';
+  if (rider) r.appendChild(rider.cloneNode());
+  else r.innerHTML = BOAT;
+  d.appendChild(r);
+  document.body.appendChild(d);
+  waveEl = d;
 }
 /** Impact's spark spray: short streaks thrown out from the hit, in its colour, drawn once. */
 let burstEl: HTMLCanvasElement | null = null;
@@ -259,8 +309,10 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         const b = tabIndex(next.location.pathname);
         const dir: 1 | -1 = kind === 'out' ? -1 : kind === 'in' ? 1 : b < a ? -1 : 1;
         const pressed = now - lastPress.t < 1500 && !lastPress.quick;
+        // the rare one: now and then, with Impact, a wave carries you across instead
+        const wave = style === 'impact' && pressed && kind !== 'out' && rareWave();
         // going home isn't opening something, so nothing lifts
-        const hero = pressed && kind !== 'out' ? heroOf(lastPress.el) : null;
+        const hero = pressed && kind !== 'out' && !wave ? heroOf(lastPress.el) : null;
         const move: SkyMove = {
           id: ++moveId,
           style,
@@ -279,7 +331,7 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           feel('move');
         }
         const lively = !!hero || impact;
-        root.dataset.vt = impact ? 'impact' : hero ? (style === 'impact' ? 'glide' : style) : 'plain';
+        root.dataset.vt = wave ? 'wave' : impact ? 'impact' : hero ? (style === 'impact' ? 'glide' : style) : 'plain';
         // keyboard and search moves are always quick
         root.style.setProperty('--vt-k', String(lively ? speedOf(getPrefs().transitionSpeed) : Math.min(QUICK, speedOf(getPrefs().transitionSpeed))));
         root.dataset.vtKind = kind;
@@ -309,7 +361,8 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           // the old picture of it is taken by now: let the page forget it before the new screen is captured
           dropHero();
           // the shockwave exists only in the new picture, so they get their own layer on top of the old page
-          if (impact) {
+          if (wave) showWave();
+          else if (impact) {
             showRing(focus.x, focus.y);
             showBurst(focus.x, focus.y, impactColour);
           }
