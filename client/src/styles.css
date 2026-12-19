@@ -2559,3 +2559,695 @@ button.card-ring:hover {
     padding-bottom: 10px;
   }
 }
+
+/* ------------------------------------------------------------------ Live sky and transitions
+   Cinematic night's sky lives behind the whole app (sky/LiveSky.tsx) and moves like a live
+   wallpaper, only with transforms and opacity so the GPU does it. Moving between places plays a
+   View Transition (lib/skyRouter.tsx, html[data-vt]): the sky is its own layer underneath, the
+   screens swap on top, and what you tapped moves over everything. */
+.live-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-night-1);
+  contain: strict;
+  view-transition-name: sky;
+}
+[data-theme='night'] .app-frame,
+html[data-theme='night'] body {
+  background: transparent;
+}
+[data-theme='night'] .home-stage {
+  background: transparent;
+}
+/* a chat sits on a darker veil, so the sky stays at the edges and never fights the text */
+[data-theme='night'] main.sky {
+  background: linear-gradient(90deg, rgb(6 9 17 / 0.6), rgb(6 9 17 / 0.82) 20%, rgb(6 9 17 / 0.82) 80%, rgb(6 9 17 / 0.6));
+}
+@media (max-width: 767px) {
+  [data-theme='night'] main.sky {
+    background: rgb(6 9 17 / 0.84);
+  }
+}
+.ls-pan,
+.ls-zoom,
+.ls-drift {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+/* home looks up at the sky, a chat tilts down a little; Drift turns it sideways */
+.ls-pan {
+  transform: translate3d(var(--pan-x, 0%), var(--pan-y, 0%), 0);
+  transition: transform 1.3s var(--ease-glide);
+}
+/* the slow, never-ending turn of the night */
+.ls-drift {
+  animation: ls-drift 150s ease-in-out infinite alternate;
+}
+@keyframes ls-drift {
+  from {
+    transform: scale(1.015) translate3d(-1%, 0.5%, 0) rotate(-0.7deg);
+  }
+  to {
+    transform: scale(1.055) translate3d(1.1%, -0.7%, 0) rotate(0.8deg);
+  }
+}
+.ls-base {
+  position: absolute;
+  inset: -7%;
+  width: 114%;
+  height: 114%;
+  opacity: 0;
+  transition: opacity 0.8s var(--ease-glide);
+}
+.ls-base[data-ready] {
+  opacity: 1;
+}
+.ls-base,
+.ls-stars {
+  transition:
+    opacity 0.8s var(--ease-glide),
+    transform 1.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* the Milky Way's bright core breathes, slowly */
+.ls-glow {
+  position: absolute;
+  left: 38%;
+  top: 34%;
+  width: 72vw;
+  height: 26vh;
+  transform: rotate(-47deg);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(196 206 255 / 0.11), rgb(170 160 230 / 0.05) 55%, transparent);
+  mix-blend-mode: screen;
+  animation: ls-breathe 16s ease-in-out infinite alternate;
+}
+.ls-glow-2 {
+  left: 56%;
+  top: 18%;
+  width: 42vw;
+  height: 16vh;
+  background: radial-gradient(closest-side, rgb(255 222 196 / 0.07), transparent);
+  animation-duration: 23s;
+  animation-delay: -9s;
+}
+@keyframes ls-breathe {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ls-stars {
+  position: absolute;
+  inset: 0;
+}
+.ls-stars-cv {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* shooting stars */
+.ls-shoot {
+  position: absolute;
+  inset: 0;
+}
+.ls-meteor {
+  position: absolute;
+  width: var(--len);
+  height: 1.6px;
+  transform-origin: 0 50%;
+  rotate: var(--a);
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0), rgb(220 230 255 / 0.35) 70%, rgb(255 255 255 / 0.95));
+  filter: drop-shadow(0 0 4px rgb(210 222 255 / 0.8));
+  opacity: 0;
+  animation: ls-meteor var(--dur) cubic-bezier(0.3, 0.1, 0.4, 1) both;
+}
+@keyframes ls-meteor {
+  0% {
+    opacity: 0;
+    transform: translateX(0) scaleX(0.2);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--len) * 1.6)) scaleX(1);
+  }
+}
+/* a faint glow of air along the bottom, like the last light over a far horizon */
+.ls-horizon {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 28vh;
+  background: linear-gradient(0deg, rgb(70 84 130 / 0.16), transparent);
+  animation: ls-breathe 21s ease-in-out infinite alternate;
+}
+/* Any move leans the sky in a little and lets it settle (two names, so two moves in a row both play) */
+.live-sky[data-zoom] .ls-zoom {
+  animation: ls-zoom-a 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.live-sky[data-zoom$='-1'] .ls-zoom {
+  animation-name: ls-zoom-b;
+}
+@keyframes ls-zoom-a {
+  50% {
+    transform: scale(1.04);
+  }
+}
+@keyframes ls-zoom-b {
+  50% {
+    transform: scale(1.04);
+  }
+}
+/* Still: one calm picture, nothing moving */
+.live-sky[data-still] *,
+.live-sky[data-still] {
+  animation-play-state: paused !important;
+}
+.live-sky[data-still] .ls-shoot {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-shoot,
+  .ls-glow {
+    display: none;
+  }
+}
+
+/* ---- the transitions (html[data-vt] is set while one plays: glide, depth, lift, or plain for
+   keyboard and search moves). Every time is multiplied by --vt-k (the speed setting), and the
+   shapes are the same at every speed, so quick is the same move, just shorter. The page itself is
+   never blurred: it only fades (and dims) from the old place to the new; what you tapped is its
+   own layer (vt-hero) and does the moving. */
+::view-transition-group(sky) {
+  z-index: 0;
+}
+::view-transition-group(root) {
+  z-index: 1;
+}
+/* the sky is never swapped: it's the live layer underneath the whole time */
+::view-transition-old(sky) {
+  display: none;
+}
+::view-transition-new(sky) {
+  animation: none;
+}
+html[data-vt] {
+  --vt-k: 1;
+}
+html[data-vt]::view-transition-old(root) {
+  animation: vt-page-out calc(0.26s * var(--vt-k)) cubic-bezier(0.4, 0, 1, 1) both;
+}
+html[data-vt]::view-transition-new(root) {
+  animation: vt-page-in calc(0.32s * var(--vt-k)) cubic-bezier(0, 0, 0.2, 1) calc(0.12s * var(--vt-k)) both;
+}
+@keyframes vt-page-out {
+  to {
+    opacity: 0;
+    filter: brightness(0.6);
+  }
+}
+@keyframes vt-page-in {
+  from {
+    opacity: 0;
+    transform: scale(1.008);
+  }
+}
+html[data-vt='plain']::view-transition-new(root) {
+  animation-delay: calc(0.05s * var(--vt-k));
+}
+
+/* what you tapped: a raised card (rows) or the circle as it is */
+.vt-hero {
+  background-color: var(--color-night-3);
+  border-radius: var(--radius-card, 16px);
+}
+.space-icon.vt-hero {
+  background-color: transparent;
+  border-radius: 50%;
+}
+::view-transition-group(vt-hero) {
+  z-index: 3;
+  animation: none;
+}
+::view-transition-old(vt-hero) {
+  transform-origin: 50% 50%;
+}
+/* a blur on it is cheap: it's applied before it's scaled up */
+
+/* Glide: to the middle, growing, then it melts away as the new place appears */
+html[data-vt='glide']::view-transition-old(vt-hero) {
+  animation: vt-glide calc(0.56s * var(--vt-k)) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+html[data-vt='glide']::view-transition-new(root) {
+  animation-delay: calc(0.2s * var(--vt-k));
+}
+@keyframes vt-glide {
+  0% {
+    transform: none;
+  }
+  50% {
+    transform: translate(var(--hero-dx), var(--hero-dy)) scale(var(--hero-s));
+    filter: blur(0) drop-shadow(0 6px 14px rgb(0 0 0 / 0.5));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.6));
+    filter: blur(3px);
+    opacity: 0;
+  }
+}
+
+/* Depth: the page sinks back, what you tapped comes forward and holds a beat, the new place rises */
+html[data-vt='depth']::view-transition-old(root) {
+  animation-name: vt-page-back;
+  animation-duration: calc(0.4s * var(--vt-k));
+}
+@keyframes vt-page-back {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+    filter: brightness(0.45);
+  }
+}
+html[data-vt='depth']::view-transition-new(root) {
+  animation-name: vt-page-rise;
+  animation-delay: calc(0.32s * var(--vt-k));
+  animation-duration: calc(0.36s * var(--vt-k));
+}
+@keyframes vt-page-rise {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+html[data-vt='depth']::view-transition-old(vt-hero) {
+  animation: vt-depth calc(0.68s * var(--vt-k)) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes vt-depth {
+  0% {
+    transform: none;
+  }
+  42% {
+    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.1));
+    filter: blur(0) drop-shadow(0 10px 24px rgb(0 0 0 / 0.6));
+    opacity: 1;
+  }
+  60% {
+    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.18));
+    filter: blur(0) drop-shadow(0 10px 24px rgb(0 0 0 / 0.6));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.8));
+    filter: blur(3px);
+    opacity: 0;
+  }
+}
+
+/* Lift: it lifts where it is and swells from there, toward the middle */
+html[data-vt='lift']::view-transition-old(vt-hero) {
+  animation: vt-lift calc(0.46s * var(--vt-k)) cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+html[data-vt='lift']::view-transition-new(root) {
+  animation-delay: calc(0.18s * var(--vt-k));
+}
+@keyframes vt-lift {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-4px) scale(1.06);
+    filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.5));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--hero-dx) * 0.35), calc(var(--hero-dy) * 0.35)) scale(calc(var(--hero-s) * 1.3));
+    filter: blur(3px);
+    opacity: 0;
+  }
+}
+
+/* Impact: a hit that belongs to what you tapped. --vt-c is its colour (the space's circle, the
+   chat's picture; the moon's when it has none). It's fluid, all eased, about half a second:
+   - what you tapped punches up and glows in --vt-c, then flies at you and fades
+   - the page flinches (a quick dip and a shove away from the hit) and fades
+   - the sky dips, then flares in --vt-c and settles: the background feels the hit too
+   - a shockwave ring runs out from the hit across the screen, a fainter second one behind it
+   - the new place lands slightly too close and rumbles to a stop (a damped shake) */
+html[data-vt='impact'] {
+  --vt-c: #e4e7ee;
+}
+.vt-ring {
+  position: fixed;
+  pointer-events: none;
+  z-index: 100;
+  border-radius: 50%;
+  view-transition-name: vt-ring;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(from var(--vt-c) r g b / 0) 78%,
+    rgb(from var(--vt-c) r g b / 0.22) 92%,
+    color-mix(in srgb, var(--vt-c) 85%, white) 95.5%,
+    rgb(from var(--vt-c) r g b / 0) 97.5%
+  );
+}
+::view-transition-group(vt-ring) {
+  z-index: 2;
+  animation: none;
+}
+::view-transition-new(vt-ring) {
+  animation: vt-ring calc(0.42s * var(--vt-k)) cubic-bezier(0.1, 0.7, 0.3, 1) both;
+}
+@keyframes vt-ring {
+  0% {
+    transform: scale(0.04);
+    opacity: 1;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+/* the spark burst at the hit: a drawn spray in --vt-c that flies out and fades */
+html[data-vt='impact']::view-transition-old(vt-hero) {
+  animation: vt-hit-hero calc(0.42s * var(--vt-k)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes vt-hit-hero {
+  0% {
+    transform: none;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  16% {
+    transform: scale(1.32);
+    filter: brightness(1.5) drop-shadow(0 0 26px var(--vt-c)) drop-shadow(0 0 6px var(--vt-c));
+    opacity: 1;
+  }
+  32% {
+    transform: scale(1.2);
+    filter: brightness(1.3) drop-shadow(0 0 18px var(--vt-c));
+    opacity: 1;
+  }
+  /* gone before the new place has landed, so it doesn't leave a smudge on it */
+  68%,
+  100% {
+    transform: translate(calc(var(--hero-dx) * 0.22), calc(var(--hero-dy) * 0.22)) scale(calc(var(--hero-s) * 1.2));
+    filter: blur(3px) brightness(1.4) drop-shadow(0 0 20px var(--vt-c));
+    opacity: 0;
+  }
+}
+html[data-vt='impact']::view-transition-old(root) {
+  animation: vt-hit-page calc(0.34s * var(--vt-k)) cubic-bezier(0.3, 0.6, 0.3, 1) both;
+  transform-origin: var(--vt-ox) var(--vt-oy);
+}
+@keyframes vt-hit-page {
+  0% {
+    transform: none;
+  }
+  14% {
+    transform: scale(0.97) translate(6px, -4px);
+    filter: brightness(0.45) saturate(0.5);
+  }
+  28% {
+    transform: scale(0.99) translate(-5px, 3px);
+  }
+  100% {
+    transform: scale(1.1);
+    filter: brightness(0.5) saturate(0.6);
+    opacity: 0;
+  }
+}
+html[data-vt='impact']::view-transition-new(sky) {
+  animation: vt-hit-sky calc(0.6s * var(--vt-k)) cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes vt-hit-sky {
+  0% {
+    filter: none;
+  }
+  10% {
+    filter: brightness(0.6);
+  }
+  28% {
+    filter: brightness(2) saturate(1.8);
+  }
+  100% {
+    filter: none;
+  }
+}
+html[data-vt='impact']::view-transition-new(root) {
+  animation: vt-hit-land calc(0.44s * var(--vt-k)) linear calc(0.14s * var(--vt-k)) both;
+}
+@keyframes vt-hit-land {
+  0% {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.025) translate(-12px, 6px);
+  }
+  28% {
+    transform: scale(1.01) translate(9px, -6px);
+  }
+  44% {
+    transform: translate(-5px, 3px);
+  }
+  62% {
+    transform: translate(3px, -2px);
+  }
+  80% {
+    transform: translate(-1px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Boss-fight typing (lib/bossFx.ts, only with Impact): sparks on one canvas, a combo counter that
+   grows and heats up, a glow on the message box in the heat's colour, shockwaves on send. */
+.boss-sparks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 70;
+}
+.boss-world {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 65;
+}
+.boss-frost {
+  /* under the thick edges of the black ice the page goes a little soft; the middle stays sharp */
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 63;
+  backdrop-filter: blur(3px) saturate(0.8);
+  -webkit-backdrop-filter: blur(3px) saturate(0.8);
+  mask-image: radial-gradient(ellipse at center, transparent 45%, #000 95%);
+  opacity: var(--f, 0);
+}
+.boss-winter {
+  /* black ice or a floor of snow, drawn at half size and stretched (it's soft anyway) */
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 64;
+}
+.boss-combo {
+  /* a fighting game's hit counter, up in the empty corner under your picture */
+  position: fixed;
+  top: 64px;
+  right: 44px;
+  pointer-events: none;
+  z-index: 71;
+  display: grid;
+  justify-items: end;
+  line-height: 0.9;
+  transform-origin: 100% 0;
+}
+.boss-combo-n {
+  font-family: var(--font-display, serif);
+  font-style: italic;
+  font-weight: 800;
+  font-size: var(--size, 56px);
+  letter-spacing: -0.04em;
+  padding: 0 0.22em 0.05em 0.2em;
+  /* hot metal: bright top, the heat colour through the middle, dark at the bottom, with a shine
+     that sweeps across */
+  background:
+    linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.85) 48%, transparent 60%) -200% 0 / 250% 100% no-repeat,
+    linear-gradient(to bottom, #fff 0%, var(--heat-c) 50%, color-mix(in srgb, var(--heat-c) 80%, #2a0a00) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(10 6 4 / 0.9);
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--heat-c) 70%, transparent)) drop-shadow(0 4px 0 rgb(0 0 0 / 0.7));
+  animation: boss-shine 0.9s linear infinite;
+}
+.boss-combo[data-hot='hot'] .boss-combo-n {
+  animation-duration: 0.55s;
+}
+.boss-combo[data-hot='max'] .boss-combo-n {
+  animation-duration: 0.35s;
+  filter: drop-shadow(0 0 26px var(--heat-c)) drop-shadow(0 0 6px #fff) drop-shadow(0 4px 0 rgb(0 0 0 / 0.7));
+}
+@keyframes boss-shine {
+  to {
+    background-position: 200% 0, 0 0;
+  }
+}
+.boss-combo-hits {
+  font-weight: 800;
+  font-size: calc(var(--size, 56px) * 0.24);
+  letter-spacing: 0.32em;
+  margin-right: -0.32em;
+  text-transform: uppercase;
+  color: #f4efe4;
+  -webkit-text-stroke: 0.6px rgb(0 0 0 / 0.8);
+  text-shadow: 0 0 10px var(--heat-c), 0 2px 0 rgb(0 0 0 / 0.8);
+  margin-top: 2px;
+}
+.boss-combo-word {
+  margin-top: 6px;
+  font-family: var(--font-display, serif);
+  font-style: italic;
+  font-weight: 800;
+  font-size: calc(var(--size, 56px) * 0.42);
+  color: color-mix(in srgb, var(--heat-c) 70%, #fff);
+  -webkit-text-stroke: 0.5px rgb(0 0 0 / 0.85);
+  text-shadow: 0 0 16px var(--heat-c), 0 3px 0 rgb(0 0 0 / 0.8);
+}
+.boss-combo-word:empty {
+  display: none;
+}
+.composer-box.boss-hot {
+  box-shadow:
+    0 0 calc(var(--heat, 0) * 1.6px) color-mix(in srgb, var(--heat-c, var(--color-moon)) calc(var(--heat, 0) * 3.2%), transparent),
+    var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--shadow-rise);
+  transition: box-shadow 0.2s ease-out;
+}
+.boss-ring {
+  position: fixed;
+  pointer-events: none;
+  z-index: 60;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(from var(--ring, #e4e7ee) r g b / 0) 80%,
+    rgb(from var(--ring, #e4e7ee) r g b / 0.2) 91%,
+    var(--ring, #e4e7ee) 95%,
+    rgb(from var(--ring, #e4e7ee) r g b / 0) 97.5%
+  );
+}
+
+/* The rare wave (skyRouter.tsx): a wave about 70% of the window wide rolls in from the left and out
+   to the right, carrying a picture on its crest; the old place is washed away behind its middle
+   and the new place is already there underneath. Linear on purpose, so the wash keeps pace with
+   the wave. */
+.vt-wave {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 70vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 100;
+  view-transition-name: vt-wave;
+}
+.vt-wave-sea {
+  /* painted 15% wider than the box so the lip's spray isn't cut off; its shadow is painted in */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 115%;
+  height: 100%;
+  /* the back of the wave trails off instead of ending in an edge */
+  mask-image: linear-gradient(to right, transparent 0%, black 38%);
+}
+.vt-wave-rider {
+  position: absolute;
+  left: 66%;
+  top: -1%;
+  width: 22%;
+  transform: rotate(-12deg);
+}
+.vt-wave-rider > * {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+::view-transition-group(vt-wave) {
+  z-index: 5;
+  animation: none;
+}
+::view-transition-new(vt-wave) {
+  animation: vt-wave calc(1.5s * var(--vt-k)) linear both;
+}
+@keyframes vt-wave {
+  0% {
+    transform: translate(-72vw, 2vh) rotate(-1deg);
+  }
+  50% {
+    transform: translate(15vw, -1vh) rotate(0.5deg);
+  }
+  100% {
+    transform: translate(104vw, 2vh) rotate(-1deg);
+  }
+}
+/* the new place is on top of the old one, so it's revealed behind the wave rather than the old
+   one being cut away */
+html[data-vt='wave']::view-transition-new(root) {
+  animation: vt-wave-wash calc(1.5s * var(--vt-k)) linear both;
+}
+@keyframes vt-wave-wash {
+  /* the wave's middle (about 45% into it) crosses the left edge at 23% and the right at 80% */
+  0%,
+  23% {
+    clip-path: inset(0 100% 0 0);
+  }
+  80%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+html[data-vt='wave']::view-transition-old(root) {
+  animation: none;
+}
+
+/* the band on top stays put between chats, so only the page moves */
+.horizon-band {
+  view-transition-name: band;
+}
+::view-transition-group(band) {
+  z-index: 1;
+  animation-duration: 0.2s;
+}
+::view-transition-old(band),
+::view-transition-new(band) {
+  animation-duration: 0.2s;
+}
