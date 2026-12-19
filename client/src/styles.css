@@ -2620,11 +2620,29 @@ html[data-theme='night'] body {
   inset: -7%;
   width: 114%;
   height: 114%;
+  max-width: none;
+  object-fit: cover;
+  user-select: none;
   opacity: 0;
   transition: opacity 0.8s var(--ease-glide);
 }
 .ls-base[data-ready] {
   opacity: 1;
+}
+/* a sky with land along the bottom keeps the land in view: the extra room is all at the top */
+.ls-base[data-pic='horizon'] {
+  inset: -9% -7% -2% -7%;
+  height: 111%;
+  object-position: 50% 100%;
+}
+/* on a phone (tall screen) only a slice of the wide sky fits: show the Milky Way's side */
+@media (orientation: portrait) {
+  .ls-base {
+    object-position: 74% 50%;
+  }
+  .ls-base[data-pic='horizon'] {
+    object-position: 66% 100%;
+  }
 }
 .ls-base,
 .ls-stars {
