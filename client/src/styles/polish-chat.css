@@ -1,1 +1,35 @@
 /* Polish round 2: chat area. See /mnt/project-files/polish/AUDIT.md */
+
+/* One menu at a time: while a message's right-click menu is open, its hover toolbar steps aside */
+.msg-row.ctx-open .msg-toolbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Mentions of you: the gold tint fades out along a curve, so there's no visible edge (Simple shows it) */
+.msg-mention {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--gold-rgb) / 0.07) 0%,
+    rgb(var(--gold-rgb) / 0.05) 25%,
+    rgb(var(--gold-rgb) / 0.025) 50%,
+    rgb(var(--gold-rgb) / 0.008) 70%,
+    transparent 85%
+  );
+}
+.msg-mention:hover,
+.msg-mention:focus-within {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--gold-rgb) / 0.14) 0%,
+    rgb(var(--gold-rgb) / 0.1) 25%,
+    rgb(var(--gold-rgb) / 0.05) 50%,
+    rgb(var(--gold-rgb) / 0.016) 70%,
+    transparent 85%
+  );
+}
+
+/* Tabs: room for "general  kabra's space" before anything is cut */
+.tab-item:not(.is-home) {
+  flex-basis: 240px;
+}

@@ -47,7 +47,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
   return (
     <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 md:h-[58px] border-b hairline bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
       {channel.type === 'dm' ? (
-        <span className="orbit still rounded-full" style={sigStyle(other)}>
+        <span className="orbit still rounded-full ml-1" style={sigStyle(other)}>
           <Avatar userId={other} size={32} status cutout="var(--color-night-1)" />
         </span>
       ) : channel.type === 'group_dm' ? (
@@ -163,6 +163,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
   if (channel.type === 'voice') {
     return (
       <div className="flex-1 flex flex-col min-h-0">
+        <div className="shrink-0 w-full max-w-[1120px] mx-auto">
         <ChannelHeader
           channel={channel}
           extra={
@@ -176,6 +177,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
             </IconButton>
           }
         />
+        </div>
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (

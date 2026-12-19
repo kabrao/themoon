@@ -100,6 +100,8 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
       if (stick.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
     });
     ro.observe(el);
+    // and when the list itself gets shorter (a reply bar or a banner pushes in from below)
+    if (scroller.current) ro.observe(scroller.current);
     return () => ro.disconnect();
   }, []);
 

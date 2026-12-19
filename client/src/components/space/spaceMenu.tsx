@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { FolderPlus, LogOut, Plus, Settings, UserPlus } from 'lucide-react';
+import { Check, FolderPlus, LogOut, Pencil, Plus, Settings, Trash2, UserPlus, UserRound } from 'lucide-react';
 import { del, errorMessage, post } from '../../lib/api';
 import { can, Permissions, useGuildPerms } from '../../lib/perms';
 import { getPrefs, setPrefs } from '../../lib/prefs';
@@ -36,7 +36,7 @@ export function useSpaceMenu(guildId: string): MenuItem[] {
     { label: 'Notify me: every message', checked: notify === 'all', onClick: () => setPrefs((p) => ({ guildNotify: { ...p.guildNotify, [guildId]: 'all' } })) },
     { label: 'Notify me: only @mentions', checked: notify === 'mentions', onClick: () => setPrefs((p) => ({ guildNotify: { ...p.guildNotify, [guildId]: 'mentions' } })) },
     { label: 'Notify me: nothing', checked: notify === 'none', onClick: () => setPrefs((p) => ({ guildNotify: { ...p.guildNotify, [guildId]: 'none' } })) },
-    { label: 'My profile in this space', onClick: () => openModal({ type: 'guildSettings', guildId, section: 'myprofile' }) },
+    { label: 'My profile in this space', icon: <UserRound size={16} />, onClick: () => openModal({ type: 'guildSettings', guildId, section: 'myprofile' }) },
     ...(guild.ownerId !== me?.id
       ? [
           { separator: true },
@@ -67,14 +67,15 @@ export function channelMenu(channel: Channel, perms: number, unread: boolean): M
   const canManage = can(perms, Permissions.MANAGE_CHANNELS);
   return [
     ...(!isRoom && unread
-      ? [{ label: 'Mark as read', onClick: () => channel.lastMessageId && post(`/channels/${channel.id}/ack`, { messageId: channel.lastMessageId }).catch(toastError) }]
+      ? [{ label: 'Mark as read', icon: <Check size={16} />, onClick: () => channel.lastMessageId && post(`/channels/${channel.id}/ack`, { messageId: channel.lastMessageId }).catch(toastError) }]
       : []),
-    ...(channel.guildId && can(perms, Permissions.CREATE_INVITE) ? [{ label: 'Invite friends', onClick: () => openModal({ type: 'invite', guildId: channel.guildId! }) }] : []),
+    ...(channel.guildId && can(perms, Permissions.CREATE_INVITE) ? [{ label: 'Invite friends', icon: <UserPlus size={16} />, onClick: () => openModal({ type: 'invite', guildId: channel.guildId! }) }] : []),
     ...(canManage
       ? [
-          { label: isRoom ? 'Edit room' : 'Edit topic', onClick: () => openModal({ type: 'channelSettings', channelId: channel.id }) },
+          { label: isRoom ? 'Edit room' : 'Edit topic', icon: <Pencil size={16} />, onClick: () => openModal({ type: 'channelSettings', channelId: channel.id }) },
           {
             label: isRoom ? 'Delete room' : 'Delete topic',
+            icon: <Trash2 size={16} />,
             danger: true,
             onClick: () =>
               confirmDialog({

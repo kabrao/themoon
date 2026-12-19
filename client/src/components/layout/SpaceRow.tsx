@@ -25,7 +25,7 @@ export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: str
   }, [activeId]);
   return (
     <div className="space-row shrink-0 relative z-10">
-      <div className="w-full max-w-[1120px] mx-auto flex items-center pl-2 pr-2 md:pl-6 md:pr-6 h-[42px]">
+      <div className="w-full max-w-[1120px] mx-auto flex items-center pl-4 pr-3 md:pl-8 md:pr-8 h-[42px]">
         <SpaceChip guildId={guildId} />
         <span className="w-px h-5 bg-[var(--line)] mx-2 shrink-0" aria-hidden />
         <div
@@ -73,7 +73,7 @@ function SpaceChip({ guildId }: { guildId: string }) {
             <MenuList items={items} onClose={() => setMenu(null)} />
             {others.length ? (
               <div className="rounded-[16px] glass p-1.5">
-                <p className="px-2.5 pt-1 pb-1 text-[11.5px] font-semibold tracking-[0.04em] text-shade">Your other spaces</p>
+                <p className="px-2.5 pt-1 pb-1 text-[11.5px] font-semibold text-shade">Your other spaces</p>
                 {others.map((id) => (
                   <button
                     key={id}
@@ -115,7 +115,9 @@ function TopicTab({ id, active }: { id: string; active: boolean }) {
       }}
       onContextMenu={(e) => {
         const items = channelMenu(channel, perms, info.unread);
-        if (items.length) openContextMenu(e, items);
+        // open it just under the tab, so it doesn't cover the tab you clicked
+        const r = e.currentTarget.getBoundingClientRect();
+        if (items.length) openContextMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault: () => e.preventDefault() }, items);
       }}
       aria-current={active ? 'page' : undefined}
       aria-label={`${info.name}${isRoom ? `, room, ${info.voice.length} here` : ''}${info.mentions ? `, ${info.mentions} for you` : lit ? ', new messages' : ''}`}

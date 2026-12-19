@@ -225,7 +225,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
           ) : null}
         </div>
 
-        {guildId && (myRoles.length || canRoles) ? (
+        {guildId && (myRoles.length || (canRoles && assignable.length)) ? (
           <div className="mt-3">
             <div className="text-xs text-shade mb-1.5">Roles</div>
             <div className="flex flex-wrap gap-1">

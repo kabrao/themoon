@@ -88,6 +88,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
   });
   const ta = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
   const sendBtn = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
@@ -430,8 +431,8 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
   return (
     <div className="px-3 sm:px-6 md:px-8 shrink-0 relative" ref={box}>
       {ac ? (
-        <div className="pop-in absolute bottom-full left-4 right-4 mb-2 rounded-[16px] glass p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
-          <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'Members' : ac.kind === ':' ? 'Emoji matching' : 'Topics'}</div>
+        <div className="pop-in absolute bottom-full left-3 right-3 sm:left-6 sm:right-6 md:left-8 md:right-8 mb-2 rounded-[16px] glass p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
+          <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'People' : ac.kind === ':' ? `Emoji matching “${text.slice(ac.start + 1, ac.end)}”` : 'Topics'}</div>
           {ac.items.map((it, i) => (
             <button
               key={it.key}
@@ -449,9 +450,9 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           ))}
         </div>
       ) : null}
-      <div className="composer-box rounded-card bg-night-3 ring-1 ring-inset ring-white/[0.07] shadow-rise transition-shadow duration-200 hover:ring-white/[0.12] focus-within:ring-moon/45">
+      <div ref={surface} className="composer-box rounded-card bg-night-3 ring-1 ring-inset ring-white/[0.07] shadow-rise transition-shadow duration-200 hover:ring-white/[0.12] focus-within:ring-moon/45">
         {replying ? (
-          <div className="slide-up flex items-center gap-2 px-4 h-9 px-1 text-[13px] text-dust border-b border-white/[0.06]">
+          <div className="slide-up flex items-center gap-2 pl-[54px] pr-3 h-9 text-[13px] text-dust border-b border-white/[0.06]">
             <span className="flex-1 truncate">
               Replying to <span className="font-medium text-regolith">{replyAuthor ?? 'a message'}</span>
             </span>
@@ -554,8 +555,8 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
         </div>
       ) : null}
       <TypingBar channelId={channel.id} guildId={channel.guildId} />
-      {picker && box.current ? (
-        <Popover anchor={box.current.getBoundingClientRect()} onClose={() => setPicker(null)} side="top" align="end" offset={-20}>
+      {picker && surface.current ? (
+        <Popover anchor={surface.current.getBoundingClientRect()} onClose={() => setPicker(null)} side="top" align="end" offset={8}>
           {picker === 'emoji' ? (
             <EmojiPicker
               guildId={channel.guildId}

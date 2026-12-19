@@ -70,14 +70,14 @@ function MemberCard({ row, guildId }: { row: Row; guildId: string | null }) {
           </span>
           {row.owner ? (
             <Tooltip label="Started this space">
-              <Crown size={14} className="text-amber shrink-0" />
+              <Crown size={14} className="text-dust shrink-0" />
             </Tooltip>
           ) : null}
         </span>
         {row.custom ? (
-          <span className="mt-0.5 inline-block max-w-full truncate text-xs text-lilac bg-lilac/10 rounded-full px-2 py-px">{row.custom}</span>
+          <span className="mt-0.5 block w-fit max-w-full truncate h-5 leading-5 text-xs text-lilac bg-lilac/10 rounded-full px-2 py-0">{row.custom}</span>
         ) : (
-          <span className="block text-xs text-shade">{statusLabel(row.status)}</span>
+          <span className="mt-0.5 block h-5 leading-5 text-xs text-shade">{statusLabel(row.status)}</span>
         )}
       </span>
     </button>

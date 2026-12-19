@@ -112,9 +112,10 @@ function Tab({ tab, active, onOpen, onClose }: { tab: TabT; active: boolean; onO
         {info ? (
           <>
             <TabIcon info={info} />
-            <span className="truncate min-w-0">
-              {info.name}
-              {info.guild && info.type !== 'voice' ? <span className="tab-sub"> {info.guild.name}</span> : null}
+            {/* the space name shortens first, then the topic name */}
+            <span className="min-w-0 flex items-baseline gap-1">
+              <span className="truncate shrink-0 max-w-full">{info.name}</span>
+              {info.guild && info.type !== 'voice' ? <span className="tab-sub truncate min-w-0">{info.guild.name}</span> : null}
             </span>
             {info.type === 'voice' && info.voice.length ? (
               <span className="shrink-0 text-mint text-[12.5px] font-semibold tabular-nums" aria-hidden>

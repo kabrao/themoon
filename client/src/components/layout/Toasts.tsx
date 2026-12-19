@@ -5,12 +5,12 @@ import { useUI } from '../../lib/ui';
 export function Toasts() {
   const toasts = useUI((s) => s.toasts);
   return (
-    <div className="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 items-end pointer-events-none" aria-live="polite">
+    <div className="fixed bottom-28 right-4 z-[90] flex flex-col gap-2 items-end pointer-events-none" aria-live="polite">
       {toasts.map((t) => (
         <div
           key={t.id}
           className={cn(
-            'slide-in-right pointer-events-auto max-w-sm flex items-start gap-2.5 px-4 py-3 rounded-card border shadow-xl text-sm',
+            'slide-in-right pointer-events-auto w-[min(360px,calc(100vw-2rem))] flex items-start gap-2.5 px-4 py-3 rounded-card border shadow-pop text-sm',
             t.kind === 'error' ? 'bg-night-2 border border-rose/40 text-regolith' : 'glass text-regolith',
           )}
         >
@@ -21,7 +21,7 @@ export function Toasts() {
           ) : (
             <Info size={18} className="text-sky shrink-0 mt-px" />
           )}
-          <span>{t.text}</span>
+          <span className="[text-wrap:pretty]">{t.text}</span>
         </div>
       ))}
     </div>
