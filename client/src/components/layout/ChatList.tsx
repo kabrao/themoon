@@ -45,8 +45,8 @@ export function useChatCounts() {
  */
 export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', className }: { onPick?: () => void; activeId?: string | null; cutout?: string; className?: string }) {
   const { waiting, earlier } = useStore((s) => allChats(s), jsonEq);
-  // topic names that show up more than once (two "general"s): those rows say which space they're in
-  // as part of the name, so they're easy to tell apart
+  // topic names that show up more than once (two "general"s): on those rows the space's name never
+  // gets cut off, so they're easy to tell apart
   const twins = useStore((s) => {
     const seen = new Map<string, number>();
     for (const id of [...waiting, ...earlier]) {
@@ -66,7 +66,7 @@ export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', cl
         <ChatRow key={id} id={id} now={now} onPick={onPick} active={id === activeId} cutout={cutout} twins={twins} />
       ))}
       {waiting.length && earlier.length ? (
-        <li className="flex items-center gap-2.5 mt-2 mb-1 text-[11.5px] font-semibold tracking-[0.04em] text-shade" role="separator">
+        <li className="flex items-center gap-2.5 mt-2 mb-1 text-[11px] font-semibold tracking-[0.04em] text-shade" role="separator">
           Earlier
           <span className="flex-1 h-px bg-[var(--line)]" />
         </li>
@@ -84,7 +84,9 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
   if (!info) return null;
   const typing = info.typing.length ? `${info.typing[0].name} is typing…` : '';
   const kind = chatKind(info);
-  const twin = info.type !== 'dm' && info.type !== 'group_dm' && !!kind && twins.includes(info.name);
+  // the small line next to the name says which space a topic or room is in; a DM or group needs none
+  const where = info.type !== 'dm' && info.type !== 'group_dm' ? kind : '';
+  const twin = !!where && twins.includes(info.name);
   return (
     <li>
       <button
@@ -98,14 +100,11 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
       >
         <ConvoGlyph info={info} size={40} plain spaceBadge cutout={cutout} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2 min-w-0">
-            <span className={cn('truncate text-[14.5px] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>
-              {info.name}
-              {twin ? <span className="font-medium text-dust"> · {kind}</span> : null}
-            </span>
-            {twin ? null : <span className="text-[12px] text-shade truncate shrink-0 max-w-[50%]">{kind}</span>}
+          <span className="flex items-baseline gap-1.5 min-w-0">
+            <span className={cn('truncate text-[15px] leading-[1.35] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>
+            {where ? <span className={cn('text-[12px] text-shade truncate shrink-0', twin ? 'max-w-[70%]' : 'max-w-[50%]')}>· {where}</span> : null}
           </span>
-          <span className={cn('block text-[13.5px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
+          <span className={cn('block text-[13px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
             {typing ? (
               <span className="sig-text" style={sigStyle(info.typing[0].id)}>
                 {typing}
@@ -123,7 +122,7 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
           </span>
         </span>
         <span className="shrink-0 self-start flex flex-col items-end gap-1.5 pt-0.5">
-          {info.lastAt ? <span className={cn('text-[11.5px] tabular-nums', quiet ? 'text-shade' : 'chat-time-new')}>{shortAgo(info.lastAt, now)}</span> : null}
+          {info.lastAt ? <span className={cn('text-[12px] tabular-nums', quiet ? 'text-shade' : 'chat-time-new')}>{shortAgo(info.lastAt, now)}</span> : null}
           {info.mentions ? (
             <CountBadge count={info.mentions} />
           ) : info.unread ? (

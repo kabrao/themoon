@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Check, MessageCircle, MoreHorizontal, Pencil, Plus, UserPlus, Volume2, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put } from '../../lib/api';
-import { colorHex, formatDate } from '../../lib/format';
+import { colorHex, formatDate, rangeFill } from '../../lib/format';
 import { can, canModerate, guildPerms, Permissions } from '../../lib/perms';
 import { usePrefs } from '../../lib/prefs';
 import { displayName, getState, jsonEq, upsertUser, useStore } from '../../lib/store';
@@ -249,7 +249,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
             <div className="text-xs text-shade mb-1 flex items-center gap-1.5">
               <Volume2 size={13} /> Their volume for you: {Math.round(volume * 100)}%
             </div>
-            <input type="range" min={0} max={100} value={Math.round(volume * 100)} onChange={(e) => setUserVolume(userId, Number(e.target.value) / 100)} className="w-full accent-[var(--color-moon)]" aria-label="User volume" />
+            <input type="range" min={0} max={100} value={Math.round(volume * 100)} style={rangeFill(volume * 100, 0, 100)} onChange={(e) => setUserVolume(userId, Number(e.target.value) / 100)} className="w-full accent-[var(--color-moon)]" aria-label="User volume" />
           </div>
         ) : null}
 

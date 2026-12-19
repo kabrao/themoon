@@ -111,3 +111,20 @@
     text-align: center;
   }
 }
+
+/* Polish round 4: icons. Lucide scales its stroke with the icon's size (and a few icons asked for
+   2.2 to 2.4), so one screen drew lines from 1.3 to 1.9px. Every lucide icon now draws the same
+   line on screen, whatever its size. The very small ones (13px and under, the badges on faces) get
+   a slightly lighter line so they don't clog up. */
+svg.lucide {
+  stroke-width: 1.6px;
+}
+svg.lucide :is(path, line, circle, rect, polyline, polygon, ellipse) {
+  vector-effect: non-scaling-stroke;
+}
+svg.lucide:is([width='9'], [width='10'], [width='11'], [width='12'], [width='13']) {
+  stroke-width: 1.4px;
+}
+.face-flag > svg.lucide {
+  stroke-width: 1.3px;
+}

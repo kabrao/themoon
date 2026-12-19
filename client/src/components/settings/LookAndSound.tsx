@@ -1,5 +1,5 @@
 import { Check, Volume2 } from 'lucide-react';
-import { cn } from '../../lib/format';
+import { cn, rangeFill } from '../../lib/format';
 import { setPrefs, usePrefs } from '../../lib/prefs';
 import { sounds } from '../../lib/sounds';
 import { THEMES, type ThemeId } from '../../lib/theme';
@@ -120,6 +120,7 @@ export function SoundSettings() {
           min={0}
           max={100}
           value={Math.round(prefs.soundVolume * 100)}
+          style={rangeFill(prefs.soundVolume * 100, 0, 100)}
           onChange={(e) => setPrefs({ soundVolume: Number(e.target.value) / 100 })}
           onPointerUp={() => sounds.sample()}
           onKeyUp={() => sounds.sample()}

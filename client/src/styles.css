@@ -247,7 +247,7 @@
   --mention-bg: rgb(43 74 139 / 0.1);
   --mention-me-fg: #7a4306;
   --mention-me-bg: rgb(245 176 46 / 0.26);
-  --sig-l: 0.56;
+  --sig-l: 0.48; /* names pass 4.5:1 on white and on night-3 rows for every hue */
   --sig-c: 0.15;
   --tab-surf: var(--color-night-1);
   --strip-bg: var(--color-night-0);
