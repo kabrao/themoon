@@ -17,6 +17,7 @@ import { hydrateMessages, loadMessage, toChannel, toPublicUser } from '../serial
 import { createMessage, resolveMentions, type NewAttachment } from '../services/messages';
 import { cleanupTmp, removeAttachmentFiles, storeAttachment } from '../storage';
 import { deleteGuildChannel, normalizeChannelName } from './guilds';
+import { logAudit } from '../services/audit';
 import { idParam, messageUpload } from './util';
 
 export const channelsRouter = Router();
@@ -68,6 +69,18 @@ channelsRouter.patch('/channels/:channelId', async (req, res) => {
   ]);
   const ch = toChannel(row);
   emitToChannel(row, [], 'channel:update', ch);
+  const changes: string[] = [];
+  if (row.name !== a.channel.name) changes.push('name');
+  if (row.topic !== a.channel.topic) changes.push('description');
+  if ((row.parent_id ?? null) !== (a.channel.parent_id ?? null)) changes.push('group');
+  if (changes.length) {
+    void logAudit(a.channel.guild_id, userId, 'channel.update', null, {
+      name: row.name,
+      type: row.type,
+      changes,
+      ...(row.name !== a.channel.name ? { from: a.channel.name } : {}),
+    });
+  }
   res.json(ch);
 });
 
@@ -120,6 +133,7 @@ channelsRouter.delete('/channels/:channelId', async (req, res) => {
   }
   requirePerm(a.guild!, Permissions.MANAGE_CHANNELS);
   await deleteGuildChannel(a.guild!, a.channel);
+  void logAudit(a.channel.guild_id, userId, 'channel.delete', null, { name: a.channel.name, type: a.channel.type });
   res.json({ ok: true });
 });
 

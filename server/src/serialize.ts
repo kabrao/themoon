@@ -70,6 +70,7 @@ export function toMember(r: any, roleIds: string[]): Member {
     nickname: r.nickname ?? null,
     roles: roleIds,
     joinedAt: iso(r.joined_at)!,
+    timeoutUntil: r.timeout_until && new Date(r.timeout_until).getTime() > Date.now() ? iso(r.timeout_until)! : null,
   };
 }
 
