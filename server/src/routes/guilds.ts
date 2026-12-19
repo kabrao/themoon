@@ -14,6 +14,7 @@ import { dropVoice, dropVoiceForChannel, emitToGuild, presenceOf, refreshVoicePe
 import { toChannel, toEmoji, toGuild, toInvite, toMember, toPublicUser, toRole } from '../serialize';
 import { createGuild, deleteGuild, findUsableInvite, joinGuild, removeMember } from '../services/guilds';
 import { logAudit, readAudit } from '../services/audit';
+import { scheduleTimeoutEnd } from '../services/timeouts';
 import { cleanupTmp, processEmoji, processProfileImage, removeAttachmentFiles, removeChannelFiles, removeKeyFiles } from '../storage';
 import { idParam, imageUpload } from './util';
 
@@ -136,6 +137,8 @@ guildsRouter.patch('/guilds/:guildId/members/:userId', async (req, res) => {
 
   let wantedRoles: Set<string> | null = null;
   let currentRoles: string[] = [];
+  let rolesAdded: string[] = [];
+  let rolesRemoved: string[] = [];
   if (b.roles !== undefined) {
     if (targetId !== actorId) await assertCanModerate(a, targetId);
     const current = (await q('select role_id from member_roles where guild_id = $1 and user_id = $2', [guildId, targetId])).map(
@@ -172,9 +175,9 @@ guildsRouter.patch('/guilds/:guildId/members/:userId', async (req, res) => {
     const wanted = wantedRoles;
     const before = new Set(currentRoles);
     const names = (ids: string[]) => ids.map((id) => a.roles.find((r) => r.id === id)?.name ?? '?');
-    const added = names([...wanted].filter((id) => !before.has(id)));
-    const removed = names([...before].filter((id) => !wanted.has(id)));
-    if (added.length || removed.length) void logAudit(guildId, actorId, 'member.roles', targetId, { added, removed });
+    rolesAdded = names([...wanted].filter((id) => !before.has(id)));
+    rolesRemoved = names([...before].filter((id) => !wanted.has(id)));
+
     await tx(async (c) => {
       await c.query('delete from member_roles where guild_id = $1 and user_id = $2', [guildId, targetId]);
       for (const id of wanted) {
@@ -189,7 +192,10 @@ guildsRouter.patch('/guilds/:guildId/members/:userId', async (req, res) => {
   );
   const m = toMember(updated, roleIds);
   emitToGuild(guildId, 'member:update', m);
-  if (wantedRoles) void refreshVoicePermissions(guildId, targetId);
+  if (wantedRoles) {
+    void refreshVoicePermissions(guildId, targetId);
+    if (rolesAdded.length || rolesRemoved.length) void logAudit(guildId, actorId, 'member.roles', targetId, { added: rolesAdded, removed: rolesRemoved });
+  }
   res.json(m);
 });
 
@@ -208,44 +214,6 @@ guildsRouter.post('/guilds/:guildId/members/:userId/voice-disconnect', async (re
 });
 
 // ------------------------------------------------------------------ timeouts
-
-/** When a timeout runs out, tell everyone and give the person their voice back (best effort; also on restart). */
-const timeoutTimers = new Map<string, NodeJS.Timeout>();
-export function scheduleTimeoutEnd(guildId: string, userId: string, until: Date | null) {
-  const key = `${guildId}:${userId}`;
-  clearTimeout(timeoutTimers.get(key));
-  timeoutTimers.delete(key);
-  if (!until) return;
-  // setTimeout can't wait more than ~24.8 days; check again then if it's longer.
-  const wait = Math.min(until.getTime() - Date.now() + 500, 2 ** 31 - 1);
-  if (wait <= 0) return;
-  timeoutTimers.set(
-    key,
-    setTimeout(() => {
-      timeoutTimers.delete(key);
-      void (async () => {
-        const m = await one('select * from guild_members where guild_id = $1 and user_id = $2', [guildId, userId]);
-        if (!m?.timeout_until) return;
-        if (new Date(m.timeout_until).getTime() > Date.now()) return scheduleTimeoutEnd(guildId, userId, new Date(m.timeout_until));
-        await q('update guild_members set timeout_until = null where guild_id = $1 and user_id = $2', [guildId, userId]);
-        const roleIds = (await q('select role_id from member_roles where guild_id = $1 and user_id = $2', [guildId, userId])).map((r) => r.role_id);
-        emitToGuild(guildId, 'member:update', toMember({ ...m, timeout_until: null }, roleIds));
-        await refreshVoicePermissions(guildId, userId);
-      })().catch((e) => log.warn('timeout end failed', e));
-    }, wait).unref(),
-  );
-}
-
-/** At startup: pick up timeouts that are still running. */
-export async function resumeTimeouts() {
-  const rows = await q('select guild_id, user_id, timeout_until from guild_members where timeout_until is not null');
-  for (const r of rows) {
-    const until = new Date(r.timeout_until);
-    if (until.getTime() <= Date.now()) {
-      await q('update guild_members set timeout_until = null where guild_id = $1 and user_id = $2', [r.guild_id, r.user_id]);
-    } else scheduleTimeoutEnd(r.guild_id, r.user_id, until);
-  }
-}
 
 async function emitMember(guildId: string, userId: string) {
   const m = await one('select * from guild_members where guild_id = $1 and user_id = $2', [guildId, userId]);

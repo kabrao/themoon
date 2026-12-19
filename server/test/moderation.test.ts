@@ -96,6 +96,7 @@ describe('roles', () => {
 
   it('taking Speak away mid-call is sent to the voice server right away', async () => {
     expect((await voiceJoin(C, room.id)).ok).toBe(true);
+    await sleep(300); // let the check that runs right after joining finish first
     lkCalls.length = 0;
     // Turn off Speak for everyone in the space.
     const defaultRole = await findDefaultRole();
@@ -150,6 +151,20 @@ describe('timeouts', () => {
     expect((await B.put(`/api/guilds/${gid}/members/${bobId}/timeout`, { minutes: 5 })).status).toBe(400);
   });
 
+  it('a timed-out mod loses their mod powers too', async () => {
+    expect((await A.put(`/api/guilds/${gid}/members/${bobId}/timeout`, { minutes: 5 })).status).toBe(200);
+    expect((await B.del(`/api/guilds/${gid}/members/${carolId}/timeout`)).status).toBe(403);
+    expect((await B.put(`/api/guilds/${gid}/members/${carolId}/timeout`, { minutes: 5 })).status).toBe(403);
+    expect((await A.del(`/api/guilds/${gid}/members/${bobId}/timeout`)).status).toBe(200);
+  });
+
+  it('leaving and coming back keeps the timeout', async () => {
+    expect((await C.del(`/api/guilds/${gid}/members/@me`)).status).toBe(200);
+    const inv = (await A.post(`/api/guilds/${gid}/invites`, {})).body.code;
+    expect((await C.post(`/api/invites/${inv}`)).status).toBeLessThan(300);
+    expect((await C.post(`/api/channels/${general.id}/messages`, { content: 'sneaky' })).status).toBe(403);
+  });
+
   it('ending a timeout gives everything back', async () => {
     const r = await A.del(`/api/guilds/${gid}/members/${carolId}/timeout`);
     expect(r.status).toBe(200);
@@ -181,7 +196,7 @@ describe('history', () => {
     expect(actions).toContain('member.roles');
     expect(actions).toContain('role.create');
     expect(actions).toContain('role.update');
-    const t = r.body.entries.find((e: any) => e.action === 'member.timeout');
+    const t = r.body.entries.find((e: any) => e.action === 'member.timeout' && e.targetUserId === carolId);
     expect(t.details.reason).toBe('cool off');
     expect(t.targetUserId).toBe(carolId);
     expect(r.body.users.some((u: any) => u.id === carolId)).toBe(true);

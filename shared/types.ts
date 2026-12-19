@@ -447,7 +447,7 @@ export const PERMISSION_INFO: { key: PermissionName; label: string; description:
   { key: 'MANAGE_ROLES', label: 'Manage roles', description: 'Create and edit roles below their highest role, and give them to people.' },
   { key: 'MANAGE_CHANNELS', label: 'Manage topics and rooms', description: 'Create, edit, reorder and delete topics, rooms and groups of tabs.' },
   { key: 'MANAGE_EMOJIS', label: 'Manage emojis', description: 'Upload, rename and delete custom emojis.' },
-  { key: 'KICK_MEMBERS', label: 'Remove and time out people', description: 'Remove people from the space (they can come back with an invite), or time them out so they can only read and listen for a while.' },
+  { key: 'KICK_MEMBERS', label: 'Remove and time out people', description: 'Remove people from the space (they can come back with an invite), or time them out so they can only read and listen for a while (mods lose their powers too).' },
   { key: 'BAN_MEMBERS', label: 'Ban people', description: 'Remove people and stop them from coming back.' },
   { key: 'CREATE_INVITE', label: 'Make invites', description: 'Make invite links to bring friends in.' },
   { key: 'CHANGE_NICKNAME', label: 'Change nickname', description: 'Change their own nickname in this space.' },
@@ -463,16 +463,11 @@ export const PERMISSION_INFO: { key: PermissionName; label: string; description:
   { key: 'MOVE_MEMBERS', label: 'Disconnect people', description: 'Kick people out of rooms.' },
 ];
 
-/** What a timeout takes away: everything that lets someone be heard. They can still read and listen. */
-export const TIMEOUT_DENIED =
-  Permissions.SEND_MESSAGES |
-  Permissions.ATTACH_FILES |
-  Permissions.ADD_REACTIONS |
-  Permissions.MENTION_EVERYONE |
-  Permissions.SPEAK |
-  Permissions.VIDEO |
-  Permissions.CHANGE_NICKNAME |
-  Permissions.CREATE_INVITE;
+/**
+ * What a timeout takes away: everything except joining rooms to listen. That includes mod powers, so a
+ * timed-out mod can't keep banning people or "post" through topic names. Admins are never timed out.
+ */
+export const TIMEOUT_DENIED = ALL_PERMISSIONS & ~Permissions.CONNECT & ~Permissions.ADMINISTRATOR;
 
 /** Timeout lengths offered in the app (minutes). The server accepts anything up to 28 days. */
 export const TIMEOUT_CHOICES: { minutes: number; label: string }[] = [

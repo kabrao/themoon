@@ -243,13 +243,19 @@ export async function dropVoice(userId: string, opts: { forceLeave?: string; onl
  * or Join rooms works on people who are already in a call (not only the next time they join).
  * onlyUserId: just that person (their roles changed). Best effort; errors are logged.
  */
+const refreshSeq = new Map<string, number>();
+
 export async function refreshVoicePermissions(guildId: string, onlyUserId?: string) {
   const inRoom = [...voice.values()].filter((v) => v.guildId === guildId && (!onlyUserId || v.userId === onlyUserId));
   await Promise.all(
     inRoom.map(async (v) => {
+      // Only the newest check for a person may write: two quick changes can finish out of order.
+      const seq = (refreshSeq.get(v.userId) ?? 0) + 1;
+      refreshSeq.set(v.userId, seq);
+      const stale = () => refreshSeq.get(v.userId) !== seq || voice.get(v.userId) !== v;
       try {
         const access = await guildAccess(guildId, v.userId).catch(() => null);
-        if (voice.get(v.userId) !== v) return; // they left or moved while we checked
+        if (stale()) return; // a newer check is running, or they left or moved while we checked
         if (!access || !hasPermission(access.perms, Permissions.CONNECT)) {
           await dropVoice(v.userId, { forceLeave: "You can't be in this room anymore.", onlyChannelId: v.channelId });
           await removeFromVoiceRoom(v.channelId, v.userId);
@@ -267,6 +273,7 @@ export async function refreshVoicePermissions(guildId: string, onlyUserId?: stri
         if (!canSpeak) v.selfMute = true;
         if (before.m !== v.selfMute || before.sv !== v.selfVideo || before.ss !== v.selfStream) emitVoice(v, 'voice:state', publicVoice(v));
         await updateVoicePermissions(v.channelId, v.userId, access.perms);
+        if (refreshSeq.get(v.userId) === seq) refreshSeq.delete(v.userId);
       } catch (err) {
         log.warn('voice permission refresh failed', err);
       }
@@ -556,6 +563,9 @@ async function handleVoiceJoin(socket: Sock, p: any, reply: Reply) {
     }
   }
   reply({ ok: true });
+  // Roles or a timeout may have changed between getting the voice token and now (the token still
+  // carries the old grants): check again now that they're in the room.
+  if (v.guildId) void refreshVoicePermissions(v.guildId, userId);
 }
 
 function handleVoiceUpdate(socket: Sock, p: any) {

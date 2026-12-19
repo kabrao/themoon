@@ -5,7 +5,7 @@ import { config } from './config';
 import { migrate, pool, q } from './db';
 import { log } from './lib/log';
 import { endForgottenCalls, initRealtime } from './realtime';
-import { resumeTimeouts } from './routes/guilds';
+import { resumeTimeouts } from './services/timeouts';
 
 async function main() {
   fs.mkdirSync(config.uploadDir, { recursive: true });

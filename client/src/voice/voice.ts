@@ -634,8 +634,8 @@ export async function toggleMute() {
     return;
   }
   if (s.selfDeaf && s.selfMute) {
-    // unmuting while deafened undeafens too
-    vset({ selfDeaf: false, selfMute: false });
+    // unmuting while deafened undeafens too (and stays muted if you can't talk here)
+    vset({ selfDeaf: false, selfMute: !voiceAllowed(Permissions.SPEAK) });
     sounds.undeafen();
     applyAudio();
   } else {
@@ -654,7 +654,7 @@ export async function toggleDeafen() {
     vset({ selfDeaf: true, selfMute: true });
     sounds.deafen();
   } else {
-    vset({ selfDeaf: false, selfMute: muteBeforeDeaf });
+    vset({ selfDeaf: false, selfMute: muteBeforeDeaf || !voiceAllowed(Permissions.SPEAK) });
     sounds.undeafen();
   }
   applyAudio();
