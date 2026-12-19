@@ -22,6 +22,7 @@ import { SpaceRow } from './SpaceRow';
 import { HOME, activeTab, closeTab, cycleTab, newTab, pruneTabs, setActivePath } from '../../lib/tabs';
 import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
+import { LiveSky, TransitionFx } from '../sky/LiveSky';
 
 export { lastChannelKey };
 
@@ -51,6 +52,7 @@ export function AppShell() {
   return (
     <>
       <TabSync />
+      <LiveSky />
       <Routes>
         <Route path="@me" element={<Layout />} />
         <Route path="@me/:channelId" element={<Layout />} />
@@ -65,6 +67,7 @@ export function AppShell() {
       <QuickSwitcherHost />
       <SheetHost />
       <Toasts />
+      <TransitionFx />
     </>
   );
 }
@@ -115,7 +118,7 @@ function Layout() {
   // Home is the whole night sky. Anywhere else, the sky folds into the horizon band above the chat.
   const home = !channelId && !guildId;
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-night-0">
+    <div className="app-frame h-full flex flex-col overflow-hidden bg-night-0 relative z-[1]">
       {!connected ? (
         <div className="slide-up shrink-0 flex items-center justify-center gap-2 bg-amber/15 text-amber text-sm py-1.5">
           <WifiOff size={15} /> Reconnecting to the server…

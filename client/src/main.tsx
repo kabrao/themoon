@@ -1,10 +1,10 @@
 import './styles.css';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { startFreshness } from './lib/freshness';
 import { setMoonFavicon } from './lib/moon';
+import { SkyRouter } from './lib/skyRouter';
 import { usePrefs } from './lib/prefs';
 import { startTheme } from './lib/theme';
 import { useVoice } from './voice/voice';
@@ -20,9 +20,9 @@ usePrefs.subscribe((p, prev) => p.chatFontSize !== prev.chatFontSize && applyFon
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
-    <BrowserRouter>
+    <SkyRouter>
       <App />
-    </BrowserRouter>
+    </SkyRouter>
   </ErrorBoundary>,
 );
 

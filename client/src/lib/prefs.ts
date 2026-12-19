@@ -41,6 +41,10 @@ export interface Prefs {
   uiSounds: boolean;
   /** 0..1, for every sound the app makes */
   soundVolume: number;
+  /** Cinematic night's sky moves (twinkling stars, a slow drift, shooting stars). Off keeps it still to save power. */
+  liveSky: boolean;
+  /** how moving between places looks (see lib/skyRouter.tsx) */
+  transition: 'warp' | 'moonlight' | 'drift' | 'off';
 }
 
 const DEFAULTS: Prefs = {
@@ -73,6 +77,8 @@ const DEFAULTS: Prefs = {
   theme: 'night',
   uiSounds: true,
   soundVolume: 0.6,
+  liveSky: true,
+  transition: 'moonlight',
 };
 
 const KEY = 'themoon:prefs';

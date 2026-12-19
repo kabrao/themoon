@@ -2559,3 +2559,381 @@ button.card-ring:hover {
     padding-bottom: 10px;
   }
 }
+
+/* ------------------------------------------------------------------ Live sky and transitions
+   Cinematic night's sky lives behind the whole app (sky/LiveSky.tsx) and moves like a live
+   wallpaper, only with transforms and opacity so the GPU does it. Moving between places plays a
+   View Transition (lib/skyRouter.tsx, html[data-vt]): the sky is its own layer underneath, the
+   screens swap on top, and the light of the transition (.vt-fx) plays over everything. */
+.live-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--color-night-1);
+  contain: strict;
+  view-transition-name: sky;
+}
+[data-theme='night'] .app-frame,
+html[data-theme='night'] body {
+  background: transparent;
+}
+[data-theme='night'] .home-stage {
+  background: transparent;
+}
+/* a chat sits on a darker veil, so the sky stays at the edges and never fights the text */
+[data-theme='night'] main.sky {
+  background: linear-gradient(90deg, rgb(6 9 17 / 0.6), rgb(6 9 17 / 0.82) 20%, rgb(6 9 17 / 0.82) 80%, rgb(6 9 17 / 0.6));
+}
+@media (max-width: 767px) {
+  [data-theme='night'] main.sky {
+    background: rgb(6 9 17 / 0.84);
+  }
+}
+.ls-pan,
+.ls-zoom,
+.ls-drift {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+/* home looks up at the sky, a chat tilts down a little; Drift turns it sideways */
+.ls-pan {
+  transform: translate3d(var(--pan-x, 0%), var(--pan-y, 0%), 0);
+  transition: transform 1.3s var(--ease-glide);
+}
+/* the slow, never-ending turn of the night */
+.ls-drift {
+  animation: ls-drift 150s ease-in-out infinite alternate;
+}
+@keyframes ls-drift {
+  from {
+    transform: scale(1.015) translate3d(-1%, 0.5%, 0) rotate(-0.7deg);
+  }
+  to {
+    transform: scale(1.055) translate3d(1.1%, -0.7%, 0) rotate(0.8deg);
+  }
+}
+.ls-base {
+  position: absolute;
+  inset: -7%;
+  width: 114%;
+  height: 114%;
+  opacity: 0;
+  transition: opacity 0.8s var(--ease-glide);
+}
+.ls-base[data-ready] {
+  opacity: 1;
+}
+.ls-base,
+.ls-stars {
+  transition:
+    opacity 0.8s var(--ease-glide),
+    transform 1.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* the Milky Way's bright core breathes, slowly */
+.ls-glow {
+  position: absolute;
+  left: 38%;
+  top: 34%;
+  width: 72vw;
+  height: 26vh;
+  transform: rotate(-47deg);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(196 206 255 / 0.11), rgb(170 160 230 / 0.05) 55%, transparent);
+  mix-blend-mode: screen;
+  animation: ls-breathe 16s ease-in-out infinite alternate;
+}
+.ls-glow-2 {
+  left: 56%;
+  top: 18%;
+  width: 42vw;
+  height: 16vh;
+  background: radial-gradient(closest-side, rgb(255 222 196 / 0.07), transparent);
+  animation-duration: 23s;
+  animation-delay: -9s;
+}
+@keyframes ls-breathe {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ls-stars {
+  position: absolute;
+  inset: 0;
+}
+.ls-stars-cv {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* shooting stars */
+.ls-shoot {
+  position: absolute;
+  inset: 0;
+}
+.ls-meteor {
+  position: absolute;
+  width: var(--len);
+  height: 1.6px;
+  transform-origin: 0 50%;
+  rotate: var(--a);
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0), rgb(220 230 255 / 0.35) 70%, rgb(255 255 255 / 0.95));
+  filter: drop-shadow(0 0 4px rgb(210 222 255 / 0.8));
+  opacity: 0;
+  animation: ls-meteor var(--dur) cubic-bezier(0.3, 0.1, 0.4, 1) both;
+}
+@keyframes ls-meteor {
+  0% {
+    opacity: 0;
+    transform: translateX(0) scaleX(0.2);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--len) * 1.6)) scaleX(1);
+  }
+}
+/* a faint glow of air along the bottom, like the last light over a far horizon */
+.ls-horizon {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 28vh;
+  background: linear-gradient(0deg, rgb(70 84 130 / 0.16), transparent);
+  animation: ls-breathe 21s ease-in-out infinite alternate;
+}
+/* Warp: the sky rushes toward you and settles */
+.live-sky[data-warp] .ls-zoom {
+  animation: ls-warp-a 0.75s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.live-sky[data-warp='1'] .ls-zoom {
+  animation-name: ls-warp-b;
+}
+@keyframes ls-warp-a {
+  35% {
+    transform: scale(1.09);
+  }
+}
+@keyframes ls-warp-b {
+  35% {
+    transform: scale(1.09);
+  }
+}
+/* Still: one calm picture, nothing moving */
+.live-sky[data-still] *,
+.live-sky[data-still] {
+  animation-play-state: paused !important;
+}
+.live-sky[data-still] .ls-shoot {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-shoot,
+  .ls-glow {
+    display: none;
+  }
+}
+
+/* ---- the transitions (html[data-vt] is set while one plays) */
+::view-transition-group(sky) {
+  z-index: 0;
+}
+::view-transition-group(root) {
+  z-index: 1;
+}
+::view-transition-group(sky-fx) {
+  z-index: 2;
+}
+/* the sky is never swapped: it's the live layer underneath the whole time */
+::view-transition-old(sky) {
+  display: none;
+}
+::view-transition-new(sky),
+::view-transition-new(sky-fx),
+::view-transition-old(sky-fx) {
+  animation: none;
+}
+.vt-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  view-transition-name: sky-fx;
+}
+
+/* Warp: the old screen falls past you, the new one arrives from far away */
+html[data-vt='warp']::view-transition-old(root) {
+  animation: vt-warp-out 0.3s cubic-bezier(0.5, 0, 0.9, 0.5) both;
+}
+html[data-vt='warp']::view-transition-new(root) {
+  animation: vt-warp-in 0.46s cubic-bezier(0.16, 1, 0.3, 1) 0.07s both;
+}
+@keyframes vt-warp-out {
+  to {
+    opacity: 0;
+    transform: scale(1.14);
+    filter: blur(6px);
+  }
+}
+@keyframes vt-warp-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+    filter: blur(8px);
+  }
+}
+html[data-vt-kind='out'][data-vt='warp']::view-transition-old(root) {
+  animation-name: vt-warp-back-out;
+}
+html[data-vt-kind='out'][data-vt='warp']::view-transition-new(root) {
+  animation-name: vt-warp-back-in;
+}
+@keyframes vt-warp-back-out {
+  to {
+    opacity: 0;
+    transform: scale(0.88);
+    filter: blur(6px);
+  }
+}
+@keyframes vt-warp-back-in {
+  from {
+    opacity: 0;
+    transform: scale(1.1);
+    filter: blur(8px);
+  }
+}
+.vt-warp {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+}
+
+/* Moonlight: the new screen opens as a circle of light from where you clicked */
+html[data-vt='moonlight']::view-transition-old(root) {
+  animation: vt-dim 0.56s ease-out both;
+}
+html[data-vt='moonlight']::view-transition-new(root) {
+  animation: vt-moon-open 0.56s cubic-bezier(0.65, 0, 0.25, 1) both;
+}
+@keyframes vt-dim {
+  to {
+    opacity: 0.35;
+    transform: scale(0.985);
+  }
+}
+@keyframes vt-moon-open {
+  from {
+    clip-path: circle(0 at var(--vt-x) var(--vt-y));
+  }
+  to {
+    clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+  }
+}
+.vt-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid rgb(236 240 255 / 0.75);
+  box-shadow:
+    0 0 28px 6px rgb(200 214 255 / 0.35),
+    inset 0 0 36px 4px rgb(200 214 255 / 0.22);
+  transform: scale(0);
+}
+.vt-fx.is-on .vt-ring {
+  animation: vt-ring 0.56s cubic-bezier(0.65, 0, 0.25, 1) both;
+}
+@keyframes vt-ring {
+  0% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+.vt-spark {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  margin: -110px 0 0 -110px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(240 244 255 / 0.55), rgb(200 214 255 / 0.15) 45%, transparent);
+  opacity: 0;
+}
+.vt-fx.is-on .vt-spark {
+  animation: vt-spark 0.5s ease-out both;
+}
+@keyframes vt-spark {
+  from {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* Drift: the screens slide with depth while the sky turns behind them (sideways between
+   chats, up and down between home and a chat) */
+html[data-vt='drift']::view-transition-old(root) {
+  animation: vt-drift-out 0.42s cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+html[data-vt='drift']::view-transition-new(root) {
+  animation: vt-drift-in 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+}
+html[data-vt='drift'] {
+  --vt-dx: 11vw;
+  --vt-dy: 0px;
+}
+html[data-vt='drift'][data-vt-dir='back'] {
+  --vt-dx: -11vw;
+}
+html[data-vt='drift'][data-vt-kind='in'] {
+  --vt-dx: 0px;
+  --vt-dy: 6vh;
+}
+html[data-vt='drift'][data-vt-kind='out'] {
+  --vt-dx: 0px;
+  --vt-dy: -6vh;
+}
+@keyframes vt-drift-out {
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--vt-dx) * -1), calc(var(--vt-dy) * -1)) scale(0.97);
+  }
+}
+@keyframes vt-drift-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--vt-dx), var(--vt-dy)) scale(0.985);
+  }
+}
+/* the band on top stays put between chats, so only the page moves */
+.horizon-band {
+  view-transition-name: band;
+}
+::view-transition-group(band) {
+  z-index: 1;
+  animation-duration: 0.2s;
+}
+::view-transition-old(band),
+::view-transition-new(band) {
+  animation-duration: 0.2s;
+}

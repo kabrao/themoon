@@ -3,6 +3,7 @@ import { cn } from '../../lib/format';
 import { setPrefs, usePrefs } from '../../lib/prefs';
 import { sounds } from '../../lib/sounds';
 import { THEMES, type ThemeId } from '../../lib/theme';
+import { TRANSITIONS, normalizeTransition } from '../../lib/skyRouter';
 import { SwitchRow } from '../ui';
 
 /**
@@ -127,6 +128,54 @@ export function SoundSettings() {
             <Volume2 size={15} /> Play
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** The live sky and how moving between places looks. */
+export function MotionSettings() {
+  const prefs = usePrefs();
+  const current = normalizeTransition(prefs.transition);
+  return (
+    <div>
+      <div className="divide-y divide-white/5">
+        <SwitchRow
+          title="Live sky"
+          description={
+            prefs.theme === 'night'
+              ? 'Twinkling stars, a slow drift and the odd shooting star behind everything. Turn it off to save power: the sky stays, but still. It also holds still while you share your screen.'
+              : 'Only in Cinematic night: twinkling stars, a slow drift and the odd shooting star behind everything.'
+          }
+          checked={prefs.liveSky}
+          onChange={(v) => setPrefs({ liveSky: v })}
+        />
+      </div>
+      <div className="mt-3 text-[15px] text-regolith">Moving between places</div>
+      <div className="text-[13px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
+      <div className="grid gap-2 sm:grid-cols-4 mt-3" role="radiogroup" aria-label="Moving between places">
+        {TRANSITIONS.map((t) => {
+          const on = current === t.id;
+          return (
+            <button
+              key={t.id}
+              role="radio"
+              aria-checked={on}
+              onClick={() => setPrefs({ transition: t.id })}
+              className={cn('theme-choice press text-left rounded-card px-3 py-2.5', on && 'is-on')}
+            >
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-[14px]">{t.name}</span>
+                {on ? (
+                  <span className="ml-auto w-5 h-5 rounded-full bg-moon text-ink flex items-center justify-center" aria-hidden>
+                    <Check size={13} strokeWidth={3} />
+                  </span>
+                ) : null}
+              </div>
+              <p className="text-[12.5px] text-dust mt-1 leading-snug">{t.description}</p>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

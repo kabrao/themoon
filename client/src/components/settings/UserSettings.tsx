@@ -15,7 +15,7 @@ import { Avatar } from '../Avatar';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
 import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
-import { SoundSettings, ThemePicker } from './LookAndSound';
+import { MotionSettings, SoundSettings, ThemePicker } from './LookAndSound';
 import { AppUpdates } from './AppUpdates';
 import { MicFinder, MicTest } from './MicTools';
 import { TwoStepSettings } from './TwoStepSettings';
@@ -779,6 +779,10 @@ function Appearance() {
     <>
       <SectionTitle sub="Changes right away, on this device only.">Theme</SectionTitle>
       <ThemePicker />
+      <div className="mt-8">
+        <SectionTitle>Sky and motion</SectionTitle>
+        <MotionSettings />
+      </div>
       <div className="mt-8">
         <SectionTitle>Sound</SectionTitle>
         <SoundSettings />
