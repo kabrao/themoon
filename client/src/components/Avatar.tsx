@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { cn, initials } from '../lib/format';
 import { moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
 import { moonImage } from '../lib/sky';
@@ -37,6 +37,16 @@ export function StatusDot({ status, size = 10, cutout = 'var(--color-night-1)', 
   );
 }
 
+// When the device asks for less motion, moving pictures stay still until you point at that one picture.
+const reduceQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+function subscribeReduce(cb: () => void) {
+  reduceQuery?.addEventListener('change', cb);
+  return () => reduceQuery?.removeEventListener('change', cb);
+}
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore(subscribeReduce, () => !!reduceQuery?.matches, () => false);
+}
+
 export function Avatar({
   user,
   userId,
@@ -65,7 +75,8 @@ export function Avatar({
   const u = user ?? fromStore ?? null;
   const id = u?.id ?? userId ?? '0';
   const name = u?.displayName || u?.username || '?';
-  const src = avatarUrl(u, animate ?? (always || hover));
+  const reduce = useReducedMotion();
+  const src = avatarUrl(u, reduce ? hover : (animate ?? (always || hover)));
   const dot = typeof status === 'string' ? status : presence;
   return (
     <span
@@ -92,7 +103,8 @@ export function Avatar({
 
 export function GuildIcon({ guild, size = 48, className, animate }: { guild: Pick<Guild, 'id' | 'name' | 'icon' | 'iconAnimated'>; size?: number; className?: string; animate?: boolean }) {
   const [hover, setHover] = useState(false);
-  const src = guildIconUrl(guild, animate ?? hover);
+  const reduce = useReducedMotion();
+  const src = guildIconUrl(guild, reduce ? hover : (animate ?? hover));
   // tiny badges get one letter on the space's own color; two letters there read like a word
   const small = size < 28;
   const label = small ? (Array.from(guild.name.trim())[0] ?? '?').toUpperCase() : initials(guild.name);

@@ -18,12 +18,15 @@ import {
   setStatusSetting,
 } from '../realtime';
 import { toChannel, toPublicUser, toSelfUser } from '../serialize';
-import { cleanupTmp, processProfileImage, removeKeyFiles } from '../storage';
+import { cleanupTmp, parseCrop, processProfileImage, randomKey, removeKeyFiles } from '../storage';
+import { downloadGif } from '../gifs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { backupCodesLeft, checkMfaCode, makeBackupCodes, mfaIssuer } from '../mfa';
 import { newTotpSecret, otpauthUrl, verifyTotp } from '../totp';
 import QRCode from 'qrcode';
 import { passwordSchema, usernameSchema } from './auth';
-import { imageUpload, idParam } from './util';
+import { imageUpload, idParam, tmpDir } from './util';
 
 export const usersRouter = Router();
 
@@ -167,19 +170,39 @@ usersRouter.post('/users/@me/mfa/backup-codes', limit({ bucket: 'mfa-change', ma
 
 // ---- avatar / banner ----
 
+async function setProfileImage(userId: string, kind: 'avatar' | 'banner', key: string, animated: boolean) {
+  const old = await one(`select ${kind} as key from users where id = $1`, [userId]);
+  const row = await one(`update users set ${kind} = $2, ${kind}_animated = $3 where id = $1 returning *`, [userId, key, animated]);
+  await removeKeyFiles(old?.key);
+  await broadcastUser(row);
+  return toSelfUser(row);
+}
+
 for (const kind of ['avatar', 'banner'] as const) {
   usersRouter.post(`/users/@me/${kind}`, limit({ bucket: 'profile-img', max: 20, windowMs: 600_000 }), imageUpload, async (req, res) => {
     const userId = me(req);
     try {
       if (!req.file) throw badRequest('No file uploaded.');
-      const { key, animated } = await processProfileImage(req.file.path, kind, userId);
-      const old = await one(`select ${kind} as key from users where id = $1`, [userId]);
-      const row = await one(`update users set ${kind} = $2, ${kind}_animated = $3 where id = $1 returning *`, [userId, key, animated]);
-      await removeKeyFiles(old?.key);
-      await broadcastUser(row);
-      res.json(toSelfUser(row));
+      const crop = parseCrop(req.body?.crop);
+      const { key, animated } = await processProfileImage(req.file.path, kind, userId, crop);
+      res.json(await setProfileImage(userId, kind, key, animated));
     } finally {
       await cleanupTmp(req.file ? [req.file] : undefined);
+    }
+  });
+
+  // Use a GIF from GIF search: the server fetches it from the GIF service (known hosts only).
+  usersRouter.post(`/users/@me/${kind}/gif`, limit({ bucket: 'profile-img', max: 20, windowMs: 600_000 }), async (req, res) => {
+    const userId = me(req);
+    const b = parse(z.object({ url: z.string().url().max(2048), crop: z.unknown().optional() }), req.body);
+    const crop = parseCrop(b.crop ?? null);
+    const tmp = path.join(tmpDir, `gif-${randomKey()}`);
+    try {
+      await downloadGif(b.url, tmp, config.maxImageUploadMb * 1024 * 1024);
+      const { key, animated } = await processProfileImage(tmp, kind, userId, crop);
+      res.json(await setProfileImage(userId, kind, key, animated));
+    } finally {
+      await fs.rm(tmp, { force: true }).catch(() => {});
     }
   });
 
