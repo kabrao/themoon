@@ -257,7 +257,11 @@ function StorageMeter() {
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium">Storage</span>
         <span className="text-sm text-dust tabular-nums">
-          {formatBytes(usage.used)} {usage.limit ? `of ${formatBytes(usage.limit)} used` : 'used, no limit'}
+          {usage.used === 0
+            ? usage.limit
+              ? `Nothing uploaded yet, ${formatBytes(usage.limit)} free`
+              : 'Nothing uploaded yet'
+            : `${formatBytes(usage.used)} ${usage.limit ? `of ${formatBytes(usage.limit)} used` : 'used, no limit'}`}
         </span>
       </div>
       {usage.limit ? (

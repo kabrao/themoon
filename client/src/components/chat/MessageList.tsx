@@ -286,7 +286,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
           onClick={toBottom}
           className={cn('slide-up press absolute bottom-3 left-1/2 -translate-x-1/2 z-10 h-9 px-4 rounded-full glass text-sm font-medium text-regolith flex items-center gap-2 hover:bg-night-4')}
         >
-          <ArrowDown size={15} /> Jump to present
+          <ArrowDown size={15} /> Back to now
         </button>
       ) : null}
     </div>

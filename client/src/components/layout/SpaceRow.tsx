@@ -20,17 +20,31 @@ export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: str
   const row = useRef<HTMLDivElement>(null);
   useFadeEdges(row);
   useEffect(() => {
-    const el = activeId ? row.current?.querySelector<HTMLElement>(`[data-topic="${activeId}"]`) : null;
-    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const box = row.current;
+    const el = activeId ? box?.querySelector<HTMLElement>(`[data-topic="${activeId}"]`) : null;
+    if (!box || !el) return;
+    // Bring the open topic into view, but land the left edge on the start of a tab, so no cut-off
+    // sliver of the tab before it ("ht") shows next to the space chip.
+    const start = el.offsetLeft;
+    const end = start + el.offsetWidth;
+    if (start >= box.scrollLeft && end <= box.scrollLeft + box.clientWidth) return;
+    if (start < box.scrollLeft) {
+      box.scrollLeft = start;
+      return;
+    }
+    const need = end - box.clientWidth;
+    const tabs = Array.from(box.querySelectorAll<HTMLElement>('[data-topic]'));
+    const first = tabs.find((t) => t.offsetLeft >= need);
+    box.scrollLeft = first ? first.offsetLeft : need;
   }, [activeId]);
   return (
     <div className="space-row shrink-0 relative z-10">
-      <div className="w-full max-w-[1120px] mx-auto flex items-center pl-4 pr-3 md:pl-8 md:pr-8 h-[42px]">
+      <div className="w-full max-w-[1120px] mx-auto flex items-center pl-4 pr-3 md:pl-8 md:pr-8 h-[42px] max-sm:h-[34px]">
         <SpaceChip guildId={guildId} />
         <span className="w-px h-5 bg-[var(--line)] mx-2 shrink-0" aria-hidden />
         <div
           ref={row}
-          className="min-w-0 flex-1 h-full flex items-center overflow-x-auto scroll-none"
+          className="topic-scroller min-w-0 flex-1 h-full flex items-center overflow-x-auto scroll-none"
           aria-label="Topics and rooms"
           onWheel={(e) => {
             if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
@@ -61,7 +75,7 @@ function SpaceChip({ guildId }: { guildId: string }) {
         aria-haspopup="menu"
         aria-expanded={!!menu}
         aria-label={`${g.name}: space menu`}
-        className={cn('press shrink-0 h-[30px] flex items-center gap-2 pl-1 pr-2.5 rounded-full bg-white/[0.04] ring-1 ring-inset ring-white/[0.08] hover:bg-white/[0.07] text-[13.5px] font-semibold', menu && 'bg-white/[0.08]')}
+        className={cn('press shrink-0 h-[30px] max-sm:h-[28px] flex items-center gap-2 pl-1 pr-2.5 rounded-full bg-white/[0.04] ring-1 ring-inset ring-white/[0.08] hover:bg-white/[0.07] text-[13.5px] font-semibold', menu && 'bg-white/[0.08]')}
       >
         <GuildIcon guild={g} size={22} />
         <span className="max-w-[160px] max-sm:max-w-[110px] truncate">{g.name}</span>
