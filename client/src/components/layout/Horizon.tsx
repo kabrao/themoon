@@ -80,7 +80,7 @@ function BandRoom() {
   return (
     <button
       onClick={() => join(navigate, room)}
-      className="max-md:hidden slide-up press mr-1 flex items-center gap-2.5 h-10 pl-2 pr-1 rounded-card bg-mint/[0.07] ring-1 ring-inset ring-mint/[0.22] hover:bg-mint/[0.11] text-left"
+      className="group max-md:hidden slide-up press mr-1 flex items-center gap-2.5 h-10 pl-2 pr-1 rounded-card ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.04] text-left transition-colors"
       aria-label={`Join ${room.name}, ${here}`}
     >
       <RoomDot size={24} />
@@ -96,7 +96,8 @@ function BandRoom() {
           <Avatar key={id} userId={id} size={24} className="ring-2 ring-night-1" />
         ))}
       </span>
-      <span className="h-[30px] px-3.5 rounded-full bg-mint text-ink text-[13px] font-semibold flex items-center">Join</span>
+      {/* a quiet Join: the page's own main action (gold) always outranks the band */}
+      <span className="band-join h-[30px] px-3.5 rounded-full text-[13px] font-medium flex items-center">Join</span>
     </button>
   );
 }
@@ -115,7 +116,7 @@ function PhoneVoice() {
   if (!room) return null;
   return (
     <div className="md:hidden px-2 pb-2">
-      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}, ${room.people.length} here`} className="press w-full flex items-center gap-2.5 h-11 pl-2 pr-1.5 rounded-full bg-mint/10 ring-1 ring-inset ring-mint/25">
+      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}, ${room.people.length} here`} className="group press w-full flex items-center gap-2.5 h-11 pl-2 pr-1.5 rounded-full ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.04]">
         <RoomDot size={26} />
         <span className="font-medium text-[13.5px] truncate">{room.name}</span>
         <span className="text-[12px] text-dust shrink-0">{room.people.length} here</span>
@@ -124,7 +125,7 @@ function PhoneVoice() {
             <Avatar key={id} userId={id} size={20} className="ring-2 ring-night-2" />
           ))}
         </span>
-        <span className="ml-auto h-8 px-3.5 rounded-full bg-mint text-ink text-[13px] font-semibold flex items-center">Join</span>
+        <span className="band-join ml-auto h-8 px-3.5 rounded-full text-[13px] font-medium flex items-center">Join</span>
       </button>
     </div>
   );

@@ -75,6 +75,10 @@
   --gold-rgb: 233 196 111;
   --mention-fg: #e4dfff;
   --mention-bg: rgb(168 152 255 / 0.2);
+  /* a mention of you: the chip and the row's wash are moon gold (others' stay lilac) */
+  --mention-me-fg: #f6e2b0;
+  --mention-me-bg: rgb(233 196 111 / 0.2);
+  --mention-wash-rgb: 240 186 80; /* a touch warmer than gold, so it still reads warm over the blue-black */
   /* a person's signature color is oklch(var(--sig-l) var(--sig-c) var(--h)), with --h from lib/signature.ts */
   --sig-l: 0.8;
   --sig-c: 0.12;
@@ -133,6 +137,11 @@
   --line: rgb(205 214 235 / 0.1);
   --line-strong: rgb(205 214 235 / 0.18);
   --gold-rgb: 233 196 111;
+  --mention-fg: #e4dfff;
+  --mention-bg: rgb(168 152 255 / 0.2);
+  --mention-me-fg: #f6e2b0;
+  --mention-me-bg: rgb(233 196 111 / 0.2);
+  --mention-wash-rgb: 240 186 80; /* a touch warmer than gold, so it still reads warm over the blue-black */
   --tab-surf: var(--color-night-1);
   --home-cutout: var(--color-night-1);
 }
@@ -173,6 +182,9 @@
   --gold-rgb: 232 194 114;
   --mention-fg: #f3dfae;
   --mention-bg: rgb(232 194 114 / 0.16);
+  --mention-me-fg: #fbe9bd;
+  --mention-me-bg: rgb(232 194 114 / 0.28);
+  --mention-wash-rgb: 232 194 114;
   --sig-l: 0.8;
   --sig-c: 0.09;
   --tab-surf: var(--color-night-1);
@@ -208,27 +220,33 @@
   --color-regolith: #14152a;
   --color-dust: #4b4d6b;
   --color-shade: #5f6187;
-  --color-moon: #4f46e5;
-  --color-moon-hi: #6159f0;
-  --color-moon-lo: #4338ca;
-  --color-gold: #b07a06;
+  /* twilight ink: the deep blue of the sky just after sunset (white on it 8.5:1) */
+  --color-moon: #2b4a8b;
+  --color-moon-hi: #36579b;
+  --color-moon-lo: #223d75;
+  /* a clean amber, not mustard (4.75:1 on white, so it can be text too) */
+  --color-gold: #a8620c;
   --color-badge: #d9304f;
   --color-badge-ink: #ffffff;
-  --gold-rgb: 176 122 6;
+  --gold-rgb: 168 98 12;
+  /* the wash behind a mention of you: a light honey, so it reads warm on white, not beige */
+  --mention-wash-rgb: 245 176 46;
   --line: rgb(20 21 42 / 0.1);
   --line-strong: rgb(20 21 42 / 0.18);
   --color-sky: #2563eb;
   --color-lilac: #6d4fd8;
-  --color-mint: #0c8a5b;
+  --color-mint: #0b7a5e; /* live, a little teal to sit with the blue (5.3:1 on white) */
   --color-amber: #b45f06;
   --color-rose: #d9304f;
   --color-rose-lo: #b8223f;
   --color-white: #0b0c1a;
-  --accent-rgb: 79 70 229;
-  --accent-glow: rgb(79 70 229 / 0.3);
+  --accent-rgb: 43 74 139;
+  --accent-glow: rgb(43 74 139 / 0.28);
   --glass-bg: rgb(255 255 255 / 0.97);
-  --mention-fg: #3b2a9e;
-  --mention-bg: rgb(109 79 216 / 0.12);
+  --mention-fg: #223d75;
+  --mention-bg: rgb(43 74 139 / 0.1);
+  --mention-me-fg: #7a4306;
+  --mention-me-bg: rgb(245 176 46 / 0.26);
   --sig-l: 0.56;
   --sig-c: 0.15;
   --tab-surf: var(--color-night-1);
@@ -236,7 +254,7 @@
   --home-cutout: var(--color-night-1);
   --face-ring: rgb(20 21 42 / 0.12);
   --talk-ring: var(--color-moon);
-  --talk-glow: rgb(79 70 229 / 0.25);
+  --talk-glow: rgb(43 74 139 / 0.25);
   --moon-glow: transparent;
   --av-filter: none;
   --grain: 0;
@@ -492,6 +510,14 @@ button:disabled {
 .msg-text .mention:hover {
   background: color-mix(in oklab, var(--mention-bg), var(--color-lilac) 18%);
 }
+/* @you: gold, because a mention of you is one of the few things that needs you */
+.msg-text .mention.mention-me {
+  background: var(--mention-me-bg);
+  color: var(--mention-me-fg);
+}
+.msg-text .mention.mention-me:hover {
+  background: color-mix(in oklab, var(--mention-me-bg), var(--color-gold) 16%);
+}
 .msg-text .emoji {
   width: 1.375em;
   height: 1.375em;
@@ -580,7 +606,7 @@ button:disabled {
   background: color-mix(in oklab, var(--color-white) 3%, transparent);
 }
 .msg-mention {
-  background: linear-gradient(90deg, rgb(var(--gold-rgb) / 0.07), transparent 70%);
+  background: linear-gradient(90deg, rgb(var(--mention-wash-rgb) / 0.15), transparent 70%);
 }
 .msg-mention::before {
   content: '';
@@ -595,7 +621,7 @@ button:disabled {
 }
 .msg-mention:hover,
 .msg-mention:focus-within {
-  background: linear-gradient(90deg, rgb(var(--gold-rgb) / 0.14), transparent 70%);
+  background: linear-gradient(90deg, rgb(var(--mention-wash-rgb) / 0.21), transparent 70%);
 }
 
 /* Chat bubbles (only the edit box uses these now) */
@@ -1593,7 +1619,7 @@ button.halo-ring:hover {
 .halo-tag {
   position: absolute;
   left: 50%;
-  top: calc(100% + 6px);
+  top: calc(100% + 3px);
   transform: translateX(-50%);
   white-space: nowrap;
   font-size: calc(12px * var(--tk));
@@ -1601,10 +1627,14 @@ button.halo-ring:hover {
   color: var(--color-regolith);
   text-shadow: 0 1px 10px #000, 0 0 2px #000;
   pointer-events: none;
+  /* a long name stops before it reaches the next face's (the padding keeps its glow from being clipped) */
+  max-width: calc(88px * var(--tk) + 16px);
+  padding: 3px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+/* names always sit under their face, even behind the orbit, so they read as one row */
 .halo-face.is-back .halo-tag {
-  top: auto;
-  bottom: calc(100% + 6px);
   color: var(--color-dust);
 }
 .halo-more-face {

@@ -45,6 +45,16 @@ export function useChatCounts() {
  */
 export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', className }: { onPick?: () => void; activeId?: string | null; cutout?: string; className?: string }) {
   const { waiting, earlier } = useStore((s) => allChats(s), jsonEq);
+  // topic names that show up more than once (two "general"s): those rows say which space they're in
+  // as part of the name, so they're easy to tell apart
+  const twins = useStore((s) => {
+    const seen = new Map<string, number>();
+    for (const id of [...waiting, ...earlier]) {
+      const c = s.channels[id];
+      if (c?.guildId) seen.set(c.name, (seen.get(c.name) ?? 0) + 1);
+    }
+    return [...seen].filter(([, n]) => n > 1).map(([name]) => name);
+  }, jsonEq);
   const now = useNow();
   usePreviews([...waiting, ...earlier].slice(0, PREFETCH));
   if (!waiting.length && !earlier.length) {
@@ -53,7 +63,7 @@ export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', cl
   return (
     <ul className={cn('flex flex-col', className)} aria-label="All chats">
       {waiting.map((id) => (
-        <ChatRow key={id} id={id} now={now} onPick={onPick} active={id === activeId} cutout={cutout} />
+        <ChatRow key={id} id={id} now={now} onPick={onPick} active={id === activeId} cutout={cutout} twins={twins} />
       ))}
       {waiting.length && earlier.length ? (
         <li className="flex items-center gap-2.5 mt-2 mb-1 text-[11.5px] font-semibold tracking-[0.04em] text-shade" role="separator">
@@ -62,18 +72,19 @@ export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', cl
         </li>
       ) : null}
       {earlier.map((id) => (
-        <ChatRow key={id} id={id} now={now} onPick={onPick} active={id === activeId} cutout={cutout} quiet />
+        <ChatRow key={id} id={id} now={now} onPick={onPick} active={id === activeId} cutout={cutout} twins={twins} quiet />
       ))}
     </ul>
   );
 }
 
-function ChatRow({ id, now, quiet, onPick, active, cutout }: { id: string; now: number; quiet?: boolean; onPick?: () => void; active?: boolean; cutout: string }) {
+function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string; now: number; quiet?: boolean; onPick?: () => void; active?: boolean; cutout: string; twins: string[] }) {
   const navigate = useNavigate();
   const info = useStore((s) => convoInfo(s, id), jsonEq);
   if (!info) return null;
   const typing = info.typing.length ? `${info.typing[0].name} is typing…` : '';
   const kind = chatKind(info);
+  const twin = info.type !== 'dm' && info.type !== 'group_dm' && !!kind && twins.includes(info.name);
   return (
     <li>
       <button
@@ -88,8 +99,11 @@ function ChatRow({ id, now, quiet, onPick, active, cutout }: { id: string; now: 
         <ConvoGlyph info={info} size={40} plain spaceBadge cutout={cutout} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2 min-w-0">
-            <span className={cn('truncate text-[14.5px] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>
-            <span className="text-[12px] text-shade truncate shrink-0 max-w-[50%]">{kind}</span>
+            <span className={cn('truncate text-[14.5px] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>
+              {info.name}
+              {twin ? <span className="font-medium text-dust"> · {kind}</span> : null}
+            </span>
+            {twin ? null : <span className="text-[12px] text-shade truncate shrink-0 max-w-[50%]">{kind}</span>}
           </span>
           <span className={cn('block text-[13.5px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
             {typing ? (

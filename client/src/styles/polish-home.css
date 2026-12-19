@@ -41,3 +41,16 @@
 .room-chip {
   font-size: 13px;
 }
+
+/* Round 3. The top band's Join is quiet: mint text on a hairline, never a filled pill, so the page's
+   own main action (the gold Join on home or on a room's page) is the only loud thing on screen. */
+.band-join {
+  color: var(--color-mint);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-mint) 38%, transparent);
+  transition: background-color 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+.group:hover .band-join,
+.group:focus-visible .band-join {
+  background: color-mix(in oklab, var(--color-mint) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-mint) 55%, transparent);
+}

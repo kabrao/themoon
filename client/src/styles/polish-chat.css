@@ -6,26 +6,27 @@
   pointer-events: none;
 }
 
-/* Mentions of you: the gold tint fades out along a curve, so there's no visible edge (Simple shows it) */
+/* Mentions of you: a faint, clearly warm wash of moon gold (not the grey of a hovered row), held a
+   little longer on the left and fading out along a curve, so there's no visible edge */
 .msg-mention {
   background: linear-gradient(
     90deg,
-    rgb(var(--gold-rgb) / 0.07) 0%,
-    rgb(var(--gold-rgb) / 0.05) 25%,
-    rgb(var(--gold-rgb) / 0.025) 50%,
-    rgb(var(--gold-rgb) / 0.008) 70%,
-    transparent 85%
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.15) 0%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.11) 30%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.06) 60%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.025) 82%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.008) 100%
   );
 }
 .msg-mention:hover,
 .msg-mention:focus-within {
   background: linear-gradient(
     90deg,
-    rgb(var(--gold-rgb) / 0.14) 0%,
-    rgb(var(--gold-rgb) / 0.1) 25%,
-    rgb(var(--gold-rgb) / 0.05) 50%,
-    rgb(var(--gold-rgb) / 0.016) 70%,
-    transparent 85%
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.21) 0%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.14) 30%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.08) 60%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.035) 82%,
+    rgb(var(--mention-wash-rgb, var(--gold-rgb)) / 0.012) 100%
   );
 }
 
