@@ -17,8 +17,9 @@ import { HOME, useTabs } from './tabs';
  * - glide: it glides to the middle and grows, then melts away as the new place appears.
  * - depth: the page sinks back into the dark, it comes forward to the middle and holds a beat.
  * - lift: it lifts where it is and swells from there (the quickest).
- * - impact: an anime-style impact frame: the page snaps to dark ink with speed lines aimed at what
- *   you tapped, holds a beat, then hard-cuts to the new place. Kept dark, so it never flashes white.
+ * - impact: an anime impact frame, built the way animators do it: on contact, three held drawings
+ *   (black ink, flipped to paper for one drawing, black again) in stark two-tone, with focus lines
+ *   redrawn for each drawing; then a hard cut to the new place with a stepped shake.
  * - off: a quick fade, nothing else.
  * And a speed (relaxed, normal, quick) that scales every part of it the same way. Moves made from
  * the keyboard or from search are always quick and don't lift anything, so looking for something
@@ -124,50 +125,47 @@ function dropHero() {
   heroEl.style.removeProperty('view-transition-name');
   heroEl = null;
 }
-/** Impact's speed lines: thin white wedges from the edges toward the focus, a fresh random set each time. */
-let linesEl: HTMLCanvasElement | null = null;
+/** Impact's focus lines: three different hand-drawn-looking sets, one for each held drawing of the
+ * impact (animators redraw them every drawing, which is what makes them crackle instead of slide). */
+let linesEls: HTMLCanvasElement[] = [];
+function drawLines(g: CanvasRenderingContext2D, W: number, H: number, fx: number, fy: number) {
+  const far = Math.hypot(Math.max(fx, W - fx), Math.max(fy, H - fy)) + 40;
+  const near = Math.min(W, H);
+  g.fillStyle = '#fff';
+  let a = Math.random() * 0.05;
+  while (a < Math.PI * 2) {
+    // each spike starts off screen and tapers to a point; the clear middle around the hit is ragged
+    const r0 = near * (0.27 + Math.random() * 0.17) * (Math.random() < 0.2 ? 1.35 : 1);
+    const w = (Math.random() < 0.1 ? 7 : 1.2 + Math.random() * 3.2) / far;
+    g.beginPath();
+    g.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0);
+    g.lineTo(fx + Math.cos(a - w) * far, fy + Math.sin(a - w) * far);
+    g.lineTo(fx + Math.cos(a + w) * far, fy + Math.sin(a + w) * far);
+    g.closePath();
+    g.fill();
+    a += 0.016 + Math.random() * 0.06;
+  }
+}
 function showLines(fx: number, fy: number) {
   dropLines();
-  const W = innerWidth;
-  const H = innerHeight;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  c.className = 'vt-lines';
-  c.setAttribute('aria-hidden', 'true');
-  const g = c.getContext('2d');
-  if (g) {
-    const far = Math.hypot(Math.max(fx, W - fx), Math.max(fy, H - fy)) + 20;
-    const near = Math.min(W, H);
-    let a = Math.random() * 0.1;
-    while (a < Math.PI * 2) {
-      // uneven gaps and widths, so it reads as drawn, not as a pattern
-      const r0 = near * (0.34 + Math.random() * 0.2);
-      const half = (0.0007 + Math.random() * 0.0028) * (Math.random() < 0.12 ? 2.2 : 1);
-      g.fillStyle = `rgb(235 238 245 / ${0.4 + Math.random() * 0.45})`;
-      g.beginPath();
-      g.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0);
-      g.lineTo(fx + Math.cos(a - half) * far, fy + Math.sin(a - half) * far);
-      g.lineTo(fx + Math.cos(a + half) * far, fy + Math.sin(a + half) * far);
-      g.closePath();
-      g.fill();
-      a += 0.03 + Math.random() * 0.09;
-    }
-    // the lines thin out toward the middle, like ink running dry
-    const fade = g.createRadialGradient(fx, fy, near * 0.3, fx, fy, near * 0.75);
-    fade.addColorStop(0, 'rgb(0 0 0 / 1)');
-    fade.addColorStop(1, 'rgb(0 0 0 / 0)');
-    g.globalCompositeOperation = 'destination-out';
-    g.fillStyle = fade;
-    g.fillRect(0, 0, W, H);
+  for (const id of ['a', 'b', 'c']) {
+    const c = document.createElement('canvas');
+    c.width = innerWidth;
+    c.height = innerHeight;
+    c.className = 'vt-lines';
+    c.style.setProperty('view-transition-name', `vt-lines-${id}`);
+    c.setAttribute('aria-hidden', 'true');
+    const g = c.getContext('2d');
+    if (g) drawLines(g, c.width, c.height, fx, fy);
+    document.body.appendChild(c);
+    linesEls.push(c);
   }
-  document.body.appendChild(c);
-  linesEl = c;
 }
 function dropLines() {
-  linesEl?.remove();
-  linesEl = null;
+  for (const c of linesEls) c.remove();
+  linesEls = [];
 }
+let lastImpact = 0;
 let lastStart = 0;
 let running: VT | null = null;
 
@@ -225,7 +223,9 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         };
         const root = document.documentElement;
         // Impact doesn't need a picture to lift: a tab or a word gets the speed lines too
-        const impact = style === 'impact' && pressed && kind !== 'out';
+        // at most one every 1.5 s: it has a bright drawing in it, and it must never strobe
+        const impact = style === 'impact' && pressed && kind !== 'out' && now - lastImpact > 1500;
+        if (impact) lastImpact = now;
         const lively = !!hero || impact;
         root.dataset.vt = impact ? 'impact' : hero ? style : 'plain';
         // keyboard and search moves are always quick
