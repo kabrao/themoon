@@ -96,11 +96,20 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
   } else if (m.type === 'call') {
     const ended = m.call?.endedAt;
     const missed = ended && meId && m.authorId !== meId && !m.call?.participants.includes(meId);
-    icon = missed ? <PhoneMissed size={16} className="text-rose" /> : <Phone size={16} className="text-mint" />;
-    body = missed ? (
+    const iDeclined = missed && !!m.call?.declined?.includes(meId!);
+    // Nobody but the caller ever joined: it wasn't a call that "lasted" anything.
+    const unanswered = ended && meId && m.authorId === meId && (m.call?.participants ?? []).every((id) => id === meId);
+    icon = missed || unanswered ? <PhoneMissed size={16} className="text-rose" /> : <Phone size={16} className="text-mint" />;
+    body = iDeclined ? (
+      <>
+        You declined a call from <NameButton userId={m.authorId} guildId={null} className="text-regolith" />.
+      </>
+    ) : missed ? (
       <>
         You missed a call from <NameButton userId={m.authorId} guildId={null} className="text-regolith" />.
       </>
+    ) : unanswered ? (
+      <>{m.call?.declined?.length ? 'You called. They declined.' : 'You called. No answer.'}</>
     ) : ended ? (
       <>
         <NameButton userId={m.authorId} guildId={null} className="text-regolith" /> started a call that lasted {formatDuration(new Date(ended).getTime() - new Date(m.createdAt).getTime())}.

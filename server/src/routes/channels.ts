@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Limits, Permissions, type GifResult } from '../../../shared/types';
 import { areConnected, channelAccess, forgetChannelAccess, requirePerm, type ChannelAccess } from '../access';
 import { me } from '../auth';
-import { blockedEither } from '../blocks';
+import { blockedEither, blockersAmong } from '../blocks';
 import { config } from '../config';
 import { one, q } from '../db';
 import { toGifEmbed } from '../gifs';
@@ -13,7 +13,7 @@ import { hit } from '../lib/rateLimit';
 import { isSnowflake, snowflake } from '../lib/snowflake';
 import { removeFromVoiceRoom } from '../livekit';
 import { dropVoice, emitToChannel, emitToUsers, setCallRecipients } from '../realtime';
-import { hydrateMessages, loadMessage, toChannel } from '../serialize';
+import { hydrateMessages, loadMessage, toChannel, toPublicUser } from '../serialize';
 import { createMessage, resolveMentions, type NewAttachment } from '../services/messages';
 import { cleanupTmp, removeAttachmentFiles, storeAttachment } from '../storage';
 import { deleteGuildChannel, normalizeChannelName } from './guilds';
@@ -150,6 +150,8 @@ channelsRouter.put('/channels/:channelId/recipients/:userId', async (req, res) =
   await q('insert into channel_recipients (channel_id, user_id) values ($1, $2) on conflict do nothing', [a.channel.id, target]);
   const all = [...a.recipientIds, target];
   const ch = toChannel(a.channel, all);
+  // Send everyone's profile along, so nobody shows up as "Unknown user" until a reload.
+  for (const u of await q('select * from users where id = any($1::bigint[])', [all])) emitToUsers(all, 'user:update', toPublicUser(u));
   emitToUsers(a.recipientIds, 'channel:update', ch);
   emitToUsers([target], 'channel:create', ch);
   setCallRecipients(a.channel.id, all);
@@ -293,6 +295,21 @@ const sendSchema = z.object({
   gif: gifSchema.nullable().optional(),
 });
 
+/**
+ * Sends seen in the last 10 minutes, by author + channel + nonce. When the reply to a send gets lost
+ * (a phone dropping off Wi-Fi), the app shows Retry: sending again with the same nonce gives back the
+ * message that was already saved instead of a copy.
+ */
+const recentSends = new Map<string, { id: Promise<string | null>; at: number }>();
+const SEND_MEMORY_MS = 10 * 60_000;
+function forgetOldSends() {
+  const cutoff = Date.now() - SEND_MEMORY_MS;
+  for (const [k, v] of recentSends) {
+    if (v.at >= cutoff) break; // oldest first
+    recentSends.delete(k);
+  }
+}
+
 channelsRouter.post('/channels/:channelId/messages', uploadGate, messageUpload, async (req, res) => {
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
   const stored: NewAttachment[] = [];
@@ -322,39 +339,63 @@ channelsRouter.post('/channels/:channelId/messages', uploadGate, messageUpload, 
     const b = parse(sendSchema, raw ?? {});
     const content = b.content.replace(/\r\n/g, '\n').trim();
 
-    const embeds = [];
-    if (b.gif) {
-      const e = toGifEmbed(b.gif.provider, b.gif as GifResult);
-      if (!e) throw badRequest('That GIF is from an unsupported source.');
-      embeds.push(e);
+    forgetOldSends();
+    const sendKey = b.nonce ? `${userId}:${a.channel.id}:${b.nonce}` : null;
+    const earlier = sendKey ? recentSends.get(sendKey) : undefined;
+    if (earlier) {
+      const id = await earlier.id;
+      const msg = id ? await loadMessage(id, a.channel.guild_id ?? null) : null;
+      if (msg) {
+        res.status(200).json({ ...msg, nonce: b.nonce });
+        return;
+      }
     }
-    if (!content && !files.length && !embeds.length) throw badRequest("You can't send an empty message.");
-
-    let replyPing: string | null = null;
-    if (b.replyToId) {
-      const target = await one('select id, author_id from messages where id = $1 and channel_id = $2', [b.replyToId, a.channel.id]);
-      if (!target) throw badRequest('The message you are replying to was deleted.');
-      if (b.replyPing) replyPing = target.author_id;
+    let settle: (id: string | null) => void = () => {};
+    if (sendKey) {
+      recentSends.delete(sendKey);
+      recentSends.set(sendKey, { id: new Promise((r) => (settle = r)), at: Date.now() });
     }
+    try {
 
-    if (files.length) await checkUploadQuota(userId, files.reduce((n, f) => n + f.size, 0));
-    for (const f of files) {
-      const id = snowflake();
-      const info = await storeAttachment(f.path, Buffer.from(f.originalname, 'latin1').toString('utf8'), a.channel.id, id);
-      stored.push({ ...info, id, spoiler: /^SPOILER_/i.test(f.originalname) });
+      const embeds = [];
+      if (b.gif) {
+        const e = toGifEmbed(b.gif.provider, b.gif as GifResult);
+        if (!e) throw badRequest('That GIF is from an unsupported source.');
+        embeds.push(e);
+      }
+      if (!content && !files.length && !embeds.length) throw badRequest("You can't send an empty message.");
+
+      let replyPing: string | null = null;
+      if (b.replyToId) {
+        const target = await one('select id, author_id from messages where id = $1 and channel_id = $2', [b.replyToId, a.channel.id]);
+        if (!target) throw badRequest('The message you are replying to was deleted.');
+        if (b.replyPing) replyPing = target.author_id;
+      }
+
+      if (files.length) await checkUploadQuota(userId, files.reduce((n, f) => n + f.size, 0));
+      for (const f of files) {
+        const id = snowflake();
+        const info = await storeAttachment(f.path, Buffer.from(f.originalname, 'latin1').toString('utf8'), a.channel.id, id);
+        stored.push({ ...info, id, spoiler: /^SPOILER_/i.test(f.originalname) });
+      }
+
+      const msg = await createMessage({
+        access: a,
+        authorId: userId,
+        content,
+        replyToId: b.replyToId ?? null,
+        replyPing,
+        embeds,
+        attachments: stored,
+        nonce: b.nonce,
+      });
+      settle(msg.id);
+      res.status(201).json(msg);
+    } catch (err) {
+      settle(null);
+      if (sendKey) recentSends.delete(sendKey);
+      throw err;
     }
-
-    const msg = await createMessage({
-      access: a,
-      authorId: userId,
-      content,
-      replyToId: b.replyToId ?? null,
-      replyPing,
-      embeds,
-      attachments: stored,
-      nonce: b.nonce,
-    });
-    res.status(201).json(msg);
   } catch (err) {
     // roll back stored files if the message didn't make it
     if (cid) for (const s of stored) await removeAttachmentFiles(cid, s.id);
@@ -404,11 +445,32 @@ channelsRouter.delete('/channels/:channelId/messages/:messageId', async (req, re
   if (row.type === 'call' && !a.isDm) throw badRequest("That message can't be deleted.");
   const atts = await q('select id from attachments where message_id = $1', [row.id]);
   await q('delete from messages where id = $1', [row.id]);
+  let lastMessageId: string | null | undefined;
   if (a.channel.last_message_id === row.id) {
     const prev = await one('select id from messages where channel_id = $1 order by id desc limit 1', [a.channel.id]);
-    await q('update channels set last_message_id = $2 where id = $1', [a.channel.id, prev?.id ?? null]);
+    lastMessageId = prev?.id ?? null;
+    await q('update channels set last_message_id = $2 where id = $1', [a.channel.id, lastMessageId]);
   }
-  emitToChannel(a.channel, a.recipientIds, 'message:delete', { id: row.id, channelId: a.channel.id });
+  // People who hadn't read it yet got a badge for it (every DM message, or a mention): take it back,
+  // so an "oops, wrong chat" message deleted right away doesn't leave a dot that never goes away.
+  let badged = a.isDm ? a.recipientIds.filter((id) => id !== row.author_id) : ((row.mentions as string[] | null) ?? []).map(String);
+  // People who blocked the author never got a badge from them.
+  if (badged.length) {
+    const blockers = await blockersAmong(String(row.author_id), badged);
+    badged = badged.filter((id) => !blockers.has(id));
+  }
+  if (badged.length) {
+    const lowered = await q<{ user_id: string; last_read_id: string; mention_count: number }>(
+      `update read_states set mention_count = mention_count - 1
+        where channel_id = $1 and user_id = any($2::bigint[]) and last_read_id < $3 and mention_count > 0
+        returning user_id, last_read_id, mention_count`,
+      [a.channel.id, badged, row.id],
+    );
+    for (const r of lowered) {
+      emitToUsers([String(r.user_id)], 'read:update', { channelId: a.channel.id, lastReadId: String(r.last_read_id), mentionCount: r.mention_count });
+    }
+  }
+  emitToChannel(a.channel, a.recipientIds, 'message:delete', { id: row.id, channelId: a.channel.id, lastMessageId });
   for (const att of atts) void removeAttachmentFiles(a.channel.id, att.id).catch((e) => log.warn('file cleanup failed', e));
   res.json({ ok: true });
 });

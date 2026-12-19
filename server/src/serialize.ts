@@ -198,8 +198,8 @@ export async function hydrateMessages(rows: any[], guildId: string | null, db: D
       meta: r.meta ?? null,
     };
     if (r.type === 'call') {
-      const meta = (r.meta ?? {}) as { participants?: string[]; endedAt?: string | null };
-      m.call = { participants: meta.participants ?? [], endedAt: meta.endedAt ?? null };
+      const meta = (r.meta ?? {}) as { participants?: string[]; declined?: string[]; endedAt?: string | null };
+      m.call = { participants: meta.participants ?? [], declined: meta.declined ?? [], endedAt: meta.endedAt ?? null };
     }
     return m;
   });
