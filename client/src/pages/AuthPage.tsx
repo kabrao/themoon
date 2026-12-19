@@ -28,10 +28,14 @@ export function MoonFrame({ children }: { children: ReactNode }) {
             Tonight: {moonPhaseName(p).toLowerCase()}, {Math.round(moonIllumination(p) * 100)}% lit
           </p>
         </div>
-        {/* the card's top stays put, so an error line under a field doesn't make it jump */}
-        <div className="lg:flex-1 flex items-start justify-center px-4 pb-12 lg:pb-16 lg:pt-[max(64px,calc(50vh-300px))]">
-          <div className="slide-up w-full max-w-[420px] bg-night-2/90 backdrop-blur-xl rounded-sheet p-6 sm:p-8 shadow-sheet">
-            {children}
+        {/* The card's top stays put (an error line under a field, or switching between log in and sign up,
+            grows it downwards instead of making it jump). The login card's middle lines up with the middle of
+            the moon side, and short cards (reset link expired) sit in the middle of that same band, not high up. */}
+        <div className="lg:flex-1 flex items-start justify-center px-4 pb-12 lg:pb-16 lg:pt-[max(64px,calc(50vh-220px))]">
+          <div className="w-full max-w-[420px] flex flex-col lg:justify-center lg:min-h-[400px]">
+            <div className="slide-up w-full bg-night-2/90 backdrop-blur-xl rounded-sheet p-6 sm:p-8 shadow-sheet">
+              {children}
+            </div>
           </div>
         </div>
       </div>

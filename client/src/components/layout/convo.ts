@@ -165,9 +165,9 @@ export function allChats(s: State): { waiting: string[]; earlier: string[] } {
   return { waiting, earlier };
 }
 
-/** What kind of chat a row is, in a few words: "Direct chat", "Group" or the space's name. */
+/** What kind of chat a row is, in a few words: "Chat", "Group chat" (the same words as the quick switcher) or the space's name. */
 export function chatKind(info: ConvoInfo): string {
-  if (info.type === 'dm') return 'Direct chat';
-  if (info.type === 'group_dm') return 'Group';
+  if (info.type === 'dm') return 'Chat';
+  if (info.type === 'group_dm') return 'Group chat';
   return info.guild?.name ?? '';
 }

@@ -29,7 +29,7 @@ export function useSpaceMenu(guildId: string): MenuItem[] {
     ...(canManageChannels
       ? [
           { label: 'New topic or room', icon: <Plus size={16} />, onClick: () => openModal({ type: 'createChannel', guildId }) },
-          { label: 'New group', icon: <FolderPlus size={16} />, onClick: () => openModal({ type: 'createChannel', guildId, kind: 'category' }) },
+          { label: 'New section', icon: <FolderPlus size={16} />, onClick: () => openModal({ type: 'createChannel', guildId, kind: 'category' }) },
         ]
       : []),
     { separator: true },
@@ -38,7 +38,7 @@ export function useSpaceMenu(guildId: string): MenuItem[] {
     { label: 'Only when I’m mentioned', checked: notify === 'mentions', onClick: () => setPrefs((p) => ({ guildNotify: { ...p.guildNotify, [guildId]: 'mentions' } })) },
     { label: 'Nothing', checked: notify === 'none', onClick: () => setPrefs((p) => ({ guildNotify: { ...p.guildNotify, [guildId]: 'none' } })) },
     { separator: true },
-    { label: 'My profile in this space', icon: <UserRound size={16} />, onClick: () => openModal({ type: 'guildSettings', guildId, section: 'myprofile' }) },
+    { label: 'My profile here', icon: <UserRound size={16} />, onClick: () => openModal({ type: 'guildSettings', guildId, section: 'myprofile' }) },
     ...(guild.ownerId !== me?.id
       ? [
           { separator: true },
