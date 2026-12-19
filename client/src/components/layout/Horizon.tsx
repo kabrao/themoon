@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { Search, Users } from 'lucide-react';
 import { jsonEq, useStore } from '../../lib/store';
 import { openSheet, openSwitcher } from '../../lib/ui';
@@ -53,7 +53,9 @@ export function FriendsButton() {
 
 function useBandRoom() {
   const inRoom = useVoice((s) => (s.status !== 'idle' ? s.channelId : null));
-  const live = useStore((s) => liveRooms(s), jsonEq);
+  // the room you're looking at already has its own big Join on the page, so the band offers another one
+  const openId = useLocation().pathname.match(/^\/channels\/[^/]+\/([^/?#]+)/)?.[1] ?? null;
+  const live = useStore((s) => liveRooms(s), jsonEq).filter((r) => r.id !== openId);
   return { inRoom, room: live[0] ?? null, more: Math.max(0, live.length - 1) };
 }
 

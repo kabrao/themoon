@@ -1,8 +1,8 @@
-import { Crown } from 'lucide-react';
+import { Crown, UserPlus } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, jsonEq, roleColor, useStore, type State } from '../../lib/store';
 import type { Channel, PresenceStatus } from '../../lib/types';
-import { openProfile } from '../../lib/ui';
+import { openModal, openProfile } from '../../lib/ui';
 import { Avatar, statusLabel } from '../Avatar';
 import { Tooltip } from '../ui';
 
@@ -53,16 +53,19 @@ function buildSections(s: State, guildId: string): Section[] {
   return out;
 }
 
-function MemberCard({ row, guildId }: { row: Row; guildId: string | null }) {
+function MemberRow({ row, guildId, implied }: { row: Row; guildId: string | null; implied: PresenceStatus | null }) {
+  // The section title already says "Online" or "Offline", so the row only says its status when it adds something
+  const label = row.status === implied || (implied === 'online' && row.status === 'offline') ? '' : statusLabel(row.status);
+  const line = row.custom || label;
   return (
     <button
       className={cn(
-        'lift press w-full flex items-center gap-3 p-2.5 rounded-card card text-left hover:border-white/15',
-        row.status === 'offline' && 'opacity-50 hover:opacity-100',
+        'press w-full flex items-center gap-3 h-[58px] px-2.5 rounded-[12px] text-left hover:bg-white/[0.05] transition-colors',
+        row.status === 'offline' && 'opacity-55 hover:opacity-100',
       )}
       onClick={(e) => openProfile({ userId: row.id, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'left' })}
     >
-      <Avatar userId={row.id} size={40} status={row.status} cutout="var(--color-night-1)" />
+      <Avatar userId={row.id} size={40} status={row.status} cutout="var(--color-night-2)" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1">
           <span className="truncate text-[15px] font-medium" style={{ color: row.color }}>
@@ -74,14 +77,17 @@ function MemberCard({ row, guildId }: { row: Row; guildId: string | null }) {
             </Tooltip>
           ) : null}
         </span>
-        {row.custom ? (
-          <span className="mt-0.5 block w-fit max-w-full truncate h-5 leading-5 text-xs text-lilac bg-lilac/10 rounded-full px-2 py-0">{row.custom}</span>
-        ) : (
-          <span className="mt-0.5 block h-5 leading-5 text-xs text-shade">{statusLabel(row.status)}</span>
-        )}
+        {line ? <span className="block truncate text-[13px] leading-5 text-shade">{line}</span> : null}
       </span>
     </button>
   );
+}
+
+/** What a section's title already tells you about everyone in it. */
+function impliedStatus(key: string): PresenceStatus | null {
+  if (key === 'all') return null;
+  if (key === 'offline') return 'offline';
+  return 'online';
 }
 
 function Grid({ sections, guildId }: { sections: Section[]; guildId: string | null }) {
@@ -92,9 +98,10 @@ function Grid({ sections, guildId }: { sections: Section[]; guildId: string | nu
           <h3 className="px-1 pb-2 text-[12.5px] font-medium text-shade truncate">
             {sec.title} <span className="tabular-nums">{sec.rows.length}</span>
           </h3>
-          <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(180px,1fr))] stagger">
+          {/* one surface per group, rows inside it (not a card per person) */}
+          <div className="rounded-card bg-night-2 ring-1 ring-inset ring-[var(--line)] p-1 stagger">
             {sec.rows.map((r) => (
-              <MemberCard key={r.id} row={r} guildId={guildId} />
+              <MemberRow key={r.id} row={r} guildId={guildId} implied={impliedStatus(sec.key)} />
             ))}
           </div>
         </section>
@@ -103,7 +110,7 @@ function Grid({ sections, guildId }: { sections: Section[]; guildId: string | nu
   );
 }
 
-/** Everyone in a space, as cards. */
+/** Everyone in a space, as a list grouped by role and status. */
 export function MemberList({ guildId }: { guildId: string }) {
   const sections = useStore((s) => buildSections(s, guildId), jsonEq);
   return <Grid sections={sections} guildId={guildId} />;
@@ -123,5 +130,18 @@ export function RecipientList({ channel }: { channel: Channel }) {
         .sort((a, b) => a.name.localeCompare(b.name)),
     jsonEq,
   );
-  return <Grid sections={[{ key: 'all', title: 'In this group', rows: rows as Row[] }]} guildId={null} />;
+  return (
+    <>
+      <button
+        onClick={() => openModal({ type: 'newDm', addToChannelId: channel.id })}
+        className="press w-full mb-4 flex items-center gap-3 h-[52px] px-3.5 rounded-card bg-night-2 ring-1 ring-inset ring-[var(--line)] hover:bg-night-3 text-left text-[14px] font-medium"
+      >
+        <span className="w-8 h-8 rounded-full bg-white/[0.06] flex items-center justify-center text-dust">
+          <UserPlus size={16} />
+        </span>
+        Add friends to the group
+      </button>
+      <Grid sections={[{ key: 'all', title: 'In this group', rows: rows as Row[] }]} guildId={null} />
+    </>
+  );
 }

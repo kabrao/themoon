@@ -26,7 +26,7 @@ function Intro({ channel }: { channel: Channel }) {
   if (channel.type === 'dm') {
     return (
       <div className="view-in px-4 sm:px-6 md:px-8 pt-16 pb-6">
-        <Avatar userId={other} size={88} className="ring-4 ring-moon/20" />
+        <Avatar userId={other} size={88} className="ring-4 ring-moon/20 ml-1" />
         <h2 className="font-display text-[56px] leading-none mt-6">{name}</h2>
         {username ? <p className="text-lg text-dust">@{username}</p> : null}
         <p className="text-dust mt-3">This is the start of your conversation with {name}.</p>
@@ -256,7 +256,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   return (
     <div className="relative flex-1 min-h-0">
       <div ref={scroller} onScroll={onScroll} className="msg-scroll absolute inset-0 overflow-y-auto overflow-x-hidden scroll-thin" role="log" aria-label="Messages">
-        <div ref={content} className="min-h-full flex flex-col justify-end pb-6">
+        <div ref={content} className="min-h-full flex flex-col justify-end pt-6 pb-6">
           {cm?.loaded && !cm.hasMore ? <Intro channel={channel} /> : null}
           {!cm?.loaded || (cm.loading && cm.hasMore) ? (
             <div className="flex justify-center py-6 text-shade">

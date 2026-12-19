@@ -438,6 +438,8 @@ function wireRoom(r: Room, channelId: string) {
     .on(RoomEvent.AudioPlaybackStatusChanged, () => vset({ needsAudioUnlock: !r.canPlaybackAudio }))
     .on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
       if (room !== r || useVoice.getState().channelId !== channelId) return;
+      // Still joining: we never had a connection to lose. joinVoice cleans up and shows the one error.
+      if (useVoice.getState().status === 'connecting') return;
       let msg: string | null = null;
       if (reason === DisconnectReason.DUPLICATE_IDENTITY) msg = 'You joined voice from somewhere else.';
       else if (reason === DisconnectReason.PARTICIPANT_REMOVED) msg = 'You were disconnected from voice.';
