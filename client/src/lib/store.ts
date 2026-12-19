@@ -1,6 +1,7 @@
 import { createWithEqualityFn } from 'zustand/traditional';
 import { shallow } from 'zustand/shallow';
 import type {
+  Activity,
   AppConfig,
   CallState,
   Channel,
@@ -55,6 +56,8 @@ export interface State {
   channels: Record<string, Channel>;
   messages: Record<string, ChannelMessages>;
   presences: Record<string, PresenceStatus>;
+  /** What people are playing right now (only those sharing it) */
+  activities: Record<string, Activity>;
   voice: Record<string, VoiceState>;
   calls: Record<string, CallState>;
   readStates: Record<string, ReadState>;
@@ -78,6 +81,7 @@ const initial: State = {
   channels: {},
   messages: {},
   presences: {},
+  activities: {},
   voice: {},
   calls: {},
   readStates: {},
@@ -143,6 +147,7 @@ export function applyReady(p: ReadyPayload) {
       guildOrder: p.guilds.map((g) => g.guild.id),
       channels: {},
       presences: p.presences,
+      activities: p.activities ?? {},
       voice: Object.fromEntries(p.voiceStates.map((v) => [v.userId, v])),
       calls: Object.fromEntries(p.calls.map((c) => [c.channelId, c])),
       readStates: Object.fromEntries(p.readStates.map((r) => [r.channelId, r])),
@@ -180,9 +185,18 @@ export function setPresence(userId: string, status: PresenceStatus) {
   set((s) => ({ presences: { ...s.presences, [userId]: status } }));
 }
 
+export function setActivity(userId: string, activity: Activity | null) {
+  set((s) => {
+    const activities = { ...s.activities };
+    if (activity) activities[userId] = activity;
+    else delete activities[userId];
+    return { activities };
+  });
+}
+
 // ------------------------------------------------------------------ guilds
 
-export function addGuild(p: GuildBundle & { users: PublicUser[]; presences: Record<string, PresenceStatus>; voiceStates: VoiceState[] }) {
+export function addGuild(p: GuildBundle & { users: PublicUser[]; presences: Record<string, PresenceStatus>; activities?: Record<string, Activity>; voiceStates: VoiceState[] }) {
   set((s) => {
     const channels = { ...s.channels };
     for (const c of p.channels) channels[c.id] = c;
@@ -196,6 +210,7 @@ export function addGuild(p: GuildBundle & { users: PublicUser[]; presences: Reco
       channels,
       users,
       presences: { ...s.presences, ...p.presences },
+      activities: { ...s.activities, ...p.activities },
       voice,
     };
   });

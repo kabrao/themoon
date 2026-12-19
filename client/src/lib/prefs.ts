@@ -41,6 +41,10 @@ export interface Prefs {
   uiSounds: boolean;
   /** 0..1, for every sound the app makes */
   soundVolume: number;
+  /** desktop app: show people what you're playing (Spotify and other music apps). Off until you turn it on. */
+  shareActivity: boolean;
+  /** ...and media playing in a browser (YouTube, any site) */
+  shareBrowserMedia: boolean;
 }
 
 const DEFAULTS: Prefs = {
@@ -73,6 +77,8 @@ const DEFAULTS: Prefs = {
   theme: 'night',
   uiSounds: true,
   soundVolume: 0.6,
+  shareActivity: false,
+  shareBrowserMedia: false,
 };
 
 const KEY = 'themoon:prefs';

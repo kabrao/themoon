@@ -14,6 +14,7 @@ import {
   leaveGuildRoom,
   presenceOf,
   presencesFor,
+  activitiesFor,
   voiceStatesFor,
 } from '../realtime';
 import { forgetChannelAccess } from '../access';
@@ -41,6 +42,7 @@ async function sendGuildToUser(guildId: string, userId: string) {
     ...bundle,
     users,
     presences: presencesFor(users.map((u) => u.id)),
+    activities: activitiesFor(users.map((u) => u.id)),
     voiceStates: voiceStatesFor(new Set([guildId]), new Set()),
   });
   return bundle;

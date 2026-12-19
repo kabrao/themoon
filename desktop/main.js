@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { setupGlobalPtt } = require('./ptt');
 const { setupVoiceHotkeys } = require('./hotkeys');
+const { setupActivity } = require('./activity');
 const { setupUpdates } = require('./updates');
 
 const APP_ID = 'app.themoon.desktop';
@@ -48,6 +49,7 @@ let tray = null;
 let quitting = false;
 let globalPtt = null;
 let voiceHotkeys = null;
+let activityWatch = null;
 /** Was the last picked share a whole screen (not one window)? */
 let lastShareWasScreen = false;
 /** Was it TheMoon's own window? */
@@ -77,6 +79,7 @@ function setCaptureShield(on) {
 function stopKeyWatchers() {
   if (globalPtt) globalPtt.stop();
   if (voiceHotkeys) voiceHotkeys.stop();
+  if (activityWatch) activityWatch.stop();
   setCaptureShield(false);
 }
 let updates = null;
@@ -191,6 +194,7 @@ function createWindow() {
   win.on('closed', () => {
     if (globalPtt) globalPtt.stop();
     if (voiceHotkeys) voiceHotkeys.stop();
+    if (activityWatch) activityWatch.stop();
     win = null;
   });
 }
@@ -416,6 +420,7 @@ app.whenReady().then(() => {
   setupPermissions();
   globalPtt = setupGlobalPtt(ipcMain, () => win, isServerUrl);
   voiceHotkeys = setupVoiceHotkeys(ipcMain, () => win, isServerUrl);
+  activityWatch = setupActivity(ipcMain, () => win, isServerUrl);
   ipcMain.handle('capture:shield', (e, on) => (isServerUrl(e.senderFrame?.url || '') ? setCaptureShield(on) : 'screen'));
   updates = setupUpdates({
     getWindow: () => win,
@@ -425,6 +430,7 @@ app.whenReady().then(() => {
       quitting = true;
       if (globalPtt) globalPtt.stop();
       if (voiceHotkeys) voiceHotkeys.stop();
+      if (activityWatch) activityWatch.stop();
     },
   });
   Menu.setApplicationMenu(null);
@@ -442,6 +448,7 @@ app.on('before-quit', () => {
   quitting = true;
   if (globalPtt) globalPtt.stop();
   if (voiceHotkeys) voiceHotkeys.stop();
+  if (activityWatch) activityWatch.stop();
 });
 
 app.on('window-all-closed', () => {

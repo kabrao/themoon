@@ -348,6 +348,34 @@ describe('profiles', () => {
     const p = await A.waitFor('presence', (e) => e.status === 'dnd');
     expect(p.status).toBe('dnd');
   });
+
+  it('shares what someone is playing, cleaned up, and hides it while invisible', async () => {
+    const bId = (await B.get('/api/users/@me')).body.id;
+    B.socket.emit('activity:set', { kind: 'listening', title: '  Blinding\u202e  Lights ', by: 'The Weeknd', source: 'Spotify', extra: 'nope' });
+    const a = await A.waitFor('activity', (e) => e.userId === bId && e.activity);
+    expect(a.activity).toEqual({ kind: 'listening', title: 'Blinding Lights', by: 'The Weeknd', source: 'Spotify' });
+
+    // Someone connecting later gets it with everything else.
+    const late = new Client('alice-late');
+    late.cookie = A.cookie;
+    const ready = await late.connect();
+    expect(ready.activities[bId]?.title).toBe('Blinding Lights');
+    late.close();
+
+    // Invisible hides it, coming back shows it again.
+    await B.patch('/api/users/@me', { status: 'invisible' });
+    expect((await A.waitFor('activity', (e) => e.userId === bId)).activity).toBeNull();
+    await B.patch('/api/users/@me', { status: 'dnd' });
+    expect((await A.waitFor('activity', (e) => e.userId === bId)).activity?.source).toBe('Spotify');
+
+    // Nonsense counts as nothing playing.
+    B.socket.emit('activity:set', { kind: 'hacking', title: 'x', source: 'y' } as any);
+    expect((await A.waitFor('activity', (e) => e.userId === bId)).activity).toBeNull();
+    B.socket.emit('activity:set', { kind: 'watching', title: 'x'.repeat(500), by: '', source: 'YouTube' });
+    expect((await A.waitFor('activity', (e) => e.userId === bId)).activity.title).toHaveLength(128);
+    B.socket.emit('activity:set', null);
+    expect((await A.waitFor('activity', (e) => e.userId === bId)).activity).toBeNull();
+  });
 });
 
 describe('friends and DMs', () => {

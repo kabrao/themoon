@@ -8,6 +8,7 @@ import { displayName, jsonEq, useStore } from '../../lib/store';
 import type { RelationshipType } from '../../lib/types';
 import { confirmDialog, openSheet, toastError } from '../../lib/ui';
 import { Avatar, statusLabel } from '../Avatar';
+import { ActivityLine } from '../profile/ActivityBits';
 import { MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import { Button, IconButton, Input } from '../ui';
@@ -29,6 +30,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
           username: s.users[r.userId]?.username ?? '',
           status: s.presences[r.userId] ?? 'offline',
           custom: s.users[r.userId]?.customStatus ?? '',
+          activity: s.activities[r.userId] ?? null,
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     jsonEq,
@@ -105,9 +107,13 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
                     {r.name}
                   </div>
                   <div className="text-xs text-shade truncate">@{r.username}</div>
+                  {r.type === 'friend' && r.activity ? (
+                    <ActivityLine a={r.activity} />
+                  ) : (
                   <div className={cn('text-xs truncate', r.custom && r.type === 'friend' ? 'text-lilac' : 'text-dust')}>
                     {r.type === 'incoming' ? 'Wants to be your friend' : r.type === 'outgoing' ? 'Friend request sent' : r.custom || statusLabel(r.status)}
                   </div>
+                  )}
                 </div>
                 <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
                   {r.type === 'friend' ? (

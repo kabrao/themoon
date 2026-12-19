@@ -1,7 +1,7 @@
 import type { GuildBundle, PublicUser, ReadyPayload } from '../../shared/types';
 import { q, type Db, pool } from './db';
 import { blockedIds } from './blocks';
-import { callsFor, presencesFor, voiceStatesFor } from './realtime';
+import { activitiesFor, callsFor, presencesFor, voiceStatesFor } from './realtime';
 import { toChannel, toEmoji, toGuild, toMember, toPublicUser, toRole, toSelfUser } from './serialize';
 
 /** Everything about one guild that a member needs. */
@@ -100,6 +100,7 @@ export async function buildReady(userId: string): Promise<ReadyPayload> {
     privateChannels: dmRows.map((c) => toChannel(c, recipientsBy.get(c.id) ?? [], c.hidden)),
     users: users.map(toPublicUser),
     presences: presencesFor(userIds),
+    activities: activitiesFor(userIds),
     voiceStates: voiceStatesFor(new Set(guildIds), new Set(dmIds)),
     calls: callsFor(new Set(dmIds)),
     readStates: readStates.map((r) => ({

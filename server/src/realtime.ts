@@ -1,6 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import type {
+  Activity,
   CallState,
   ClientToServerEvents,
   PresenceStatus,
@@ -8,7 +9,7 @@ import type {
   StatusSetting,
   VoiceState,
 } from '../../shared/types';
-import { Permissions, hasPermission } from '../../shared/types';
+import { Limits, Permissions, hasPermission } from '../../shared/types';
 import { channelAccess } from './access';
 import { blockedEither, blockersAmong } from './blocks';
 import { parseCookies, resolveSession, SESSION_COOKIE } from './auth';
@@ -172,6 +173,64 @@ async function broadcastPresence(userId: string) {
 export function setStatusSetting(userId: string, status: StatusSetting) {
   statusSetting.set(userId, status);
   void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
+  // Invisible hides what you're playing too; coming back shows it again.
+  void broadcastActivity(userId).catch((e) => log.warn('activity broadcast failed', e));
+}
+
+// ---------------------------------------------------------------- activity (what someone is playing)
+
+// Only in memory: what each person's desktop app last said they're playing, and which connection
+// said it. Gone when that connection closes. Hidden while they look offline (invisible).
+const activities = new Map<string, { socketId: string; activity: Activity }>();
+const lastActivity = new Map<string, string>();
+
+export function activityOf(userId: string): Activity | null {
+  if (presenceOf(userId) === 'offline') return null;
+  return activities.get(userId)?.activity ?? null;
+}
+
+export function activitiesFor(userIds: Iterable<string>): Record<string, Activity> {
+  const out: Record<string, Activity> = {};
+  for (const id of userIds) {
+    const a = activityOf(id);
+    if (a) out[id] = a;
+  }
+  return out;
+}
+
+async function broadcastActivity(userId: string) {
+  const a = activityOf(userId);
+  const key = a ? JSON.stringify(a) : '';
+  if ((lastActivity.get(userId) ?? '') === key) return;
+  if (key) lastActivity.set(userId, key);
+  else lastActivity.delete(userId);
+  await emitToAudience(userId, 'activity', { userId, activity: a });
+}
+
+/** One line of text from a player: no control characters, no runs of spaces, cut to size. */
+function cleanText(v: unknown, max: number): string {
+  if (typeof v !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return [...v.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
+}
+
+/** Checks what a client says it's playing. Anything odd becomes null (nothing). */
+export function parseActivity(raw: unknown): Activity | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const kind = r.kind === 'watching' ? 'watching' : r.kind === 'listening' ? 'listening' : null;
+  const title = cleanText(r.title, Limits.ACTIVITY_TEXT_MAX);
+  const source = cleanText(r.source, Limits.ACTIVITY_SOURCE_MAX);
+  if (!kind || !title || !source) return null;
+  return { kind, title, by: cleanText(r.by, Limits.ACTIVITY_TEXT_MAX), source };
+}
+
+function setActivity(userId: string, socketId: string, a: Activity | null) {
+  const cur = activities.get(userId);
+  if (a) activities.set(userId, { socketId, activity: a });
+  else if (!cur || cur.socketId === socketId) activities.delete(userId);
+  else return; // another device of theirs is still playing something
+  void broadcastActivity(userId).catch((e) => log.warn('activity broadcast failed', e));
 }
 
 // ---------------------------------------------------------------- voice states
@@ -640,8 +699,14 @@ async function onConnection(socket: Sock) {
     else idleSockets.delete(socket.id);
     void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
   });
+  socket.on('activity:set', (a) => {
+    // A desktop app checks every few seconds and only sends changes, so this is plenty.
+    if (!allow(socket, 'activity:set', 10, 10_000)) return;
+    setActivity(userId, socket.id, parseActivity(a));
+  });
   socket.on('disconnect', () => {
     idleSockets.delete(socket.id);
+    if (activities.get(userId)?.socketId === socket.id) activities.delete(userId);
     const s = userSockets.get(userId);
     s?.delete(socket.id);
     if (!s || s.size === 0) {
@@ -652,10 +717,12 @@ async function onConnection(socket: Sock) {
         setTimeout(() => {
           offlineTimers.delete(userId);
           void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
+          void broadcastActivity(userId).catch((e) => log.warn('activity broadcast failed', e));
         }, 5000),
       );
     } else {
       void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
+      void broadcastActivity(userId).catch((e) => log.warn('activity broadcast failed', e));
     }
     // Give a dropped connection a few seconds to come back before removing them from voice.
     const v = voice.get(userId);
