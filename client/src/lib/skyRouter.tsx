@@ -11,22 +11,36 @@ import { HOME, useTabs } from './tabs';
  * the new one comes in. The live sky behind everything has its own layer, so it keeps moving
  * through the transition (styles: `[data-vt]` in styles.css, the sky's part in sky/LiveSky.tsx).
  *
- * Styles (Settings → Look, sound and updates):
- * - focus: the chat row or space circle you tapped lifts off the page, glides to the middle and
- *   grows, then melts into a blur while the place it opens comes into focus behind it.
- * - moonlight: the new screen opens as a circle of light from where you clicked.
- * - drift: the sky turns sideways like a camera, the screens slide with depth.
- * - off: the old quick fade.
+ * The look is Focus: the chat row, tab or space circle you tapped lifts off the page as its own
+ * layer and moves while the page itself stays sharp, only fading from the old place to the new.
+ * Three ways it moves (Settings → Look, sound and updates → Sky and motion):
+ * - glide: it glides to the middle and grows, then melts away as the new place appears.
+ * - depth: the page sinks back into the dark, it comes forward to the middle and holds a beat.
+ * - lift: it lifts where it is and swells from there (the quickest).
+ * - off: a quick fade, nothing else.
+ * And a speed (relaxed, normal, quick) that scales every part of it the same way. Moves made from
+ * the keyboard or from search are always quick and don't lift anything, so looking for something
+ * never waits on an animation.
  */
-export type TransitionStyle = 'focus' | 'moonlight' | 'drift' | 'off';
+export type TransitionStyle = 'glide' | 'depth' | 'lift' | 'off';
 export const TRANSITIONS: { id: TransitionStyle; name: string; description: string }[] = [
-  { id: 'focus', name: 'Focus', description: 'What you tap glides to the middle and grows, then the new place comes into focus behind it.' },
-  { id: 'moonlight', name: 'Moonlight', description: 'The new place opens as a circle of light from where you clicked.' },
-  { id: 'drift', name: 'Drift', description: 'The sky turns like a camera and places slide in with depth.' },
+  { id: 'glide', name: 'Glide', description: 'What you tap glides to the middle and grows as the new place appears.' },
+  { id: 'depth', name: 'Depth', description: 'The page sinks back and what you tap comes forward, then the new place rises.' },
+  { id: 'lift', name: 'Lift', description: 'What you tap lifts where it is and swells. The quickest.' },
   { id: 'off', name: 'Off', description: 'A quick fade, nothing else.' },
 ];
 export function normalizeTransition(v: unknown): TransitionStyle {
-  return TRANSITIONS.some((t) => t.id === v) ? (v as TransitionStyle) : 'focus';
+  return TRANSITIONS.some((t) => t.id === v) ? (v as TransitionStyle) : 'glide';
+}
+export type TransitionSpeed = 'relaxed' | 'normal' | 'quick';
+export const SPEEDS: { id: TransitionSpeed; name: string; k: number }[] = [
+  { id: 'relaxed', name: 'Relaxed', k: 1.3 },
+  { id: 'normal', name: 'Normal', k: 1 },
+  { id: 'quick', name: 'Quick', k: 0.6 },
+];
+const QUICK = 0.6;
+export function speedOf(v: unknown): number {
+  return SPEEDS.find((x) => x.id === v)?.k ?? 1;
 }
 
 /** What's playing right now, for the sky and the overlay (null when nothing is). */
@@ -40,17 +54,16 @@ export interface SkyMove {
   dir: 1 | -1;
   /** 'in' going into a chat from home, 'out' back home, 'across' chat to chat */
   kind: 'in' | 'out' | 'across';
-  /** the thing you clicked (a row, a tab, a space's circle), for Focus to lift */
+  /** the thing you clicked (a row, a tab, a space's circle), to lift */
   rect: { l: number; t: number; w: number; h: number } | null;
 }
-export const useSkyMove = create<{ move: SkyMove | null; place: 'home' | 'chat'; /** the move whose screens have started to swap */ go: number }>(() => ({
+export const useSkyMove = create<{ move: SkyMove | null; place: 'home' | 'chat' }>(() => ({
   move: null,
-  go: 0,
   place: placeOf(location.pathname) === 'home' ? 'home' : 'chat',
 }));
 
 // where you last pressed and what, so a transition starts from there (keyboard moves start from the middle)
-let lastPress: { x: number; y: number; t: number; el: HTMLElement | null } = { x: 0, y: 0, t: 0, el: null };
+let lastPress: { x: number; y: number; t: number; el: HTMLElement | null; quick: boolean } = { x: 0, y: 0, t: 0, el: null, quick: false };
 if (typeof window !== 'undefined') {
   window.addEventListener(
     'pointerdown',
@@ -59,7 +72,9 @@ if (typeof window !== 'undefined') {
       // a space is its circle; anything else is the row, tab or button you pressed
       const space = t?.closest?.('.space-item')?.querySelector<HTMLElement>('.space-icon');
       const el = space ?? t?.closest?.<HTMLElement>('a, button, [role="button"], [role="tab"], li') ?? null;
-      lastPress = { x: e.clientX, y: e.clientY, t: performance.now(), el };
+      // a pick in search, a menu or a popup is a jump, not a step: keep it quick and plain
+      const quick = !!t?.closest?.('[role="dialog"], [role="menu"], [role="listbox"], .glass');
+      lastPress = { x: e.clientX, y: e.clientY, t: performance.now(), el, quick };
     },
     { capture: true, passive: true },
   );
@@ -149,9 +164,9 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         const a = tabIndex(window.__skyPrev ?? '');
         const b = tabIndex(next.location.pathname);
         const dir: 1 | -1 = kind === 'out' ? -1 : kind === 'in' ? 1 : b < a ? -1 : 1;
-        const pressed = now - lastPress.t < 1500;
-        // going home isn't opening something, so it's just the blur
-        const hero = pressed && style === 'focus' && kind !== 'out' ? heroOf(lastPress.el) : null;
+        const pressed = now - lastPress.t < 1500 && !lastPress.quick;
+        // going home isn't opening something, so nothing lifts
+        const hero = pressed && kind !== 'out' ? heroOf(lastPress.el) : null;
         const move: SkyMove = {
           id: ++moveId,
           style,
@@ -162,17 +177,12 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           rect: hero ? { l: hero.r.left, t: hero.r.top, w: hero.r.width, h: hero.r.height } : null,
         };
         const root = document.documentElement;
-        root.dataset.vt = style;
-        // while we compare versions of Focus (a, b or c); not a setting
-        root.dataset.vtVariant = localStorage.getItem('themoon:vt-variant') || 'a';
+        root.dataset.vt = hero ? style : 'plain';
+        // keyboard and search moves are always quick
+        root.style.setProperty('--vt-k', String(hero ? speedOf(getPrefs().transitionSpeed) : Math.min(QUICK, speedOf(getPrefs().transitionSpeed))));
         root.dataset.vtKind = kind;
         root.dataset.vtDir = dir > 0 ? 'fwd' : 'back';
-        root.style.setProperty('--vt-x', `${move.x}px`);
-        root.style.setProperty('--vt-y', `${move.y}px`);
-        // the farthest corner from where it starts, so Moonlight's circle covers the screen
-        const far = Math.hypot(Math.max(move.x, innerWidth - move.x), Math.max(move.y, innerHeight - move.y));
-        root.style.setProperty('--vt-r', `${Math.ceil(far)}px`);
-        // Focus: the thing you pressed becomes its own layer that glides to the middle and grows
+        // the thing you pressed becomes its own layer that glides to the middle and grows
         // (to about 60% of the window for a row, a third of the height for a circle), then blurs away
         if (hero) {
           const { el, r } = hero;
@@ -181,7 +191,6 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           root.style.setProperty('--hero-dx', `${innerWidth / 2 - (r.left + r.width / 2)}px`);
           root.style.setProperty('--hero-dy', `${innerHeight / 2 - (r.top + r.height / 2)}px`);
           root.style.setProperty('--hero-s', `${Math.max(1.15, goal / r.width).toFixed(3)}`);
-          root.dataset.vtHero = round ? 'round' : 'card';
           el.classList.add('vt-hero');
           el.style.setProperty('view-transition-name', 'vt-hero');
           heroEl = el;
@@ -196,17 +205,11 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           });
         });
         running = vt;
-        // the light starts with the screens, not while the old one is still being captured
-        (vt as VT & { ready?: Promise<void> }).ready?.then(
-          () => useSkyMove.setState({ go: move.id }),
-          () => undefined,
-        );
         vt.finished.finally(() => {
           if (running !== vt) return;
           running = null;
           dropHero();
           delete root.dataset.vt;
-          delete root.dataset.vtHero;
           delete root.dataset.vtKind;
           delete root.dataset.vtDir;
           if (useSkyMove.getState().move?.id === move.id) useSkyMove.setState({ move: null });

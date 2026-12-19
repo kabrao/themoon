@@ -23,7 +23,6 @@ import { HOME, activeTab, closeTab, cycleTab, newTab, pruneTabs, setActivePath }
 import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
 import { LiveSky } from '../sky/LiveSky';
-import { TransitionFx } from '../sky/TransitionFx';
 
 export { lastChannelKey };
 
@@ -68,7 +67,6 @@ export function AppShell() {
       <QuickSwitcherHost />
       <SheetHost />
       <Toasts />
-      <TransitionFx />
     </>
   );
 }

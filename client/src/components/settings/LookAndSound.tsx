@@ -3,7 +3,7 @@ import { cn } from '../../lib/format';
 import { setPrefs, usePrefs } from '../../lib/prefs';
 import { sounds } from '../../lib/sounds';
 import { THEMES, type ThemeId } from '../../lib/theme';
-import { TRANSITIONS, normalizeTransition } from '../../lib/skyRouter';
+import { SPEEDS, TRANSITIONS, normalizeTransition } from '../../lib/skyRouter';
 import { SwitchRow } from '../ui';
 
 /**
@@ -177,6 +177,25 @@ export function MotionSettings() {
           );
         })}
       </div>
+      {current !== 'off' ? (
+        <div className="mt-4 flex items-center gap-3 flex-wrap">
+          <span className="text-[14px] text-regolith">Speed</span>
+          <div className="flex rounded-control bg-night-3 p-1" role="radiogroup" aria-label="Speed">
+            {SPEEDS.map((sp) => (
+              <button
+                key={sp.id}
+                role="radio"
+                aria-checked={prefs.transitionSpeed === sp.id}
+                onClick={() => setPrefs({ transitionSpeed: sp.id })}
+                className={cn('press h-8 px-3.5 rounded-[9px] text-[13.5px]', prefs.transitionSpeed === sp.id ? 'bg-night-5 text-regolith font-medium' : 'text-dust hover:text-regolith')}
+              >
+                {sp.name}
+              </button>
+            ))}
+          </div>
+          <span className="text-[12.5px] text-shade">Jumps from search or the keyboard are always quick.</span>
+        </div>
+      ) : null}
     </div>
   );
 }

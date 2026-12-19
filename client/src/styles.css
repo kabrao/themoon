@@ -2564,7 +2564,7 @@ button.card-ring:hover {
    Cinematic night's sky lives behind the whole app (sky/LiveSky.tsx) and moves like a live
    wallpaper, only with transforms and opacity so the GPU does it. Moving between places plays a
    View Transition (lib/skyRouter.tsx, html[data-vt]): the sky is its own layer underneath, the
-   screens swap on top, and the light of the transition (.vt-fx) plays over everything. */
+   screens swap on top, and what you tapped moves over everything. */
 .live-sky {
   position: fixed;
   inset: 0;
@@ -2713,7 +2713,7 @@ html[data-theme='night'] body {
   background: linear-gradient(0deg, rgb(70 84 130 / 0.16), transparent);
   animation: ls-breathe 21s ease-in-out infinite alternate;
 }
-/* Focus leans the sky in a little and lets it settle (two names, so two moves in a row both play) */
+/* Any move leans the sky in a little and lets it settle (two names, so two moves in a row both play) */
 .live-sky[data-zoom] .ls-zoom {
   animation: ls-zoom-a 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -2722,12 +2722,12 @@ html[data-theme='night'] body {
 }
 @keyframes ls-zoom-a {
   50% {
-    transform: scale(1.06);
+    transform: scale(1.04);
   }
 }
 @keyframes ls-zoom-b {
   50% {
-    transform: scale(1.06);
+    transform: scale(1.04);
   }
 }
 /* Still: one calm picture, nothing moving */
@@ -2745,39 +2745,51 @@ html[data-theme='night'] body {
   }
 }
 
-/* ---- the transitions (html[data-vt] is set while one plays) */
+/* ---- the transitions (html[data-vt] is set while one plays: glide, depth, lift, or plain for
+   keyboard and search moves). Every time is multiplied by --vt-k (the speed setting), and the
+   shapes are the same at every speed, so quick is the same move, just shorter. The page itself is
+   never blurred: it only fades (and dims) from the old place to the new; what you tapped is its
+   own layer (vt-hero) and does the moving. */
 ::view-transition-group(sky) {
   z-index: 0;
 }
 ::view-transition-group(root) {
   z-index: 1;
 }
-::view-transition-group(sky-fx) {
-  z-index: 2;
-}
 /* the sky is never swapped: it's the live layer underneath the whole time */
 ::view-transition-old(sky) {
   display: none;
 }
-::view-transition-new(sky),
-::view-transition-new(sky-fx),
-::view-transition-old(sky-fx) {
+::view-transition-new(sky) {
   animation: none;
 }
-.vt-fx {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  pointer-events: none;
-  view-transition-name: sky-fx;
+html[data-vt] {
+  --vt-k: 1;
+}
+html[data-vt]::view-transition-old(root) {
+  animation: vt-page-out calc(0.26s * var(--vt-k)) cubic-bezier(0.4, 0, 1, 1) both;
+}
+html[data-vt]::view-transition-new(root) {
+  animation: vt-page-in calc(0.32s * var(--vt-k)) cubic-bezier(0, 0, 0.2, 1) calc(0.12s * var(--vt-k)) both;
+}
+@keyframes vt-page-out {
+  to {
+    opacity: 0;
+    filter: brightness(0.6);
+  }
+}
+@keyframes vt-page-in {
+  from {
+    opacity: 0;
+    transform: scale(1.008);
+  }
+}
+html[data-vt='plain']::view-transition-new(root) {
+  animation-delay: calc(0.05s * var(--vt-k));
 }
 
-/* Focus: what you tapped lifts off the page, glides to the middle and grows, then melts into a
-   blur while the place it opens comes into focus behind it. The tapped thing is its own layer
-   (vt-hero, set in lib/skyRouter.tsx with --hero-dx/-dy/-s); a blur on it is cheap because it's
-   applied before it's scaled up. */
+/* what you tapped: a raised card (rows) or the circle as it is */
 .vt-hero {
-  /* how it looks as it lifts: a raised card (rows) or the circle as it is */
   background-color: var(--color-night-3);
   border-radius: var(--radius-card, 16px);
 }
@@ -2789,227 +2801,104 @@ html[data-theme='night'] body {
   z-index: 3;
   animation: none;
 }
-html[data-vt='focus']::view-transition-old(vt-hero) {
-  animation: vt-hero-a 0.7s cubic-bezier(0.32, 0.72, 0, 1) both;
+::view-transition-old(vt-hero) {
   transform-origin: 50% 50%;
 }
-@keyframes vt-hero-a {
+/* a blur on it is cheap: it's applied before it's scaled up */
+
+/* Glide: to the middle, growing, then it melts away as the new place appears */
+html[data-vt='glide']::view-transition-old(vt-hero) {
+  animation: vt-glide calc(0.56s * var(--vt-k)) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+html[data-vt='glide']::view-transition-new(root) {
+  animation-delay: calc(0.2s * var(--vt-k));
+}
+@keyframes vt-glide {
   0% {
     transform: none;
-    filter: blur(0) drop-shadow(0 0 0 rgb(0 0 0 / 0));
   }
-  46% {
+  50% {
     transform: translate(var(--hero-dx), var(--hero-dy)) scale(var(--hero-s));
-    filter: blur(0) drop-shadow(0 6px 14px rgb(0 0 0 / 0.55));
+    filter: blur(0) drop-shadow(0 6px 14px rgb(0 0 0 / 0.5));
     opacity: 1;
   }
   100% {
-    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 2.4));
-    filter: blur(5px);
+    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.6));
+    filter: blur(3px);
     opacity: 0;
   }
 }
-html[data-vt='focus']::view-transition-old(root) {
-  animation: vt-focus-out 0.42s cubic-bezier(0.33, 0, 0.2, 1) both;
+
+/* Depth: the page sinks back, what you tapped comes forward and holds a beat, the new place rises */
+html[data-vt='depth']::view-transition-old(root) {
+  animation-name: vt-page-back;
+  animation-duration: calc(0.4s * var(--vt-k));
 }
-html[data-vt='focus']::view-transition-new(root) {
-  animation: vt-focus-in 0.5s cubic-bezier(0.25, 0.6, 0.2, 1) 0.2s both;
-}
-@keyframes vt-focus-out {
+@keyframes vt-page-back {
   to {
+    opacity: 0;
+    transform: scale(0.94);
+    filter: brightness(0.45);
+  }
+}
+html[data-vt='depth']::view-transition-new(root) {
+  animation-name: vt-page-rise;
+  animation-delay: calc(0.32s * var(--vt-k));
+  animation-duration: calc(0.36s * var(--vt-k));
+}
+@keyframes vt-page-rise {
+  from {
     opacity: 0;
     transform: scale(0.97);
-    filter: blur(14px) brightness(0.6);
   }
 }
-@keyframes vt-focus-in {
-  from {
-    opacity: 0;
-    transform: scale(1.025);
-    filter: blur(18px);
-  }
+html[data-vt='depth']::view-transition-old(vt-hero) {
+  animation: vt-depth calc(0.68s * var(--vt-k)) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
-/* b, Lift: it lifts where it is, then grows from there to fill the window as it blurs (quicker) */
-html[data-vt='focus'][data-vt-variant='b']::view-transition-old(vt-hero) {
-  animation: vt-hero-b 0.56s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-@keyframes vt-hero-b {
+@keyframes vt-depth {
   0% {
     transform: none;
-    filter: blur(0);
   }
-  22% {
-    transform: scale(1.06) translateY(-3px);
-    filter: blur(0) drop-shadow(0 10px 18px rgb(0 0 0 / 0.5));
+  42% {
+    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.1));
+    filter: blur(0) drop-shadow(0 10px 24px rgb(0 0 0 / 0.6));
+    opacity: 1;
+  }
+  60% {
+    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.18));
+    filter: blur(0) drop-shadow(0 10px 24px rgb(0 0 0 / 0.6));
     opacity: 1;
   }
   100% {
-    transform: translate(calc(var(--hero-dx) * 0.5), calc(var(--hero-dy) * 0.5)) scale(calc(var(--hero-s) * 2.2));
-    filter: blur(5px);
-    opacity: 0;
-  }
-}
-html[data-vt='focus'][data-vt-variant='b']::view-transition-old(root) {
-  animation-duration: 0.34s;
-}
-html[data-vt='focus'][data-vt-variant='b']::view-transition-new(root) {
-  animation-delay: 0.12s;
-  animation-duration: 0.44s;
-}
-/* c, Depth: the page falls back into the dark while what you tapped comes forward into the middle,
-   holds a beat, then the new place rises out of the blur */
-html[data-vt='focus'][data-vt-variant='c']::view-transition-old(vt-hero) {
-  animation: vt-hero-c 0.8s cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-@keyframes vt-hero-c {
-  0% {
-    transform: none;
-    filter: blur(0) drop-shadow(0 0 0 rgb(0 0 0 / 0));
-  }
-  40% {
-    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.15));
-    filter: blur(0) drop-shadow(0 10px 24px rgb(0 0 0 / 0.6)) drop-shadow(0 0 18px rgb(200 214 255 / 0.18));
-    opacity: 1;
-  }
-  58% {
-    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.25));
-    filter: blur(0.5px) drop-shadow(0 10px 24px rgb(0 0 0 / 0.6));
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 3));
-    filter: blur(6px);
-    opacity: 0;
-  }
-}
-html[data-vt='focus'][data-vt-variant='c']::view-transition-old(root) {
-  animation-name: vt-focus-back;
-  animation-duration: 0.5s;
-}
-@keyframes vt-focus-back {
-  to {
-    opacity: 0;
-    transform: scale(0.9);
-    filter: blur(16px) brightness(0.45);
-  }
-}
-html[data-vt='focus'][data-vt-variant='c']::view-transition-new(root) {
-  animation-name: vt-focus-rise;
-  animation-delay: 0.36s;
-  animation-duration: 0.46s;
-}
-@keyframes vt-focus-rise {
-  from {
-    opacity: 0;
-    transform: scale(0.965);
-    filter: blur(18px);
-  }
-}
-
-/* Moonlight: the new screen opens as a circle of light from where you clicked */
-html[data-vt='moonlight']::view-transition-old(root) {
-  animation: vt-dim 0.56s ease-out both;
-}
-html[data-vt='moonlight']::view-transition-new(root) {
-  animation: vt-moon-open 0.56s cubic-bezier(0.65, 0, 0.25, 1) both;
-}
-@keyframes vt-dim {
-  to {
-    opacity: 0.35;
-    transform: scale(0.985);
-  }
-}
-@keyframes vt-moon-open {
-  from {
-    clip-path: circle(0 at var(--vt-x) var(--vt-y));
-  }
-  to {
-    clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
-  }
-}
-.vt-ring {
-  position: absolute;
-  border-radius: 50%;
-  border: 1.5px solid rgb(236 240 255 / 0.75);
-  box-shadow:
-    0 0 28px 6px rgb(200 214 255 / 0.35),
-    inset 0 0 36px 4px rgb(200 214 255 / 0.22);
-  transform: scale(0);
-}
-.vt-fx.is-on .vt-ring {
-  animation: vt-ring 0.56s cubic-bezier(0.65, 0, 0.25, 1) both;
-}
-@keyframes vt-ring {
-  0% {
-    transform: scale(0);
-    opacity: 1;
-  }
-  75% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0;
-  }
-}
-.vt-spark {
-  position: absolute;
-  width: 220px;
-  height: 220px;
-  margin: -110px 0 0 -110px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(240 244 255 / 0.55), rgb(200 214 255 / 0.15) 45%, transparent);
-  opacity: 0;
-}
-.vt-fx.is-on .vt-spark {
-  animation: vt-spark 0.5s ease-out both;
-}
-@keyframes vt-spark {
-  from {
-    transform: scale(0.2);
-    opacity: 1;
-  }
-  to {
-    transform: scale(1.4);
+    transform: translate(var(--hero-dx), var(--hero-dy)) scale(calc(var(--hero-s) * 1.8));
+    filter: blur(3px);
     opacity: 0;
   }
 }
 
-/* Drift: the screens slide with depth while the sky turns behind them (sideways between
-   chats, up and down between home and a chat) */
-html[data-vt='drift']::view-transition-old(root) {
-  animation: vt-drift-out 0.42s cubic-bezier(0.5, 0, 0.75, 0) both;
+/* Lift: it lifts where it is and swells from there, toward the middle */
+html[data-vt='lift']::view-transition-old(vt-hero) {
+  animation: vt-lift calc(0.46s * var(--vt-k)) cubic-bezier(0.3, 0.6, 0.2, 1) both;
 }
-html[data-vt='drift']::view-transition-new(root) {
-  animation: vt-drift-in 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+html[data-vt='lift']::view-transition-new(root) {
+  animation-delay: calc(0.18s * var(--vt-k));
 }
-html[data-vt='drift'] {
-  --vt-dx: 11vw;
-  --vt-dy: 0px;
-}
-html[data-vt='drift'][data-vt-dir='back'] {
-  --vt-dx: -11vw;
-}
-html[data-vt='drift'][data-vt-kind='in'] {
-  --vt-dx: 0px;
-  --vt-dy: 6vh;
-}
-html[data-vt='drift'][data-vt-kind='out'] {
-  --vt-dx: 0px;
-  --vt-dy: -6vh;
-}
-@keyframes vt-drift-out {
-  to {
+@keyframes vt-lift {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-4px) scale(1.06);
+    filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.5));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--hero-dx) * 0.35), calc(var(--hero-dy) * 0.35)) scale(calc(var(--hero-s) * 1.3));
+    filter: blur(3px);
     opacity: 0;
-    transform: translate(calc(var(--vt-dx) * -1), calc(var(--vt-dy) * -1)) scale(0.97);
   }
 }
-@keyframes vt-drift-in {
-  from {
-    opacity: 0;
-    transform: translate(var(--vt-dx), var(--vt-dy)) scale(0.985);
-  }
-}
+
 /* the band on top stays put between chats, so only the page moves */
 .horizon-band {
   view-transition-name: band;

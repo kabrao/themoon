@@ -10,7 +10,7 @@ import { useVoice } from '../../voice/voice';
  * - the brighter stars twinkle, the Milky Way's core breathes, and now and then a shooting star,
  * - it leans a little toward your mouse (the stars more than the far sky, so it has depth),
  * - it tilts down when you go into a chat and up when you come home, and takes part in the
- *   transitions (lib/skyRouter.tsx).
+ *   transitions (it leans in a little as you move; lib/skyRouter.tsx).
  *
  * All of the motion is CSS transforms and opacity, which the GPU does on its own, so it costs
  * almost no CPU. It holds still (still picture, nothing animating) when "Live sky" is off in
@@ -107,21 +107,11 @@ function Sky() {
     };
   }, [still]);
 
-  // Drift turns the sky sideways a little each move (and back the other way near the edge)
-  const [pan, setPan] = useState(0);
-  useEffect(() => {
-    if (move?.style !== 'drift' || move.kind !== 'across') return;
-    setPan((p) => {
-      const next = p - move.dir * 3;
-      return Math.abs(next) > 3.6 ? p + move.dir * 3 : next;
-    });
-  }, [move]);
-
   const shots = useShootingStars(!still && size.w > 0, size.w, size.h);
 
-  const style = { '--pan-x': `${pan}%`, '--pan-y': place === 'home' ? '0%' : '-2.4%' } as CSSProperties;
+  const style = { '--pan-y': place === 'home' ? '0%' : '-2.4%' } as CSSProperties;
   return (
-    <div ref={root} className="live-sky" data-still={still ? '' : undefined} data-zoom={move?.style === 'focus' ? `focus-${move.id % 2}` : undefined} style={style} aria-hidden>
+    <div ref={root} className="live-sky" data-still={still ? '' : undefined} data-zoom={move ? `z-${move.id % 2}` : undefined} style={style} aria-hidden>
       <div className="ls-pan">
         <div className="ls-zoom">
           <div className="ls-drift">
