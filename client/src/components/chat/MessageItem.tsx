@@ -79,7 +79,7 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
   const metaUser = typeof m.meta?.userId === 'string' ? (m.meta.userId as string) : null;
   const time = (
     <Tooltip label={formatFull(m.createdAt)}>
-      <span className="text-xs text-shade ml-2">{hasSalt('words') ? formatTime(m.createdAt) : formatStamp(m.createdAt)}</span>
+      <span className="text-xs text-shade ml-2 whitespace-nowrap">{hasSalt('words') ? formatTime(m.createdAt) : formatStamp(m.createdAt)}</span>
     </Tooltip>
   );
   let icon = <ArrowRight size={16} className="text-mint" />;
@@ -348,6 +348,18 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     window.addEventListener('pointerdown', done, true);
     window.addEventListener('keydown', done, true);
   };
+  // One menu at a time: a profile card opened from this row (avatar or name) hides the hover toolbar until it closes
+  const onRowClick = (e: React.MouseEvent) => {
+    const opened = useUI.getState().profile;
+    if (!opened) return;
+    const row = e.currentTarget as HTMLElement;
+    row.classList.add('ctx-open');
+    const stop = useUI.subscribe((st) => {
+      if (st.profile === opened) return;
+      row.classList.remove('ctx-open');
+      stop();
+    });
+  };
   const endHold = () => {
     window.clearTimeout(hold.current?.t);
     hold.current = null;
@@ -378,6 +390,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         endHold();
         onContext(e);
       }}
+      onClick={onRowClick}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={endHold}

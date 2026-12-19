@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Check, Copy, ExternalLink, Headphones, ImagePlus, Link2, MessagesSquare, Pin, Search, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put, upload } from '../../lib/api';
-import { cn, formatStamp, plural } from '../../lib/format';
+import { cn, formatFull, formatWhen, plural } from '../../lib/format';
 import { can, Permissions, useGuildPerms } from '../../lib/perms';
-import { displayName, jsonEq, useStore } from '../../lib/store';
+import { displayName, jsonEq, roleColor, useStore } from '../../lib/store';
+import { sigStyle } from '../../lib/signature';
 import type { Channel, GuildBundle, Invite, Message } from '../../lib/types';
 import { Limits } from '../../lib/types';
 import { closeModal, copyText, toastError, useUI, type ModalSpec } from '../../lib/ui';
@@ -424,7 +425,7 @@ function ChannelSettingsModal({ channelId }: { channelId: string }) {
       },
     });
   return (
-    <Modal onClose={closeModal} title={isCat ? 'Edit group' : 'Edit topic or room'}>
+    <Modal onClose={closeModal} title={isCat ? 'Edit group' : channel.type === 'voice' ? 'Edit room' : 'Edit topic'}>
       <div className="px-6 pb-6 pt-2 space-y-4">
         <Field label="Name">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.CHANNEL_NAME_MAX} autoFocus />
@@ -552,11 +553,12 @@ function ImageViewer({ spec }: { spec: Extract<ModalSpec, { type: 'image' }> }) 
     <Modal onClose={closeModal} bare>
       <div className="flex flex-col items-center gap-3" onClick={closeModal}>
         <img src={spec.src} alt={spec.name ?? ''} className="max-w-[92vw] max-h-[82vh] object-contain rounded-lg" onClick={(e) => e.stopPropagation()} />
-        <div className="flex gap-4 text-sm" onClick={(e) => e.stopPropagation()}>
-          <a href={spec.original ?? spec.src} target="_blank" rel="noopener noreferrer" className="text-dust hover:text-regolith inline-flex items-center gap-1.5">
+        {/* padding so the round focus rings aren't cut off by the viewer's edge */}
+        <div className="flex gap-2 text-sm p-1" onClick={(e) => e.stopPropagation()}>
+          <a href={spec.original ?? spec.src} target="_blank" rel="noopener noreferrer" className="press h-9 px-3.5 rounded-full text-dust hover:text-regolith hover:bg-white/[0.07] inline-flex items-center gap-1.5">
             <ExternalLink size={15} /> Open original
           </a>
-          <button onClick={closeModal} className="text-dust hover:text-regolith inline-flex items-center gap-1.5">
+          <button onClick={closeModal} className="press h-9 px-3.5 rounded-full text-dust hover:text-regolith hover:bg-white/[0.07] inline-flex items-center gap-1.5">
             <X size={15} /> Close
           </button>
         </div>
@@ -591,16 +593,13 @@ function PinsModal({ channelId }: { channelId: string }) {
           </div>
         ) : (
           pins.map((m) => (
-            <div key={m.id} className="group rounded-lg bg-night-1 p-3 flex gap-3">
+            <div key={m.id} className="group rounded-card bg-night-1 px-3 py-2.5 flex items-start gap-3">
               <Avatar userId={m.authorId} size={36} />
               <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-medium">{displayName(useStore.getState(), m.authorId, channel?.guildId)}</span>
-                  <span className="text-xs text-shade">{formatStamp(m.createdAt)}</span>
-                </div>
+                <ResultHead m={m} guildId={channel?.guildId ?? null} />
                 {m.content ? <MessageContent content={m.content} guildId={channel?.guildId ?? null} /> : <span className="text-sm text-shade">Attachment</span>}
               </div>
-              <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -634,6 +633,22 @@ function PinsModal({ channelId }: { channelId: string }) {
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Name in the person's color (like in chat) and when they said it. */
+function ResultHead({ m, guildId }: { m: Message; guildId: string | null }) {
+  const name = useStore((s) => displayName(s, m.authorId, guildId));
+  const color = useStore((s) => roleColor(s, guildId, m.authorId));
+  return (
+    <div className="flex items-baseline gap-2 min-w-0">
+      <span className={cn('font-medium truncate', !color && 'sig-text')} style={color ? { color } : sigStyle(m.authorId)}>
+        {name}
+      </span>
+      <span className="text-xs text-shade shrink-0" title={formatFull(m.createdAt)}>
+        {formatWhen(m.createdAt)}
+      </span>
+    </div>
   );
 }
 
@@ -709,16 +724,13 @@ function SearchModal({ channelId }: { channelId: string }) {
         ) : (
           <>
             {results?.map((m) => (
-              <div key={m.id} className="rounded-lg bg-night-1 p-3 flex gap-3">
+              <div key={m.id} className="rounded-card bg-night-1 px-3 py-2.5 flex items-start gap-3">
                 <Avatar userId={m.authorId} size={36} />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-medium">{displayName(useStore.getState(), m.authorId, channel?.guildId)}</span>
-                    <span className="text-xs text-shade">{formatStamp(m.createdAt)}</span>
-                  </div>
+                  <ResultHead m={m} guildId={channel?.guildId ?? null} />
                   <MessageContent content={m.content} guildId={channel?.guildId ?? null} />
                 </div>
-                <Button size="sm" variant="secondary" className="self-start" onClick={() => jump(m)}>
+                <Button size="sm" variant="secondary" className="shrink-0" onClick={() => jump(m)}>
                   Jump
                 </Button>
               </div>

@@ -99,7 +99,7 @@ export function EmojiPicker({ onPick, guildId }: { onPick: (emoji: string) => vo
   );
 
   return (
-    <div className="w-[384px] max-w-[calc(100vw-16px)] h-[440px] max-h-[70vh] flex flex-col rounded-xl bg-night-1 border border-white/8 shadow-[0_16px_50px_rgba(0,0,0,0.55)] overflow-hidden">
+    <div className="w-[400px] max-w-[calc(100vw-16px)] h-[450px] max-h-[70vh] flex flex-col rounded-xl bg-night-1 border border-white/8 shadow-[0_16px_50px_rgba(0,0,0,0.55)] overflow-hidden">
       <div className="p-2.5 flex gap-2 border-b border-white/5">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-shade" />

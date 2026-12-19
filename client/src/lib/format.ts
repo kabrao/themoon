@@ -39,6 +39,13 @@ export function formatDate(iso: string | number): string {
   return dateFmt.format(new Date(iso));
 }
 
+/** Just the time for today, otherwise the day the way friends say it: "Last night, 11:40 PM", "Dec 3, 2026, 7:15 PM" */
+export function formatWhen(iso: string | number, now = new Date()): string {
+  const d = new Date(iso);
+  if (sameDay(d, now)) return timeFmt.format(d);
+  return `${nightDay(iso, now)}, ${timeFmt.format(d)}`;
+}
+
 /** "Today at 3:04 PM", "Yesterday at …", or a date */
 export function formatStamp(iso: string | number): string {
   const d = new Date(iso);

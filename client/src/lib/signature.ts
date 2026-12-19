@@ -11,10 +11,19 @@ function hash(id: string): number {
   return h >>> 0;
 }
 
-/** 0..359. Spread with the golden angle so friends with close ids still look different. */
+/** Gold is kept for the one key action, so names never land on gold, amber or yellow. */
+const GOLD_FROM = 25;
+const GOLD_TO = 75;
+
+/**
+ * 0..359. Spread with the golden angle so friends with close ids still look different.
+ * Hues in the gold band are turned to the opposite side of the wheel (a calm blue), so everyone
+ * else keeps the color they've always had.
+ */
 export function signatureHue(id: string | null | undefined): number {
-  if (!id) return 45;
-  return Math.round((hash(id) * 137.508) % 360);
+  if (!id) return 220;
+  const h = Math.round((hash(id) * 137.508) % 360);
+  return h >= GOLD_FROM && h < GOLD_TO ? h + 180 : h;
 }
 
 /** Index into the pentatonic scale used by sounds.ts (0..9). */

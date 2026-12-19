@@ -69,11 +69,13 @@ function SpaceChip({ guildId }: { guildId: string }) {
       </button>
       {menu ? (
         <Popover anchor={menu} onClose={() => setMenu(null)} align="start">
-          <div className="w-[260px] flex flex-col gap-1.5">
+          {/* one menu: the space's own items, then a short list of your other spaces under a line */}
+          <div className="space-menu w-[260px] rounded-[16px] glass p-1.5">
             <MenuList items={items} onClose={() => setMenu(null)} />
             {others.length ? (
-              <div className="rounded-[16px] glass p-1.5">
-                <p className="px-2.5 pt-1 pb-1 text-[11.5px] font-semibold text-shade">Your other spaces</p>
+              <div role="group" aria-label="Your other spaces">
+                <div className="h-px bg-white/6 my-1 mx-1" />
+                <p className="px-2.5 pt-1.5 pb-1 text-[12px] font-medium text-shade select-none">Your other spaces</p>
                 {others.map((id) => (
                   <button
                     key={id}
@@ -81,7 +83,7 @@ function SpaceChip({ guildId }: { guildId: string }) {
                       setMenu(null);
                       navigate(spacePath(id));
                     }}
-                    className="w-full flex items-center gap-2.5 h-9 px-2 rounded-xl text-left text-[14px] hover:bg-white/[0.07]"
+                    className="w-full flex items-center gap-2.5 h-9 px-2 rounded-lg text-left text-sm text-dust hover:bg-white/[0.07] hover:text-regolith"
                   >
                     <GuildIcon guild={guilds[id]} size={22} />
                     <span className="truncate flex-1">{guilds[id].name}</span>

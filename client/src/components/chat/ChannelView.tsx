@@ -34,10 +34,10 @@ function useChannelPerms(channel: Channel) {
 export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
-    const isDm = channel.type === 'dm' || channel.type === 'group_dm';
+  const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   const sub = useStore((s) => {
-    if (channel.guildId) return channel.topic || (s.guilds[channel.guildId]?.name ?? '');
+    if (channel.guildId) return channel.topic || '';
     if (channel.type === 'dm') {
       const u = other ? s.users[other] : null;
       return u?.customStatus || (u ? `@${u.username}` : '');
@@ -51,7 +51,10 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
           <Avatar userId={other} size={32} status cutout="var(--color-night-1)" />
         </span>
       ) : channel.type === 'group_dm' ? (
-        <GroupIcon size={32} />
+        // on phones the group's name needs the room more than its icon does
+        <span className="max-sm:hidden shrink-0">
+          <GroupIcon size={32} />
+        </span>
       ) : channel.type === 'voice' ? (
         <span className="shrink-0 w-8 h-8 rounded-full bg-mint/10 text-mint ring-1 ring-inset ring-mint/30 flex items-center justify-center">
           <Headphones size={16} />
@@ -95,7 +98,8 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
           </>
         ) : null}
         {channel.type === 'group_dm' ? (
-          <IconButton label="Add friends to the group" onClick={() => openModal({ type: 'newDm', addToChannelId: channel.id })} tooltipSide="bottom">
+          // on phones this lives at the top of the group's people list instead, so the name isn't cut
+          <IconButton label="Add friends to the group" className="max-sm:hidden" onClick={() => openModal({ type: 'newDm', addToChannelId: channel.id })} tooltipSide="bottom">
             <UserPlus size={20} />
           </IconButton>
         ) : null}

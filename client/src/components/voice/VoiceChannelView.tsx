@@ -1,4 +1,4 @@
-import { Headphones, Monitor } from 'lucide-react';
+import { Headphones, Mic, Monitor } from 'lucide-react';
 import { can, Permissions, useGuildPerms } from '../../lib/perms';
 import { jsonEq, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
@@ -63,7 +63,7 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
       ) : (
         <button
           type="button"
-          className="btn-moon gold-pill press mt-8 min-w-[180px] justify-center disabled:opacity-80"
+          className="btn-moon gold-pill gold-pill-lg press mt-8 min-w-[200px] justify-center disabled:opacity-80"
           onClick={() => void joinVoice(channel.id)}
           disabled={status === 'connecting'}
         >
@@ -72,7 +72,9 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
               <Spinner size={15} /> Joining…
             </>
           ) : (
-            `Join ${channel.name}`
+            <>
+              <Mic size={16} /> Join {channel.name}
+            </>
           )}
         </button>
       )}
