@@ -48,11 +48,36 @@ let tray = null;
 let quitting = false;
 let globalPtt = null;
 let voiceHotkeys = null;
+/** Was the last picked share a whole screen (not one window)? */
+let lastShareWasScreen = false;
+/** Was it TheMoon's own window? */
+let lastShareIsSelf = false;
 
-/** Let go of push to talk and the mute/deafen shortcuts (the page that wanted them is gone). */
+/**
+ * While you share a whole screen, keep TheMoon's own window out of the picture (Windows 10 2004+
+ * leaves it out of every capture; friends see what's behind it). Without this, the preview of your
+ * own stream is on the screen being shared, so it films itself over and over: a hall of mirrors
+ * that eats the upload and slowly turns green in full screen.
+ */
+function setCaptureShield(on) {
+  const want = !!on && lastShareWasScreen && process.platform === 'win32';
+  if (win && !win.isDestroyed()) {
+    try {
+      win.setContentProtection(want);
+    } catch (err) {
+      console.warn('capture shield failed', err);
+      return lastShareWasScreen || lastShareIsSelf ? 'screen' : 'window';
+    }
+  }
+  // 'shielded': TheMoon is left out; 'window': one window is shared; 'screen': a whole screen, TheMoon included
+  return want ? 'shielded' : lastShareWasScreen || lastShareIsSelf ? 'screen' : 'window';
+}
+
+/** Let go of push to talk, the mute/deafen shortcuts and the capture shield (the page that wanted them is gone). */
 function stopKeyWatchers() {
   if (globalPtt) globalPtt.stop();
   if (voiceHotkeys) voiceHotkeys.stop();
+  setCaptureShield(false);
 }
 let updates = null;
 
@@ -215,6 +240,10 @@ function setupPermissions() {
       const chosen = sources.length === 1 ? { id: sources[0].id, audio: true } : await pickSource(sources);
       if (!chosen) return callback({});
       const source = sources.find((s) => s.id === chosen.id);
+      if (!source) return callback({});
+      lastShareWasScreen = source.id.startsWith('screen:');
+      // Sharing TheMoon's own window: it would film its own preview, and it can't be hidden from itself.
+      lastShareIsSelf = !!win && !win.isDestroyed() && source.id === win.getMediaSourceId();
       const streams = { video: source };
       // Windows can capture system sound. (macOS and Linux can't do this through Electron.)
       if (chosen.audio && process.platform === 'win32') streams.audio = 'loopback';
@@ -387,6 +416,7 @@ app.whenReady().then(() => {
   setupPermissions();
   globalPtt = setupGlobalPtt(ipcMain, () => win, isServerUrl);
   voiceHotkeys = setupVoiceHotkeys(ipcMain, () => win, isServerUrl);
+  ipcMain.handle('capture:shield', (e, on) => (isServerUrl(e.senderFrame?.url || '') ? setCaptureShield(on) : 'screen'));
   updates = setupUpdates({
     getWindow: () => win,
     serverOrigin,

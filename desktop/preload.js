@@ -22,6 +22,9 @@ contextBridge.exposeInMainWorld('themoonDesktop', {
       return () => ipcRenderer.removeListener('update:status', listener);
     },
   },
+  // While you share a whole screen, leave TheMoon's own window out of it.
+  // Resolves 'shielded' (left out), 'window' (one window is shared) or 'screen' (whole screen, TheMoon in it).
+  captureShield: (on) => ipcRenderer.invoke('capture:shield', !!on),
   // Mute/deafen shortcuts outside the window, only while you're in a call.
   voiceHotkeys: {
     watch: (on) => ipcRenderer.send('hotkeys:watch', !!on),

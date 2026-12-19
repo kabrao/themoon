@@ -7,7 +7,7 @@ import { desktopNotify, isLookingAt, updateTitle, windowFocused } from './notify
 import { getPrefs } from './prefs';
 import { sounds } from './sounds';
 import * as S from './store';
-import type { ClientToServerEvents, Message, ServerToClientEvents } from './types';
+import type { ClientToServerEvents, Message, ServerToClientEvents, StreamSeen } from './types';
 import { toast } from './ui';
 
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -16,7 +16,7 @@ let socket: AppSocket | null = null;
 let isReady = false;
 let queue: [string, any[]][] = [];
 let navigateFn: ((path: string) => void) | null = null;
-let voiceHooks: { onReady?: () => void; onForceLeave?: (reason: string) => void } = {};
+let voiceHooks: { onReady?: () => void; onForceLeave?: (reason: string) => void; onStreamSeen?: (p: StreamSeen & { from: string }) => void } = {};
 
 export function setNavigate(fn: (path: string) => void) {
   navigateFn = fn;
@@ -131,6 +131,7 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
   'voice:state': (v) => S.setVoiceState(v),
   'voice:remove': ({ userId, channelId }) => S.removeVoiceState(userId, channelId),
   'voice:force-leave': ({ reason }) => voiceHooks.onForceLeave?.(reason),
+  'stream:seen': (p) => voiceHooks.onStreamSeen?.(p),
   'call:update': (c) => S.setCall(c),
   'call:delete': ({ channelId }) => S.removeCall(channelId),
   'read:update': (r) => {

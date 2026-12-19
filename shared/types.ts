@@ -180,6 +180,15 @@ export interface Message {
   nonce?: string;
 }
 
+/** What a viewer really receives of a screen share, measured on their side. */
+export interface StreamSeen {
+  width: number;
+  height: number;
+  fps: number;
+  /** kilobits per second */
+  kbps: number;
+}
+
 export interface VoiceState {
   userId: Snowflake;
   channelId: Snowflake;
@@ -325,6 +334,8 @@ export interface ServerToClientEvents {
 
   'voice:state': (v: VoiceState) => void;
   'voice:remove': (p: { userId: Snowflake; channelId: Snowflake }) => void;
+  /** What one viewer really gets of your screen share (sent to the person sharing only). */
+  'stream:seen': (p: StreamSeen & { from: Snowflake }) => void;
   /** Tells this client to drop its voice connection (joined elsewhere, kicked, etc.) */
   'voice:force-leave': (p: { reason: string }) => void;
 
@@ -349,6 +360,8 @@ export interface ClientToServerEvents {
   /** rejoin: coming back after a lost connection (or a server restart), not starting anything new. */
   'voice:join': (p: { channelId: Snowflake; rejoin?: boolean } & VoiceFlags, ack: (res: { ok: boolean; error?: string }) => void) => void;
   'voice:update': (p: VoiceFlags) => void;
+  /** A viewer tells the person sharing what their stream really looks like on the viewer's side. */
+  'stream:seen': (p: StreamSeen & { to: Snowflake }) => void;
   'voice:leave': () => void;
   'call:ring': (channelId: Snowflake) => void;
   'call:decline': (channelId: Snowflake) => void;

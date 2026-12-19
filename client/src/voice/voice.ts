@@ -20,6 +20,7 @@ import { createWithEqualityFn } from 'zustand/traditional';
 import { errorMessage, post } from '../lib/api';
 import { getPrefs, setPrefs, usePrefs } from '../lib/prefs';
 import { getSocket, setVoiceHooks } from '../lib/socket';
+import type { StreamSeen } from '../lib/types';
 import { ring, sounds, unlockAudio } from '../lib/sounds';
 import { getState } from '../lib/store';
 import { toast } from '../lib/ui';
@@ -75,6 +76,10 @@ interface VoiceUI {
   version: number;
   speaking: Record<string, boolean>;
   quality: Record<string, ConnectionQuality>;
+  /** while you share your screen: what each viewer really gets, measured on their side */
+  seen: Record<string, StreamSeen & { at: number }>;
+  /** your share can't film TheMoon itself (a window is shared, or the app keeps itself out), so the live preview is safe */
+  shareLoopFree: boolean;
   error: string | null;
 }
 
@@ -94,6 +99,8 @@ export const useVoice = createWithEqualityFn<VoiceUI>()(() => ({
   version: 0,
   speaking: {},
   quality: {},
+  seen: {},
+  shareLoopFree: false,
   error: null,
 }), Object.is);
 
@@ -407,7 +414,8 @@ function wireRoom(r: Room, channelId: string) {
         if (sound?.track) void r.localParticipant.unpublishTrack(sound.track).catch(() => {});
       }
       if (pub.source === Track.Source.ScreenShare && useVoice.getState().screen) {
-        vset({ screen: false });
+        vset({ screen: false, seen: {}, shareLoopFree: false });
+        void captureShield?.(false);
         sounds.streamStop();
         emitFlags();
       }
@@ -447,6 +455,7 @@ function cleanup(emitLeave: boolean) {
   audioEls.clear();
   stopMicMeter();
   silentWarned = false;
+  if (useVoice.getState().screen) void captureShield?.(false);
   const r = room;
   room = null;
   if (r) {
@@ -463,6 +472,8 @@ function cleanup(emitLeave: boolean) {
     joinedAt: null,
     speaking: {},
     quality: {},
+    seen: {},
+    shareLoopFree: false,
     needsAudioUnlock: false,
     version: useVoice.getState().version + 1,
   });
@@ -670,7 +681,13 @@ async function shareScreen(r: Room) {
     }
     // Stopped from the "Stop sharing" bar while the sound was still starting: take the sound down too.
     if (!r.localParticipant.getTrackPublication(Track.Source.ScreenShare)) throw new Error('stopped');
-    vset({ screen: true });
+    const safe = await loopFree(tracks);
+    // Stopped or left while the app answered: undo the shield and the share.
+    if (room !== r || !r.localParticipant.getTrackPublication(Track.Source.ScreenShare)) {
+      void captureShield?.(false);
+      throw new Error('stopped');
+    }
+    vset({ screen: true, shareLoopFree: safe });
     sounds.streamStart();
     emitFlags();
     bump();
@@ -694,6 +711,28 @@ async function shareScreen(r: Room) {
   }
 }
 
+type CaptureShield = (on: boolean) => Promise<'shielded' | 'window' | 'screen'>;
+const captureShield: CaptureShield | undefined = (window as any).themoonDesktop?.captureShield;
+
+/**
+ * Can your own live preview be shown without filming itself? Yes when one window (not TheMoon) or a
+ * browser tab is shared, or when the desktop app keeps its own window out of a whole-screen share.
+ */
+async function loopFree(tracks: LocalTrack[]): Promise<boolean> {
+  if (captureShield) {
+    try {
+      const res = await captureShield(true);
+      return res !== 'screen';
+    } catch {
+      return false;
+    }
+  }
+  const video = tracks.find((t) => t.kind === Track.Kind.Video);
+  const surface = (video?.mediaStreamTrack.getSettings() as any)?.displaySurface;
+  // Only another tab is safe: a shared window may be the one TheMoon itself is in.
+  return surface === 'browser';
+}
+
 function screenLowLayer(q: { fps: number }) {
   return new VideoPreset(640, 360, 500_000, Math.min(q.fps, 15));
 }
@@ -701,7 +740,8 @@ function screenLowLayer(q: { fps: number }) {
 export async function stopScreenShare() {
   if (!room) return;
   await room.localParticipant.setScreenShareEnabled(false).catch(() => {});
-  vset({ screen: false });
+  vset({ screen: false, seen: {}, shareLoopFree: false });
+  void captureShield?.(false);
   sounds.streamStop();
   emitFlags();
   bump();
@@ -830,6 +870,45 @@ usePrefs.subscribe((p, prev) => {
   if (p.inputMode !== prev.inputMode) void syncMic();
 });
 
+// ---- tell whoever is sharing what their stream really looks like here (size, fps, bitrate),
+// so they see what friends get rather than what they picked.
+const seenPrev = new Map<string, { frames: number; bytes: number; at: number }>();
+setInterval(() => {
+  const r = room;
+  if (!r || useVoice.getState().status !== 'connected') {
+    seenPrev.clear();
+    return;
+  }
+  for (const rp of r.remoteParticipants.values()) {
+    const pub = rp.getTrackPublication(Track.Source.ScreenShare);
+    const receiver: RTCRtpReceiver | undefined = (pub?.track as any)?.receiver;
+    if (!pub?.isSubscribed || !receiver) continue;
+    void receiver
+      .getStats()
+      .then((report) => {
+        report.forEach((st: any) => {
+          if (st.type !== 'inbound-rtp' || st.kind !== 'video') return;
+          const key = `${rp.identity}|${st.id}`;
+          const now = performance.now();
+          const cur = { frames: st.framesDecoded ?? 0, bytes: st.bytesReceived ?? 0, at: now };
+          const before = seenPrev.get(key);
+          seenPrev.set(key, cur);
+          // Nothing new arrived (the stream is paused because it's off screen here): say nothing.
+          if (!before || cur.bytes <= before.bytes) return;
+          const secs = (now - before.at) / 1000;
+          getSocket()?.emit('stream:seen', {
+            to: rp.identity,
+            width: st.frameWidth ?? 0,
+            height: st.frameHeight ?? 0,
+            fps: (cur.frames - before.frames) / secs,
+            kbps: ((cur.bytes - before.bytes) * 8) / secs / 1000,
+          });
+        });
+      })
+      .catch(() => {});
+  }
+}, 3000);
+
 // ---- mute and deafen shortcuts: Ctrl+Shift+M and Ctrl+Shift+D while you're in a call.
 // In the desktop app they also work from other apps and games.
 type VoiceHotkeys = { watch: (on: boolean) => void; onPress: (cb: (action: 'mute' | 'deafen') => void) => () => void };
@@ -880,6 +959,10 @@ setVoiceHooks({
         }
       },
     );
+  },
+  onStreamSeen: ({ from, ...seen }) => {
+    if (!useVoice.getState().screen) return;
+    vset((s) => ({ seen: { ...s.seen, [from]: { ...seen, at: Date.now() } } }));
   },
   onForceLeave: (reason) => {
     if (useVoice.getState().status === 'idle') return;

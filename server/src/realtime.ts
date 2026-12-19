@@ -609,6 +609,16 @@ async function onConnection(socket: Sock) {
   socket.on('voice:update', (p) => {
     if (allow(socket, 'voice:update')) handleVoiceUpdate(socket, p);
   });
+  socket.on('stream:seen', (p) => {
+    // A viewer's measurements, every few seconds. Only passed on between two people in the same
+    // call, and only to someone who is actually sharing their screen there.
+    if (!allow(socket, 'stream:seen', 20, 5000) || !p || !isSnowflake(p.to)) return;
+    const me = voice.get(userId);
+    const them = voice.get(p.to);
+    if (!me || me.socketId !== socket.id || !them || them.channelId !== me.channelId || !them.selfStream) return;
+    const num = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
+    io?.to(them.socketId).emit('stream:seen', { from: userId, width: num(p.width, 8192), height: num(p.height, 8192), fps: num(p.fps, 240), kbps: num(p.kbps, 100_000) });
+  });
   socket.on('voice:leave', () => {
     if (!allow(socket, 'voice:leave')) return;
     inOrder(async () => {
