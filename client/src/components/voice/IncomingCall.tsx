@@ -5,7 +5,7 @@ import { desktopNotify, windowFocused } from '../../lib/notify';
 import { getSocket } from '../../lib/socket';
 import { displayName, dmName, getState, jsonEq, useStore } from '../../lib/store';
 import { avatarUrl } from '../../lib/urls';
-import { joinVoice, ring, toggleCamera, useVoice } from '../../voice/voice';
+import { joinVoice, ring, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { Tooltip } from '../ui';
 
@@ -30,7 +30,7 @@ export function IncomingCallHost() {
         title: `${caller} is calling`,
         body: 'Open the app to answer.',
         icon: avatarUrl(s.users[call.startedBy]),
-        tag: `call-${call.channelId}`,
+        tag: `call${call.channelId}`, // same as the push
         onClick: () => navigate(`/channels/@me/${call.channelId}`),
       });
     }
@@ -42,7 +42,8 @@ export function IncomingCallHost() {
   const decline = () => getSocket()?.emit('call:decline', call.channelId);
   const accept = async (video: boolean) => {
     navigate(`/channels/@me/${call.channelId}`);
-    if ((await joinVoice(call.channelId)) && video) void toggleCamera();
+    // Answering is a clear choice: switch calls without asking.
+    await joinVoice(call.channelId, { video, force: true });
   };
 
   return (
