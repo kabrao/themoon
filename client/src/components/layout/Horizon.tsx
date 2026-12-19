@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from 'react-router';
-import { Search, Users } from 'lucide-react';
+import { ContactRound, Search } from 'lucide-react';
 import { jsonEq, useStore } from '../../lib/store';
 import { openSheet, openSwitcher } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
@@ -42,7 +42,7 @@ export function FriendsButton() {
   return (
     <Tooltip label={pending ? `Friends: ${pending} ${pending === 1 ? 'request' : 'requests'}` : 'Friends'} side="bottom">
       <button onClick={() => openSheet({ type: 'friends' })} aria-label={pending ? `Friends, ${pending} waiting` : 'Friends'} className="press relative w-9 h-9 rounded-full text-dust hover:text-regolith hover:bg-white/[0.06] flex items-center justify-center">
-        <Users size={18} />
+        <ContactRound size={18} />
         <CountBadge count={pending} className="absolute -top-1 -right-1 ring-2 ring-night-1" />
       </button>
     </Tooltip>
