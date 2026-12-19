@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, type Participant, type VideoTrack } from 'livekit-client';
-import { Eye, EyeOff, Headphones, HeadphoneOff, LayoutGrid, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
+import { Eye, EyeOff, Headphones, HeadphoneOff, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, PinOff, Users, Video, VideoOff, Volume2, VolumeX, X } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, jsonEq, useStore } from '../../lib/store';
 import { openProfile } from '../../lib/ui';
 import { bannerUrl, idColor } from '../../lib/urls';
 import { usePrefs } from '../../lib/prefs';
-import { getRoom, leaveVoice, setStreamVolume, stopScreenShare, toggleCamera, toggleDeafen, toggleMute, useVoice } from '../../voice/voice';
+import { getRoom, leaveVoice, setStreamVolume, stopScreenShare, toggleCamera, toggleDeafen, toggleMute, useVoice, watchStream } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { Tooltip } from '../ui';
 import { ScreenShareMenu } from './ScreenShareMenu';
@@ -275,7 +275,7 @@ function StreamVolume({ userId }: { userId: string }) {
   );
 }
 
-function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guildId: string | null; focused: boolean; small?: boolean; onClick: () => void }) {
+function TileView({ tile, guildId, focused, small, size, onClick }: { tile: Tile; guildId: string | null; focused: boolean; small?: boolean; size?: Size; onClick: () => void }) {
   const speaking = useVoice((s) => tile.kind === 'user' && !!s.speaking[tile.identity]);
   const user = useStore((s) => s.users[tile.identity]);
   const name = useStore((s) => displayName(s, tile.identity, guildId));
@@ -317,7 +317,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
       }}
       className={cn(
         'pop-in group relative rounded-card overflow-hidden cursor-pointer bg-night-3 select-none w-full h-full transition-shadow duration-200',
-        speaking && 'shadow-[inset_0_0_0_3px_var(--color-mint),0_0_30px_-6px_rgb(94_211_162/0.5)]',
+        speaking && 'shadow-[inset_0_0_0_3px_var(--color-mint),0_0_30px_-6px_color-mix(in_srgb,var(--color-mint)_55%,transparent)]',
       )}
       style={!tile.track ? { background: `linear-gradient(160deg, ${accent}33, var(--color-night-3) 70%)` } : undefined}
     >
@@ -330,12 +330,26 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
       ) : (
         <>
           {banner && !small ? <img src={banner} alt="" className="absolute inset-0 w-full h-full object-cover opacity-25 blur-sm" /> : null}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Avatar user={user} userId={tile.identity} size={small ? 44 : focused ? 112 : 76} speaking={speaking} animate={speaking} />
-          </div>
+          {small ? (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <Avatar user={user} userId={tile.identity} size={44} speaking={speaking} animate={speaking} />
+            </div>
+          ) : (
+            // Camera off: their circle in the middle with the name under it, sized to the tile.
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-3">
+              <PersonCircle tile={tile} user={user} speaking={speaking} muted={muted} deaf={deaf} size={size ? avatarFor(size) : focused ? 112 : 76} />
+              <span className={cn('max-w-full truncate font-medium text-regolith', size && Math.min(size.w, size.h) < 150 ? 'text-[13px]' : 'text-[15px]')}>{name}</span>
+            </div>
+          )}
         </>
       )}
-      <div className="absolute left-2 bottom-2 max-w-[calc(100%-1rem)] flex items-center gap-1.5 px-2 h-7 rounded-full glass text-sm">
+      <div
+        className={cn(
+          'absolute left-2 bottom-2 max-w-[calc(100%-1rem)] flex items-center gap-1.5 px-2 h-7 rounded-full glass text-sm',
+          // the camera-off view already shows the name and badge
+          !tile.track && tile.kind === 'user' && !small && 'hidden',
+        )}
+      >
         {tile.kind === 'screen' ? <span className="px-1.5 rounded bg-rose text-snow text-[10px] font-semibold leading-4">Live</span> : null}
         <span className="truncate">{tile.kind === 'screen' ? `${name}’s screen` : name}</span>
         {tile.kind === 'user' && deaf ? (
@@ -356,7 +370,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
           className="absolute top-2 right-2 h-8 px-2.5 rounded-full bg-night-0/75 text-regolith hover:text-snow hover:bg-night-0/90 flex items-center gap-1.5 text-xs font-medium"
         >
           {isFull ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-          {isFull ? 'Exit full screen' : 'Full screen'}
+          <span className="max-sm:hidden">{isFull ? 'Exit full screen' : 'Full screen'}</span>
         </button>
       ) : tile.track && !small ? (
         <button
@@ -372,12 +386,167 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
   );
 }
 
-function gridCols(n: number, wide: boolean): number {
-  if (n <= 1) return 1;
-  if (n <= 2) return wide ? 2 : 1;
-  if (n <= 4) return 2;
-  if (n <= 9) return 3;
-  return 4;
+type Size = { w: number; h: number };
+
+/** How big someone's circle is on a camera-off tile. */
+function avatarFor(size: Size): number {
+  return Math.round(Math.max(40, Math.min(128, Math.min(size.w, size.h - 34) * 0.42)));
+}
+
+/** A person's circle with a red badge when they muted or deafened. */
+function PersonCircle({ tile, user, speaking, muted, deaf, size }: { tile: Tile; user: any; speaking: boolean; muted: boolean; deaf: boolean; size: number }) {
+  const badge = Math.round(Math.min(32, Math.max(18, size * 0.34)));
+  return (
+    <span className="relative inline-flex shrink-0 rounded-full">
+      <Avatar user={user} userId={tile.identity} size={size} speaking={speaking} animate={speaking} />
+      {deaf || muted ? (
+        <span
+          className="absolute -right-1 -bottom-1 rounded-full bg-night-0 text-rose flex items-center justify-center ring-2 ring-night-3"
+          style={{ width: badge, height: badge }}
+          aria-label={deaf ? 'Deafened' : 'Muted'}
+        >
+          {deaf ? <HeadphoneOff size={Math.round(badge * 0.55)} /> : <MicOff size={Math.round(badge * 0.55)} />}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** The size of an element, kept up to date. */
+function useSize(ref: React.RefObject<HTMLElement | null>): Size {
+  const [size, setSize] = useState<Size>({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return size;
+}
+
+/**
+ * Columns and tile size that fill a box best for n tiles. Tiles keep a shape between minA and maxA
+ * (width / height), so they're never a thin strip and never one giant slab.
+ */
+export function fitGrid(n: number, box: Size, gap: number, minA: number, maxA: number, maxW = Infinity): { cols: number; w: number; h: number } {
+  let best = { cols: 1, w: 0, h: 0 };
+  if (!n || box.w <= 0 || box.h <= 0) return best;
+  let bestArea = -1;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    let w = (box.w - gap * (cols - 1)) / cols;
+    let h = (box.h - gap * (rows - 1)) / rows;
+    if (w <= 0 || h <= 0) continue;
+    if (w / h > maxA) w = h * maxA;
+    if (w / h < minA) h = w / minA;
+    w = Math.min(w, maxW);
+    if (w / h < minA) h = w / minA;
+    // fewer empty spots wins a close call, so 4 people make 2 x 2 rather than 3 + 1
+    const area = w * h * n * (1 - ((cols * rows - n) / (cols * rows)) * 0.2);
+    if (area > bestArea) {
+      bestArea = area;
+      best = { cols, w: Math.floor(w), h: Math.floor(h) };
+    }
+  }
+  return best;
+}
+
+/** Tiles laid out to fill the box, centered, with the last row centered too. */
+function FitGrid<T extends { key: string }>({
+  items,
+  gap,
+  minA,
+  maxA,
+  maxW,
+  className,
+  render,
+}: {
+  items: T[];
+  gap: number;
+  minA: number;
+  maxA: number;
+  maxW?: number;
+  className?: string;
+  render: (item: T, size: Size) => React.ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const size = useSize(box);
+  const g = fitGrid(items.length, size, gap, minA, maxA, maxW);
+  return (
+    // Measured from an absolutely placed box, so the tiles never stretch the page they're measured in.
+    <div className={cn('relative min-h-0 min-w-0', className)}>
+      <div ref={box} className="absolute inset-0 flex items-center justify-center">
+        {g.w > 0 ? (
+          <div className="flex flex-wrap justify-center content-center" style={{ gap, width: g.cols * g.w + (g.cols - 1) * gap }}>
+            {items.map((it) => (
+              <div key={it.key} className="relative shrink-0" style={{ width: g.w, height: g.h }}>
+                {render(it, { w: g.w, h: g.h })}
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Someone as a circle (their camera inside it when it's on), like the halos on home. */
+function CircleView({ tile, guildId, d, onClick }: { tile: Tile; guildId: string | null; d: number; onClick: () => void }) {
+  const speaking = useVoice((s) => !!s.speaking[tile.identity]);
+  const user = useStore((s) => s.users[tile.identity]);
+  const name = useStore((s) => displayName(s, tile.identity, guildId));
+  const deaf = useStore((s) => !!s.voice[tile.identity]?.selfDeaf);
+  const muted = useStore((s) => !!s.voice[tile.identity]?.selfMute);
+  const accent = user?.accentColor != null ? '#' + user.accentColor.toString(16).padStart(6, '0') : idColor(tile.identity);
+  const badge = Math.max(16, Math.round(d * 0.28));
+  const disc = (
+      <span className="relative shrink-0" style={{ width: d, height: d }}>
+        {/* soft light behind each person, in their own color; mint while they talk */}
+        <span
+          aria-hidden
+          className="absolute -inset-[18%] rounded-full transition-opacity duration-300 pointer-events-none"
+          style={{ background: `radial-gradient(closest-side, ${speaking ? 'color-mix(in srgb, var(--color-mint) 35%, transparent)' : accent + '2e'}, transparent)` }}
+        />
+        <span
+          className={cn(
+            'absolute inset-0 rounded-full overflow-hidden bg-night-3 ring-1 ring-white/10 transition-shadow duration-200',
+            speaking && 'shadow-[0_0_0_3px_var(--color-mint),0_0_34px_-4px_color-mix(in_srgb,var(--color-mint)_60%,transparent)]',
+          )}
+          style={!tile.track ? { background: `linear-gradient(160deg, ${accent}40, var(--color-night-3) 75%)` } : undefined}
+        >
+          {tile.track ? (
+            <VideoView track={tile.track} mirror={tile.isLocal} />
+          ) : (
+            <Avatar user={user} userId={tile.identity} size={d} animate={speaking} />
+          )}
+        </span>
+        {deaf || muted ? (
+          <span
+            className="absolute rounded-full bg-night-0 text-rose flex items-center justify-center ring-2 ring-night-2"
+            style={{ width: badge, height: badge, right: d * 0.06, bottom: d * 0.06 }}
+            aria-label={deaf ? 'Deafened' : 'Muted'}
+          >
+            {deaf ? <HeadphoneOff size={Math.round(badge * 0.55)} /> : <MicOff size={Math.round(badge * 0.55)} />}
+          </span>
+        ) : null}
+      </span>
+  );
+  return (
+    <button
+      onClick={onClick}
+      onContextMenu={(e) => {
+        if (tile.isLocal) return;
+        e.preventDefault();
+        openProfile({ userId: tile.identity, guildId, rect: new DOMRect(e.clientX, e.clientY, 0, 0), side: 'right' });
+      }}
+      className="pop-in group absolute inset-0 flex flex-col items-center justify-center gap-2.5 select-none"
+      aria-label={name}
+    >
+      {disc}
+      <span className={cn('max-w-full truncate px-1 font-medium', speaking ? 'text-snow' : 'text-regolith', d < 110 ? 'text-[13px]' : 'text-[15px]')}>{name}</span>
+    </button>
+  );
 }
 
 function CircleButton({ label, onClick, active, danger, children }: { label: string; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; active?: boolean; danger?: boolean; children: React.ReactNode }) {
@@ -429,110 +598,458 @@ export function VoiceControls() {
   );
 }
 
-/** The video grid for whatever room you're connected to. */
+/**
+ * Who talks, for the spotlight: someone has to keep talking for 1.5 s before they take the big
+ * spot, so a cough or a laugh doesn't make it jump. You never take it from a friend.
+ */
+function useSpeaker(tiles: Tile[]): string | null {
+  const speaking = useVoice((s) => s.speaking);
+  const [speaker, setSpeaker] = useState<string | null>(null);
+  const latest = useRef(speaking);
+  latest.current = speaking;
+  const keys = tiles.filter((t) => t.kind === 'user' && !t.isLocal).map((t) => t.key);
+  const talker = keys.find((k) => speaking[k] && k !== speaker) ?? null;
+  useEffect(() => {
+    if (!talker) return;
+    const id = window.setTimeout(() => {
+      if (latest.current[talker]) setSpeaker(talker);
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, [talker]);
+  return speaker && keys.includes(speaker) ? speaker : null;
+}
+
+function Chip({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className="press h-8 px-3 rounded-full bg-night-0/75 text-regolith hover:text-snow hover:bg-night-0/90 flex items-center gap-1.5 text-xs font-medium whitespace-nowrap backdrop-blur-sm"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The video stage for whatever room you're connected to: one picture big, everyone else as circles over it. */
 export function VoiceStage({ guildId, compact }: { guildId: string | null; compact?: boolean }) {
   const tiles = useTiles();
-  const [focus, setFocus] = useState<string | null>(null);
-  const [auto, setAuto] = useState<string | null>(null);
-  const wrap = useRef<HTMLDivElement>(null);
-  const [wide, setWide] = useState(true);
+  const speaker = useSpeaker(tiles);
+  const [pin, setPin] = useState<string | null>(null);
+  const watching = useVoice((s) => s.watching);
+  const names = useStore((s) => Object.fromEntries(tiles.map((t) => [t.key, displayName(s, t.identity, guildId)])), jsonEq);
 
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWide(el.clientWidth > el.clientHeight * 1.2));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // While anyone streams, the stream is big and people sit in a small row under it (Discord style).
-  // Someone else's stream wins over your own; a new stream takes the stage when it starts.
-  const [grid, setGrid] = useState(false);
+  // A stream always takes the big spot: someone else's wins over your own, and a new one takes over
+  // when it starts (that also lets go of a pin).
   const remoteScreens = tiles.filter((t) => t.kind === 'screen' && !t.isLocal).map((t) => t.key);
   const localScreen = tiles.find((t) => t.kind === 'screen' && t.isLocal)?.key ?? null;
-  const newest = remoteScreens[remoteScreens.length - 1] ?? localScreen;
+  const screen = remoteScreens[remoteScreens.length - 1] ?? localScreen;
+  const [lastScreen, setLastScreen] = useState<string | null>(null);
   useEffect(() => {
-    if (newest && newest !== auto) {
-      setAuto(newest);
-      setFocus(newest);
-      setGrid(false);
+    if (screen !== lastScreen) {
+      setLastScreen(screen);
+      if (screen) setPin(null);
     }
-  }, [newest, auto]);
+  }, [screen, lastScreen]);
+  // A stream that ended can't be watched any more.
+  useEffect(() => {
+    if (watching && !tiles.some((t) => t.kind === 'screen' && !t.isLocal && t.identity === watching)) watchStream(null);
+  }, [tiles, watching]);
+  // Leaving the room page stops watching (its sound with it).
+  useEffect(() => () => watchStream(null), []);
 
-  const chosen = focus ? tiles.find((t) => t.key === focus) : null;
-  const focused = grid ? null : (chosen ?? (newest ? tiles.find((t) => t.key === newest) : null) ?? null);
-  const others = focused ? tiles.filter((t) => t.key !== focused.key) : tiles;
-  const anyScreen = !!newest;
+  const people = tiles.filter((t) => t.kind === 'user');
+  const remote = people.filter((t) => !t.isLocal);
+  const autoKey = screen ?? speaker ?? remote.find((t) => t.track)?.key ?? remote[0]?.key ?? people[0]?.key ?? null;
+  const pinned = pin && tiles.some((t) => t.key === pin) ? pin : null;
+  const main = tiles.find((t) => t.key === (pinned ?? autoKey)) ?? tiles[0];
+  const rest = main ? tiles.filter((t) => t.key !== main.key) : [];
+  // the person to show when you swap away from a stream
+  const personKey = speaker ?? remote[0]?.key ?? people[0]?.key ?? null;
+  const watched = !!main && main.kind === 'screen' && !main.isLocal && main.identity === watching;
+
+  const pick = (key: string) => setPin((p) => (p === key || (!p && key === autoKey) ? null : key));
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-night-0 sky">
-      <div ref={wrap} className={cn('flex-1 min-h-0 p-3', compact && 'p-2')}>
-        {focused ? (
-          <div className="h-full flex flex-col gap-2">
-            <div className="relative flex-1 min-h-0">
-              <TileView
-                tile={focused}
-                guildId={guildId}
-                focused
-                // Clicking a stream shouldn't shrink it by accident; use "Show everyone" for that.
-                onClick={() => {
-                  if (focused.kind === 'user') {
-                    setFocus(null);
-                    if (anyScreen) setGrid(true);
-                  }
-                }}
-              />
-              {others.length ? (
-                <button
-                  onClick={() => setGrid(true)}
-                  className="absolute top-2 left-1/2 -translate-x-1/2 h-8 px-3 rounded-full bg-night-0/75 text-regolith hover:text-snow hover:bg-night-0/90 flex items-center gap-1.5 text-xs font-medium"
-                >
-                  <LayoutGrid size={14} /> Show everyone
-                </button>
-              ) : null}
-            </div>
-            {others.length ? (
-              <div className={cn('shrink-0 flex justify-center gap-2 overflow-x-auto scroll-thin', compact ? 'h-16' : 'h-24')}>
-                {others.map((t) => (
-                  <div key={t.key} className="h-full aspect-video shrink-0">
-                    <TileView
-                      tile={t}
-                      guildId={guildId}
-                      focused={false}
-                      small
-                      onClick={() => {
-                        setFocus(t.key);
-                        setGrid(false);
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </div>
+      <div className={cn('flex-1 min-h-0 p-3 md:p-4', compact && 'p-2 md:p-2')}>
+        {!main ? null : !rest.length ? (
+          // Alone: one calm tile in the middle.
+          <FitGrid
+            className="h-full"
+            items={[main]}
+            gap={0}
+            minA={0.8}
+            maxA={16 / 9}
+            maxW={1040}
+            render={(t, sz) => <TileView tile={t} guildId={guildId} focused size={sz} onClick={() => {}} />}
+          />
         ) : (
-          <div
-            className="h-full grid gap-2 content-center"
-            style={{ gridTemplateColumns: `repeat(${gridCols(tiles.length, wide)}, minmax(0, 1fr))`, gridAutoRows: tiles.length <= 2 && !wide ? '1fr' : undefined }}
-          >
-            {tiles.map((t) => (
-              <div key={t.key} className={cn('min-h-0', tiles.length > 2 || wide ? 'aspect-video' : '')} style={{ maxHeight: '100%' }}>
-                <TileView
-                  tile={t}
-                  guildId={guildId}
-                  focused={false}
-                  small={compact && tiles.length > 4}
-                  onClick={() => {
-                    setFocus(t.key);
-                    setGrid(false);
-                  }}
-                />
-              </div>
-            ))}
-          </div>
+          <Spotlight
+            main={main}
+            rest={rest}
+            watched={watched}
+            guildId={guildId}
+            compact={compact}
+            onPick={pick}
+            chips={
+              <>
+                {pinned ? (
+                  <Chip onClick={() => setPin(null)}>
+                    <PinOff size={14} /> Unpin
+                  </Chip>
+                ) : null}
+                {screen && main.key !== screen ? (
+                  <Chip onClick={() => setPin(null)}>
+                    <MonitorUp size={14} /> Back to the screen
+                  </Chip>
+                ) : screen && main.key === screen && personKey ? (
+                  <Chip onClick={() => setPin(personKey)}>
+                    <Users size={14} /> Show {names[personKey] ?? 'people'}
+                  </Chip>
+                ) : null}
+                {watched ? (
+                  <Chip onClick={() => watchStream(null)}>
+                    <X size={14} /> Stop watching
+                  </Chip>
+                ) : null}
+              </>
+            }
+          />
         )}
       </div>
       <VoiceControls />
+    </div>
+  );
+}
+
+/**
+ * Someone's stream before you click it: a blurred, dimmed glimpse (drawn small, so only the small
+ * copy of the stream is fetched) and a clear button to watch it.
+ */
+function ScreenPreview({ tile, guildId, size }: { tile: Tile; guildId: string | null; size: Size }) {
+  const name = useStore((s) => displayName(s, tile.identity, guildId));
+  // the picture is laid out at 320 x 180 and scaled up, so the stream sends its small copy
+  const scale = Math.max(size.w / 320, size.h / 180);
+  return (
+    <div
+      onClick={() => watchStream(tile.identity)}
+      className="pop-in group absolute inset-0 rounded-card overflow-hidden bg-night-3 cursor-pointer select-none"
+      role="button"
+      aria-label={`Watch ${name}’s screen`}
+    >
+      {tile.track ? (
+        <div
+          aria-hidden
+          className="absolute left-1/2 top-1/2 pointer-events-none"
+          style={{ width: 320, height: 180, transform: `translate(-50%, -50%) scale(${scale})`, filter: 'blur(3px) brightness(0.42) saturate(0.85)' }}
+        >
+          <VideoView track={tile.track} />
+        </div>
+      ) : null}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
+        <span className="w-14 h-14 rounded-full bg-night-0/60 ring-1 ring-white/15 text-snow flex items-center justify-center">
+          <MonitorUp size={26} />
+        </span>
+        <div className="text-snow text-[15px] font-medium [text-shadow:0_1px_8px_rgb(0_0_0/0.6)]">{name} is sharing their screen</div>
+        <span className="btn-moon press h-10 px-5 rounded-full text-[14px] font-semibold flex items-center gap-2 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none">
+          <Eye size={17} /> Watch {name}’s screen
+        </span>
+      </div>
+      <div className="absolute left-2 bottom-2 flex items-center gap-1.5 px-2 h-7 rounded-full glass text-sm">
+        <span className="px-1.5 rounded bg-rose text-snow text-[10px] font-semibold leading-4">Live</span>
+        <span className="truncate">{name}’s screen</span>
+      </div>
+    </div>
+  );
+}
+
+/** A scroller that fades out at an end when there's more to see that way. */
+function Scroller({ axis, className, style, children }: { axis: 'x' | 'y'; className?: string; style?: React.CSSProperties; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const a = axis === 'x' ? el.scrollLeft > 2 : el.scrollTop > 2;
+      const b = axis === 'x' ? el.scrollLeft + el.clientWidth < el.scrollWidth - 2 : el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+      const v = axis === 'x' ? (a ? 'l' : '') + (b ? 'r' : '') : (a ? 't' : '') + (b ? 'b' : '');
+      const key = axis === 'x' ? 'fade' : 'vfade';
+      if (v) el.dataset[key] = v;
+      else delete el.dataset[key];
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    const mo = new MutationObserver(update);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [axis]);
+  return (
+    <div ref={ref} className={cn('scroll-thin', axis === 'x' ? 'overflow-x-auto overflow-y-hidden' : 'overflow-y-auto overflow-x-hidden', className)} style={style}>
+      {children}
+    </div>
+  );
+}
+
+/** A small picture of a stream, for the column or row next to the big one. */
+function ScreenThumb({ tile, guildId, w, h, onClick }: { tile: Tile; guildId: string | null; w: number; h: number; onClick: () => void }) {
+  return (
+    <div className="relative shrink-0" style={{ width: w, height: h }}>
+      <TileView tile={tile} guildId={guildId} focused={false} small onClick={onClick} />
+    </div>
+  );
+}
+
+/** A small round picture (the phone's "6 people" pill): their camera or their picture, mint ring while talking. */
+function MiniCircle({ tile, d, guildId }: { tile: Tile; d: number; guildId: string | null }) {
+  const speaking = useVoice((s) => tile.kind === 'user' && !!s.speaking[tile.identity]);
+  const user = useStore((s) => s.users[tile.identity]);
+  const name = useStore((s) => displayName(s, tile.identity, guildId));
+  return (
+    <span
+      title={tile.kind === 'screen' ? `${name}’s screen` : name}
+      className={cn(
+        'relative shrink-0 rounded-full overflow-hidden bg-night-3 ring-2 transition-[width,height,box-shadow] duration-300',
+        speaking ? 'ring-mint shadow-[0_0_18px_-2px_color-mix(in_srgb,var(--color-mint)_60%,transparent)] z-10' : 'ring-night-1',
+      )}
+      style={{ width: d, height: d }}
+    >
+      {tile.kind === 'screen' ? (
+        <span className="absolute inset-0 flex items-center justify-center bg-rose text-snow">
+          <MonitorUp size={Math.round(d * 0.45)} />
+        </span>
+      ) : tile.track ? (
+        <VideoView track={tile.track} mirror={tile.isLocal} />
+      ) : (
+        <Avatar user={user} userId={tile.identity} size={d} />
+      )}
+    </span>
+  );
+}
+
+/** Folded while you watch a stream: one tiny dot per person (mint, softly pulsing, while they talk). */
+function Dot({ tile }: { tile: Tile }) {
+  const speaking = useVoice((s) => tile.kind === 'user' && !!s.speaking[tile.identity]);
+  const accent = useStore((s) => s.users[tile.identity]?.accentColor);
+  const color = tile.kind === 'screen' ? 'var(--color-rose)' : speaking ? 'var(--color-mint)' : accent != null ? '#' + accent.toString(16).padStart(6, '0') : idColor(tile.identity);
+  return <span className={cn('block rounded-full transition-transform duration-200', speaking && 'scale-125 motion-safe:animate-pulse')} style={{ width: 8, height: 8, background: color }} />;
+}
+
+function Spotlight({
+  main,
+  rest,
+  watched,
+  guildId,
+  compact,
+  onPick,
+  chips,
+}: {
+  main: Tile;
+  rest: Tile[];
+  watched: boolean;
+  guildId: string | null;
+  compact?: boolean;
+  onPick: (key: string) => void;
+  chips: React.ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const size = useSize(box);
+  const wide = size.w > size.h * 1.15;
+  const screenBig = main.kind === 'screen';
+  const preview = screenBig && !main.isLocal && !watched;
+  const people = [main, ...rest].filter((t) => t.kind === 'user').length;
+
+  // Not watching a stream: the circles float over the picture and slide aside when the mouse rests.
+  const [awake, setAwake] = useState(true);
+  const idle = useRef<number | undefined>(undefined);
+  const wake = () => {
+    setAwake(true);
+    window.clearTimeout(idle.current);
+    idle.current = window.setTimeout(() => setAwake(false), 3500);
+  };
+  useEffect(() => {
+    wake();
+    return () => window.clearTimeout(idle.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Watching a stream: the circles fold to a slim edge of dots (a small pill on phones) and open
+  // only on hover or a tap, never because someone talks.
+  const [open, setOpen] = useState(false);
+  const fold = useRef<number | undefined>(undefined);
+  const openNow = () => {
+    window.clearTimeout(fold.current);
+    setOpen(true);
+  };
+  const foldSoon = (ms: number) => {
+    window.clearTimeout(fold.current);
+    fold.current = window.setTimeout(() => setOpen(false), ms);
+  };
+  useEffect(() => {
+    setOpen(false);
+    return () => window.clearTimeout(fold.current);
+  }, [watched]);
+  // phones: a tap outside folds them
+  const tray = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || wide) return;
+    const away = (e: PointerEvent) => {
+      if (!tray.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open, wide]);
+
+  const big = (
+    <div className="relative flex-1 min-h-0 min-w-0">
+      <FitGrid
+        className="h-full w-full"
+        items={[main]}
+        gap={0}
+        minA={0.1}
+        maxA={100}
+        render={(t, sz) => (
+          // keyed, so a new speaker fades in instead of the picture jumping
+          <div key={t.key + (preview ? ':preview' : '')} className="absolute inset-0 fade-in" style={{ animationDuration: '350ms' }}>
+            {preview ? <ScreenPreview tile={t} guildId={guildId} size={sz} /> : <TileView tile={t} guildId={guildId} focused size={sz} onClick={() => onPick(t.key)} />}
+          </div>
+        )}
+      />
+      <div className="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10 empty:hidden">{chips}</div>
+    </div>
+  );
+
+  const circle = (t: Tile, dd: number) =>
+    t.kind === 'screen' ? (
+      <ScreenThumb key={t.key} tile={t} guildId={guildId} w={Math.round(dd * 1.5)} h={Math.round(dd * 0.95)} onClick={() => onPick(t.key)} />
+    ) : (
+      <div key={t.key} className="relative shrink-0" style={{ width: dd + 22, height: dd + 32 }}>
+        <CircleView tile={t} guildId={guildId} d={dd} onClick={() => onPick(t.key)} />
+      </div>
+    );
+  const frost = 'bg-night-1/60 backdrop-blur-md ring-1 ring-white/10 shadow-pop';
+  // over a stream, stay clear of its sound slider in the bottom right
+  const tall = screenBig ? 'max-h-[calc(100%-112px)]' : 'max-h-[calc(100%-24px)]';
+  const column = (
+    <div className={cn('flex rounded-[28px]', frost, tall)}>
+      <Scroller axis="y" className="max-h-full py-3 px-1.5">
+        <div className="flex flex-col items-center gap-1">{rest.map((t) => circle(t, compact ? 48 : 68))}</div>
+      </Scroller>
+    </div>
+  );
+  const row = (
+    <div className={cn('max-w-full rounded-[26px] pb-1', frost)}>
+      <Scroller axis="x" className="max-w-full">
+        <div className="w-max flex items-start px-2 pt-2" style={{ gap: 4 }}>
+          {rest.map((t) => circle(t, compact ? 44 : 52))}
+        </div>
+      </Scroller>
+    </div>
+  );
+  const ease = 'transition-[opacity,transform] duration-200 ease-[var(--ease-glide)] motion-reduce:transition-none';
+
+  let others: React.ReactNode;
+  if (watched && wide) {
+    others = (
+      <div className={cn('absolute right-2 top-1/2 -translate-y-1/2 z-10 flex justify-end pointer-events-none', tall)}>
+        {/* folded: a slim edge of dots, one per person (a dot pulses while they talk) */}
+        <button
+          onMouseEnter={openNow}
+          onFocus={openNow}
+          onMouseLeave={() => foldSoon(600)}
+          aria-label={`Show everyone (${people} people)`}
+          aria-expanded={open}
+          className={cn(
+            'absolute right-0 top-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 px-1.5 py-2.5 rounded-full max-h-full overflow-hidden origin-right',
+            frost,
+            ease,
+            open ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto',
+          )}
+        >
+          {rest.map((t) => (
+            <Dot key={t.key} tile={t} />
+          ))}
+        </button>
+        {/* open: the usual frosted column, grown out of the dots */}
+        <div
+          onMouseEnter={openNow}
+          onMouseLeave={() => foldSoon(600)}
+          className={cn('relative flex max-h-full origin-right', ease, open ? 'opacity-100 scale-100 translate-x-0 pointer-events-auto' : 'opacity-0 scale-[0.6] translate-x-3 pointer-events-none')}
+          aria-hidden={!open}
+        >
+          {column}
+        </div>
+      </div>
+    );
+  } else if (watched) {
+    // phones: a small "6 people" pill in the corner; a tap opens the row for 3 seconds
+    others = (
+      <div ref={tray} className="absolute left-0 right-0 bottom-14 z-10 flex justify-end px-2 pointer-events-none">
+        <button
+          onClick={() => {
+            openNow();
+            foldSoon(3000);
+          }}
+          className={cn(
+            'absolute right-2 bottom-0 h-9 pl-1 pr-3 rounded-full flex items-center gap-2 text-[13px] text-regolith origin-bottom-right',
+            frost,
+            ease,
+            open ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto',
+          )}
+        >
+          <span className="flex -space-x-2">
+            {rest
+              .filter((t) => t.kind === 'user')
+              .slice(0, 3)
+              .map((t) => (
+                <MiniCircle key={t.key} tile={t} d={26} guildId={guildId} />
+              ))}
+          </span>
+          {people} people
+        </button>
+        <div
+          onPointerDown={() => foldSoon(3000)}
+          className={cn('max-w-full origin-bottom-right', ease, open ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-75 pointer-events-none')}
+          aria-hidden={!open}
+        >
+          {row}
+        </div>
+      </div>
+    );
+  } else if (wide) {
+    others = (
+      <div
+        className={cn(
+          'absolute right-3 top-1/2 -translate-y-1/2 z-10 flex transition-[transform,opacity] duration-500 ease-[var(--ease-glide)] motion-reduce:transition-none',
+          tall,
+          !awake && 'translate-x-[calc(100%-14px)] opacity-60',
+        )}
+        onMouseEnter={wake}
+        onMouseMove={wake}
+      >
+        {column}
+      </div>
+    );
+  } else {
+    others = <div className={cn('absolute left-0 right-0 z-10 flex justify-center px-2', screenBig ? 'bottom-14' : 'bottom-2')}>{row}</div>;
+  }
+
+  return (
+    // Placed absolutely so a long row of people scrolls instead of stretching the page.
+    <div className="relative h-full min-w-0 overflow-hidden rounded-card" onMouseMove={watched ? undefined : wake}>
+      <div ref={box} className="absolute inset-0 flex flex-col">
+        {big}
+        {others}
+      </div>
     </div>
   );
 }
