@@ -2591,11 +2591,6 @@ html[data-theme='night'] body {
     background: rgb(6 9 17 / 0.84);
   }
 }
-/* with Impact's lava behind the app (lavaGL.ts), the chat's veil thins toward the bottom so the
-   lava shows through under the messages; the message box stays solid */
-html[data-lava][data-theme='night'] main.sky {
-  background: linear-gradient(to bottom, rgb(6 9 17 / 0.8), rgb(6 9 17 / 0.8) calc(100% - 34vh), rgb(6 9 17 / calc(0.8 - var(--lava, 0) * 0.62)));
-}
 .ls-pan,
 .ls-zoom,
 .ls-drift {
@@ -2949,29 +2944,6 @@ html[data-vt='impact'] {
   }
 }
 /* the spark burst at the hit: a drawn spray in --vt-c that flies out and fades */
-.vt-burst {
-  position: fixed;
-  pointer-events: none;
-  z-index: 100;
-  view-transition-name: vt-burst;
-}
-::view-transition-group(vt-burst) {
-  z-index: 4;
-  animation: none;
-}
-::view-transition-new(vt-burst) {
-  animation: vt-burst calc(0.4s * var(--vt-k)) cubic-bezier(0.1, 0.75, 0.3, 1) both;
-}
-@keyframes vt-burst {
-  0% {
-    transform: scale(0.25);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.25);
-    opacity: 0;
-  }
-}
 html[data-vt='impact']::view-transition-old(vt-hero) {
   animation: vt-hit-hero calc(0.42s * var(--vt-k)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -3085,41 +3057,91 @@ html[data-vt='impact']::view-transition-new(root) {
   z-index: 65;
 }
 .boss-frost {
-  /* frosted glass at the edges: the page behind goes soft and milky; the middle stays clear */
+  /* under the thick edges of the black ice the page goes a little soft; the middle stays sharp */
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 64;
-  background: rgb(210 228 255 / 0.05);
-  backdrop-filter: blur(7px) brightness(1.12) saturate(0.7);
-  -webkit-backdrop-filter: blur(7px) brightness(1.12) saturate(0.7);
-  --edge: calc(92% - var(--f, 0) * 20%);
-  mask-image: radial-gradient(ellipse at center, transparent calc(var(--edge) * 0.68), #000 var(--edge));
-  opacity: min(1, calc(var(--f, 0) * 1.6));
+  z-index: 63;
+  backdrop-filter: blur(3px) saturate(0.8);
+  -webkit-backdrop-filter: blur(3px) saturate(0.8);
+  mask-image: radial-gradient(ellipse at center, transparent 45%, #000 95%);
+  opacity: var(--f, 0);
 }
-.boss-lava {
+.boss-winter {
+  /* black ice or a floor of snow, drawn at half size and stretched (it's soft anyway) */
   position: fixed;
-  left: 0;
-  bottom: 0;
+  inset: 0;
   width: 100vw;
-  height: 32vh;
+  height: 100vh;
   pointer-events: none;
-  /* over the sky (z 0, earlier in the page), under the app (z 1) */
-  z-index: 0;
+  z-index: 64;
 }
 .boss-combo {
+  /* a fighting game's hit counter, up in the empty corner under your picture */
   position: fixed;
+  top: 64px;
+  right: 44px;
   pointer-events: none;
   z-index: 71;
+  display: grid;
+  justify-items: end;
+  line-height: 0.9;
+  transform-origin: 100% 0;
+}
+.boss-combo-n {
   font-family: var(--font-display, serif);
   font-style: italic;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  text-shadow:
-    0 0 12px var(--glow),
-    0 2px 0 rgb(0 0 0 / 0.6);
-  transform-origin: 100% 100%;
+  font-weight: 800;
+  font-size: var(--size, 56px);
+  letter-spacing: -0.04em;
+  padding: 0 0.22em 0.05em 0.2em;
+  /* hot metal: bright top, the heat colour through the middle, dark at the bottom, with a shine
+     that sweeps across */
+  background:
+    linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.85) 48%, transparent 60%) -200% 0 / 250% 100% no-repeat,
+    linear-gradient(to bottom, #fff 0%, var(--heat-c) 50%, color-mix(in srgb, var(--heat-c) 80%, #2a0a00) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(10 6 4 / 0.9);
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--heat-c) 70%, transparent)) drop-shadow(0 4px 0 rgb(0 0 0 / 0.7));
+  animation: boss-shine 0.9s linear infinite;
+}
+.boss-combo[data-hot='hot'] .boss-combo-n {
+  animation-duration: 0.55s;
+}
+.boss-combo[data-hot='max'] .boss-combo-n {
+  animation-duration: 0.35s;
+  filter: drop-shadow(0 0 26px var(--heat-c)) drop-shadow(0 0 6px #fff) drop-shadow(0 4px 0 rgb(0 0 0 / 0.7));
+}
+@keyframes boss-shine {
+  to {
+    background-position: 200% 0, 0 0;
+  }
+}
+.boss-combo-hits {
+  font-weight: 800;
+  font-size: calc(var(--size, 56px) * 0.24);
+  letter-spacing: 0.32em;
+  margin-right: -0.32em;
+  text-transform: uppercase;
+  color: #f4efe4;
+  -webkit-text-stroke: 0.6px rgb(0 0 0 / 0.8);
+  text-shadow: 0 0 10px var(--heat-c), 0 2px 0 rgb(0 0 0 / 0.8);
+  margin-top: 2px;
+}
+.boss-combo-word {
+  margin-top: 6px;
+  font-family: var(--font-display, serif);
+  font-style: italic;
+  font-weight: 800;
+  font-size: calc(var(--size, 56px) * 0.42);
+  color: color-mix(in srgb, var(--heat-c) 70%, #fff);
+  -webkit-text-stroke: 0.5px rgb(0 0 0 / 0.85);
+  text-shadow: 0 0 16px var(--heat-c), 0 3px 0 rgb(0 0 0 / 0.8);
+}
+.boss-combo-word:empty {
+  display: none;
 }
 .composer-box.boss-hot {
   box-shadow:

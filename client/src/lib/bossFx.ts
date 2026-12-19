@@ -1,5 +1,6 @@
 import { getPrefs } from './prefs';
 import { feel } from './bossWorld';
+import { frameLook, frames, FRAME_TIMING } from './impactFrames';
 
 /**
  * Boss-fight effects, only when Moving between places is set to Impact (not Simple, not reduced
@@ -121,27 +122,70 @@ function caretPoint(ta: HTMLTextAreaElement) {
   return { x: Math.min(r.right - 6, x), y: Math.max(r.top + 6, Math.min(r.bottom - 6, y)) };
 }
 
-function showCombo(box: HTMLElement) {
+// The combo counter: big, up in the empty corner under your picture, like a fighting game's hit
+// counter. A metal number that heats with your speed, HITS under it, a shine that sweeps across on
+// every hit, and a word that slams in at milestones.
+const WORDS: [number, string][] = [
+  [15, 'Nice'],
+  [30, 'Fierce'],
+  [50, 'Brutal'],
+  [80, 'Savage'],
+  [120, 'Unstoppable'],
+  [180, 'Legendary'],
+];
+let lastWord = 0;
+function showCombo(_box: HTMLElement) {
   if (combo < 4) return;
   if (!counter?.isConnected) {
     counter = document.createElement('div');
     counter.className = 'boss-combo';
     counter.setAttribute('aria-hidden', 'true');
+    counter.innerHTML = '<div class="boss-combo-n"></div><div class="boss-combo-hits">hits</div><div class="boss-combo-word"></div>';
     document.body.appendChild(counter);
+    counter.animate([{ transform: 'translateX(60px) skewX(-12deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.2, 0.9, 0.2, 1)' });
+    lastWord = 0;
   }
-  const r = box.getBoundingClientRect();
-  const size = Math.min(44, 16 + combo * 0.7);
-  counter.style.cssText = `right:${innerWidth - r.right + 8}px;bottom:${innerHeight - r.top + 6}px;font-size:${size}px;color:${heatColour()};--glow:${heatColour()}`;
-  counter.textContent = `×${combo}`;
-  counter.animate([{ transform: 'scale(1.35) rotate(-4deg)' }, { transform: 'scale(1) rotate(0)' }], { duration: 160, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  const c = heatColour();
+  const size = Math.min(96, 54 + combo * 0.35);
+  counter.style.setProperty('--heat-c', c);
+  counter.style.setProperty('--size', `${size}px`);
+  counter.dataset.hot = heat > 15 ? 'max' : heat > 8 ? 'hot' : '';
+  const n = counter.querySelector<HTMLElement>('.boss-combo-n')!;
+  n.textContent = String(combo);
+  const j = 1 + heat * 0.12;
+  n.animate(
+    [
+      { transform: `scale(1.45) translate(${(Math.random() - 0.5) * 6 * j}px, ${(Math.random() - 0.5) * 6 * j}px) rotate(${(Math.random() - 0.5) * 8}deg)`, filter: 'brightness(2.2)' },
+      { transform: 'scale(0.94)', filter: 'brightness(1.2)', offset: 0.4 },
+      { transform: 'none', filter: 'none' },
+    ],
+    { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+  );
+  const w = WORDS.filter(([k]) => combo >= k).pop();
+  if (w && w[0] !== lastWord) {
+    lastWord = w[0];
+    const el = counter.querySelector<HTMLElement>('.boss-combo-word')!;
+    el.textContent = w[1];
+    el.animate(
+      [
+        { transform: 'translateX(-80px) skewX(-20deg) scale(1.6)', opacity: 0, filter: 'brightness(3)' },
+        { transform: 'translateX(4px) skewX(-8deg) scale(0.96)', opacity: 1, filter: 'brightness(1.6)', offset: 0.35 },
+        { transform: 'none', opacity: 1, filter: 'none' },
+      ],
+      { duration: 380, easing: 'cubic-bezier(0.2, 0.9, 0.2, 1)', fill: 'both' },
+    );
+    counter.animate([{ filter: `drop-shadow(0 0 30px ${c})` }, { filter: 'none' }], { duration: 500 });
+    const r = n.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2, c, 24, 420, Math.PI, Math.PI * 2, 500);
+  }
 }
 
 function dropCombo(fly = false) {
   const c = counter;
   counter = null;
   if (!c) return;
-  c.animate(fly ? [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-40px) scale(1.8)', opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }], {
-    duration: fly ? 420 : 300,
+  c.animate(fly ? [{ transform: 'none', opacity: 1, filter: 'brightness(1)' }, { transform: 'scale(1.25) skewX(-10deg)', opacity: 1, filter: 'brightness(2.5)', offset: 0.2 }, { transform: 'translateX(80px) skewX(-18deg)', opacity: 0 }] : [{ opacity: 1 }, { transform: 'translateY(-10px)', opacity: 0 }], {
+    duration: fly ? 460 : 400,
     easing: 'ease-out',
   }).finished.finally(() => c.remove());
 }
@@ -166,7 +210,7 @@ function rumble(box: HTMLElement, ta: HTMLTextAreaElement, back: boolean) {
   if (back) burst(p.x, p.y, '#8a93a8', 3, 160, Math.PI / 2, 1.6, 600);
   else {
     burst(p.x, p.y, heatColour(), 3 + Math.floor(heat / 3), 220 + heat * 14, -Math.PI / 2, 1.9, 700);
-    feel('key', box);
+    feel('key', box, p);
   }
   box.classList.add('boss-hot');
   box.style.setProperty('--heat', heat.toFixed(1));
@@ -228,6 +272,9 @@ function hit(box: HTMLElement, ta: HTMLTextAreaElement) {
     ],
     { duration: 520, easing: 'linear' },
   );
+  // impact frames on the chat at the moment of the hit
+  const look = frameLook();
+  if (look !== 'none') main?.animate(frames(look, c), FRAME_TIMING);
   slamNext(c, power);
   feel('send', box);
   heat = 0;
