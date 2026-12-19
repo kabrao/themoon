@@ -12,26 +12,21 @@ import { HOME, useTabs } from './tabs';
  * through the transition (styles: `[data-vt]` in styles.css, the sky's part in sky/LiveSky.tsx).
  *
  * Styles (Settings → Look, sound and updates):
- * - warp: a jump to light speed: star trails rush past, the old screen falls behind you and the
- *   new one arrives out of the flash.
- * - landing: you dive into what you clicked, like coming down onto a planet through its glow.
- * - telescope: the view narrows to a lens, zooms in on what you clicked, then the new place comes
- *   into focus as the lens opens.
+ * - focus: the chat row or space circle you tapped lifts off the page, glides to the middle and
+ *   grows, then melts into a blur while the place it opens comes into focus behind it.
  * - moonlight: the new screen opens as a circle of light from where you clicked.
  * - drift: the sky turns sideways like a camera, the screens slide with depth.
  * - off: the old quick fade.
  */
-export type TransitionStyle = 'warp' | 'landing' | 'telescope' | 'moonlight' | 'drift' | 'off';
+export type TransitionStyle = 'focus' | 'moonlight' | 'drift' | 'off';
 export const TRANSITIONS: { id: TransitionStyle; name: string; description: string }[] = [
-  { id: 'warp', name: 'Warp', description: 'A jump to light speed: star trails rush past and the new place arrives out of the flash.' },
-  { id: 'landing', name: 'Landing', description: 'You dive into what you clicked, like coming down onto a planet.' },
-  { id: 'telescope', name: 'Telescope', description: 'The view narrows to a lens, zooms in, then the new place comes into focus.' },
+  { id: 'focus', name: 'Focus', description: 'What you tap glides to the middle and grows, then the new place comes into focus behind it.' },
   { id: 'moonlight', name: 'Moonlight', description: 'The new place opens as a circle of light from where you clicked.' },
   { id: 'drift', name: 'Drift', description: 'The sky turns like a camera and places slide in with depth.' },
   { id: 'off', name: 'Off', description: 'A quick fade, nothing else.' },
 ];
 export function normalizeTransition(v: unknown): TransitionStyle {
-  return TRANSITIONS.some((t) => t.id === v) ? (v as TransitionStyle) : 'warp';
+  return TRANSITIONS.some((t) => t.id === v) ? (v as TransitionStyle) : 'focus';
 }
 
 /** What's playing right now, for the sky and the overlay (null when nothing is). */
@@ -45,7 +40,7 @@ export interface SkyMove {
   dir: 1 | -1;
   /** 'in' going into a chat from home, 'out' back home, 'across' chat to chat */
   kind: 'in' | 'out' | 'across';
-  /** the thing you clicked (a row, a tab, a room), for Landing to dive into */
+  /** the thing you clicked (a row, a tab, a space's circle), for Focus to lift */
   rect: { l: number; t: number; w: number; h: number } | null;
 }
 export const useSkyMove = create<{ move: SkyMove | null; place: 'home' | 'chat'; /** the move whose screens have started to swap */ go: number }>(() => ({
@@ -55,17 +50,31 @@ export const useSkyMove = create<{ move: SkyMove | null; place: 'home' | 'chat';
 }));
 
 // where you last pressed and what, so a transition starts from there (keyboard moves start from the middle)
-let lastPress: { x: number; y: number; t: number; rect: SkyMove['rect'] } = { x: 0, y: 0, t: 0, rect: null };
+let lastPress: { x: number; y: number; t: number; el: HTMLElement | null } = { x: 0, y: 0, t: 0, el: null };
 if (typeof window !== 'undefined') {
   window.addEventListener(
     'pointerdown',
     (e) => {
-      const el = (e.target as Element | null)?.closest?.('a, button, [role="button"], [role="tab"], [data-flip], li');
-      const r = el?.getBoundingClientRect();
-      lastPress = { x: e.clientX, y: e.clientY, t: performance.now(), rect: r && r.width < innerWidth * 0.9 ? { l: r.left, t: r.top, w: r.width, h: r.height } : null };
+      const t = e.target as Element | null;
+      // a space is its circle; anything else is the row, tab or button you pressed
+      const space = t?.closest?.('.space-item')?.querySelector<HTMLElement>('.space-icon');
+      const el = space ?? t?.closest?.<HTMLElement>('a, button, [role="button"], [role="tab"], li') ?? null;
+      lastPress = { x: e.clientX, y: e.clientY, t: performance.now(), el };
     },
     { capture: true, passive: true },
   );
+}
+
+/** The thing to lift for Focus: what you pressed, if it's still on screen and not huge. */
+function heroOf(el: HTMLElement | null) {
+  if (!el?.isConnected) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 8 || r.height < 8 || r.width > innerWidth * 0.8 || r.height > innerHeight * 0.5) return null;
+  if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return null;
+  // only things with a picture (a chat row, a tab, a space's circle): a bare word floating to the
+  // middle looks lost, so text-only buttons just get the blur
+  if (!el.classList.contains('space-icon') && !el.querySelector('img, svg, .rounded-full')) return null;
+  return { el, r };
 }
 
 /** The "place" a path is: home, or the chat / space it shows (so ?query changes don't count). */
@@ -90,6 +99,13 @@ type VT = { finished: Promise<void>; skipTransition: () => void };
 type DocVT = Document & { startViewTransition?: (cb: () => void) => VT };
 
 let moveId = 0;
+let heroEl: HTMLElement | null = null;
+function dropHero() {
+  if (!heroEl) return;
+  heroEl.classList.remove('vt-hero');
+  heroEl.style.removeProperty('view-transition-name');
+  heroEl = null;
+}
 let lastStart = 0;
 let running: VT | null = null;
 
@@ -134,6 +150,8 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         const b = tabIndex(next.location.pathname);
         const dir: 1 | -1 = kind === 'out' ? -1 : kind === 'in' ? 1 : b < a ? -1 : 1;
         const pressed = now - lastPress.t < 1500;
+        // going home isn't opening something, so it's just the blur
+        const hero = pressed && style === 'focus' && kind !== 'out' ? heroOf(lastPress.el) : null;
         const move: SkyMove = {
           id: ++moveId,
           style,
@@ -141,10 +159,12 @@ export function SkyRouter({ children }: { children: ReactNode }) {
           y: pressed ? lastPress.y : innerHeight / 2,
           dir,
           kind,
-          rect: pressed ? lastPress.rect : null,
+          rect: hero ? { l: hero.r.left, t: hero.r.top, w: hero.r.width, h: hero.r.height } : null,
         };
         const root = document.documentElement;
         root.dataset.vt = style;
+        // while we compare versions of Focus (a, b or c); not a setting
+        root.dataset.vtVariant = localStorage.getItem('themoon:vt-variant') || 'a';
         root.dataset.vtKind = kind;
         root.dataset.vtDir = dir > 0 ? 'fwd' : 'back';
         root.style.setProperty('--vt-x', `${move.x}px`);
@@ -152,11 +172,24 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         // the farthest corner from where it starts, so Moonlight's circle covers the screen
         const far = Math.hypot(Math.max(move.x, innerWidth - move.x), Math.max(move.y, innerHeight - move.y));
         root.style.setProperty('--vt-r', `${Math.ceil(far)}px`);
-        // the clicked thing's box, as an inset() from each edge, for Landing
-        const box = move.rect ?? { l: move.x - 40, t: move.y - 24, w: 80, h: 48 };
-        root.style.setProperty('--vt-box', `${box.t}px ${innerWidth - box.l - box.w}px ${innerHeight - box.t - box.h}px ${box.l}px`);
+        // Focus: the thing you pressed becomes its own layer that glides to the middle and grows
+        // (to about 60% of the window for a row, a third of the height for a circle), then blurs away
+        if (hero) {
+          const { el, r } = hero;
+          const round = Math.abs(r.width - r.height) < 4;
+          const goal = round ? Math.min(innerWidth, innerHeight) * 0.34 : Math.min(innerWidth * 0.62, r.width * 2.4, 760);
+          root.style.setProperty('--hero-dx', `${innerWidth / 2 - (r.left + r.width / 2)}px`);
+          root.style.setProperty('--hero-dy', `${innerHeight / 2 - (r.top + r.height / 2)}px`);
+          root.style.setProperty('--hero-s', `${Math.max(1.15, goal / r.width).toFixed(3)}`);
+          root.dataset.vtHero = round ? 'round' : 'card';
+          el.classList.add('vt-hero');
+          el.style.setProperty('view-transition-name', 'vt-hero');
+          heroEl = el;
+        }
         running?.skipTransition();
         const vt = doc.startViewTransition(() => {
+          // the old picture of it is taken by now: let the page forget it before the new screen is captured
+          dropHero();
           flushSync(() => {
             useSkyMove.setState({ move, place: to === 'home' ? 'home' : 'chat' });
             setState(next);
@@ -171,7 +204,9 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         vt.finished.finally(() => {
           if (running !== vt) return;
           running = null;
+          dropHero();
           delete root.dataset.vt;
+          delete root.dataset.vtHero;
           delete root.dataset.vtKind;
           delete root.dataset.vtDir;
           if (useSkyMove.getState().move?.id === move.id) useSkyMove.setState({ move: null });

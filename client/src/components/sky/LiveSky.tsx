@@ -121,7 +121,7 @@ function Sky() {
 
   const style = { '--pan-x': `${pan}%`, '--pan-y': place === 'home' ? '0%' : '-2.4%' } as CSSProperties;
   return (
-    <div ref={root} className="live-sky" data-still={still ? '' : undefined} data-zoom={move && move.style !== 'drift' && move.style !== 'moonlight' ? `${move.style}-${move.id % 2}` : undefined} style={style} aria-hidden>
+    <div ref={root} className="live-sky" data-still={still ? '' : undefined} data-zoom={move?.style === 'focus' ? `focus-${move.id % 2}` : undefined} style={style} aria-hidden>
       <div className="ls-pan">
         <div className="ls-zoom">
           <div className="ls-drift">
@@ -142,7 +142,7 @@ function Sky() {
   );
 }
 
-export const STAR_COLORS = ['255 246 232', '222 232 255', '255 228 205', '236 242 255', '200 215 255', '255 236 214'];
+const STAR_COLORS = ['255 246 232', '222 232 255', '255 228 205', '236 242 255', '200 215 255', '255 236 214'];
 
 /**
  * The brighter stars that twinkle: a fixed scatter for this size, thicker along the Milky Way.
