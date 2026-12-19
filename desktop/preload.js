@@ -22,6 +22,15 @@ contextBridge.exposeInMainWorld('themoonDesktop', {
       return () => ipcRenderer.removeListener('update:status', listener);
     },
   },
+  // Mute/deafen shortcuts outside the window, only while you're in a call.
+  voiceHotkeys: {
+    watch: (on) => ipcRenderer.send('hotkeys:watch', !!on),
+    onPress: (cb) => {
+      const listener = (_e, action) => cb(action === 'deafen' ? 'deafen' : 'mute');
+      ipcRenderer.on('hotkeys:press', listener);
+      return () => ipcRenderer.removeListener('hotkeys:press', listener);
+    },
+  },
   globalPtt: {
     watch: (code) => ipcRenderer.send('ptt:watch', code == null ? null : String(code)),
     onChange: (cb) => {

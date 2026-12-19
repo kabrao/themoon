@@ -9,7 +9,8 @@ import { jsonEq, useStore } from '../../lib/store';
 import type { PublicUser, SelfUser, SessionInfo } from '../../lib/types';
 import { Limits } from '../../lib/types';
 import { closeModal, copyText, toast, toastError } from '../../lib/ui';
-import { restartMic, SCREEN_PRESETS, switchDevice, type ScreenQuality } from '../../voice/voice';
+import { normalizeScreen, restartMic, SCREEN_FPS, SCREEN_SIZES, switchDevice, type ScreenFps, type ScreenSize } from '../../voice/voice';
+import { screenNeeds } from '../voice/ScreenShareMenu';
 import { Avatar } from '../Avatar';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
@@ -669,6 +670,19 @@ function VoiceSettings() {
         </div>
       ) : null}
 
+      <div className="divide-y divide-white/5 mt-4">
+        <SwitchRow
+          title="Mute and deafen shortcuts"
+          description={
+            (window as any).themoonDesktop?.voiceHotkeys
+              ? 'Ctrl+Shift+M mutes and Ctrl+Shift+D deafens while you’re in a call, even from a game or another app.'
+              : 'Ctrl+Shift+M mutes and Ctrl+Shift+D deafens while you’re in a call and this tab is focused.'
+          }
+          checked={prefs.voiceHotkeys}
+          onChange={(v) => setPrefs({ voiceHotkeys: v })}
+        />
+      </div>
+
       <h3 className="text-base font-semibold mt-10 mb-1">Voice processing</h3>
       <div className="mt-3">
       <Field label="Noise suppression">
@@ -706,15 +720,27 @@ function VoiceSettings() {
       </div>
 
       <h3 className="text-base font-semibold mt-10 mb-3">Screen share</h3>
-      <Field label="Default quality" hint="1080p 60 fps needs a fast upload (around 6 Mbit/s).">
-        <Select value={prefs.screenQuality} onChange={(e) => setPrefs({ screenQuality: e.target.value as ScreenQuality })}>
-          {(Object.keys(SCREEN_PRESETS) as ScreenQuality[]).map((k) => (
-            <option key={k} value={k}>
-              {SCREEN_PRESETS[k].label}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Field label="Size">
+          <Select value={normalizeScreen(prefs).size} onChange={(e) => setPrefs({ screenSize: e.target.value as ScreenSize })}>
+            {(Object.keys(SCREEN_SIZES) as ScreenSize[]).map((k) => (
+              <option key={k} value={k}>
+                {SCREEN_SIZES[k].label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Frames per second">
+          <Select value={normalizeScreen(prefs).fps} onChange={(e) => setPrefs({ screenFps: Number(e.target.value) as ScreenFps })}>
+            {SCREEN_FPS.map((f) => (
+              <option key={f} value={f}>
+                {f} fps
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <p className="text-xs text-shade mt-2">{screenNeeds(normalizeScreen(prefs).size, normalizeScreen(prefs).fps)}</p>
     </>
   );
 }
