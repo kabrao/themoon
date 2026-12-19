@@ -99,7 +99,7 @@ Three small personality flavors, all on (kabra picked all three). A device can k
 
 ## Focus
 
-Every interactive thing shows a 2px moon-gold ring with 2px offset on keyboard focus (`:focus-visible`), never on mouse click.
+Every interactive thing shows a 2px `moon` ring (silver, not gold) with 2px offset on keyboard focus (`:focus-visible`), never on mouse click.
 
 ## Components
 

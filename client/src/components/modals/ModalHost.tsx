@@ -128,9 +128,9 @@ function CreateGuildModal() {
   };
 
   return (
-    <Modal onClose={closeModal} title={mode === 'create' ? 'Start a space' : 'Join a space'}>
+    <Modal onClose={closeModal} title="New space">
       <div className="px-6 pb-6 pt-2">
-        <div className="flex gap-1 p-1 rounded-lg bg-night-0 mb-5">
+        <div className="flex gap-1 p-1 rounded-control bg-night-0 mb-5">
           {(['create', 'join'] as const).map((m) => (
             <button
               key={m}
@@ -138,7 +138,7 @@ function CreateGuildModal() {
                 setMode(m);
                 setError(null);
               }}
-              className={cn('flex-1 h-8 rounded-md text-sm font-medium', mode === m ? 'bg-night-4 text-regolith' : 'text-dust hover:text-regolith')}
+              className={cn('flex-1 h-8 rounded-chip text-sm font-medium', mode === m ? 'bg-night-4 text-regolith' : 'text-dust hover:text-regolith')}
             >
               {m === 'create' ? 'Create my own' : 'I have an invite'}
             </button>
@@ -166,7 +166,7 @@ function CreateGuildModal() {
           </div>
         ) : (
           <div className="space-y-5">
-            <Field label="Invite link" hint="Looks like https://your-server/invite/aB3dE5fG or just the code.">
+            <Field label="Invite link" hint={`Looks like ${location.origin}/invite/aB3dE5fG, or just the code.`}>
               <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the link here" autoFocus onKeyDown={(e) => e.key === 'Enter' && void join()} />
             </Field>
             {error ? <p className="text-sm text-rose">{error}</p> : null}
@@ -199,6 +199,18 @@ const USES: [number, string][] = [
   [100, '100 uses'],
 ];
 
+/** "Expires in 7 days (Saturday, Dec 26)", "Expires in 6 hours": words, not an all-number date */
+function expiresLabel(iso: string): string {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return 'Expired';
+  const mins = Math.round(ms / 60000);
+  if (mins < 60) return `Expires in ${plural(Math.max(1, mins), 'minute')}`;
+  const hours = Math.round(ms / 3600000);
+  if (hours < 24) return `Expires in ${plural(hours, 'hour')}`;
+  const day = new Date(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  return `Expires in ${plural(Math.round(ms / 86400000), 'day')} (${day})`;
+}
+
 function InviteModal({ guildId }: { guildId: string }) {
   const guild = useStore((s) => s.guilds[guildId]);
   const [invite, setInvite] = useState<Invite | null>(null);
@@ -227,10 +239,10 @@ function InviteModal({ guildId }: { guildId: string }) {
         <div className="flex gap-2 items-stretch">
           <div
             ref={linkRef}
-            className="flex-1 min-w-0 rounded-lg bg-night-1 border border-night-5 px-3 py-2 font-mono text-sm break-all select-all cursor-text"
+            className="flex-1 min-w-0 h-11 rounded-control bg-night-0/70 border border-white/[0.08] px-3.5 flex items-center font-mono text-[13px] select-all cursor-text"
             aria-label="Invite link"
           >
-            {url || 'Making a link…'}
+            <span className="truncate">{url || 'Making a link…'}</span>
           </div>
           <Button
             onClick={async () => {
@@ -247,7 +259,7 @@ function InviteModal({ guildId }: { guildId: string }) {
             }}
             disabled={!url}
             variant={copied ? 'success' : 'primary'}
-            className="self-start"
+            className="h-11"
           >
             {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? 'Copied' : 'Copy'}
           </Button>
@@ -275,7 +287,7 @@ function InviteModal({ guildId }: { guildId: string }) {
         {error ? <p className="text-sm text-rose">{error}</p> : null}
         <div className="flex justify-between items-center">
           <span className="text-xs text-shade">
-            {invite ? (invite.expiresAt ? `Expires ${formatStamp(invite.expiresAt)}` : 'Never expires') : ''}
+            {invite ? (invite.expiresAt ? expiresLabel(invite.expiresAt) : 'Never expires') : ''}
             {invite?.maxUses ? `, ${plural(invite.maxUses, 'use')}` : ''}
           </span>
           <Button variant="secondary" size="sm" onClick={() => void make(age, uses)}>
@@ -311,7 +323,7 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
     }
   };
   return (
-    <Modal onClose={closeModal} title={isCat ? 'New group of tabs' : 'New topic or room'}>
+    <Modal onClose={closeModal} title={isCat ? 'New group' : 'New topic or room'}>
       <div className="px-6 pb-6 pt-2 space-y-4">
         {!isCat ? (
           <div className="space-y-2" role="radiogroup" aria-label="Kind">
@@ -321,14 +333,16 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
                 role="radio"
                 aria-checked={type === t}
                 onClick={() => setType(t)}
-                className={cn('w-full flex items-center gap-3 p-3 rounded-lg text-left border', type === t ? 'bg-night-4 border-moon/40' : 'bg-night-3 border-transparent hover:bg-night-4')}
+                className={cn('w-full flex items-center gap-3 p-3 rounded-control text-left border transition-colors duration-150', type === t ? 'bg-night-4 border-moon/40' : 'bg-transparent border-[var(--line)] hover:bg-night-3')}
               >
                 {t === 'text' ? <MessagesSquare size={22} className="text-dust" /> : <Headphones size={22} className="text-dust" />}
                 <span className="flex-1">
                   <span className="block font-medium">{t === 'text' ? 'Topic' : 'Room'}</span>
                   <span className="block text-xs text-dust">{t === 'text' ? 'A place to chat: messages, pictures, GIFs, links' : 'Hang out: talk, video, share your screen'}</span>
                 </span>
-                <span className={cn('w-4 h-4 rounded-full border-2', type === t ? 'border-moon bg-moon' : 'border-shade')} />
+                <span className={cn('w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0', type === t ? 'border-moon' : 'border-shade')}>
+                  {type === t ? <span className="w-1.5 h-1.5 rounded-full bg-moon" /> : null}
+                </span>
               </button>
             ))}
           </div>
@@ -361,7 +375,7 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
             Cancel
           </Button>
           <Button onClick={() => void create()} loading={busy} disabled={!name.trim()}>
-            {isCat ? 'New group of tabs' : 'New topic or room'}
+            {isCat ? 'Create group' : type === 'text' ? 'Create topic' : 'Create room'}
           </Button>
         </div>
       </div>
@@ -494,9 +508,9 @@ function NewDmModal({ addTo }: { addTo?: string }) {
     }
   };
   return (
-    <Modal onClose={closeModal} title={addTo ? 'Add people to the group' : 'New message'}>
+    <Modal onClose={closeModal} title={addTo ? 'Add people to the group' : 'New chat'}>
       <div className="px-6 pb-6 pt-2">
-        <p className="text-sm text-dust mb-3">{addTo ? 'Pick who to add.' : `Pick one person for a DM, or up to ${max} for a group.`}</p>
+        <p className="text-sm text-dust mb-3">{addTo ? 'Pick who to add.' : `Pick one person to chat with, or up to ${max} for a group.`}</p>
         <div className="relative mb-3">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-shade" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" className="pl-9" autoFocus />

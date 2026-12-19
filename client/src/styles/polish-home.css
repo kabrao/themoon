@@ -1,1 +1,43 @@
 /* Polish round 2: home area. See /mnt/project-files/polish/AUDIT.md */
+
+/* 3. All chats: the row's hover light pokes out 12px on both sides, so the scroller makes room on the
+   left too (it clipped the left edge before). Net layout doesn't move. */
+@media (min-width: 768px) {
+  .home-chats-scroll {
+    margin-left: -12px;
+    padding-left: 12px;
+  }
+}
+
+/* 4. Live rooms (cards themes): the heading sits on the same line as "All chats".
+   The chats column starts at the hero (88) + its 56px gap. */
+@media (min-width: 768px) {
+  .room-cards {
+    top: calc(var(--top-h) + 36px + (144px * var(--z)));
+  }
+}
+
+/* 27. Simple: unread is rose (badge), not gold. Gold is only for the one key action. */
+[data-theme='simple'] .chat-time-new {
+  color: var(--color-regolith);
+}
+[data-theme='simple'] .unread-dot {
+  background: var(--color-badge);
+}
+
+/* 32. Snap off-scale sizes to the type scale (12 / 13). */
+.halo-center span {
+  font-size: calc(12px * var(--tk));
+}
+.halo-btn {
+  font-size: calc(13px * var(--tk));
+}
+.halo-more,
+.room-cards-head small,
+.card-face b {
+  font-size: 12px;
+}
+.gold-pill,
+.room-chip {
+  font-size: 13px;
+}

@@ -51,7 +51,7 @@ export function HomeView() {
           <TabStrip />
         </div>
         <div className="shrink-0 self-center flex items-center gap-1">
-          <button onClick={() => openSwitcher()} className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[13.5px]" aria-label="Find anything">
+          <button onClick={() => openSwitcher()} className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[13px]" aria-label="Find anything">
             <Search size={16} className="shrink-0" />
             <span className="max-lg:hidden">Find anything</span>
             <kbd className="max-lg:hidden ml-auto keycap">Ctrl K</kbd>
@@ -73,7 +73,7 @@ export function HomeView() {
           </section>
           <div className="home-under">
             {pending ? (
-              <button onClick={() => openSheet({ type: 'friends' })} className="press self-start h-9 px-3.5 rounded-full bg-lilac/15 ring-1 ring-inset ring-lilac/30 text-[13.5px] text-regolith inline-flex items-center gap-2 hover:bg-lilac/20">
+              <button onClick={() => openSheet({ type: 'friends' })} className="press self-start h-9 px-3.5 rounded-full bg-lilac/15 ring-1 ring-inset ring-lilac/30 text-[13px] text-regolith inline-flex items-center gap-2 hover:bg-lilac/20">
                 <UserPlus size={15} className="text-lilac" />
                 {pending === 1 ? 'Someone wants to be your friend' : `${pending} people want to be your friend`}
               </button>
@@ -105,7 +105,7 @@ function AllChats() {
         <h2 id="all-chats" className="home-h2 font-display">
           All chats
         </h2>
-        <span className="text-[12.5px] text-shade">
+        <span className="text-[12px] text-shade">
           {counts.unread ? `${counts.unread} unread, ` : ''}
           {counts.all} in all
         </span>
@@ -148,7 +148,7 @@ function ChatNudge() {
           <span className="w-10 h-10 shrink-0 rounded-full bg-night-3 text-dust flex items-center justify-center">
             <MessageCircleHeart size={19} />
           </span>
-          <p className="min-w-0 flex-1 text-[13.5px] text-dust leading-snug">Your friends are one message away. Say hi, or invite someone new.</p>
+          <p className="min-w-0 flex-1 text-[13px] text-dust leading-snug">Your friends are one message away. Say hi, or invite someone new.</p>
           <button onClick={() => openModal({ type: 'newDm' })} className="ghost-pill press shrink-0">
             Start a chat
           </button>
@@ -161,7 +161,7 @@ function ChatNudge() {
 function FriendChip({ id, onClick }: { id: string; onClick: () => void }) {
   const name = useStore((s) => displayName(s, id, null));
   return (
-    <button onClick={onClick} className="press h-9 pl-1 pr-3.5 rounded-full bg-white/[0.05] ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.09] flex items-center gap-2 text-[13.5px] text-regolith" aria-label={`Message ${name}`}>
+    <button onClick={onClick} className="press h-9 pl-1 pr-3.5 rounded-full bg-white/[0.05] ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.09] flex items-center gap-2 text-[13px] text-regolith" aria-label={`Message ${name}`}>
       <Avatar userId={id} size={28} />
       <span className="truncate max-w-[120px]">{name}</span>
     </button>
@@ -227,7 +227,7 @@ function MoonEmblem() {
       <div id="moon-tip" role="tooltip" className="moon-tip">
         <p className="font-display text-[22px] leading-none text-regolith">{moonPhaseName(phase)}</p>
         <p className="text-[13px] text-dust mt-1.5">{lit}% lit tonight</p>
-        <p className="text-[12.5px] text-shade mt-2">{phase < 0.5 ? `${full}. ${fresh}.` : `${fresh}. ${full}.`}</p>
+        <p className="text-[12px] text-shade mt-2">{phase < 0.5 ? `${full}. ${fresh}.` : `${fresh}. ${full}.`}</p>
       </div>
     </div>
   );

@@ -147,7 +147,7 @@ function Orbit({ rx, dotted }: { rx: number; dotted?: boolean }) {
 
 // Where faces sit on the orbit (degrees, 90 is front and center), clear of the room's name in the
 // middle and of the top of the orbit right over it.
-const ANGLES: number[][] = [[], [90], [60, 130], [90, 200, 340], [90, 145, 35, 200], [90, 145, 35, 200, 340], [90, 140, 40, 190, 350, 236], [90, 140, 40, 188, 352, 236, 304]];
+const ANGLES: number[][] = [[], [90], [55, 125], [90, 200, 340], [90, 145, 35, 200], [90, 145, 35, 200, 340], [90, 140, 40, 190, 350, 236], [90, 140, 40, 188, 352, 236, 304]];
 function angles(n: number) {
   return ANGLES[n] ?? Array.from({ length: n }, (_, i) => 90 + (i * 360) / n);
 }
