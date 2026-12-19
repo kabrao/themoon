@@ -9,7 +9,7 @@ import { jsonEq, useStore } from '../../lib/store';
 import type { PublicUser, SelfUser, SessionInfo } from '../../lib/types';
 import { Limits } from '../../lib/types';
 import { closeModal, copyText, toast, toastError } from '../../lib/ui';
-import { normalizeScreen, restartMic, SCREEN_FPS, SCREEN_SIZES, switchDevice, type ScreenFps, type ScreenSize } from '../../voice/voice';
+import { canSendH264, normalizeScreen, restartMic, SCREEN_FPS, SCREEN_SIZES, switchDevice, type ScreenFps, type ScreenSize } from '../../voice/voice';
 import { screenNeeds } from '../voice/ScreenShareMenu';
 import { Avatar } from '../Avatar';
 import { ProfileCard } from '../profile/ProfilePopout';
@@ -741,6 +741,16 @@ function VoiceSettings() {
         </Field>
       </div>
       <p className="text-xs text-shade mt-2">{screenNeeds(normalizeScreen(prefs).size, normalizeScreen(prefs).fps)}</p>
+      {canSendH264() && (
+        <div className="divide-y divide-white/5 mt-4">
+          <SwitchRow
+            title="Use my graphics card (test)"
+            description="Lets your graphics card encode the stream instead of the CPU, so games stutter less. Goes up to 1080p. If the card doesn’t take it, you’ll see a note and the CPU does it as before. Starts with your next share."
+            checked={!!prefs.screenGpu}
+            onChange={(v) => setPrefs({ screenGpu: v })}
+          />
+        </div>
+      )}
     </>
   );
 }

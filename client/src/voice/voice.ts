@@ -643,8 +643,25 @@ export async function startScreenShare() {
   }
 }
 
+/** Can this browser send H.264 at all? (The graphics card setting needs it.) */
+export function canSendH264() {
+  try {
+    return !!RTCRtpSender.getCapabilities?.('video')?.codecs.some((c) => c.mimeType.toLowerCase() === 'video/h264');
+  } catch {
+    return false;
+  }
+}
+
 async function shareScreen(r: Room) {
-  const { size, fps } = normalizeScreen(getPrefs());
+  const prefs = getPrefs();
+  // Graphics card test: graphics cards can't encode VP8, but they can encode H.264. The browser
+  // runs one encoder per copy of the stream and quietly moves a copy to the CPU when the card
+  // refuses its size: in 1.11.2 that was most likely the tiny 360p copy (too small) and 1440p (too
+  // big for this encoder). So here the stream stays at 1080p or less, and the only extra copy is 720p.
+  const gpu = !!prefs.screenGpu && canSendH264();
+  const picked = normalizeScreen(prefs);
+  const size: ScreenSize = gpu && picked.size === '1440p' ? '1080p' : picked.size;
+  const fps = picked.fps;
   const q = { ...SCREEN_SIZES[size], fps, bitrate: screenBitrate(size, fps) };
   let tracks: LocalTrack[] = [];
   try {
@@ -664,17 +681,21 @@ async function shareScreen(r: Room) {
         await r.localParticipant.publishTrack(t, {
           source: Track.Source.ScreenShare,
           screenShareEncoding: { maxBitrate: q.bitrate, maxFramerate: q.fps, priority: 'high' },
-          // One small extra copy (360p, 15 fps), only for thumbnails and friends whose connection
-          // can't take the full stream. It used to be 720p at 30 fps, and since a stream tile is
-          // usually narrower than 1280 px, almost everyone got that copy instead of the real one:
-          // blurry text, and games stuck at 30 fps.
-          screenShareSimulcastLayers: [screenLowLayer(q)],
+          // Smaller extra copies for thumbnails and for friends whose connection can't take the full
+          // stream. With only a 360p copy, anyone whose download was below the full stream's bitrate
+          // (5 to 16 Mbps) fell all the way to 360p and stayed there: tested on a throttled 4 Mbps
+          // link, the viewer sat on 360p for the whole call. A 720p copy in the middle catches them.
+          screenShareSimulcastLayers: gpu ? gpuLayers(capturedSize(t, q), q.fps) : screenLayers(capturedSize(t, q), q.fps),
+          simulcast: gpu ? capturedSize(t, q) >= 900 : true,
           // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games).
           degradationPreference: q.fps >= 60 ? 'balanced' : 'maintain-resolution',
-          // VP8. H.264 was tried in 1.11.2: in the desktop app it ran on the CPU (no graphics card
-          // encoder) and only the 360p copy got through, at 0.1 Mbps.
-          videoCodec: 'vp8',
+          // VP8 by default. H.264 was tried for everyone in 1.11.2: in the desktop app it ran on the
+          // CPU and only the 360p copy got through, at 0.1 Mbps. Now it's only the opt-in test above.
+          // Friends whose app can't play H.264 get a VP8 copy (LiveKit's backup codec).
+          videoCodec: gpu ? 'h264' : 'vp8',
+          ...(gpu ? { backupCodec: { codec: 'vp8' as const } } : {}),
         });
+        if (gpu) void reportEncoder(t);
       } else {
         await r.localParticipant.publishTrack(t, { source: Track.Source.ScreenShareAudio, ...SCREEN_AUDIO_PUBLISH });
       }
@@ -733,8 +754,47 @@ async function loopFree(tracks: LocalTrack[]): Promise<boolean> {
   return surface === 'browser';
 }
 
-function screenLowLayer(q: { fps: number }) {
-  return new VideoPreset(640, 360, 500_000, Math.min(q.fps, 15));
+/**
+ * The extra copies, smallest first: 360p at 15 fps (thumbnails, very slow connections) and, when the
+ * share is bigger than 720p, a 720p copy at up to 30 fps. The 720p copy costs the sharer some CPU
+ * (about half of a 1080p encode), which is the price of not dropping slow friends to 360p.
+ */
+export function screenLayers(shortSide: number, fps: number) {
+  const layers = [new VideoPreset(640, 360, 400_000, Math.min(fps, 15))];
+  // Only when 720p is clearly smaller than what's shared (a small window gets no copy that's the same size).
+  if (shortSide >= 900) layers.push(new VideoPreset(1280, 720, fps >= 60 ? 2_000_000 : 1_500_000, Math.min(fps, 30)));
+  return layers;
+}
+
+/** For the graphics card test: one 720p copy, nothing smaller (graphics cards refuse tiny sizes). */
+function gpuLayers(shortSide: number, fps: number) {
+  return shortSide >= 900 ? [new VideoPreset(1280, 720, fps >= 60 ? 2_000_000 : 1_500_000, Math.min(fps, 30))] : [];
+}
+
+/** Tell the sharer, once, whether the graphics card really took the stream. */
+async function reportEncoder(t: LocalTrack) {
+  await new Promise((res) => setTimeout(res, 5000));
+  try {
+    const report = await t.sender?.getStats();
+    let gpuUsed: boolean | undefined;
+    let any = false;
+    report?.forEach((s: any) => {
+      if (s.type !== 'outbound-rtp' || s.kind !== 'video' || !s.framesEncoded) return;
+      any = true;
+      if (s.powerEfficientEncoder === false) gpuUsed = false;
+      else if (s.powerEfficientEncoder === true && gpuUsed !== false) gpuUsed = true;
+    });
+    if (!any || gpuUsed === undefined) return;
+    toast(gpuUsed ? 'Your graphics card is encoding your stream.' : 'Your graphics card didn’t take the stream, so the CPU is encoding it.', gpuUsed ? 'success' : 'error');
+  } catch {
+    /* best effort */
+  }
+}
+
+/** The short side of what's really captured (a window can be smaller than the size picked in settings). */
+function capturedSize(t: LocalTrack, q: { width: number; height: number }) {
+  const set = t.mediaStreamTrack.getSettings();
+  return set.width && set.height ? Math.min(set.width, set.height) : Math.min(q.width, q.height);
 }
 
 export async function stopScreenShare() {
