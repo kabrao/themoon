@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
-import { CornerDownLeft, Headphones, MessagesSquare, Search, Users } from 'lucide-react';
+import { CornerDownLeft, Headphones, MessagesSquare, Search, Users, X } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { dmName, displayName, getState, isUnread, useStore } from '../../lib/store';
 import { openSwitcher, useUI } from '../../lib/ui';
@@ -55,6 +55,8 @@ function QuickSwitcher() {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [index, setIndex] = useState(0);
+  // a phone-width placeholder that fits next to the close button
+  const narrow = useMemo(() => window.matchMedia('(max-width: 639px)').matches, []);
   const list = useRef<HTMLDivElement>(null);
   const close = () => openSwitcher(false);
 
@@ -183,11 +185,20 @@ function QuickSwitcher() {
                 close();
               }
             }}
-            placeholder="Where to? Type a topic, room, friend or space"
-            className="flex-1 bg-transparent outline-none text-[17px] placeholder:text-shade"
+            placeholder={narrow ? 'Find a topic, room or friend' : 'Where to? Type a topic, room, friend or space'}
+            className="flex-1 min-w-0 text-ellipsis bg-transparent outline-none text-[17px] placeholder:text-shade"
             aria-label="Search places"
           />
-          <kbd className="keycap">Esc</kbd>
+          {/* keyboard hints only where there's a keyboard; on touch a plain close button instead */}
+          <kbd className="keycap max-sm:hidden pointer-coarse:hidden">Esc</kbd>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close"
+            className="press hidden max-sm:flex pointer-coarse:flex -mr-2 w-11 h-11 shrink-0 items-center justify-center rounded-control text-dust hover:text-regolith hover:bg-white/[0.07]"
+          >
+            <X size={18} />
+          </button>
         </div>
         <div ref={list} className="max-h-[50vh] overflow-y-auto scroll-thin p-2" role="listbox">
           {!q ? <div className="px-3 pt-1 pb-2 text-xs font-medium text-shade">Recent and unread</div> : null}
@@ -216,11 +227,11 @@ function QuickSwitcher() {
           ) : null}
         </div>
         <div className="flex items-center gap-4 px-4 h-9 border-t border-white/[0.06] text-[11px] text-shade">
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 max-sm:hidden pointer-coarse:hidden">
             <kbd className="keycap">↑</kbd>
             <kbd className="keycap">↓</kbd> to move
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 max-sm:hidden pointer-coarse:hidden">
             <kbd className="keycap">Enter</kbd> to open
           </span>
           <span className="ml-auto truncate">{me ? `Signed in as @${me.username}` : ''}</span>

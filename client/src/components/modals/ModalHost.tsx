@@ -166,7 +166,7 @@ function CreateGuildModal() {
           </div>
         ) : (
           <div className="space-y-5">
-            <Field label="Invite link" hint={`Looks like ${location.origin}/invite/aB3dE5fG, or just the code.`}>
+            <Field label="Invite link" hint={`Looks like ${location.host}/invite/aB3dE5fG, or just the code.`}>
               <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the link here" autoFocus onKeyDown={(e) => e.key === 'Enter' && void join()} />
             </Field>
             {error ? <p className="text-sm text-rose">{error}</p> : null}
@@ -242,7 +242,16 @@ function InviteModal({ guildId }: { guildId: string }) {
             className="flex-1 min-w-0 h-11 rounded-control bg-night-0/70 border border-white/[0.08] px-3.5 flex items-center font-mono text-[13px] select-all cursor-text"
             aria-label="Invite link"
           >
-            <span className="truncate">{url || 'Making a link…'}</span>
+            {/* the address can shrink, the code can't: it's the part that matters */}
+            {invite ? (
+              <>
+                <span className="sr-only">{location.protocol}//</span>
+                <span className="truncate text-dust">{location.host}/invite/</span>
+                <span className="shrink-0 text-regolith">{invite.code}</span>
+              </>
+            ) : (
+              <span className="truncate text-shade">Making a link…</span>
+            )}
           </div>
           <Button
             onClick={async () => {
@@ -323,7 +332,7 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
     }
   };
   return (
-    <Modal onClose={closeModal} title={isCat ? 'New group' : 'New topic or room'}>
+    <Modal onClose={closeModal} title={isCat ? 'New section' : 'New topic or room'}>
       <div className="px-6 pb-6 pt-2 space-y-4">
         {!isCat ? (
           <div className="space-y-2" role="radiogroup" aria-label="Kind">
@@ -347,7 +356,7 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
             ))}
           </div>
         ) : null}
-        <Field label={isCat ? 'Group name' : 'Name'}>
+        <Field label={isCat ? 'Section name' : 'Name'}>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -358,9 +367,9 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
           />
         </Field>
         {!isCat && categories.length ? (
-          <Field label="Group">
+          <Field label="Section">
             <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-              <option value="">No group</option>
+              <option value="">No section</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -375,7 +384,7 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
             Cancel
           </Button>
           <Button onClick={() => void create()} loading={busy} disabled={!name.trim()}>
-            {isCat ? 'Create group' : type === 'text' ? 'Create topic' : 'Create room'}
+            {isCat ? 'Create section' : type === 'text' ? 'Create topic' : 'Create room'}
           </Button>
         </div>
       </div>
@@ -413,8 +422,8 @@ function ChannelSettingsModal({ channelId }: { channelId: string }) {
     useUI.setState({
       modal: {
         type: 'confirm',
-        title: `Delete ${isCat ? 'this group' : channel.name}?`,
-        body: isCat ? 'The topics and rooms inside will stay, just without a group.' : 'Every message in it will be gone for good.',
+        title: `Delete ${isCat ? 'this section' : channel.name}?`,
+        body: isCat ? 'The topics and rooms inside will stay, just without a section.' : 'Every message in it will be gone for good.',
         confirmLabel: 'Delete',
         danger: true,
         onConfirm: async () => {
@@ -424,7 +433,7 @@ function ChannelSettingsModal({ channelId }: { channelId: string }) {
       },
     });
   return (
-    <Modal onClose={closeModal} title={isCat ? 'Edit group' : 'Edit topic or room'}>
+    <Modal onClose={closeModal} title={isCat ? 'Edit section' : 'Edit topic or room'}>
       <div className="px-6 pb-6 pt-2 space-y-4">
         <Field label="Name">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.CHANNEL_NAME_MAX} autoFocus />
@@ -435,9 +444,9 @@ function ChannelSettingsModal({ channelId }: { channelId: string }) {
           </Field>
         ) : null}
         {!isCat ? (
-          <Field label="Group">
+          <Field label="Section">
             <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-              <option value="">No group</option>
+              <option value="">No section</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
