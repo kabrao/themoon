@@ -51,7 +51,7 @@ export function UserSettings({ section }: { section?: string }) {
         { key: 'playing', label: 'What you play', icon: i(Music) },
       ],
     },
-    ...(me.isAdmin ? [{ title: 'This server', items: [{ key: 'admin', label: 'Admin', icon: i(Shield) }] }] : []),
+    ...(me.isAdmin ? [{ title: 'All of TheMoon', items: [{ key: 'admin', label: 'Admin', icon: i(Shield) }] }] : []),
   ];
   return (
     <SettingsShell groups={groups} active={active} onSelect={setActive} onClose={closeModal} startOnList={!section} footer={<AppUpdates />}>
