@@ -64,6 +64,41 @@ export interface Member {
   /** Role IDs (excluding @everyone) */
   roles: Snowflake[];
   joinedAt: string;
+  /** Timed out until this time (ISO), or null. While timed out they can read and listen, nothing more. */
+  timeoutUntil: string | null;
+}
+
+/** One line of a space's history (Space settings → History). */
+export type AuditAction =
+  | 'member.kick'
+  | 'member.ban'
+  | 'member.unban'
+  | 'member.timeout'
+  | 'member.timeout_end'
+  | 'member.roles'
+  | 'member.nickname'
+  | 'member.disconnect'
+  | 'role.create'
+  | 'role.update'
+  | 'role.delete'
+  | 'space.update'
+  | 'space.transfer'
+  | 'channel.create'
+  | 'channel.update'
+  | 'channel.delete'
+  | 'invite.create'
+  | 'invite.delete'
+  | 'emoji.create'
+  | 'emoji.delete';
+
+export interface AuditEntry {
+  id: Snowflake;
+  action: AuditAction;
+  actorId: Snowflake | null;
+  targetUserId: Snowflake | null;
+  /** Small, action-specific facts: names, reasons, what changed. Plain strings and numbers only. */
+  details: Record<string, string | number | boolean | string[] | null>;
+  createdAt: string;
 }
 
 export interface CustomEmoji {
@@ -151,6 +186,8 @@ export type MessageType = 'default' | 'reply' | 'call' | 'member_join' | 'pin' |
 
 export interface CallInfo {
   participants: Snowflake[];
+  /** People who pressed Decline and never joined */
+  declined?: Snowflake[];
   endedAt: string | null;
 }
 
@@ -204,6 +241,8 @@ export interface CallState {
   channelId: Snowflake;
   /** Users being rung right now */
   ringing: Snowflake[];
+  /** Users who pressed Decline since the last ring */
+  declined?: Snowflake[];
   startedBy: Snowflake;
   startedAt: string;
   messageId: Snowflake;
@@ -271,6 +310,8 @@ export interface Ban {
   user: PublicUser;
   reason: string;
   createdAt: string;
+  /** Who banned them (null if that account is gone) */
+  bannedById: Snowflake | null;
 }
 
 export interface GifResult {
@@ -325,7 +366,8 @@ export interface ServerToClientEvents {
 
   'message:create': (m: Message) => void;
   'message:update': (m: Message) => void;
-  'message:delete': (p: { id: Snowflake; channelId: Snowflake }) => void;
+  /** lastMessageId: the chat's newest message now, when the deleted one was the newest */
+  'message:delete': (p: { id: Snowflake; channelId: Snowflake; lastMessageId?: Snowflake | null }) => void;
   'reaction:add': (p: { messageId: Snowflake; channelId: Snowflake; emoji: string; userId: Snowflake }) => void;
   'reaction:remove': (p: { messageId: Snowflake; channelId: Snowflake; emoji: string; userId: Snowflake }) => void;
 
@@ -366,6 +408,8 @@ export interface ClientToServerEvents {
   'call:ring': (channelId: Snowflake) => void;
   'call:decline': (channelId: Snowflake) => void;
   'presence:idle': (idle: boolean) => void;
+  /** The window or tab is hidden (minimised, in the tray, another tab). Doesn't change presence; it lets phone notifications through. */
+  'presence:hidden': (hidden: boolean) => void;
 }
 
 // ---------------- Permissions ----------------
@@ -398,7 +442,6 @@ export const ALL_PERMISSIONS = Object.values(Permissions).reduce((a, b) => a | b
 
 export const DEFAULT_EVERYONE_PERMISSIONS =
   Permissions.CREATE_INVITE |
-  Permissions.MENTION_EVERYONE |
   Permissions.SEND_MESSAGES |
   Permissions.ATTACH_FILES |
   Permissions.ADD_REACTIONS |
@@ -413,7 +456,7 @@ export const PERMISSION_INFO: { key: PermissionName; label: string; description:
   { key: 'MANAGE_ROLES', label: 'Manage roles', description: 'Create and edit roles below their highest role, and give them to people.' },
   { key: 'MANAGE_CHANNELS', label: 'Manage topics and rooms', description: 'Create, edit, reorder and delete topics, rooms and groups of tabs.' },
   { key: 'MANAGE_EMOJIS', label: 'Manage emojis', description: 'Upload, rename and delete custom emojis.' },
-  { key: 'KICK_MEMBERS', label: 'Remove people', description: 'Remove people from the space (they can come back with an invite).' },
+  { key: 'KICK_MEMBERS', label: 'Remove and time out people', description: 'Remove people from the space (they can come back with an invite), or time them out so they can only read and listen for a while (mods lose their powers too).' },
   { key: 'BAN_MEMBERS', label: 'Ban people', description: 'Remove people and stop them from coming back.' },
   { key: 'CREATE_INVITE', label: 'Make invites', description: 'Make invite links to bring friends in.' },
   { key: 'CHANGE_NICKNAME', label: 'Change nickname', description: 'Change their own nickname in this space.' },
@@ -428,6 +471,35 @@ export const PERMISSION_INFO: { key: PermissionName; label: string; description:
   { key: 'VIDEO', label: 'Camera and screen share', description: 'Turn on their camera and share their screen in rooms.' },
   { key: 'MOVE_MEMBERS', label: 'Disconnect people', description: 'Kick people out of rooms.' },
 ];
+
+/**
+ * What a timeout takes away: everything except joining rooms to listen. That includes mod powers, so a
+ * timed-out mod can't keep banning people or "post" through topic names. Admins are never timed out.
+ */
+export const TIMEOUT_DENIED = ALL_PERMISSIONS & ~Permissions.CONNECT & ~Permissions.ADMINISTRATOR;
+
+/** Timeout lengths offered in the app (minutes). The server accepts anything up to 28 days. */
+export const TIMEOUT_CHOICES: { minutes: number; label: string }[] = [
+  { minutes: 5, label: '5 minutes' },
+  { minutes: 60, label: '1 hour' },
+  { minutes: 24 * 60, label: '1 day' },
+  { minutes: 7 * 24 * 60, label: '1 week' },
+];
+export const TIMEOUT_MAX_MINUTES = 28 * 24 * 60;
+
+export function isTimedOut(timeoutUntil: string | null | undefined, now = Date.now()): boolean {
+  return !!timeoutUntil && Date.parse(timeoutUntil) > now;
+}
+
+/**
+ * Apply a timeout to someone's permissions. Admins (and the owner, who has every permission) can't be
+ * timed out: they could just lift it themselves.
+ */
+export function applyTimeout(perms: number, timeoutUntil: string | null | undefined, now = Date.now()): number {
+  if (!isTimedOut(timeoutUntil, now)) return perms;
+  if ((perms & Permissions.ADMINISTRATOR) === Permissions.ADMINISTRATOR) return perms;
+  return perms & ~TIMEOUT_DENIED;
+}
 
 export function hasPermission(perms: number, perm: number): boolean {
   if ((perms & Permissions.ADMINISTRATOR) === Permissions.ADMINISTRATOR) return true;

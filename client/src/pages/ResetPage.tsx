@@ -27,6 +27,10 @@ export function ResetPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (password.length < Limits.PASSWORD_MIN) {
+      setError(`Use at least ${Limits.PASSWORD_MIN} characters.`);
+      return;
+    }
     if (password !== confirm) {
       setError('The two passwords don’t match.');
       return;
@@ -61,7 +65,7 @@ export function ResetPage() {
         />
       ) : invalid ? (
         <>
-          <h2 className="text-2xl font-semibold tracking-tight">Reset link expired</h2>
+          <h2 className="font-display text-[28px] leading-tight font-semibold">Reset link expired</h2>
           <p className="text-dust mt-2 text-[15px]">{invalid} Ask the server admin for a new one.</p>
           <Link to="/login" className="inline-block mt-6 text-sky hover:underline">
             Back to log in
@@ -73,9 +77,9 @@ export function ResetPage() {
         </div>
       ) : (
         <>
-          <h2 className="text-2xl font-semibold tracking-tight">Choose a new password</h2>
+          <h2 className="font-display text-[28px] leading-tight font-semibold">Choose a new password</h2>
           <p className="text-dust mt-2 mb-6 text-[15px]">For the account @{username}. You’ll be logged out everywhere else.</p>
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} noValidate className="space-y-4">
             <Field label="New password" hint={`At least ${Limits.PASSWORD_MIN} characters.`}>
               <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={Limits.PASSWORD_MIN} autoComplete="new-password" autoFocus />
             </Field>

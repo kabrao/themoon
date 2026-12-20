@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../ui';
+import { SubTitle } from './SettingsShell';
 
 type DesktopUpdate = {
   state: 'idle' | 'checking' | 'downloading' | 'ready' | 'manual' | 'error';
@@ -50,14 +51,19 @@ export function AppUpdates() {
                 : null;
 
   return (
-    <div className="mt-10">
-      <h3 className="text-base font-semibold mb-1">{updates ? 'Desktop app' : 'Updates'}</h3>
-      <p className="text-sm text-dust mb-3">
-        {updates && s ? `You have version ${s.current}. ` : ''}
-        {updates
-          ? 'The app checks for updates by itself every couple of hours. Press F5 to reload, or Ctrl+F5 to reload and clear the cache.'
-          : 'The website updates itself. If something looks stuck, reload it.'}
-      </p>
+    <div className="mt-8">
+      <SubTitle
+        sub={
+          <>
+            {updates && s ? `You have version ${s.current}. ` : ''}
+            {updates
+              ? 'The app checks for updates by itself every couple of hours. Press F5 to reload, or Ctrl+F5 to reload and clear the cache.'
+              : 'The website updates itself. If something looks stuck, reload it.'}
+          </>
+        }
+      >
+        {updates ? 'Desktop app' : 'Updates'}
+      </SubTitle>
       <div className="flex flex-wrap items-center gap-2">
         {updates ? (
           s?.state === 'ready' ? (

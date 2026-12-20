@@ -8,6 +8,7 @@ import {
   Phone,
   PhoneMissed,
   Pin,
+  PinOff,
   RotateCw,
   SmilePlus,
   Trash2,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { decodeContent, deleteMessageApi, editMessage, forgetRetry, retrySend, toggleReaction, togglePin } from '../../lib/chat';
 import { cn, formatDuration, formatFull, formatStamp, formatTime } from '../../lib/format';
+import { hasSalt } from '../../lib/salt';
 import { can, Permissions } from '../../lib/perms';
 import { sigStyle } from '../../lib/signature';
 import { dropPending, displayName, roleColor, useStore, type ChatMessage } from '../../lib/store';
@@ -24,11 +26,13 @@ import { confirmDialog, copyText, openModal, openProfile, setEditing, setReplyin
 import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { EmojiPickerPopover } from '../pickers/EmojiPicker';
-import { IconButton, MenuList, Popover, Spinner, Textarea, Tooltip, openContextMenu, type MenuItem } from '../ui';
+import { IconButton, MenuList, Popover, Spinner, Tooltip, openContextMenu, type MenuItem } from '../ui';
 import { Attachments, GifEmbedView, YouTubeEmbed, youtubeId } from './Attachments';
 import { MessageContent, plainPreview } from './MessageContent';
 import { Reactions } from './Reactions';
 import { collectLinks, parseMarkdown } from '../../lib/markdown';
+import { personProps } from '../profile/personMenu';
+import { moderationItems } from '../profile/personMenu';
 
 export interface MessageItemProps {
   m: ChatMessage;
@@ -64,6 +68,7 @@ function NameButton({ userId, guildId, className }: { userId: string | null; gui
       className={cn('font-medium hover:underline', !color && 'sig-text', className)}
       style={color ? { color } : sigStyle(userId)}
       onClick={(e) => userId && openProfile({ userId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
+      {...personProps(userId, guildId)}
     >
       {name}
     </button>
@@ -78,7 +83,7 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
   const metaUser = typeof m.meta?.userId === 'string' ? (m.meta.userId as string) : null;
   const time = (
     <Tooltip label={formatFull(m.createdAt)}>
-      <span className="text-xs text-shade ml-2">{formatStamp(m.createdAt)}</span>
+      <span className="text-xs text-shade ml-2 whitespace-nowrap">{hasSalt('words') ? formatTime(m.createdAt) : formatStamp(m.createdAt)}</span>
     </Tooltip>
   );
   let icon = <ArrowRight size={16} className="text-mint" />;
@@ -96,11 +101,20 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
   } else if (m.type === 'call') {
     const ended = m.call?.endedAt;
     const missed = ended && meId && m.authorId !== meId && !m.call?.participants.includes(meId);
-    icon = missed ? <PhoneMissed size={16} className="text-rose" /> : <Phone size={16} className="text-mint" />;
-    body = missed ? (
+    const iDeclined = missed && !!m.call?.declined?.includes(meId!);
+    // Nobody but the caller ever joined: it wasn't a call that "lasted" anything.
+    const unanswered = ended && meId && m.authorId === meId && (m.call?.participants ?? []).every((id) => id === meId);
+    icon = missed || unanswered ? <PhoneMissed size={16} className="text-rose" /> : <Phone size={16} className="text-mint" />;
+    body = iDeclined ? (
+      <>
+        You declined a call from <NameButton userId={m.authorId} guildId={null} className="text-regolith" />.
+      </>
+    ) : missed ? (
       <>
         You missed a call from <NameButton userId={m.authorId} guildId={null} className="text-regolith" />.
       </>
+    ) : unanswered ? (
+      <>{m.call?.declined?.length ? 'You called. They declined.' : 'You called. No answer.'}</>
     ) : ended ? (
       <>
         <NameButton userId={m.authorId} guildId={null} className="text-regolith" /> started a call that lasted {formatDuration(new Date(ended).getTime() - new Date(m.createdAt).getTime())}.
@@ -221,7 +235,7 @@ function EditBox({ m, channel }: { m: Message; channel: Channel }) {
   };
   return (
     <div className="mt-1">
-      <Textarea
+      <textarea
         ref={ref}
         value={text}
         rows={1}
@@ -240,7 +254,7 @@ function EditBox({ m, channel }: { m: Message; channel: Channel }) {
             void save();
           }
         }}
-        className="bg-night-0/70 border-white/10 text-[15px]"
+        className="w-full px-3.5 py-2.5 rounded-card bg-night-3 ring-1 ring-inset ring-white/[0.07] border-0 outline-none focus:ring-moon/45 text-regolith text-[15px] leading-[22px] resize-none scroll-thin transition-shadow duration-150"
         aria-label="Edit message"
       />
       <div className="text-xs text-shade mt-1">
@@ -326,15 +340,43 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         ...(canReact ? [{ label: 'Add reaction', icon: <SmilePlus size={16} />, onClick: () => setReactAnchor(lastRect.current) }] : []),
         ...(can(perms, Permissions.SEND_MESSAGES) ? [{ label: 'Reply', icon: <CornerUpLeft size={16} />, onClick: () => setReplying(channel.id, { messageId: m.id, ping: true }) }] : []),
         ...(mine ? [{ label: 'Edit message', icon: <Pencil size={16} />, onClick: () => setEditing(m.id) }] : []),
-        ...(canPin ? [{ label: m.pinned ? 'Unpin message' : 'Pin message', icon: <Pin size={16} />, onClick: () => void togglePin(m) }] : []),
+        ...(canPin ? [{ label: m.pinned ? 'Unpin message' : 'Pin message', icon: m.pinned ? <PinOff size={16} /> : <Pin size={16} />, onClick: () => void togglePin(m) }] : []),
         ...(m.content ? [{ label: 'Copy text', icon: <Copy size={16} />, onClick: () => void copyText(decodeContent(m.content, guildId), 'Message copied') }] : []),
         ...(mine || canManage ? [{ separator: true }, { label: 'Delete message', icon: <Trash2 size={16} />, danger: true, onClick: () => confirmDelete(m) }] : []),
+        // Mods: deal with the person who wrote it, right from the message.
+        ...(() => {
+          const mod = !mine && m.authorId ? moderationItems(guildId, m.authorId, { nameInLabel: true }) : [];
+          return mod.length ? [{ separator: true }, ...mod] : [];
+        })(),
       ];
 
   const onContext = (e: React.MouseEvent) => {
     if (!menu.length || (e.target as HTMLElement).closest('a, img, video')) return;
     lastRect.current = new DOMRect(e.clientX, e.clientY, 0, 0);
     openContextMenu(e, menu);
+    // one menu at a time: hide the hover toolbar until the menu closes (next click or key)
+    const row = e.currentTarget as HTMLElement;
+    row.classList.add('ctx-open');
+    const done = (ev: Event) => {
+      if (ev instanceof KeyboardEvent && /^Arrow|^(Home|End|Shift|Control|Alt|Meta)$|^\S$/.test(ev.key)) return;
+      row.classList.remove('ctx-open');
+      window.removeEventListener('pointerdown', done, true);
+      window.removeEventListener('keydown', done, true);
+    };
+    window.addEventListener('pointerdown', done, true);
+    window.addEventListener('keydown', done, true);
+  };
+  // One menu at a time: a profile card opened from this row (avatar or name) hides the hover toolbar until it closes
+  const onRowClick = (e: React.MouseEvent) => {
+    const opened = useUI.getState().profile;
+    if (!opened) return;
+    const row = e.currentTarget as HTMLElement;
+    row.classList.add('ctx-open');
+    const stop = useUI.subscribe((st) => {
+      if (st.profile === opened) return;
+      row.classList.remove('ctx-open');
+      stop();
+    });
   };
   const endHold = () => {
     window.clearTimeout(hold.current?.t);
@@ -366,6 +408,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         endHold();
         onContext(e);
       }}
+      onClick={onRowClick}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={endHold}
@@ -376,6 +419,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         mentionsMe && 'msg-mention',
         highlight && 'flash',
         fresh && 'msg-in',
+        fresh && mine && 'is-mine',
       )}
     >
       <div className="w-[38px] shrink-0">
@@ -390,6 +434,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
             className="press mt-0.5 w-[38px] h-[38px] rounded-full"
             aria-label="Open profile"
             onClick={(e) => m.authorId && openProfile({ userId: m.authorId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
+            {...personProps(m.authorId, guildId)}
           >
             <Avatar user={author} userId={m.authorId} size={38} />
           </button>
@@ -401,12 +446,13 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
           <div className="flex items-baseline gap-2 leading-5 mb-0.5">
             <NameButton userId={m.authorId} guildId={guildId} className="text-[14.5px] font-semibold" />
             <Tooltip label={formatFull(m.createdAt)}>
-              <span className="text-[12px] text-shade select-none tabular-nums">{sameDayAsToday(m.createdAt) ? time : formatStamp(m.createdAt)}</span>
+              <span className="text-[12px] text-shade select-none tabular-nums">{/* the day line above already says "Last night", so the words flavor shows only the time */}
+                {sameDayAsToday(m.createdAt) || hasSalt('words') ? time : formatStamp(m.createdAt)}</span>
             </Tooltip>
           </div>
         ) : null}
         {editing ? (
-          <div className="w-full max-w-[760px] px-3.5 py-2 rounded-card bubble">
+          <div className="w-full max-w-[760px]">
             <EditBox m={m} channel={channel} />
           </div>
         ) : m.content ? (
@@ -451,7 +497,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       </div>
 
       {!local && !editing ? (
-        <div className="absolute right-4 sm:right-6 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
+        <div className="msg-toolbar absolute right-4 sm:right-6 md:right-8 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
           {canReact ? (
             <IconButton label="Add reaction" onClick={(e) => setReactAnchor(e.currentTarget.getBoundingClientRect())}>
               <SmilePlus size={17} />

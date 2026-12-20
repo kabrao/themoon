@@ -84,6 +84,19 @@ export function GroupIcon({ size = 32 }: { size?: number }) {
   );
 }
 
+/**
+ * The whole greeting, said like a friend would at that hour (the "words" flavor):
+ * "Still up, Kabra?" after midnight, "Late one tonight, Kabra" before it.
+ */
+export function nightGreeting(name: string, d = new Date()) {
+  const h = d.getHours();
+  if (h < 5) return `Still up, ${name}?`;
+  if (h < 12) return `Good morning, ${name}`;
+  if (h < 18) return `Good afternoon, ${name}`;
+  if (h < 22) return `Good evening, ${name}`;
+  return `Late one tonight, ${name}`;
+}
+
 export function timeGreeting(d = new Date()) {
   const h = d.getHours();
   if (h < 5) return 'Up late';

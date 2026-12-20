@@ -378,7 +378,27 @@ describe('friends and DMs', () => {
     expect((await C.get(`/api/channels/${dm.id}/messages`)).status).toBe(404);
   });
 
+  it('a resend with the same nonce gives back the first message, and deleting an unread one takes its badge back', async () => {
+    const first = await A.post(`/api/channels/${dm.id}/messages`, { content: 'oops wrong chat', nonce: 'resend-1' });
+    expect(first.status).toBe(201);
+    const again = await A.post(`/api/channels/${dm.id}/messages`, { content: 'oops wrong chat', nonce: 'resend-1' });
+    expect(again.status).toBe(200);
+    expect(again.body.id).toBe(first.body.id);
+    expect(again.body.nonce).toBe('resend-1');
+    const list = (await A.get(`/api/channels/${dm.id}/messages`)).body as any[];
+    expect(list.filter((m) => m.content === 'oops wrong chat')).toHaveLength(1);
+    // B hasn't opened the DM: deleting it lowers B's badge and moves the chat's latest message back.
+    expect((await A.del(`/api/channels/${dm.id}/messages/${first.body.id}`)).status).toBe(200);
+    const gone = await B.waitFor('message:delete', (d) => d.id === first.body.id);
+    expect(gone.lastMessageId).not.toBe(first.body.id);
+    const rs = await B.waitFor('read:update', (r) => r.channelId === dm.id);
+    expect(rs.mentionCount).toBe(1); // "psst" is still unread
+  });
+
   it('DM calls ring and end', async () => {
+    // Do not disturb (set in the profile test above) isn't rung: back to online first.
+    expect((await B.patch('/api/users/@me', { status: 'online' })).status).toBe(200);
+    await A.waitFor('presence', (e) => e.status === 'online');
     const tok = await A.post('/api/voice/token', { channelId: dm.id });
     expect(tok.status).toBe(200);
     expect(tok.body.token.split('.')).toHaveLength(3);
@@ -391,6 +411,7 @@ describe('friends and DMs', () => {
     B.socket.emit('call:decline', dm.id);
     const declined = await A.waitFor('call:update', (c) => c.ringing.length === 0);
     expect(declined.ringing).toEqual([]);
+    expect(declined.declined).toEqual([bId]);
     A.socket.emit('voice:leave');
     await B.waitFor('call:delete', (c) => c.channelId === dm.id);
     const ended = await B.waitFor('message:update', (m) => m.id === callMsg.id);
