@@ -28,7 +28,6 @@ export function toPublicUser(r: any): PublicUser {
     bannerAnimated: !!r.banner_animated,
     accentColor: r.accent_color ?? null,
     bio: r.bio ?? '',
-    pronouns: r.pronouns ?? '',
     customStatus: r.custom_status ?? '',
     createdAt: iso(r.created_at)!,
   };

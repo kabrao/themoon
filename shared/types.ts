@@ -17,7 +17,6 @@ export interface PublicUser {
   bannerAnimated: boolean;
   accentColor: number | null;
   bio: string;
-  pronouns: string;
   customStatus: string;
   createdAt: string;
 }
@@ -536,7 +535,6 @@ export const Limits = {
   PASSWORD_MIN: 8,
   PASSWORD_MAX: 256,
   BIO_MAX: 190,
-  PRONOUNS_MAX: 40,
   CUSTOM_STATUS_MAX: 128,
   ACTIVITY_TEXT_MAX: 128,
   ACTIVITY_SOURCE_MAX: 32,

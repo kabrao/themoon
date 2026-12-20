@@ -81,6 +81,21 @@ export function PictureFramer({
   const fileRef = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
   const natural = useRef({ w: 0, h: 0 });
+  // The picture is laid out to fit inside the box ("contain"), so at the start of framing the
+  // whole picture is there to see. "cover" is the zoom at which it just fills the frame; every
+  // zoom below is counted from it (1 = fills the frame), so a 5:2 sky fills the banner frame
+  // exactly instead of starting zoomed in on its middle.
+  const shown = useRef({ w: 0, h: 0 });
+  const [cover, setCover] = useState(1);
+  const coverFor = (rot: number) => {
+    const box = document.querySelector<HTMLElement>('.framer');
+    const { w, h } = shown.current;
+    if (!box || !w || !h) return 1;
+    const cw = Math.min(box.clientWidth, box.clientHeight * aspect);
+    const ch = cw / aspect;
+    const [mw, mh] = rot % 180 ? [h, w] : [w, h];
+    return Math.max(cw / mw, ch / mh);
+  };
   // while saving, a paste or drop must not swap the picture under the upload
   const savingRef = useRef(false);
   savingRef.current = saving !== null;
@@ -162,6 +177,9 @@ export function PictureFramer({
 
   const onMediaLoaded = (m: { width: number; height: number; naturalWidth: number; naturalHeight: number }) => {
     natural.current = { w: m.naturalWidth, h: m.naturalHeight };
+    shown.current = { w: m.width, h: m.height };
+    const c = coverFor(0);
+    setCover(c);
     // focus the frame, so arrow keys move the picture and Enter saves right away
     document.querySelector<HTMLElement>('.framer-area, .framer')?.focus({ preventScroll: true });
     // the smallest zoom that still shows the whole picture inside the frame
@@ -170,14 +188,15 @@ export function PictureFramer({
     setMinZoom(Math.min(1, Math.max(0.1, fit)));
     // tall photos are usually people: start near the top so the face is in the circle, not the chest
     if (round && r < 0.85) {
-      const frame = m.width; // at the starting zoom the picture's width fills the round frame
-      const room = (m.height - frame) / 2;
-      setCrop({ x: 0, y: Math.max(0, room - m.height * 0.06) });
+      const h = m.height * c; // at the starting zoom the picture's width fills the round frame
+      const room = (h - m.width * c) / 2;
+      setCrop({ x: 0, y: Math.max(0, room - h * 0.06) });
     }
   };
 
   const turn = () => {
     setRotation((r) => (r + 90) % 360);
+    setCover(coverFor(rotation + 90));
     setZoom(1);
     setCrop({ x: 0, y: 0 });
     // the whole picture fits differently once it's on its side
@@ -335,19 +354,19 @@ export function PictureFramer({
                 <Cropper
                   image={source.url}
                   crop={crop}
-                  zoom={zoom}
+                  zoom={zoom * cover}
                   rotation={canRotate ? rotation : 0}
-                  minZoom={minZoom}
-                  maxZoom={4}
+                  minZoom={minZoom * cover}
+                  maxZoom={4 * cover}
                   zoomSpeed={0.15}
                   aspect={aspect}
                   cropShape={round ? 'round' : 'rect'}
                   showGrid={false}
-                  objectFit="cover"
-                  restrictPosition={zoom >= 1}
+                  objectFit="contain"
+                  restrictPosition={zoom >= 0.999}
                   keyboardStep={8}
                   onCropChange={setCrop}
-                  onZoomChange={setZoom}
+                  onZoomChange={(z) => setZoom(z / cover)}
                   onCropComplete={(pct, px) => setArea({ pct, px })}
                   onMediaLoaded={onMediaLoaded}
                   disableAutomaticStylesInjection
@@ -503,7 +522,7 @@ function CameraShot({ round, aspect, onShot, onBack, onError }: { round: boolean
   );
 }
 
-/** Night-sky banners drawn in the browser. Picking one opens it in the framer like any picture. */
+/** Night-sky banners cut from the real sky photos. Picking one opens it in the framer like any picture. */
 function SceneGrid({ onPick, disabled }: { onPick: (f: File) => void; disabled: boolean }) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -511,9 +530,10 @@ function SceneGrid({ onPick, disabled }: { onPick: (f: File) => void; disabled: 
     let alive = true;
     (async () => {
       for (const s of SKY_SCENES) {
-        const cv = await paintScene(s, 300, 120);
+        const cv = await paintScene(s, 400, 160).catch(() => null);
         if (!alive) return;
-        const url = cv.toDataURL('image/png');
+        if (!cv) continue;
+        const url = cv.toDataURL('image/jpeg', 0.85);
         setThumbs((t) => ({ ...t, [s.id]: url }));
       }
     })();
@@ -541,7 +561,7 @@ function SceneGrid({ onPick, disabled }: { onPick: (f: File) => void; disabled: 
             className="group relative rounded-lg overflow-hidden ring-1 ring-[var(--line)] hover:ring-[rgb(var(--accent-rgb)/0.5)] focus-visible:ring-2 focus-visible:ring-[rgb(var(--accent-rgb)/0.8)] aspect-[5/2] bg-night-0 text-left disabled:opacity-60"
           >
             {thumbs[s.id] ? <img src={thumbs[s.id]} alt="" className="absolute inset-0 w-full h-full object-cover" /> : null}
-            <span className="absolute left-2 bottom-1.5 text-[12px] text-regolith/90 [text-shadow:0_1px_3px_rgb(0_0_0/0.7)]">{busy === s.id ? 'Painting…' : s.name}</span>
+            <span className="absolute left-2 bottom-1.5 text-[12px] text-regolith/90 [text-shadow:0_1px_3px_rgb(0_0_0/0.7)]">{busy === s.id ? 'Getting it ready…' : s.name}</span>
           </button>
         ))}
       </div>

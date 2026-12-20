@@ -510,8 +510,12 @@ describe('profiles', () => {
   });
 
   it('updates profile + status', async () => {
-    const r = await B.patch('/api/users/@me', { bio: 'hello moon', pronouns: 'he/him', accentColor: 0x123456, status: 'dnd' });
+    const r = await B.patch('/api/users/@me', { bio: 'hello moon', accentColor: 0x123456, status: 'dnd' });
     expect(r.body.bio).toBe('hello moon');
+    // pronouns were taken off profiles: old pages that still send them are ignored, and nothing shows them
+    const old = await B.patch('/api/users/@me', { pronouns: 'he/him' });
+    expect(old.status).toBe(200);
+    expect(old.body.pronouns).toBeUndefined();
     const p = await A.waitFor('presence', (e) => e.status === 'dnd');
     expect(p.status).toBe('dnd');
   });

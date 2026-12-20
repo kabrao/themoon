@@ -49,7 +49,6 @@ usersRouter.get('/users/@me', async (req, res) => {
 const profileSchema = z.object({
   displayName: z.string().trim().max(Limits.DISPLAY_NAME_MAX).nullable().optional(),
   bio: z.string().max(Limits.BIO_MAX).optional(),
-  pronouns: z.string().trim().max(Limits.PRONOUNS_MAX).optional(),
   accentColor: z.number().int().min(0).max(0xffffff).nullable().optional(),
   customStatus: z.string().trim().max(Limits.CUSTOM_STATUS_MAX).optional(),
   status: z.enum(['online', 'idle', 'dnd', 'invisible']).optional(),
@@ -66,7 +65,6 @@ usersRouter.patch('/users/@me', async (req, res) => {
   };
   if (b.displayName !== undefined) add('display_name', b.displayName ? b.displayName : null);
   if (b.bio !== undefined) add('bio', b.bio);
-  if (b.pronouns !== undefined) add('pronouns', b.pronouns);
   if (b.accentColor !== undefined) add('accent_color', b.accentColor);
   if (b.customStatus !== undefined) add('custom_status', b.customStatus);
   if (b.status !== undefined) add('status', b.status);

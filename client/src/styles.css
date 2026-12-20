@@ -3538,7 +3538,109 @@ html[data-vt='wave']::view-transition-old(root) {
   outline-offset: 2px;
 }
 
-/* Editable profile card in Settings (ProfileCard onEdit): parts light up softly when you point at them. */
+/* Settings → Profile (settings/ProfileStudio.tsx): your card is the editor, on a stage that takes
+   the night of whichever theme you look at it in. */
+.studio-stage {
+  background:
+    radial-gradient(90% 70% at 50% 0%, rgb(var(--halo-rgb, 200 210 235) / 0.07), transparent 70%),
+    var(--color-night-0);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background-color 0.25s var(--ease-glide);
+}
+/* in Cinematic night the stage is the same real sky as Home, deep behind the card */
+.studio-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(180deg, rgb(4 6 12 / 0.35), rgb(4 6 12 / 0.55) 45%, rgb(4 6 12 / 0.82) 80%, rgb(4 6 12 / 0.9)),
+    url('/sky/today-hd-1920.avif') 70% 30% / cover;
+  transition: opacity 0.3s var(--ease-glide);
+}
+:root[data-theme='night'] .studio-stage:not([data-theme])::before,
+:root:not([data-theme]) .studio-stage:not([data-theme])::before,
+.studio-stage[data-theme='night']::before {
+  opacity: 1;
+}
+.studio-stage > * {
+  position: relative;
+}
+[data-theme='simple'].studio-stage,
+[data-theme='simple'] .studio-stage {
+  background: var(--color-night-1);
+}
+.studio-card {
+  border: 1px solid color-mix(in oklab, var(--card-accent) 30%, transparent);
+  box-shadow:
+    0 2px 6px rgb(1 4 18 / 0.35),
+    0 30px 70px -20px rgb(1 4 18 / 0.7),
+    0 -20px 60px -30px color-mix(in oklab, var(--card-accent) 45%, transparent);
+}
+[data-theme='simple'] .studio-card {
+  box-shadow: 0 1px 3px rgb(20 30 60 / 0.12), 0 20px 50px -20px rgb(20 30 60 / 0.25);
+}
+.studio-swap {
+  animation: pop-in 0.22s var(--ease-spring) both;
+}
+/* Text you can type into right on the card: it reads as the card until you point at it or type. */
+.studio-field {
+  display: block;
+  background: transparent;
+  color: var(--color-regolith);
+  border-radius: 10px;
+  outline: none;
+  box-shadow: inset 0 0 0 1px transparent;
+  transition: background-color 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+.studio-field::placeholder {
+  color: var(--color-shade);
+}
+.studio-field:hover {
+  background: rgb(var(--accent-rgb) / 0.05);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.studio-field:focus,
+.studio-field:focus-visible {
+  background: var(--color-night-0);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.55), 0 0 0 4px rgb(var(--accent-rgb) / 0.1);
+}
+.studio-box {
+  background: rgb(var(--accent-rgb) / 0.035);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.studio-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  transition: transform 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+.studio-swatch:hover {
+  transform: scale(1.1);
+}
+.studio-swatch.is-on {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 0 0 2px var(--color-night-2), 0 0 0 4px var(--color-moon);
+}
+label.studio-swatch {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.studio-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-shade);
+  animation: studio-dot 1s ease-in-out infinite alternate;
+}
+@keyframes studio-dot {
+  to {
+    opacity: 0.3;
+  }
+}
+
+/* "Change" on a picture you can point at (the profile card in Settings, the picture on My account) */
 .edit-spot .edit-pill {
   opacity: 0;
   transition: opacity 0.15s ease;
@@ -3554,11 +3656,14 @@ html[data-vt='wave']::view-transition-old(root) {
   background: rgb(4 6 12 / 0.45);
 }
 .edit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   line-height: 1;
-  padding: 6px 9px;
+  padding: 7px 10px;
   border-radius: 999px;
-  color: var(--color-regolith);
+  color: #eef0f5;
   background: rgb(4 6 12 / 0.62);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
   backdrop-filter: blur(6px);
@@ -3567,16 +3672,4 @@ html[data-vt='wave']::view-transition-old(root) {
   .edit-spot .edit-pill {
     opacity: 1;
   }
-}
-.edit-text {
-  border-radius: 6px;
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
-}
-.edit-text:is(:hover, :focus-visible) {
-  background-color: rgb(var(--accent-rgb) / 0.06);
-  box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / 0.06);
-  outline: none;
-}
-.edit-empty {
-  color: var(--color-shade);
 }
