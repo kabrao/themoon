@@ -170,7 +170,7 @@ function Roles({ guildId }: { guildId: string }) {
               return (
                 <div key={r.id} className={cn('group flex items-center gap-2 h-9 px-2 rounded-md cursor-pointer', sel === r.id ? 'bg-night-4' : 'hover:bg-night-3')} onClick={() => setSel(r.id)}>
                   <span className="w-3 h-3 rounded-full shrink-0" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />
-                  <span className="flex-1 truncate text-sm">{r.name}</span>
+                  <span className="flex-1 truncate text-sm">{r.isDefault ? 'Everyone' : r.name}</span>
                   {!r.isDefault ? <span className="text-xs text-shade tabular-nums">{counts[r.id] ?? 0}</span> : null}
                   {!r.isDefault && editable(r) ? (
                     <span className="hidden group-hover:flex">
@@ -192,7 +192,7 @@ function Roles({ guildId }: { guildId: string }) {
             <RoleEditor key={role.id} guildId={guildId} role={role} canEdit={editable(role)} myPerms={myPerms} onDeleted={() => setSel(null)} />
           ) : (
             <Card>
-              <p className="text-dust text-sm">Pick a role to edit it. The @everyone role sets what everybody can do by default.</p>
+              <p className="text-dust text-sm">Pick a role to edit it. The Everyone role sets what everybody can do by default.</p>
             </Card>
           )}
         </div>
@@ -257,7 +257,7 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
             <div className="flex items-center justify-between py-3">
               <div>
                 <div className="text-[15px]">Anyone can @mention this role</div>
-                <div className="text-[13px] text-dust">People with “Mention @everyone” can always mention it.</div>
+                <div className="text-[13px] text-dust">People with “Mention everyone” can always mention it.</div>
               </div>
               <Switch checked={mentionable} onChange={setMentionable} disabled={!canEdit} label="Mentionable" />
             </div>

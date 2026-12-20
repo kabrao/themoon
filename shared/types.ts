@@ -484,7 +484,7 @@ export const PERMISSION_INFO: { key: PermissionName; label: string; description:
   { key: 'SEND_MESSAGES', label: 'Send messages', description: 'Send messages in topics.' },
   { key: 'ATTACH_FILES', label: 'Attach files', description: 'Upload images, videos and files.' },
   { key: 'ADD_REACTIONS', label: 'Add reactions', description: 'React to messages with emoji.' },
-  { key: 'MENTION_EVERYONE', label: 'Mention @everyone', description: 'Ping everyone in the space with @everyone or @here.' },
+  { key: 'MENTION_EVERYONE', label: 'Mention everyone', description: 'Ping the whole space by typing @everyone or @here.' },
   { key: 'MANAGE_MESSAGES', label: 'Manage messages', description: 'Delete other people’s messages and pin messages.' },
   { key: 'CONNECT', label: 'Join rooms', description: 'Join voice rooms.' },
   { key: 'SPEAK', label: 'Speak', description: 'Talk in rooms.' },
