@@ -53,7 +53,8 @@ export function QuickSwitcherHost() {
 
 function QuickSwitcher() {
   const navigate = useNavigate();
-  const [q, setQ] = useState('');
+  // typing in Find anything before the box opened: start with what was typed
+  const [q, setQ] = useState(() => useUI.getState().switcherSeed);
   const [index, setIndex] = useState(0);
   // a phone-width placeholder that fits next to the close button
   const narrow = useMemo(() => window.matchMedia('(max-width: 639px)').matches, []);

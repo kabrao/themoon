@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { requestFindFocus } from './ui';
 
 /**
  * The top left: a locked "Tonight" button that always takes you home, then your tabs, like a
@@ -119,6 +120,13 @@ export function newTab(): string | null {
   tabs.splice(i < 0 ? tabs.length : i + 1, 0, tab);
   save({ tabs, active: tab.id });
   return tab.path;
+}
+
+/** "+" and Ctrl+T: a new tab, with the cursor waiting in Find anything. Returns its path. */
+export function openNewTab(): string | null {
+  const path = newTab();
+  if (path) requestFindFocus();
+  return path;
 }
 
 /** Makes a tab the open one. Returns where to go. */
