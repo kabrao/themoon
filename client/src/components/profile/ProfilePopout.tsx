@@ -7,6 +7,7 @@ import { can, canModerate, guildPerms, Permissions } from '../../lib/perms';
 import { usePrefs } from '../../lib/prefs';
 import { displayName, getState, jsonEq, upsertUser, useStore } from '../../lib/store';
 import type { Channel, PublicUser, Role } from '../../lib/types';
+import { isTimedOut } from '../../lib/types';
 import { confirmDialog, openModal, openProfile, toastError, useUI } from '../../lib/ui';
 import { bannerUrl, idColor } from '../../lib/urls';
 import { setUserVolume, useVoice } from '../../voice/voice';
@@ -103,7 +104,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
   const canRoles = !!guildId && can(perms, Permissions.MANAGE_ROLES) && (isMe || moderatable);
   const myHighest = getState().me ? roles.filter((r) => getState().members[guildId ?? '']?.[me!.id]?.roles.includes(r.id)).reduce((h, r) => Math.max(h, r.position), 0) : 0;
   const isOwnerViewer = !!guildId && getState().guilds[guildId]?.ownerId === me?.id;
-  const assignable = roles.filter((r) => !member?.roles.includes(r.id) && (isOwnerViewer || r.position < myHighest));
+  const assignable = roles.filter((r) => !member?.roles.includes(r.id) && (isOwnerViewer || (r.position < myHighest && (can(perms, Permissions.ADMINISTRATOR) || (r.permissions & ~perms) === 0))));
 
   const setRoles = async (ids: string[]) => {
     try {
@@ -120,38 +121,16 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
       modItems.push({ label: 'Disconnect from voice', onClick: () => post(`/guilds/${guildId}/members/${userId}/voice-disconnect`).catch(toastError) });
     }
     if (can(perms, Permissions.KICK_MEMBERS) && moderatable) {
-      modItems.push({
-        label: `Kick ${name}`,
-        danger: true,
-        onClick: () =>
-          confirmDialog({
-            title: `Kick ${name}?`,
-            body: `They’ll be removed from ${guildName}. They can come back with a new invite.`,
-            confirmLabel: 'Kick',
-            danger: true,
-            onConfirm: async () => {
-              await del(`/guilds/${guildId}/members/${userId}`);
-              openProfile(null);
-            },
-          }),
-      });
+      const timedOut = isTimedOut(member?.timeoutUntil);
+      modItems.push(
+        timedOut
+          ? { label: 'End timeout', onClick: () => void del(`/guilds/${guildId}/members/${userId}/timeout`).catch(toastError) }
+          : { label: `Time out ${name}`, onClick: () => openModal({ type: 'moderate', guildId, userId, action: 'timeout' }) },
+        { label: `Remove ${name}`, danger: true, onClick: () => openModal({ type: 'moderate', guildId, userId, action: 'kick' }) },
+      );
     }
     if (can(perms, Permissions.BAN_MEMBERS) && moderatable) {
-      modItems.push({
-        label: `Ban ${name}`,
-        danger: true,
-        onClick: () =>
-          confirmDialog({
-            title: `Ban ${name}?`,
-            body: `They’ll be removed from ${guildName} and can’t rejoin until you unban them in Space settings.`,
-            confirmLabel: 'Ban',
-            danger: true,
-            onConfirm: async () => {
-              await put(`/guilds/${guildId}/bans/${userId}`, { reason: '' });
-              openProfile(null);
-            },
-          }),
-      });
+      modItems.push({ label: `Ban ${name}`, danger: true, onClick: () => openModal({ type: 'moderate', guildId, userId, action: 'ban' }) });
     }
   }
   if (!isMe && rel === 'friend') {

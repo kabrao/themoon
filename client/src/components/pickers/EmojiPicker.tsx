@@ -108,6 +108,13 @@ export function EmojiPicker({ onPick, guildId }: { onPick: (emoji: string) => vo
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter picks the first match, like typing :name: in the message box.
+              if (e.key === 'Enter' && searchResults?.length) {
+                e.preventDefault();
+                pick(searchResults[0]);
+              }
+            }}
             placeholder="Find an emoji"
             className="w-full h-9 pl-8 pr-2 rounded-md bg-night-0 text-sm outline-none ring-1 ring-transparent focus:ring-moon/60 placeholder:text-shade"
           />

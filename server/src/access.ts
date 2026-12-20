@@ -1,4 +1,4 @@
-import { ALL_PERMISSIONS, Permissions, hasPermission } from '../../shared/types';
+import { ALL_PERMISSIONS, Permissions, applyTimeout, hasPermission } from '../../shared/types';
 import { one, q, type Db, pool } from './db';
 import { forbidden, notFound } from './lib/errors';
 
@@ -52,7 +52,7 @@ export async function guildAccess(guildId: string, userId: string, db: Db = pool
     isOwner,
     roles,
     roleIds,
-    perms: computePermissions(isOwner, roles, roleIds),
+    perms: applyTimeout(computePermissions(isOwner, roles, roleIds), member.timeout_until ? new Date(member.timeout_until).toISOString() : null),
     highest: highestPosition(isOwner, roles, roleIds),
   };
 }

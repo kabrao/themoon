@@ -3,12 +3,12 @@ import { ArrowUp, AtSign, Plus, EyeOff, FileText, MessagesSquare, Smile, Sticker
 import { sendMessage } from '../../lib/chat';
 import { drafts, setAttachedCount } from '../../lib/drafts';
 import { loadEmoji, searchEmoji } from '../../lib/emoji';
-import { cn, formatBytes } from '../../lib/format';
+import { cn, formatBytes, timeoutEnds } from '../../lib/format';
 import { can, Permissions } from '../../lib/perms';
 import { emitTyping } from '../../lib/socket';
 import { allEmojis, displayName, dmName, getState, roleColor, useStore } from '../../lib/store';
 import type { Channel, GifResult } from '../../lib/types';
-import { Limits } from '../../lib/types';
+import { Limits, isTimedOut } from '../../lib/types';
 import { setEditing, setReplying, toast, useUI } from '../../lib/ui';
 import { emojiUrl } from '../../lib/urls';
 import { Avatar } from '../Avatar';
@@ -92,6 +92,10 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
   const sendBtn = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
+  const myTimeout = useStore((s) => {
+    const t = channel.guildId && s.me ? s.members[channel.guildId]?.[s.me.id]?.timeoutUntil : null;
+    return isTimedOut(t) ? t! : null;
+  });
   const canSend = can(perms, Permissions.SEND_MESSAGES);
   const canAttach = can(perms, Permissions.ATTACH_FILES);
 
@@ -422,7 +426,9 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
   if (!canSend) {
     return (
       <div className="px-3 sm:px-6 pb-6 pt-1">
-        <div className="h-12 rounded-card bg-night-3/60 flex items-center px-4 text-sm text-shade">You can’t send messages here.</div>
+        <div className="h-12 rounded-card bg-night-3/60 flex items-center px-4 text-sm text-shade">
+          {myTimeout ? `You’re timed out until ${timeoutEnds(myTimeout)}. You can still read and listen.` : 'You can’t send messages here.'}
+        </div>
       </div>
     );
   }
