@@ -3,7 +3,7 @@ import { Phone, Video } from 'lucide-react';
 import { getSocket } from '../../lib/socket';
 import { jsonEq, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
-import { joinVoice, ring, toggleCamera, useVoice } from '../../voice/voice';
+import { joinVoice, ring, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { Button } from '../ui';
 import { cn } from '../../lib/format';
@@ -17,6 +17,7 @@ export function CallArea({ channel }: { channel: Channel }) {
   const inVoice = useStore((s) => Object.values(s.voice).filter((v) => v.channelId === channel.id).map((v) => v.userId), jsonEq);
   const meId = useStore((s) => s.me?.id);
   const ringingOthers = !!call && call.ringing.some((id) => id !== meId);
+  const declined = !!call && (call.declined ?? []).some((id) => id !== meId);
   const streaming = useAnyScreen();
 
   // Outgoing ring while we wait for them to pick up
@@ -37,7 +38,7 @@ export function CallArea({ channel }: { channel: Channel }) {
               'Ringing…'
             ) : (
               <>
-                No answer yet.
+                {declined ? 'They declined.' : 'No answer yet.'}
                 <button className="text-sky hover:underline" onClick={() => getSocket()?.emit('call:ring', channel.id)}>
                   Ring again
                 </button>
@@ -66,7 +67,7 @@ export function CallArea({ channel }: { channel: Channel }) {
         <Button
           variant="secondary"
           onClick={async () => {
-            if (await joinVoice(channel.id)) void toggleCamera();
+            void joinVoice(channel.id, { video: true });
           }}
         >
           <Video size={16} /> Join with video

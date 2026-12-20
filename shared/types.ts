@@ -186,6 +186,8 @@ export type MessageType = 'default' | 'reply' | 'call' | 'member_join' | 'pin' |
 
 export interface CallInfo {
   participants: Snowflake[];
+  /** People who pressed Decline and never joined */
+  declined?: Snowflake[];
   endedAt: string | null;
 }
 
@@ -239,6 +241,8 @@ export interface CallState {
   channelId: Snowflake;
   /** Users being rung right now */
   ringing: Snowflake[];
+  /** Users who pressed Decline since the last ring */
+  declined?: Snowflake[];
   startedBy: Snowflake;
   startedAt: string;
   messageId: Snowflake;
@@ -362,7 +366,8 @@ export interface ServerToClientEvents {
 
   'message:create': (m: Message) => void;
   'message:update': (m: Message) => void;
-  'message:delete': (p: { id: Snowflake; channelId: Snowflake }) => void;
+  /** lastMessageId: the chat's newest message now, when the deleted one was the newest */
+  'message:delete': (p: { id: Snowflake; channelId: Snowflake; lastMessageId?: Snowflake | null }) => void;
   'reaction:add': (p: { messageId: Snowflake; channelId: Snowflake; emoji: string; userId: Snowflake }) => void;
   'reaction:remove': (p: { messageId: Snowflake; channelId: Snowflake; emoji: string; userId: Snowflake }) => void;
 
@@ -403,6 +408,8 @@ export interface ClientToServerEvents {
   'call:ring': (channelId: Snowflake) => void;
   'call:decline': (channelId: Snowflake) => void;
   'presence:idle': (idle: boolean) => void;
+  /** The window or tab is hidden (minimised, in the tray, another tab). Doesn't change presence; it lets phone notifications through. */
+  'presence:hidden': (hidden: boolean) => void;
 }
 
 // ---------------- Permissions ----------------
