@@ -173,3 +173,16 @@
   border-color: color-mix(in oklab, var(--color-rose) 30%, transparent);
   box-shadow: inset 3px 0 0 0 color-mix(in oklab, var(--color-rose) 85%, transparent), var(--shadow-pop);
 }
+
+/* ------------------------------------------------------------------ Phone typing boxes
+   iPhones zoom the whole page when you tap a text box under 16px, so on phones and touch screens
+   every place you type is at least 16px. Unlayered, so it wins over the size utilities. Find
+   anything's box is already bigger (17px) and keeps its size. */
+@media (max-width: 639.98px), (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'], [class*='text-[17px]']),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable='false']) {
+    font-size: 16px;
+  }
+}
