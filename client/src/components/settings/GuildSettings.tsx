@@ -9,6 +9,7 @@ import type { AuditEntry, Ban, CustomEmoji, Invite, PublicUser, Role } from '../
 import { EMOJI_NAME_REGEX, Limits, PERMISSION_INFO, TIMEOUT_CHOICES, isTimedOut } from '../../lib/types';
 import { closeModal, confirmDialog, copyText, openModal, toast, toastError } from '../../lib/ui';
 import { emojiUrl, inviteUrl } from '../../lib/urls';
+import { PictureFramer } from './PictureFramer';
 import { Avatar, GuildIcon } from '../Avatar';
 import { Button, Field, Input, MenuList, Popover, Switch, openContextMenu, type MenuItem } from '../ui';
 import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
@@ -53,7 +54,6 @@ function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
   const guild = useStore((s) => s.guilds[guildId])!;
   const [name, setName] = useState(guild.name);
   const [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
   const save = async () => {
     setBusy(true);
     try {
@@ -65,15 +65,7 @@ function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
       setBusy(false);
     }
   };
-  const uploadIcon = async (f: File) => {
-    const fd = new FormData();
-    fd.append('file', f);
-    try {
-      await upload('POST', `/guilds/${guildId}/icon`, fd);
-    } catch (err) {
-      toastError(err);
-    }
-  };
+  const [framing, setFraming] = useState(false);
   return (
     <>
       <SectionTitle>Overview</SectionTitle>
@@ -81,7 +73,7 @@ function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
         <div className="flex flex-col items-start gap-3">
           <GuildIcon guild={guild} size={96} animate />
           <div className="flex gap-1.5">
-            <Button size="sm" variant="secondary" title="GIFs stay animated" onClick={() => ref.current?.click()}>
+            <Button size="sm" variant="secondary" title="GIFs stay moving" onClick={() => setFraming(true)}>
               <ImagePlus size={15} /> {guild.icon ? 'Change' : 'Upload'}
             </Button>
             {guild.icon ? (
@@ -90,17 +82,9 @@ function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
               </Button>
             ) : null}
           </div>
-          <input
-            ref={ref}
-            type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void uploadIcon(f);
-              e.target.value = '';
-            }}
-          />
+          {framing ? (
+            <PictureFramer kind="icon" endpoint={`/guilds/${guildId}/icon`} name={guild.name} ownerId={guild.id} onClose={() => setFraming(false)} />
+          ) : null}
         </div>
         <div className="flex-1 space-y-4">
           <Field label="Space name">

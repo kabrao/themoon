@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { cn, initials } from '../lib/format';
 import { moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
 import { moonImage } from '../lib/sky';
@@ -38,6 +38,16 @@ export function StatusDot({ status, size = 10, cutout = 'var(--color-night-1)', 
   );
 }
 
+// When the device asks for less motion, moving pictures stay still until you point at that one picture.
+const reduceQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+function subscribeReduce(cb: () => void) {
+  reduceQuery?.addEventListener('change', cb);
+  return () => reduceQuery?.removeEventListener('change', cb);
+}
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore(subscribeReduce, () => !!reduceQuery?.matches, () => false);
+}
+
 export function Avatar({
   user,
   userId,
@@ -68,7 +78,8 @@ export function Avatar({
   const name = u?.displayName || u?.username || '?';
   // a picture that fails to load (e.g. on the logged-out invite page) falls back to the initial
   const [bad, setBad] = useState<string | null>(null);
-  const url = avatarUrl(u, animate ?? (always || hover));
+  const reduce = useReducedMotion();
+  const url = avatarUrl(u, reduce ? hover : (animate ?? (always || hover)));
   const src = url && url !== bad ? url : null;
   const dot = typeof status === 'string' ? status : presence;
   return (
@@ -97,7 +108,8 @@ export function Avatar({
 export function GuildIcon({ guild, size = 48, className, animate }: { guild: Pick<Guild, 'id' | 'name' | 'icon' | 'iconAnimated'>; size?: number; className?: string; animate?: boolean }) {
   const [hover, setHover] = useState(false);
   const [bad, setBad] = useState<string | null>(null);
-  const url = guildIconUrl(guild, animate ?? hover);
+  const reduce = useReducedMotion();
+  const url = guildIconUrl(guild, reduce ? hover : (animate ?? hover));
   const src = url && url !== bad ? url : null;
   // tiny badges get one letter on the space's own color; two letters there read like a word
   const small = size < 28;

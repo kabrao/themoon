@@ -2794,3 +2794,17 @@ button.card-ring:hover {
   filter: brightness(1.08) drop-shadow(0 0 30px var(--moon-glow));
 }
 
+
+/* Picture framer (settings/PictureFramer.tsx): the frame is a hairline of moonlight, the rest is dimmed. */
+.framer {
+  touch-action: none;
+}
+.framer .framer-area {
+  border: 1px solid rgb(var(--accent-rgb) / 0.55);
+  color: rgb(4 6 12 / 0.72);
+}
+.framer:focus-visible .framer-area,
+.framer-area:focus-visible {
+  outline: 2px solid rgb(var(--accent-rgb) / 0.8);
+  outline-offset: 2px;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Check, Copy, ImagePlus, Monitor, Plus, Shield, Smartphone } from 'lucide-react';
+import { Check, Copy, ImagePlus, Monitor, Plus, Search, Shield, Smartphone } from 'lucide-react';
 import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
 import { cn, colorHex, formatBytes, formatStamp, hexToInt, rangeFill } from '../../lib/format';
 import { requestNotificationPermission } from '../../lib/notify';
@@ -12,6 +12,7 @@ import { closeModal, copyText, toast, toastError } from '../../lib/ui';
 import { canSendH264, normalizeScreen, restartMic, SCREEN_FPS, SCREEN_SIZES, switchDevice, type ScreenFps, type ScreenSize } from '../../voice/voice';
 import { screenNeeds } from '../voice/ScreenShareMenu';
 import { Avatar } from '../Avatar';
+import { PictureFramer } from './PictureFramer';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
 import { Card, RangeField, SectionTitle, SettingsShell, SubTitle, SWATCHES } from './SettingsShell';
@@ -283,33 +284,28 @@ function StorageMeter() {
 
 // ------------------------------------------------------------------ profile
 
-function ImagePicker({ label, hint, current, onPick, onRemove, round }: { label: string; hint: string; current: string | null; onPick: (f: File) => void; onRemove: () => void; round?: boolean }) {
-  const ref = useRef<HTMLInputElement>(null);
+function ImagePicker({ label, hint, current, onOpen, onRemove, gif }: { label: string; hint: string; current: string | null; onOpen: (start?: 'gif') => void; onRemove: () => void; gif?: boolean }) {
   return (
     <div>
       <div className="text-[13px] font-medium text-dust mb-1.5">{label}</div>
-      <div className="flex items-center gap-3">
-        <Button variant="secondary" size="sm" onClick={() => ref.current?.click()}>
-          <ImagePlus size={15} /> {current ? 'Change' : 'Upload'}
-        </Button>
-        {current ? (
-          <Button variant="secondary" size="sm" onClick={onRemove}>
-            Remove
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center gap-1.5">
+          <Button variant="secondary" size="sm" onClick={() => onOpen()}>
+            <ImagePlus size={15} /> {current ? 'Change' : 'Upload'}
           </Button>
-        ) : null}
-        <span className={cn('text-xs text-shade', round && '')}>{hint}</span>
+          {gif ? (
+            <Button variant="secondary" size="sm" onClick={() => onOpen('gif')}>
+              <Search size={15} /> Find a GIF
+            </Button>
+          ) : null}
+          {current ? (
+            <Button variant="secondary" size="sm" onClick={onRemove}>
+              Remove
+            </Button>
+          ) : null}
+        </div>
+        <span className="text-xs text-shade">{hint}</span>
       </div>
-      <input
-        ref={ref}
-        type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onPick(f);
-          e.target.value = '';
-        }}
-      />
     </div>
   );
 }
@@ -321,7 +317,8 @@ function ProfileEditor({ me }: { me: SelfUser }) {
   const [accent, setAccent] = useState<number | null>(me.accentColor);
   const [custom, setCustom] = useState(me.customStatus);
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState<string | null>(null);
+  const [framing, setFraming] = useState<{ kind: 'avatar' | 'banner'; start?: 'gif' } | null>(null);
+  const gifs = useStore((s) => !!s.config?.gifProvider);
 
   const dirty =
     (displayName || null) !== (me.displayName || null) || pronouns !== me.pronouns || bio !== me.bio || accent !== me.accentColor || custom !== me.customStatus;
@@ -343,20 +340,6 @@ function ProfileEditor({ me }: { me: SelfUser }) {
     }
   };
 
-  const uploadImage = async (kind: 'avatar' | 'banner', f: File) => {
-    setUploading(kind);
-    try {
-      const fd = new FormData();
-      fd.append('file', f);
-      await upload<SelfUser>('POST', `/users/@me/${kind}`, fd);
-      toast(kind === 'avatar' ? 'Avatar updated' : 'Banner updated', 'success');
-    } catch (err) {
-      toastError(err);
-    } finally {
-      setUploading(null);
-    }
-  };
-
   const reset = () => {
     setDisplayName(me.displayName ?? '');
     setPronouns(me.pronouns);
@@ -367,7 +350,7 @@ function ProfileEditor({ me }: { me: SelfUser }) {
 
   return (
     <>
-      <SectionTitle sub="Animated GIFs work for both your avatar and banner.">Profile</SectionTitle>
+      <SectionTitle sub="Moving GIFs work for both your picture and banner.">Profile</SectionTitle>
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="flex-1 space-y-5 min-w-0">
           <Field label="Display name">
@@ -376,8 +359,19 @@ function ProfileEditor({ me }: { me: SelfUser }) {
           <Field label="Pronouns">
             <Input value={pronouns} onChange={(e) => setPronouns(e.target.value)} maxLength={Limits.PRONOUNS_MAX} placeholder="Add your pronouns" />
           </Field>
-          <ImagePicker label="Avatar" hint={uploading === 'avatar' ? 'Uploading…' : 'PNG, JPG, GIF or WebP. Up to 10 MB.'} current={me.avatar} round onPick={(f) => void uploadImage('avatar', f)} onRemove={() => del('/users/@me/avatar').catch(toastError)} />
-          <ImagePicker label="Banner" hint={uploading === 'banner' ? 'Uploading…' : 'Wide images look best (5:2).'} current={me.banner} onPick={(f) => void uploadImage('banner', f)} onRemove={() => del('/users/@me/banner').catch(toastError)} />
+          <ImagePicker label="Picture" hint="You can move and zoom it before it’s saved." current={me.avatar} gif={gifs} onOpen={(start) => setFraming({ kind: 'avatar', start })} onRemove={() => del('/users/@me/avatar').catch(toastError)} />
+          <ImagePicker label="Banner" hint="Wide pictures look best." current={me.banner} gif={gifs} onOpen={(start) => setFraming({ kind: 'banner', start })} onRemove={() => del('/users/@me/banner').catch(toastError)} />
+          {framing ? (
+            <PictureFramer
+              kind={framing.kind}
+              start={framing.start}
+              endpoint={`/users/@me/${framing.kind}`}
+              gifEndpoint={`/users/@me/${framing.kind}/gif`}
+              name={me.displayName || me.username}
+              ownerId={me.id}
+              onClose={() => setFraming(null)}
+            />
+          ) : null}
           <div>
             <div className="text-[13px] font-medium text-dust mb-1.5">Profile color</div>
             <div className="flex flex-wrap gap-2 items-center">
