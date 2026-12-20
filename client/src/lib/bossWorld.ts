@@ -1,7 +1,6 @@
 import { getPrefs } from './prefs';
 import { CrackNet, type Pt } from './crackNet';
 import { winterFrame } from './winterGL';
-import { meltdown } from './melt';
 import { glassFrame, glassOff } from './glassGL';
 
 /**
@@ -11,12 +10,10 @@ import { glassFrame, glassOff } from './glassGL';
  *   every tap after pushes the cracks further, so they keep spreading while you type. The pieces
  *   reflect the sky and catch a light that follows the mouse (glassGL.ts). Sending breaks it: the
  *   pieces fall away. Stop typing and the cracks fade.
- * - Meltdown: hop between places fast (3 moves in 12 seconds) and the chat you land in melts:
- *   a lava flow creeps down over its messages, crusts over, cools and lifts away (melt.ts).
  * - Weather when you're idle: usually black ice slowly freezes over the whole page (thick at the
  *   edges, clear in the middle), and moving the mouse cracks it, the cracks running on by
- *   themselves; now and then it snows instead, and the snow settles over the whole screen like a
- *   floor that the mouse ploughs trails through (winterGL.ts). A key, a click or the wheel clears
+ *   themselves; now and then it snows instead: snow pours down from the top edge like sifted flour
+ *   until it covers the screen like a floor, and the mouse leaves tyre tracks in it (winterGL.ts). A key, a click or the wheel clears
  *   it at once.
  */
 
@@ -27,7 +24,7 @@ const on = () => {
 const now = () => performance.now();
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 // for testing: localStorage themoon:boss-idle-ms, themoon:boss-weather ('ice' | 'snow'),
-// themoon:boss-freeze-s (how long the ice or snow takes to cover), themoon:boss-melt ('always')
+// themoon:boss-freeze-s (how long the ice or snow takes to cover)
 const num = (k: string, d: number) => +(localStorage.getItem(k) ?? '') || d;
 const idleMs = () => num('themoon:boss-idle-ms', 20000);
 const coverSecs = () => num('themoon:boss-freeze-s', 30);
@@ -74,20 +71,8 @@ export function feel(kind: 'key' | 'send' | 'move', box?: HTMLElement, at?: Pt) 
     tap(at ?? { x: r.left + 40, y: r.top + 20 }, box);
   }
   if (kind === 'send') shatter();
-  if (kind === 'move') {
-    moves = moves.filter((m) => t - m < 12000).concat(t);
-    const forced = localStorage.getItem('themoon:boss-melt') === 'always';
-    if (forced || (moves.length >= 3 && t - lastMelt > 25000)) {
-      lastMelt = t;
-      moves = [];
-      // once the new place has landed
-      setTimeout(() => on() && meltdown(), 650);
-    }
-  }
   ensure();
 }
-let moves: number[] = [];
-let lastMelt = -1e9;
 
 // ---- glass ----
 const pane = new CrackNet(2400, 1.6, { glass: true });
@@ -339,6 +324,7 @@ let wg: CanvasRenderingContext2D | null = null;
 let wDirty = false;
 let iceDrawn = -1;
 let snowOwed = 0;
+let snowFront = 0; // how far down the screen the snow has poured (px)
 let flakes: Flake[] = [];
 let frostGlass: HTMLDivElement | null = null;
 
@@ -409,6 +395,8 @@ function drawWeather(t: number, dt: number) {
     const forced = localStorage.getItem('themoon:boss-weather');
     weather = forced === 'snow' || forced === 'ice' ? forced : Math.random() < 0.25 ? 'snow' : 'ice';
     cover = 0;
+    snowFront = 0;
+    flakes = [];
     melt = 1;
     melting = false;
     movedFor = 0;
@@ -441,48 +429,46 @@ function drawWeather(t: number, dt: number) {
       }
     }
   } else {
-    // snow builds up over the whole screen: a little more depth every moment, and every flake that lands
+    // snow pours in from the top edge like sifted flour: a soft edge that creeps down the screen,
+    // fine grains dusting down just ahead of it, and everything above it filling in
     if (!melting) {
-      snowOwed += (dt / coverSecs()) * 255;
+      snowFront += (dt / coverSecs()) * innerHeight * 1.25;
+      const H = wmap.height;
+      const f = snowFront / 2;
+      // (once it has covered everything it stops, so trails stay)
+      if (snowFront < innerHeight + 400) snowOwed += dt * 255 * 4;
       if (snowOwed >= 2) {
         const add = Math.floor(snowOwed);
         snowOwed -= add;
+        const end = f + 8;
+        const grad = wg.createLinearGradient(0, 0, 0, end);
+        grad.addColorStop(0, `rgb(${add} 0 0)`);
+        grad.addColorStop(Math.max(0, (f - 8) / end), `rgb(${add} 0 0)`);
+        grad.addColorStop(1, 'rgb(0 0 0)');
         wg.globalCompositeOperation = 'lighter';
-        wg.fillStyle = `rgb(${add} 0 0)`;
-        wg.fillRect(0, 0, wmap.width, wmap.height);
+        wg.fillStyle = grad;
+        wg.fillRect(0, 0, wmap.width, Math.min(H, end));
         wg.globalCompositeOperation = 'source-over';
         wDirty = true;
       }
-      if (flakes.length < 180 && Math.random() < 0.9) {
-        const z = Math.random();
-        const near = z > 0.93;
-        flakes.push({ x: rnd(-20, innerWidth), y: -20, r: near ? rnd(7, 14) : z > 0.6 ? rnd(1.6, 3) : rnd(0.7, 1.5), vy: near ? rnd(120, 180) : 30 + z * 70, sway: rnd(0, 6), land: rnd(0.1, 1.05) * innerHeight });
+      if (snowFront < innerHeight + 80) {
+        for (let k = 0; k < 10 && flakes.length < 400; k++) {
+          flakes.push({ x: rnd(0, innerWidth), y: snowFront + rnd(-40, 20), r: rnd(0.5, 1.1), vy: rnd(40, 110), sway: rnd(0, 6), land: snowFront + rnd(5, 110) });
+        }
       }
     }
     winterFrame('snow', melt, wmap, wDirty, t, lastMouse ? { x: lastMouse.x / innerWidth, y: lastMouse.y / innerHeight } : undefined);
     wDirty = false;
+    g.fillStyle = `rgb(250 252 255 / ${0.75 * melt})`;
     flakes = flakes.filter((f) => {
       f.y += f.vy * dt;
-      f.x += (Math.sin(t / 900 + f.sway) * 10 + 8) * dt * (f.r > 6 ? 2 : 1);
-      if (f.r > 6) {
-        const b = g!.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
-        b.addColorStop(0, `rgb(255 255 255 / ${0.28 * melt})`);
-        b.addColorStop(1, 'rgb(255 255 255 / 0)');
-        g!.fillStyle = b;
-        g!.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
-        return f.y < innerHeight + 20;
-      }
-      g!.fillStyle = `rgb(255 255 255 / ${(f.r > 1.5 ? 0.9 : 0.55) * melt})`;
-      g!.beginPath();
-      g!.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      g!.fill();
+      f.x += Math.sin(t / 700 + f.sway) * 6 * dt;
+      g!.fillRect(f.x, f.y, f.r * 2, f.r * 2);
       if (f.y >= f.land && wg) {
         // it settles into the snow
         wg.globalCompositeOperation = 'lighter';
-        wg.fillStyle = 'rgb(40 0 0)';
-        wg.beginPath();
-        wg.arc(f.x / 2, f.y / 2, f.r * 0.8, 0, Math.PI * 2);
-        wg.fill();
+        wg.fillStyle = 'rgb(60 0 0)';
+        wg.fillRect(f.x / 2, f.y / 2, 1, 1);
         wg.globalCompositeOperation = 'source-over';
         wDirty = true;
         return false;
@@ -493,44 +479,70 @@ function drawWeather(t: number, dt: number) {
 }
 function plough(a: Pt, b: Pt) {
   if (!wg) return;
-  // the mouse pushes the snow aside: a trough with a crisp lip, packed down at the bottom, and the
-  // snow it moved banked up on both sides
+  // like a tyre rolling through: a flat, pressed track with a tread pattern and only a small lip of
+  // snow along its edges
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const l = Math.hypot(dx, dy) || 1;
-  const nx = -dy / l;
-  const ny = dx / l;
+  const ux = dx / l;
+  const uy = dy / l;
+  const nx = -uy;
+  const ny = ux;
   wg.save();
   wg.scale(0.5, 0.5);
   wg.lineCap = 'round';
-  // banks: a little more depth just outside the trough
-  wg.filter = 'blur(2px)';
+  // the small lip
+  wg.filter = 'blur(1px)';
   wg.globalCompositeOperation = 'lighter';
-  wg.strokeStyle = 'rgb(55 0 0)';
-  wg.lineWidth = 10;
+  wg.strokeStyle = 'rgb(16 0 0)';
+  wg.lineWidth = 4;
   for (const side of [1, -1]) {
     wg.beginPath();
-    wg.moveTo(a.x + nx * side * 21, a.y + ny * side * 21);
-    wg.lineTo(b.x + nx * side * 21, b.y + ny * side * 21);
+    wg.moveTo(a.x + nx * side * 14, a.y + ny * side * 14);
+    wg.lineTo(b.x + nx * side * 14, b.y + ny * side * 14);
     wg.stroke();
   }
-  // the trough: depth capped low (red only; darken keeps the lowest, so overlaps don't stripe)
-  wg.filter = 'blur(1px)';
+  wg.filter = 'none';
+  // the track: pressed down to an even depth (darken keeps the lowest, so overlaps don't stripe)
   wg.globalCompositeOperation = 'darken';
-  wg.strokeStyle = 'rgb(80 255 255)';
-  wg.lineWidth = 30;
+  wg.lineCap = 'butt';
+  wg.strokeStyle = 'rgb(150 255 255)';
+  wg.lineWidth = 24;
+  wg.beginPath();
+  wg.moveTo(a.x - ux, a.y - uy);
+  wg.lineTo(b.x + ux, b.y + uy);
+  wg.stroke();
+  // the tread: short grooves across it every few pixels, carried on from the last stroke
+  wg.strokeStyle = 'rgb(118 255 255)';
+  wg.lineWidth = 2.5;
+  let d = (7 - (treadAt % 7)) % 7;
+  wg.beginPath();
+  for (; d <= l; d += 7) {
+    const cx = a.x + ux * d;
+    const cy = a.y + uy * d;
+    for (const side of [1, -1]) {
+      // two rows of slanted blocks, like a car tyre
+      const ox = cx + nx * side * 6;
+      const oy = cy + ny * side * 6;
+      wg.moveTo(ox - nx * side * 4.5 - ux * 1.5, oy - ny * side * 4.5 - uy * 1.5);
+      wg.lineTo(ox + nx * side * 4.5 + ux * 1.5, oy + ny * side * 4.5 + uy * 1.5);
+    }
+  }
+  wg.stroke();
+  treadAt += l;
+  // and mark it packed (green)
+  wg.globalCompositeOperation = 'lighter';
+  wg.lineCap = 'round';
+  wg.strokeStyle = 'rgb(0 255 0)';
+  wg.lineWidth = 22;
   wg.beginPath();
   wg.moveTo(a.x, a.y);
   wg.lineTo(b.x, b.y);
   wg.stroke();
-  // and mark it packed (green)
-  wg.globalCompositeOperation = 'lighter';
-  wg.strokeStyle = 'rgb(0 255 0)';
-  wg.lineWidth = 28;
-  wg.stroke();
   wg.restore();
   wDirty = true;
 }
+let treadAt = 0;
 function onMove(e: PointerEvent) {
   const p = { x: e.clientX, y: e.clientY };
   const prev = lastMouse;
@@ -563,10 +575,11 @@ function loop() {
   raf = 0;
   if (!canvas || !g) return;
   const t = now();
-  const dt = Math.min(0.05, (t - lastFrame) / 1000);
   lastFrame = t;
-  // about 30 frames a second is plenty for this
+  // about 30 frames a second is plenty for this (dt is the time since the last drawing, not the
+  // last animation frame, so things move at the speed they're meant to)
   if (t - lastDraw >= 30) {
+    const dt = Math.min(0.1, (t - lastDraw) / 1000);
     lastDraw = t;
     g.clearRect(0, 0, canvas.width, canvas.height);
     if (on()) {

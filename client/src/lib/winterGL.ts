@@ -78,12 +78,16 @@ void main() {
     vec4 m0 = texture2D(map, uv);
     if (m0.r < 0.01) { gl_FragColor = vec4(0.0); return; }
     // heights from a blurred map (no stamped brush edges), and a wide blur for occlusion
-    float h = 0.0, wide = 0.0;
+    float h = 0.0, wide = 0.0, low = 1.0;
     for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
       h += texture2D(map, uv + vec2(float(i), float(j)) * texel * 1.5).r;
       wide += texture2D(map, uv + vec2(float(i), float(j)) * texel * 7.0).r;
     }
     h /= 9.0;
+    for (int k = 0; k < 4; k++) {
+      vec2 o = k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(-1.0, 0.0) : k == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
+      low = min(low, texture2D(map, uv + o * texel * 14.0).r);
+    }
     wide /= 9.0;
     float pressed = m0.g;
     vec2 st = texel * 2.5;
@@ -98,7 +102,9 @@ void main() {
     float g2x = noise((gpx + vec2(6.0, 0.0)) / 18.0) - 0.5 - g2;
     float g1y = noise((gpx + vec2(0.0, 2.0)) / 6.0) - 0.5 - g1;
     float g2y = noise((gpx + vec2(0.0, 6.0)) / 18.0) - 0.5 - g2;
-    vec3 N = normalize(vec3(-hx * 5.0 - (g1x * 0.6 + g2x) * gs * 4.0, -hy * 5.0 - (g1y * 0.6 + g2y) * gs * 4.0, 1.0));
+    // (a thin dusting has no relief of its own: only deeper snow shows slopes)
+    float rel = smoothstep(0.3, 0.5, low); // a pressed track still has snow under it; the pouring edge doesn't
+    vec3 N = normalize(vec3(-hx * 5.0 * rel - (g1x * 0.6 + g2x) * gs * 4.0, -hy * 5.0 * rel - (g1y * 0.6 + g2y) * gs * 4.0, 1.0));
     // low light from the top left, so the relief reads; wrap lighting so shadows never go black
     vec3 L = normalize(vec3(-0.62, 0.55, 0.55));
     float diff = clamp((dot(N, L) + 0.4) / 1.4, 0.0, 1.0);
@@ -108,23 +114,23 @@ void main() {
       vec2 q = uv + normalize(L.xy) * texel * float(k) * 3.0;
       sh = max(sh, texture2D(map, q).r - h - float(k) * 0.035);
     }
-    float lit = diff * (1.0 - smoothstep(0.0, 0.12, sh) * 0.55);
+    float lit = diff * (1.0 - smoothstep(0.0, 0.12, sh) * 0.55 * rel);
     // occlusion: lower than its surroundings reads as a trough, and troughs go blue
-    float ao = clamp((wide - h) * 3.5, 0.0, 1.0);
+    float ao = clamp((wide - h) * 3.5, 0.0, 1.0) * rel;
     vec3 top = vec3(1.0, 0.985, 0.96);
     vec3 blue = vec3(0.63, 0.75, 0.93);
     vec3 col = mix(blue * 0.82, top, lit);
     col = mix(col, blue * (0.75 + 0.25 * lit), ao * 0.7 * (1.0 - 0.7 * lit));
     // a soft blue glow along steep walls, light passing through the snow
-    float steep = clamp(length(vec2(hx, hy)) * 7.0, 0.0, 1.0);
+    float steep = clamp(length(vec2(hx, hy)) * 7.0, 0.0, 1.0) * rel;
     col += vec3(0.03, 0.07, 0.13) * steep * (1.0 - lit);
     // pressed snow: smoother and a little grey
     col = mix(col, col * vec3(0.86, 0.88, 0.92), pressed * 0.8);
     col += (g3 * 0.04 + g1 * 0.02) * (1.0 - pressed);
     // clumps on the banks thrown up beside a trail
-    float bank = clamp((h - wide) * 6.0, 0.0, 1.0) * (1.0 - pressed);
-    float clump = smoothstep(0.66, 0.78, noise(gpx / 7.0)) * bank;
-    float clumpSh = smoothstep(0.66, 0.78, noise((gpx + vec2(3.0, -3.0)) / 7.0)) * bank;
+    float bank = clamp((h - wide) * 6.0, 0.0, 1.0) * (1.0 - pressed) * rel;
+    float clump = smoothstep(0.78, 0.88, noise(gpx / 7.0)) * bank;
+    float clumpSh = smoothstep(0.78, 0.88, noise((gpx + vec2(3.0, -3.0)) / 7.0)) * bank;
     col = col * (1.0 - clumpSh * 0.25) + vec3(0.08) * clump;
     // sparkle, the way sand glitters in Journey: a tiny mirror per cell that only flashes when
     // it reflects the light straight at you; the mouse moving shifts which ones catch it
@@ -133,8 +139,10 @@ void main() {
     vec3 V = normalize(vec3(mouse * 0.6, 1.0));
     float spark = step(0.9985, dot(reflect(-L, G), V)) * (1.0 - pressed) * lit * smoothstep(0.3, 0.6, h);
     col += vec3(1.0) * spark * 1.4;
-    // thin snow first settles a little unevenly, in big soft drifts
-    float a = max(smoothstep(0.04, 0.5, h * (0.7 + 0.6 * noise(gpx / 360.0 + 3.1))), pressed * smoothstep(0.0, 0.08, m0.r) * 0.94) * amount;
+        // where it's thin it's a dusting of separate grains, like sifted flour
+    float thr = 1.0 - smoothstep(0.0, 0.5, h) * 1.15;
+    float dust = smoothstep(thr - 0.12, thr + 0.12, hash(floor(px)));
+    float a = max(mix(dust * 0.85, 1.0, smoothstep(0.25, 0.6, h)) * smoothstep(0.02, 0.12, h), pressed * smoothstep(0.0, 0.08, m0.r) * 0.94) * amount;
     gl_FragColor = vec4(min(col, vec3(1.0)) * a, a);
   }
 }`;
