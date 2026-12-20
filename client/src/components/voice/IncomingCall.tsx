@@ -47,11 +47,11 @@ export function IncomingCallHost() {
   };
 
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[300px] max-w-[calc(100vw-2rem)] rounded-sheet glass shadow-[0_20px_60px_rgba(0,0,0,0.6)] p-5 slide-up flex flex-col items-center" role="alertdialog" aria-label={`Incoming call from ${caller}`}>
+    <div className="fixed top-4 md:top-[104px] left-1/2 -translate-x-1/2 z-[70] w-[300px] max-w-[calc(100vw-2rem)] rounded-sheet glass shadow-sheet p-5 slide-up flex flex-col items-center" role="alertdialog" aria-label={`Incoming call from ${caller}`}>
       <div className="rounded-full ring-pulse">
         <Avatar userId={call.startedBy} size={80} animate />
       </div>
-      <div className="mt-4 font-semibold text-lg text-center truncate max-w-full">{caller}</div>
+      <div className="mt-4 font-display text-[26px] leading-tight text-center truncate max-w-full">{caller}</div>
       <div className="text-sm text-dust truncate max-w-full">{where !== caller ? `Calling in ${where}` : 'Incoming call'}</div>
       <div className="flex gap-4 mt-5">
         <Tooltip label="Decline">

@@ -39,9 +39,10 @@ function Spoiler({ children }: { children: ReactNode }) {
 
 function UserMention({ id, guildId }: { id: string; guildId: string | null }) {
   const name = useStore((s) => (s.users[id] ? displayName(s, id, guildId) : 'unknown-user'));
+  const isMe = useStore((s) => s.me?.id === id);
   return (
     <span
-      className="mention"
+      className={cn('mention', isMe && 'mention-me')}
       role="button"
       tabIndex={0}
       onKeyDown={keyClick}

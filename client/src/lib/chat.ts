@@ -23,7 +23,7 @@ const latestWanted = new Set<string>();
 
 /**
  * Load the newest page of a room. Does nothing if it's already loaded and up to date, unless
- * force (used by "Jump to present" after looking at old messages).
+ * force (used by "Back to now" after looking at old messages).
  * After a reconnect (stale) it refreshes: overlapping history is kept, deleted messages dropped.
  * Messages still sending or failed always stay at the bottom.
  */
@@ -35,7 +35,7 @@ export async function loadLatest(channelId: string, force = false) {
     return;
   }
   if (cm?.loaded && cm.hasNewer && !force) {
-    // Looking at old messages after a jump: stay there. Newer ones load on scroll or "Jump to present".
+    // Looking at old messages after a jump: stay there. Newer ones load on scroll or "Back to now".
     if (cm.stale) setChannelMessages(channelId, (c) => ({ ...c, stale: false }));
     return;
   }
@@ -303,7 +303,7 @@ export async function sendMessage(
       // Lost connection: try again by itself once the app is back online (see retryOfflineSends).
       if (err instanceof ApiError && err.status === 0) offline.set(n, Date.now());
       else offline.delete(n);
-      toast(errorMessage(err), 'error');
+      toast(errorMessage(err), 'error', { action: { label: 'Try again', run: () => retrySend(n) } });
     }
   };
   retries.set(n, attempt);

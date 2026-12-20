@@ -88,6 +88,8 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
   });
   const ta = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const sendBtn = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const lastTyping = useRef(0);
   const myTimeout = useStore((s) => {
@@ -310,6 +312,13 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
       return;
     }
     const content = text;
+    // the arrow flies off and a new one rises in its place (only seen with the "moments" flavor)
+    const b = sendBtn.current;
+    if (b) {
+      b.classList.remove('is-sent');
+      void b.offsetWidth;
+      b.classList.add('is-sent');
+    }
     const list = files.map((f) => (f.spoiler && !/^SPOILER_/i.test(f.file.name) ? new File([f.file], `SPOILER_${f.file.name}`, { type: f.file.type }) : f.file));
     const reply = replying;
     files.forEach((f) => f.url && URL.revokeObjectURL(f.url));
@@ -428,8 +437,8 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
   return (
     <div className="px-3 sm:px-6 md:px-8 shrink-0 relative" ref={box}>
       {ac ? (
-        <div className="pop-in absolute bottom-full left-4 right-4 mb-2 rounded-[16px] glass p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
-          <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'Members' : ac.kind === ':' ? 'Emoji matching' : 'Topics'}</div>
+        <div className="pop-in absolute bottom-full left-3 right-3 sm:left-6 sm:right-6 md:left-8 md:right-8 mb-2 rounded-[16px] glass p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
+          <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'People' : ac.kind === ':' ? `Emoji matching “${text.slice(ac.start + 1, ac.end)}”` : 'Topics'}</div>
           {ac.items.map((it, i) => (
             <button
               key={it.key}
@@ -447,9 +456,9 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           ))}
         </div>
       ) : null}
-      <div className="composer-box rounded-card bg-night-3 ring-1 ring-inset ring-white/[0.07] shadow-rise transition-shadow duration-200 hover:ring-white/[0.12] focus-within:ring-moon/45">
+      <div ref={surface} className="composer-box rounded-card bg-night-3 ring-1 ring-inset ring-white/[0.07] shadow-rise transition-shadow duration-200 hover:ring-white/[0.12] focus-within:ring-moon/45">
         {replying ? (
-          <div className="slide-up flex items-center gap-2 px-4 h-9 px-1 text-[13px] text-dust border-b border-white/[0.06]">
+          <div className="slide-up flex items-center gap-2 pl-[54px] pr-3 h-9 text-[13px] text-dust border-b border-white/[0.06]">
             <span className="flex-1 truncate">
               Replying to <span className="font-medium text-regolith">{replyAuthor ?? 'a message'}</span>
             </span>
@@ -457,8 +466,9 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               onClick={() => setReplying(channel.id, { ...replying, ping: !replying.ping })}
               className={cn('text-xs font-semibold flex items-center gap-1', replying.ping ? 'text-sky' : 'text-shade')}
               aria-pressed={replying.ping}
+              title={replying.ping ? 'They get a notification for your reply' : 'Your reply won’t notify them'}
             >
-              <AtSign size={14} /> {replying.ping ? 'Ping on' : 'Ping off'}
+              <AtSign size={14} /> {replying.ping ? 'Notify on' : 'Notify off'}
             </button>
             <button aria-label="Cancel reply" onClick={() => setReplying(channel.id, undefined)} className="text-shade hover:text-regolith">
               <X size={16} />
@@ -531,11 +541,13 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
               </button>
             </Tooltip>
             <button
+              ref={sendBtn}
               aria-label="Send"
+              onAnimationEnd={(e) => e.currentTarget.classList.remove('is-sent')}
               onClick={() => void send()}
               disabled={!text.trim() && !files.length}
               className={cn(
-                'press w-10 h-10 ml-1 rounded-full flex items-center justify-center transition-all duration-200',
+                'send-btn press w-10 h-10 ml-1 rounded-full flex items-center justify-center transition-all duration-200',
                 text.trim() || files.length ? 'bg-moon text-ink scale-100 shadow-[0_0_24px_-4px_var(--accent-glow)]' : 'bg-white/[0.04] text-shade scale-95 pointer-events-none',
               )}
             >
@@ -550,8 +562,8 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
         </div>
       ) : null}
       <TypingBar channelId={channel.id} guildId={channel.guildId} />
-      {picker && box.current ? (
-        <Popover anchor={box.current.getBoundingClientRect()} onClose={() => setPicker(null)} side="top" align="end" offset={-20}>
+      {picker && surface.current ? (
+        <Popover anchor={surface.current.getBoundingClientRect()} onClose={() => setPicker(null)} side="top" align="end" offset={8}>
           {picker === 'emoji' ? (
             <EmojiPicker
               guildId={channel.guildId}

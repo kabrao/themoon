@@ -55,7 +55,7 @@ export function SpacesBar() {
         <h2 id="your-spaces" className="home-h2 font-display whitespace-nowrap">
           Your spaces
         </h2>
-        <span className="text-[12.5px] text-shade whitespace-nowrap">
+        <span className="text-[12px] text-shade whitespace-nowrap">
           {spaces.length === 1 ? '1 space' : `${spaces.length} spaces`}
           {friendsOnline ? `, ${friendsOnline} ${friendsOnline === 1 ? 'friend' : 'friends'} online` : ''}
         </span>

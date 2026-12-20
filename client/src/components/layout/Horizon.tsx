@@ -1,5 +1,5 @@
-import { useNavigate } from 'react-router';
-import { Search, Users } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
+import { ContactRound, Search } from 'lucide-react';
 import { jsonEq, useStore } from '../../lib/store';
 import { openSheet, openSwitcher } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
@@ -17,7 +17,7 @@ import { TabStrip } from './TabStrip';
 export function Horizon() {
   return (
     <header className="horizon-band shrink-0 relative z-20 flex flex-col" aria-label="Your chats">
-      <div className="horizon-row flex items-stretch gap-2 pl-1 pr-2 md:pl-3 md:pr-4 h-[52px]">
+      <div className="horizon-row flex items-stretch gap-2 pl-1 pr-2 md:pl-3 md:pr-4 h-[52px] max-sm:h-[46px]">
         <div className="min-w-0 flex-1 flex">
           <TabStrip />
         </div>
@@ -42,7 +42,7 @@ export function FriendsButton() {
   return (
     <Tooltip label={pending ? `Friends: ${pending} ${pending === 1 ? 'request' : 'requests'}` : 'Friends'} side="bottom">
       <button onClick={() => openSheet({ type: 'friends' })} aria-label={pending ? `Friends, ${pending} waiting` : 'Friends'} className="press relative w-9 h-9 rounded-full text-dust hover:text-regolith hover:bg-white/[0.06] flex items-center justify-center">
-        <Users size={18} />
+        <ContactRound size={18} />
         <CountBadge count={pending} className="absolute -top-1 -right-1 ring-2 ring-night-1" />
       </button>
     </Tooltip>
@@ -53,7 +53,9 @@ export function FriendsButton() {
 
 function useBandRoom() {
   const inRoom = useVoice((s) => (s.status !== 'idle' ? s.channelId : null));
-  const live = useStore((s) => liveRooms(s), jsonEq);
+  // the room you're looking at already has its own big Join on the page, so the band offers another one
+  const openId = useLocation().pathname.match(/^\/channels\/[^/]+\/([^/?#]+)/)?.[1] ?? null;
+  const live = useStore((s) => liveRooms(s), jsonEq).filter((r) => r.id !== openId);
   return { inRoom, room: live[0] ?? null, more: Math.max(0, live.length - 1) };
 }
 
@@ -78,7 +80,7 @@ function BandRoom() {
   return (
     <button
       onClick={() => join(navigate, room)}
-      className="max-md:hidden slide-up press mr-1 flex items-center gap-2.5 h-10 pl-2 pr-1 rounded-card bg-mint/[0.07] ring-1 ring-inset ring-mint/[0.22] hover:bg-mint/[0.11] text-left"
+      className="group max-md:hidden slide-up press mr-1 flex items-center gap-2.5 h-10 pl-2 pr-1 rounded-card ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.04] text-left transition-colors"
       aria-label={`Join ${room.name}, ${here}`}
     >
       <RoomDot size={24} />
@@ -94,35 +96,39 @@ function BandRoom() {
           <Avatar key={id} userId={id} size={24} className="ring-2 ring-night-1" />
         ))}
       </span>
-      <span className="h-[30px] px-3.5 rounded-full bg-mint text-ink text-[13px] font-semibold flex items-center">Join</span>
+      {/* a quiet Join: the page's own main action (gold) always outranks the band */}
+      <span className="band-join h-[30px] px-3.5 rounded-full text-[13px] font-medium flex items-center">Join</span>
     </button>
   );
 }
 
-/** On phones the room or call sits on its own line under the tabs. */
+/**
+ * On phones the room or call sits on its own slim line under the tabs: one compact row (room
+ * light, name, count, a few small faces, a quiet Join), so seeing who's live costs ~32px, not 52.
+ */
 function PhoneVoice() {
   const navigate = useNavigate();
   const { inRoom, room } = useBandRoom();
   if (inRoom) {
     return (
-      <div className="md:hidden px-2 pb-2">
+      <div className="phone-band is-call md:hidden px-2 pb-1">
         <CallPill />
       </div>
     );
   }
   if (!room) return null;
   return (
-    <div className="md:hidden px-2 pb-2">
-      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}, ${room.people.length} here`} className="press w-full flex items-center gap-2.5 h-11 pl-2 pr-1.5 rounded-full bg-mint/10 ring-1 ring-inset ring-mint/25">
-        <RoomDot size={26} />
-        <span className="font-medium text-[13.5px] truncate">{room.name}</span>
-        <span className="text-[12px] text-dust shrink-0">{room.people.length} here</span>
-        <span className="flex -space-x-1.5">
+    <div className="phone-band md:hidden px-2 pb-1">
+      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}, ${room.people.length} here`} className="group press w-full flex items-center gap-2 h-7 pl-1 pr-1 rounded-full ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.04]">
+        <RoomDot size={20} />
+        <span className="font-medium text-[13px] leading-none truncate min-w-0">{room.name}</span>
+        <span className="text-[12px] leading-none text-dust shrink-0">{room.people.length} here</span>
+        <span className="flex -space-x-1 shrink-0">
           {room.people.slice(0, 4).map((id) => (
-            <Avatar key={id} userId={id} size={20} className="ring-2 ring-night-2" />
+            <Avatar key={id} userId={id} size={16} className="ring-[1.5px] ring-night-2" />
           ))}
         </span>
-        <span className="ml-auto h-8 px-3.5 rounded-full bg-mint text-ink text-[13px] font-semibold flex items-center">Join</span>
+        <span className="band-join ml-auto shrink-0 h-[22px] px-3 rounded-full text-[12px] font-medium flex items-center">Join</span>
       </button>
     </div>
   );
