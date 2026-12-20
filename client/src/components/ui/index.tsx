@@ -85,6 +85,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', () => (lastInputWasKey = true), true);
   window.addEventListener('pointerdown', () => (lastInputWasKey = false), true);
 }
+/** True when the last thing the person did was press a key (not point or touch). */
+export function lastInputWasKeyboard() {
+  return lastInputWasKey;
+}
 
 // ------------------------------------------------------------------ Dialog focus
 // A dialog holds the keyboard: focus moves in when it opens, Tab and Shift+Tab go round inside it,

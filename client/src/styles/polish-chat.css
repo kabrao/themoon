@@ -186,3 +186,128 @@
     font-size: 16px;
   }
 }
+
+/* ------------------------------------------------------------------ Phone action sheet (round 5)
+   Holding a message (or a person) on a phone raises a sheet from the bottom edge: a grabber, the
+   message it's about, a tray of quick reactions, then the actions in small groups. People actions
+   live one level down, so Ban never sits next to Copy. Motion is set inline (ActionSheet.tsx). */
+.action-sheet {
+  max-height: min(86dvh, 720px);
+  background: var(--color-night-2);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--sheet-up-shadow, 0 0 0 1px var(--line), 0 -1px 0 0 rgb(220 228 255 / 0.06) inset, 0 -30px 80px -30px rgb(1 4 18 / 0.85));
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  will-change: transform;
+}
+[data-theme='simple'] .action-sheet {
+  --sheet-up-shadow: 0 0 0 1px var(--line), 0 -24px 60px -28px rgb(20 21 42 / 0.3);
+}
+.sheet-group {
+  background: color-mix(in oklab, var(--color-white) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+[data-theme='simple'] .sheet-group {
+  background: var(--color-night-1);
+}
+.sheet-row {
+  transition: background-color 0.16s var(--ease-glide);
+  -webkit-tap-highlight-color: transparent;
+}
+.sheet-row {
+  position: relative;
+}
+/* a hairline between rows, starting where the words start (after the icon, when there is one) */
+.sheet-row + .sheet-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 1px;
+  background: var(--line);
+}
+.sheet-group:has(.sheet-row > span[aria-hidden]:first-child) .sheet-row + .sheet-row::before {
+  left: 54px;
+}
+/* pressed, and hover only where there's a real pointer (a finger would leave it stuck on) */
+.sheet-row:active {
+  background: color-mix(in oklab, var(--color-white) 7%, transparent);
+}
+@media (hover: hover) {
+  .sheet-row:hover {
+    background: color-mix(in oklab, var(--color-white) 5%, transparent);
+  }
+}
+.sheet-row:focus-visible {
+  outline: 2px solid var(--color-moon);
+  outline-offset: -2px;
+  border-radius: var(--radius-card);
+}
+/* the quick reactions: one quiet tray, each emoji its own 44px target */
+.react-tray {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-white) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+[data-theme='simple'] .react-tray {
+  background: var(--color-night-1);
+}
+.react-tray button {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.16s var(--ease-glide), transform 0.16s var(--ease-glide);
+  -webkit-tap-highlight-color: transparent;
+}
+.react-tray button:active {
+  transform: scale(0.9);
+}
+.react-tray button[aria-pressed='true'] {
+  background: rgb(var(--accent-rgb) / 0.14);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.55);
+}
+.react-tray .react-more {
+  color: var(--color-dust);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* five quick ones on the narrowest phones, six from 375px up */
+@media (max-width: 374.98px) {
+  .react-tray .react-quick:nth-of-type(6) {
+    display: none;
+  }
+}
+/* going one level down slides in from the side, a touch */
+@keyframes sheet-level-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+.sheet-level-in {
+  animation: sheet-level-in 0.22s var(--ease-glide) both;
+}
+@keyframes sheet-level-back {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+.sheet-level-back {
+  animation: sheet-level-back 0.22s var(--ease-glide) both;
+}
+/* On touch screens holding a message opens its sheet, so the text itself doesn't also start a
+   selection or the system's callout under the finger ("Copy text" is in the sheet). */
+@media (pointer: coarse) {
+  .msg-row .msg-text {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

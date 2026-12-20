@@ -10,6 +10,7 @@ import { openSheet } from '../../lib/ui';
 import { MoonMark } from '../Avatar';
 import { ContextMenuHost, Spinner } from '../ui';
 import { PersonMenuHost } from '../profile/personMenu';
+import { PersonSheetHost } from '../ui/ActionSheet';
 import { ChannelView } from '../chat/ChannelView';
 import { HomeView } from '../home/HomeView';
 import { ModalHost } from '../modals/ModalHost';
@@ -68,6 +69,7 @@ export function AppShell() {
       <IncomingCallHost />
       <ContextMenuHost />
       <PersonMenuHost />
+      <PersonSheetHost />
       <QuickSwitcherHost />
       <SheetHost />
       <Toasts />

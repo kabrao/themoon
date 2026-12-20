@@ -8,6 +8,7 @@ import { customEmojiToken, emojiUrl, parseCustomEmoji } from '../../lib/urls';
 import { GuildIcon } from '../Avatar';
 import { EmptyState } from '../chat/EmptyState';
 import { Popover, Spinner } from '../ui';
+import { lastPointerWasTouch } from '../ui/ActionSheet';
 
 const GROUP_ICONS = [Smile, Hand, TreePine, Apple, Car, PartyPopper, Lightbulb, Heart, Flag];
 const SKIN = ['✋', '✋🏻', '✋🏼', '✋🏽', '✋🏾', '✋🏿'];
@@ -105,7 +106,8 @@ export function EmojiPicker({ onPick, guildId }: { onPick: (emoji: string) => vo
         <div className="relative flex-1">
           <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-shade" />
           <input
-            autoFocus
+            // on a touch screen the keyboard would cover half the emoji; tap the box to search
+            autoFocus={!lastPointerWasTouch()}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {

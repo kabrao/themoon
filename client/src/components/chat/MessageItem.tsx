@@ -33,6 +33,8 @@ import { Reactions } from './Reactions';
 import { collectLinks, parseMarkdown } from '../../lib/markdown';
 import { personProps } from '../profile/personMenu';
 import { moderationItems } from '../profile/personMenu';
+import { lastPointerWasTouch } from '../ui/ActionSheet';
+import { MessageSheet } from './MessageSheet';
 
 export interface MessageItemProps {
   m: ChatMessage;
@@ -293,6 +295,10 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   const compact = false;
   const [reactAnchor, setReactAnchor] = useState<DOMRect | null>(null);
   const [moreAnchor, setMoreAnchor] = useState<DOMRect | null>(null);
+  // phones: holding the message opens a sheet from the bottom edge instead of the menu
+  const [sheet, setSheet] = useState(false);
+  // the emoji picker opened from the sheet sits centred over the bottom edge, where the sheet was
+  const [reactFromSheet, setReactFromSheet] = useState(false);
   const guildId = channel.guildId;
   const isDm = !guildId;
   const mine = m.authorId === meId;
@@ -352,8 +358,19 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         })(),
       ];
 
+  const openSheet = () => {
+    if (!menu.length) return;
+    navigator.vibrate?.(8);
+    setSheet(true);
+  };
   const onContext = (e: React.MouseEvent) => {
     if (!menu.length || (e.target as HTMLElement).closest('a, img, video')) return;
+    // a long press on a touch screen (Android sends it as a right-click): the sheet, not the menu
+    if (lastPointerWasTouch()) {
+      e.preventDefault();
+      if (!sheet) openSheet();
+      return;
+    }
     lastRect.current = new DOMRect(e.clientX, e.clientY, 0, 0);
     openContextMenu(e, menu);
     // one menu at a time: hide the hover toolbar until the menu closes (next click or key)
@@ -391,8 +408,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     const t = window.setTimeout(() => {
       hold.current = null;
       lastRect.current = new DOMRect(x, y, 0, 0);
-      navigator.vibrate?.(8);
-      openContextMenu({ clientX: x, clientY: y, preventDefault() {} }, menu);
+      openSheet();
     }, 480);
     hold.current = { t, x, y };
   };
@@ -527,13 +543,39 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         <EmojiPickerPopover
           anchor={reactAnchor}
           guildId={guildId}
-          side="left"
-          align="start"
-          onClose={() => setReactAnchor(null)}
+          side={reactFromSheet ? 'top' : 'left'}
+          align={reactFromSheet ? 'center' : 'start'}
+          onClose={() => {
+            setReactAnchor(null);
+            setReactFromSheet(false);
+          }}
           onPick={(e) => {
             setReactAnchor(null);
+            setReactFromSheet(false);
             if (!m.reactions.find((r) => r.emoji === e)?.userIds.includes(meId ?? '')) void toggleReaction(m, e);
           }}
+        />
+      ) : null}
+      {sheet ? (
+        <MessageSheet
+          m={m}
+          guildId={guildId}
+          mine={mine}
+          canReact={canReact}
+          actions={[
+            ...(can(perms, Permissions.SEND_MESSAGES) ? [{ label: 'Reply', icon: <CornerUpLeft size={18} />, onClick: () => setReplying(channel.id, { messageId: m.id, ping: !mine }) }] : []),
+            ...(m.content ? [{ label: 'Copy text', icon: <Copy size={18} />, onClick: () => void copyText(decodeContent(m.content, guildId), 'Message copied') }] : []),
+            ...(mine ? [{ label: 'Edit message', icon: <Pencil size={18} />, onClick: () => setEditing(m.id) }] : []),
+            ...(canPin ? [{ label: m.pinned ? 'Unpin message' : 'Pin message', icon: m.pinned ? <PinOff size={18} /> : <Pin size={18} />, onClick: () => void togglePin(m) }] : []),
+          ]}
+          danger={mine || canManage ? [{ label: 'Delete message', icon: <Trash2 size={18} />, danger: true, onClick: () => confirmDelete(m) }] : []}
+          onMoreReactions={() => {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            setReactFromSheet(true);
+            setReactAnchor(new DOMRect(0, h - 12, w, 0));
+          }}
+          onClose={() => setSheet(false)}
         />
       ) : null}
       {moreAnchor ? (
