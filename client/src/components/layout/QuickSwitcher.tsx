@@ -169,6 +169,7 @@ function QuickSwitcher() {
           // Escape closes from anywhere inside (Tab can reach the results now that it stays in here)
           if (e.key === 'Escape') {
             e.preventDefault();
+            e.stopPropagation(); // don't also close Settings or a side panel underneath
             close();
           }
         }}

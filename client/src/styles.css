@@ -1214,7 +1214,8 @@ button:disabled {
     --home-min: 640px;
     min-height: max(var(--home-min), calc(var(--top-h) + 128px + var(--rooms-h, 0px) + 8px + var(--hz) * var(--z)));
   }
-  .home-top {
+  /* doubled class: must beat the plain .home-top rule further down */
+  .home-top.home-top {
     position: sticky;
     top: 0;
   }
@@ -2277,7 +2278,7 @@ button.card-ring:hover {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.settings-nav-head h2:not(:only-of-type) {
+.settings-nav-head.has-icon h2 {
   font-size: 22px;
 }
 .settings-nav-close {
@@ -2466,7 +2467,7 @@ button.card-ring:hover {
   .settings-nav-head h2 {
     font-size: 28px;
   }
-  .settings-nav-head h2:not(:only-of-type) {
+  .settings-nav-head.has-icon h2 {
     font-size: 24px;
   }
   .settings-nav-close {

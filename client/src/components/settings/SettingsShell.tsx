@@ -135,7 +135,7 @@ export function SettingsShell({
         tabIndex={-1}
       >
         <nav className="settings-nav scroll-thin" aria-labelledby={titleId}>
-          <div className="settings-nav-head">
+          <div className={icon ? 'settings-nav-head has-icon' : 'settings-nav-head'}>
             {icon ? <span className="shrink-0">{icon}</span> : null}
             <h2 id={titleId} className="font-display">
               {title}

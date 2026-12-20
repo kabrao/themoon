@@ -176,10 +176,10 @@
 
 /* ------------------------------------------------------------------ Phone typing boxes
    iPhones zoom the whole page when you tap a text box under 16px, so on phones and touch screens
-   every place you type is at least 16px. Unlayered, so it wins over the size utilities. Find
+   every place you type is at least 16px (bigger boxes, like the two-step code, keep their size). Unlayered, so it wins over the size utilities. Find
    anything's box is already bigger (17px) and keeps its size. */
 @media (max-width: 639.98px), (pointer: coarse) {
-  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'], [class*='text-[17px]']),
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'], [class*='text-[17px]'], .text-lg, .text-xl, .text-2xl, .text-3xl),
   textarea,
   select,
   [contenteditable]:not([contenteditable='false']) {
