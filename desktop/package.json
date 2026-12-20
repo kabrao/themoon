@@ -1,7 +1,7 @@
 {
   "name": "themoon-desktop",
   "productName": "TheMoon",
-  "version": "1.11.10",
+  "version": "1.11.19",
   "description": "Desktop app for TheMoon",
   "main": "main.js",
   "author": "TheMoon",
@@ -36,6 +36,7 @@
       "preload.js",
       "ptt.js",
       "hotkeys.js",
+      "activity.js",
       "updates.js",
       "picker-preload.js",
       "setup.html",

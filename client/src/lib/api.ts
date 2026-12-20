@@ -34,8 +34,9 @@ async function handle<T>(res: Response, path: string): Promise<T> {
   return data as T;
 }
 
-export async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+export async function api<T = any>(method: string, path: string, body?: unknown, opts: { timeoutMs?: number } = {}): Promise<T> {
   const init: RequestInit = { method, credentials: 'same-origin', headers: {} };
+  if (opts.timeoutMs) init.signal = AbortSignal.timeout(opts.timeoutMs);
   if (body instanceof FormData) init.body = body;
   else if (body !== undefined) {
     (init.headers as Record<string, string>)['content-type'] = 'application/json';
@@ -44,7 +45,8 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
   let res: Response;
   try {
     res = await fetch('/api' + path, init);
-  } catch {
+  } catch (err) {
+    if ((err as any)?.name === 'TimeoutError') throw new ApiError(0, 'The server took too long to answer. Check your connection.');
     throw new ApiError(0, "Can't reach the server. Check your connection.");
   }
   return handle<T>(res, path);

@@ -2,16 +2,19 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Check, MessageCircle, MoreHorizontal, Pencil, Plus, UserPlus, Volume2, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put } from '../../lib/api';
-import { colorHex, formatDate } from '../../lib/format';
+import { colorHex, formatDate, rangeFill, timeoutEnds } from '../../lib/format';
 import { can, canModerate, guildPerms, Permissions } from '../../lib/perms';
 import { usePrefs } from '../../lib/prefs';
 import { displayName, getState, jsonEq, upsertUser, useStore } from '../../lib/store';
 import type { Channel, PublicUser, Role } from '../../lib/types';
+import { isTimedOut } from '../../lib/types';
 import { confirmDialog, openModal, openProfile, toastError, useUI } from '../../lib/ui';
 import { bannerUrl, idColor } from '../../lib/urls';
 import { setUserVolume, useVoice } from '../../voice/voice';
 import { Avatar, statusLabel } from '../Avatar';
+import { moderationItems } from './personMenu';
 import { MessageContent } from '../chat/MessageContent';
+import { ActivityCard } from './ActivityBits';
 import { Button, Input, MenuList, Modal, Popover, type MenuItem } from '../ui';
 
 export async function openDm(userId: string, navigate: (p: string) => void) {
@@ -27,8 +30,11 @@ export async function openDm(userId: string, navigate: (p: string) => void) {
 export function ProfilePopoutHost() {
   const p = useUI((s) => s.profile);
   if (!p) return null;
+  // On phones the card is nearly as wide as the screen, so it sits centred under (or over) what opened it
+  const narrow = window.innerWidth < 640;
+  const anchor = narrow ? { left: 0, right: window.innerWidth, top: p.rect.top, bottom: p.rect.bottom } : p.rect;
   return (
-    <Popover anchor={p.rect} onClose={() => openProfile(null)} side={p.side ?? 'right'} align="start">
+    <Popover anchor={anchor} onClose={() => openProfile(null)} side={narrow ? 'bottom' : (p.side ?? 'right')} align={narrow ? 'center' : 'start'}>
       <ProfileCard userId={p.userId} guildId={p.guildId} />
     </Popover>
   );
@@ -58,6 +64,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
   const user = preview ?? stored;
   const me = useStore((s) => s.me);
   const presence = useStore((s) => s.presences[userId] ?? 'offline');
+  const activity = useStore((s) => s.activities[userId] ?? null);
   const member = useStore((s) => (guildId ? s.members[guildId]?.[userId] : undefined), jsonEq);
   const guildName = useStore((s) => (guildId ? s.guilds[guildId]?.name : ''));
   const roles = useStore(
@@ -78,7 +85,6 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
   const volume = usePrefs((p) => p.userVolumes[userId] ?? 1);
   const [roleMenu, setRoleMenu] = useState<DOMRect | null>(null);
   const [more, setMore] = useState<DOMRect | null>(null);
-  const [nickEdit, setNickEdit] = useState(false);
   const isMe = me?.id === userId;
 
   useEffect(() => {
@@ -100,7 +106,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
   const canRoles = !!guildId && can(perms, Permissions.MANAGE_ROLES) && (isMe || moderatable);
   const myHighest = getState().me ? roles.filter((r) => getState().members[guildId ?? '']?.[me!.id]?.roles.includes(r.id)).reduce((h, r) => Math.max(h, r.position), 0) : 0;
   const isOwnerViewer = !!guildId && getState().guilds[guildId]?.ownerId === me?.id;
-  const assignable = roles.filter((r) => !member?.roles.includes(r.id) && (isOwnerViewer || r.position < myHighest));
+  const assignable = roles.filter((r) => !member?.roles.includes(r.id) && (isOwnerViewer || (r.position < myHighest && (can(perms, Permissions.ADMINISTRATOR) || (r.permissions & ~perms) === 0))));
 
   const setRoles = async (ids: string[]) => {
     try {
@@ -110,47 +116,8 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
     }
   };
 
-  const modItems: MenuItem[] = [];
-  if (guildId && !isMe) {
-    if (can(perms, Permissions.MANAGE_NICKNAMES) && moderatable) modItems.push({ label: 'Change nickname', onClick: () => setNickEdit(true) });
-    if (theirVoice?.guildId === guildId && can(perms, Permissions.MOVE_MEMBERS) && moderatable) {
-      modItems.push({ label: 'Disconnect from voice', onClick: () => post(`/guilds/${guildId}/members/${userId}/voice-disconnect`).catch(toastError) });
-    }
-    if (can(perms, Permissions.KICK_MEMBERS) && moderatable) {
-      modItems.push({
-        label: `Kick ${name}`,
-        danger: true,
-        onClick: () =>
-          confirmDialog({
-            title: `Kick ${name}?`,
-            body: `They’ll be removed from ${guildName}. They can come back with a new invite.`,
-            confirmLabel: 'Kick',
-            danger: true,
-            onConfirm: async () => {
-              await del(`/guilds/${guildId}/members/${userId}`);
-              openProfile(null);
-            },
-          }),
-      });
-    }
-    if (can(perms, Permissions.BAN_MEMBERS) && moderatable) {
-      modItems.push({
-        label: `Ban ${name}`,
-        danger: true,
-        onClick: () =>
-          confirmDialog({
-            title: `Ban ${name}?`,
-            body: `They’ll be removed from ${guildName} and can’t rejoin until you unban them in Space settings.`,
-            confirmLabel: 'Ban',
-            danger: true,
-            onConfirm: async () => {
-              await put(`/guilds/${guildId}/bans/${userId}`, { reason: '' });
-              openProfile(null);
-            },
-          }),
-      });
-    }
-  }
+  // The space actions are shared with the right-click menu and Space settings → People.
+  const modItems: MenuItem[] = moderationItems(guildId, userId, { nameInLabel: true });
   if (!isMe && rel === 'friend') {
     modItems.push({ separator: true }, { label: 'Remove friend', danger: true, onClick: () => del(`/users/@me/relationships/${userId}`).catch(toastError) });
   }
@@ -173,7 +140,6 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
       },
     );
   }
-  if (isMe && guildId && can(perms, Permissions.CHANGE_NICKNAME)) modItems.unshift({ label: 'Change my nickname', onClick: () => setNickEdit(true) });
 
   return (
     <div className="w-[320px] max-w-[calc(100vw-16px)] rounded-card bg-night-1 border border-white/8 shadow-[0_20px_60px_rgba(0,0,0,0.55)] overflow-hidden">
@@ -205,6 +171,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
         </div>
         {user.customStatus ? <div className="mt-2 text-sm text-regolith">{user.customStatus}</div> : null}
         {!preview ? <div className="text-xs text-shade mt-1">{statusLabel(presence)}</div> : null}
+        {!preview && activity ? <ActivityCard a={activity} /> : null}
 
         {user.bio ? (
           <div className="mt-3 rounded-lg bg-night-0/60 p-3">
@@ -214,7 +181,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
           <div>
-            <div className="text-shade">Member since</div>
+            <div className="text-shade">On TheMoon since</div>
             <div className="text-dust mt-0.5">{formatDate(user.createdAt)}</div>
           </div>
           {member ? (
@@ -225,12 +192,16 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
           ) : null}
         </div>
 
-        {guildId && (myRoles.length || canRoles) ? (
+        {member && isTimedOut(member.timeoutUntil) ? (
+          <div className="mt-3 text-[13px] text-amber">Timed out until {timeoutEnds(member.timeoutUntil!)}</div>
+        ) : null}
+
+        {guildId && (myRoles.length || (canRoles && assignable.length)) ? (
           <div className="mt-3">
             <div className="text-xs text-shade mb-1.5">Roles</div>
             <div className="flex flex-wrap gap-1">
               {myRoles.map((r) => (
-                <RoleChip key={r.id} role={r} onRemove={canRoles && (isOwnerViewer || r.position < myHighest) ? () => void setRoles(member!.roles.filter((x) => x !== r.id)) : undefined} />
+                <RoleChip key={r.id} role={r} onRemove={canRoles && (isOwnerViewer || (r.position < myHighest && (can(perms, Permissions.ADMINISTRATOR) || (r.permissions & ~perms) === 0))) ? () => void setRoles(member!.roles.filter((x) => x !== r.id)) : undefined} />
               ))}
               {canRoles && assignable.length ? (
                 <button aria-label="Add role" className="w-6 h-6 rounded-md bg-night-3 text-dust hover:text-regolith flex items-center justify-center" onClick={(e) => setRoleMenu(e.currentTarget.getBoundingClientRect())}>
@@ -246,7 +217,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
             <div className="text-xs text-shade mb-1 flex items-center gap-1.5">
               <Volume2 size={13} /> Their volume for you: {Math.round(volume * 100)}%
             </div>
-            <input type="range" min={0} max={100} value={Math.round(volume * 100)} onChange={(e) => setUserVolume(userId, Number(e.target.value) / 100)} className="w-full accent-[var(--color-moon)]" aria-label="User volume" />
+            <input type="range" min={0} max={100} value={Math.round(volume * 100)} style={rangeFill(volume * 100, 0, 100)} onChange={(e) => setUserVolume(userId, Number(e.target.value) / 100)} className="w-full accent-[var(--color-moon)]" aria-label="User volume" />
           </div>
         ) : null}
 
@@ -307,42 +278,8 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
           <MenuList items={modItems} onClose={() => setMore(null)} />
         </Popover>
       ) : null}
-      {nickEdit && guildId ? <NicknameModal guildId={guildId} userId={userId} current={member?.nickname ?? ''} onClose={() => setNickEdit(false)} /> : null}
     </div>
   );
 }
 
-function NicknameModal({ guildId, userId, current, onClose }: { guildId: string; userId: string; current: string; onClose: () => void }) {
-  const [nick, setNick] = useState(current);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const isMe = getState().me?.id === userId;
-  const save = async () => {
-    setBusy(true);
-    try {
-      await patch(`/guilds/${guildId}/members/${isMe ? '@me' : userId}`, { nickname: nick.trim() || null });
-      onClose();
-    } catch (err) {
-      setError(errorMessage(err));
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal onClose={onClose} title="Change nickname">
-      <div className="px-6 pb-6 pt-3 space-y-4">
-        <p className="text-sm text-dust">Nicknames only show in this space. Leave it empty to use {isMe ? 'your' : 'their'} display name.</p>
-        <Input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={32} placeholder={displayName(getState(), userId, null)} autoFocus onKeyDown={(e) => e.key === 'Enter' && void save()} />
-        {error ? <p className="text-sm text-rose">{error}</p> : null}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={() => void save()} loading={busy}>
-            Save
-          </Button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
 

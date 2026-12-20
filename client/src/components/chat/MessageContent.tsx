@@ -6,6 +6,7 @@ import { displayName, getState, useStore } from '../../lib/store';
 import { openProfile } from '../../lib/ui';
 import { emojiUrl } from '../../lib/urls';
 import { Tooltip } from '../ui';
+import { personProps } from '../profile/personMenu';
 
 /** Enter or Space on a clickable span acts like a click, for keyboard users. */
 function keyClick(e: React.KeyboardEvent<HTMLElement>) {
@@ -38,13 +39,15 @@ function Spoiler({ children }: { children: ReactNode }) {
 
 function UserMention({ id, guildId }: { id: string; guildId: string | null }) {
   const name = useStore((s) => (s.users[id] ? displayName(s, id, guildId) : 'unknown-user'));
+  const isMe = useStore((s) => s.me?.id === id);
   return (
     <span
-      className="mention"
+      className={cn('mention', isMe && 'mention-me')}
       role="button"
       tabIndex={0}
       onKeyDown={keyClick}
       onClick={(e) => openProfile({ userId: id, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
+      {...personProps(id, guildId)}
     >
       @{name}
     </span>

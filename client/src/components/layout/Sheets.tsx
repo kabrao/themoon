@@ -26,11 +26,11 @@ function Sheet({ spec }: { spec: SheetSpec }) {
   const title = spec.type === 'friends' ? 'Friends' : 'People';
   return (
     <>
-      <div className="fade-in fixed inset-0 z-30 bg-black/40" onClick={close} aria-hidden />
+      <div className="fade-in fixed inset-0 z-30 bg-night-0/60 backdrop-blur-[4px]" onClick={close} aria-hidden />
       <section
         role="region"
         aria-label={title}
-        className="slide-in-right fixed z-30 top-0 right-0 bottom-0 w-[min(460px,100vw)] flex flex-col bg-night-1 border-l border-white/[0.07] shadow-[-30px_0_80px_-30px_rgb(0_0_0/0.7)]"
+        className="slide-in-right fixed z-30 top-0 right-0 bottom-0 w-[min(460px,100vw)] flex flex-col bg-night-1 border-l border-white/[0.07] shadow-sheet"
       >
         {spec.type === 'people' ? (
           <header className="flex items-center gap-3 px-5 pt-4 pb-3 shrink-0">

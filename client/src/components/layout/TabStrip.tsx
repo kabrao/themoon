@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { Headphones, Plus, X } from 'lucide-react';
+import { openContextMenu, type MenuItem } from '../ui';
 import { cn } from '../../lib/format';
 import { jsonEq, useStore } from '../../lib/store';
 import { HOME, activateTab, closeTab, goTonight, newTab, tabChannel, useTabs, type Tab as TabT } from '../../lib/tabs';
@@ -45,7 +46,7 @@ export function TabStrip() {
 
   return (
     <nav className="tab-strip min-w-0 flex" aria-label="Tabs">
-      <div className={cn('tab-item tab-tonight is-home shrink-0', onTonight && 'is-active')}>
+      <div className={cn('tab-item tab-tonight is-home shrink-0', onTonight && 'is-active', !onHome && 'has-moon')}>
         {onTonight ? <TabFeet /> : null}
         <button onClick={() => go(goTonight())} aria-label="Tonight, your home" aria-current={onTonight ? 'page' : undefined} title="Tonight" className="tab-main press">
           {/* one moon on screen: on home the big one by the greeting is enough */}
@@ -65,6 +66,32 @@ export function TabStrip() {
           <Tab key={t.id} tab={t} active={t.id === active} onOpen={() => go(activateTab(t.id))} onClose={() => go(closeTab(t.id))} />
         ))}
       </div>
+      {/* phones: only the open tab shows, and this count opens the rest, like a phone browser */}
+      {tabs.length ? (
+        <button
+          className="tab-count press shrink-0 self-center"
+          aria-label={`All tabs, ${tabs.length} open`}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const st = useStore.getState();
+            const items: MenuItem[] = [{ heading: 'Your tabs' }];
+            for (const t of tabs) {
+              const cid = tabChannel(t.path);
+              const info = cid ? convoInfo(st, cid) : null;
+              items.push({
+                label: info ? (info.guild && info.type !== 'voice' ? `${info.name} · ${info.guild.name}` : info.name) : 'New tab',
+                icon: info ? <TabIcon info={info} /> : <Plus size={16} />,
+                checked: t.id === active,
+                onClick: () => go(activateTab(t.id)),
+              });
+            }
+            items.push({ separator: true }, { label: 'New tab', icon: <Plus size={16} />, onClick: () => go(newTab()) });
+            openContextMenu({ clientX: r.right, clientY: r.bottom + 6, preventDefault: () => {} }, items);
+          }}
+        >
+          <span className="tab-count-box tabular-nums">{tabs.length}</span>
+        </button>
+      ) : null}
       <Tooltip label="New tab (Ctrl T)" side="bottom">
         <button
           onClick={() => go(newTab())}
@@ -112,9 +139,10 @@ function Tab({ tab, active, onOpen, onClose }: { tab: TabT; active: boolean; onO
         {info ? (
           <>
             <TabIcon info={info} />
-            <span className="truncate min-w-0">
-              {info.name}
-              {info.guild && info.type !== 'voice' ? <span className="tab-sub"> {info.guild.name}</span> : null}
+            {/* the space name shortens first, then the topic name */}
+            <span className="min-w-0 flex items-baseline gap-1">
+              <span className="truncate shrink-0 max-w-full">{info.name}</span>
+              {info.guild && info.type !== 'voice' ? <span className="tab-sub truncate min-w-0">{info.guild.name}</span> : null}
             </span>
             {info.type === 'voice' && info.voice.length ? (
               <span className="shrink-0 text-mint text-[12.5px] font-semibold tabular-nums" aria-hidden>

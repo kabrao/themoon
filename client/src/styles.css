@@ -55,9 +55,11 @@
   --radius-card: 16px;
   --radius-sheet: 22px;
 
-  --shadow-rise: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
-  --shadow-pop: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 0 0 1px rgb(255 255 255 / 0.06), 0 16px 40px -12px rgb(0 0 0 / 0.7);
-  --shadow-sheet: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 0 0 1px rgb(255 255 255 / 0.07), 0 40px 100px -20px rgb(0 0 0 / 0.8);
+  /* shadows are the night's own blue-black, not grey, and come in two layers (a close one and a
+     soft one far below), the way real light falls */
+  --shadow-rise: 0 1px 0 0 rgb(220 228 255 / 0.05) inset, 0 1px 2px rgb(1 3 12 / 0.5), 0 10px 24px -12px rgb(1 4 18 / 0.7);
+  --shadow-pop: 0 1px 0 0 rgb(220 228 255 / 0.06) inset, 0 0 0 1px rgb(205 214 235 / 0.07), 0 2px 6px rgb(1 3 12 / 0.45), 0 18px 44px -14px rgb(1 4 18 / 0.78);
+  --shadow-sheet: 0 1px 0 0 rgb(220 228 255 / 0.07) inset, 0 0 0 1px rgb(205 214 235 / 0.08), 0 4px 12px rgb(1 3 12 / 0.4), 0 44px 110px -24px rgb(1 4 18 / 0.85);
 
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
@@ -73,6 +75,10 @@
   --gold-rgb: 233 196 111;
   --mention-fg: #e4dfff;
   --mention-bg: rgb(168 152 255 / 0.2);
+  /* a mention of you: the chip and the row's wash are moon gold (others' stay lilac) */
+  --mention-me-fg: #f6e2b0;
+  --mention-me-bg: rgb(233 196 111 / 0.2);
+  --mention-wash-rgb: 240 186 80; /* a touch warmer than gold, so it still reads warm over the blue-black */
   /* a person's signature color is oklch(var(--sig-l) var(--sig-c) var(--h)), with --h from lib/signature.ts */
   --sig-l: 0.8;
   --sig-c: 0.12;
@@ -131,6 +137,11 @@
   --line: rgb(205 214 235 / 0.1);
   --line-strong: rgb(205 214 235 / 0.18);
   --gold-rgb: 233 196 111;
+  --mention-fg: #e4dfff;
+  --mention-bg: rgb(168 152 255 / 0.2);
+  --mention-me-fg: #f6e2b0;
+  --mention-me-bg: rgb(233 196 111 / 0.2);
+  --mention-wash-rgb: 240 186 80; /* a touch warmer than gold, so it still reads warm over the blue-black */
   --tab-surf: var(--color-night-1);
   --home-cutout: var(--color-night-1);
 }
@@ -171,6 +182,9 @@
   --gold-rgb: 232 194 114;
   --mention-fg: #f3dfae;
   --mention-bg: rgb(232 194 114 / 0.16);
+  --mention-me-fg: #fbe9bd;
+  --mention-me-bg: rgb(232 194 114 / 0.28);
+  --mention-wash-rgb: 232 194 114;
   --sig-l: 0.8;
   --sig-c: 0.09;
   --tab-surf: var(--color-night-1);
@@ -206,35 +220,41 @@
   --color-regolith: #14152a;
   --color-dust: #4b4d6b;
   --color-shade: #5f6187;
-  --color-moon: #4f46e5;
-  --color-moon-hi: #6159f0;
-  --color-moon-lo: #4338ca;
-  --color-gold: #b07a06;
+  /* twilight ink: the deep blue of the sky just after sunset (white on it 8.5:1) */
+  --color-moon: #2b4a8b;
+  --color-moon-hi: #36579b;
+  --color-moon-lo: #223d75;
+  /* a clean amber, not mustard (4.75:1 on white, so it can be text too) */
+  --color-gold: #a8620c;
   --color-badge: #d9304f;
   --color-badge-ink: #ffffff;
-  --gold-rgb: 176 122 6;
+  --gold-rgb: 168 98 12;
+  /* the wash behind a mention of you: a light honey, so it reads warm on white, not beige */
+  --mention-wash-rgb: 245 176 46;
   --line: rgb(20 21 42 / 0.1);
   --line-strong: rgb(20 21 42 / 0.18);
   --color-sky: #2563eb;
   --color-lilac: #6d4fd8;
-  --color-mint: #0c8a5b;
+  --color-mint: #0b7a5e; /* live, a little teal to sit with the blue (5.3:1 on white) */
   --color-amber: #b45f06;
   --color-rose: #d9304f;
   --color-rose-lo: #b8223f;
   --color-white: #0b0c1a;
-  --accent-rgb: 79 70 229;
-  --accent-glow: rgb(79 70 229 / 0.3);
+  --accent-rgb: 43 74 139;
+  --accent-glow: rgb(43 74 139 / 0.28);
   --glass-bg: rgb(255 255 255 / 0.97);
-  --mention-fg: #3b2a9e;
-  --mention-bg: rgb(109 79 216 / 0.12);
-  --sig-l: 0.56;
+  --mention-fg: #223d75;
+  --mention-bg: rgb(43 74 139 / 0.1);
+  --mention-me-fg: #7a4306;
+  --mention-me-bg: rgb(245 176 46 / 0.26);
+  --sig-l: 0.48; /* names pass 4.5:1 on white and on night-3 rows for every hue */
   --sig-c: 0.15;
   --tab-surf: var(--color-night-1);
   --strip-bg: var(--color-night-0);
   --home-cutout: var(--color-night-1);
   --face-ring: rgb(20 21 42 / 0.12);
   --talk-ring: var(--color-moon);
-  --talk-glow: rgb(79 70 229 / 0.25);
+  --talk-glow: rgb(43 74 139 / 0.25);
   --moon-glow: transparent;
   --av-filter: none;
   --grain: 0;
@@ -308,6 +328,21 @@ body {
 ::selection {
   background: rgb(var(--accent-rgb) / 0.28);
 }
+/* the text cursor is moonlight too */
+input,
+textarea,
+[contenteditable] {
+  caret-color: var(--color-moon);
+}
+/* headings break into even lines, paragraphs don't leave one word alone on the last line */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
 
 /* Soft card used across the pages */
 .card {
@@ -361,6 +396,16 @@ button:disabled {
 }
 [data-fade='lr'] {
   mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+/* The same for an up-and-down scroller (the people beside a voice room's big picture) */
+[data-vfade='b'] {
+  mask-image: linear-gradient(180deg, #000 calc(100% - 40px), transparent);
+}
+[data-vfade='t'] {
+  mask-image: linear-gradient(180deg, transparent, #000 40px);
+}
+[data-vfade='tb'] {
+  mask-image: linear-gradient(180deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
 }
 
 }
@@ -475,6 +520,14 @@ button:disabled {
 .msg-text .mention:hover {
   background: color-mix(in oklab, var(--mention-bg), var(--color-lilac) 18%);
 }
+/* @you: gold, because a mention of you is one of the few things that needs you */
+.msg-text .mention.mention-me {
+  background: var(--mention-me-bg);
+  color: var(--mention-me-fg);
+}
+.msg-text .mention.mention-me:hover {
+  background: color-mix(in oklab, var(--mention-me-bg), var(--color-gold) 16%);
+}
 .msg-text .emoji {
   width: 1.375em;
   height: 1.375em;
@@ -563,7 +616,7 @@ button:disabled {
   background: color-mix(in oklab, var(--color-white) 3%, transparent);
 }
 .msg-mention {
-  background: linear-gradient(90deg, rgb(var(--gold-rgb) / 0.07), transparent 70%);
+  background: linear-gradient(90deg, rgb(var(--mention-wash-rgb) / 0.15), transparent 70%);
 }
 .msg-mention::before {
   content: '';
@@ -578,7 +631,7 @@ button:disabled {
 }
 .msg-mention:hover,
 .msg-mention:focus-within {
-  background: linear-gradient(90deg, rgb(var(--gold-rgb) / 0.14), transparent 70%);
+  background: linear-gradient(90deg, rgb(var(--mention-wash-rgb) / 0.21), transparent 70%);
 }
 
 /* Chat bubbles (only the edit box uses these now) */
@@ -722,6 +775,21 @@ button:disabled {
 }
 .pop-in {
   animation: pop-in 0.22s var(--ease-spring) both;
+}
+/* Menus and popovers grow out of what opened them (transform-origin is set from the anchor),
+   from 96%, fast at the start and with no bounce */
+@keyframes pop-from {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pop-from {
+  animation: pop-from 0.18s cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @keyframes fade-in {
@@ -1133,7 +1201,7 @@ button:disabled {
 @media (min-width: 1280px) {
   .home-stage {
     --col-l: 4vw;
-    --list-in: 124px;
+    --list-in: 116px; /* = the moon (88) + its gap (28): the list starts on the greeting's line */
     --list-w: clamp(400px, 31vw, 464px);
   }
 }
@@ -1173,8 +1241,9 @@ button:disabled {
   inset: var(--top-h) 0 0 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgb(4 6 12 / 0.55) 0, rgb(4 6 12 / 0.32) 38vw, transparent 54vw),
-    linear-gradient(0deg, rgb(3 5 10 / 0.78) 0, rgb(3 5 10 / 0.4) calc(var(--hz) * var(--z) * 0.8), transparent calc(var(--hz) * var(--z) * 1.6));
+    /* eased (many stops along a smooth curve), so the dark fades into the sky with no visible edge or bands */
+    linear-gradient(90deg, rgb(4 6 12 / 0.55) 0, rgb(4 6 12 / 0.5) 14vw, rgb(4 6 12 / 0.4) 28vw, rgb(4 6 12 / 0.32) 38vw, rgb(4 6 12 / 0.2) 44vw, rgb(4 6 12 / 0.09) 49vw, rgb(4 6 12 / 0.025) 52vw, transparent 54vw),
+    linear-gradient(0deg, rgb(3 5 10 / 0.78) 0, rgb(3 5 10 / 0.66) calc(var(--hz) * var(--z) * 0.4), rgb(3 5 10 / 0.4) calc(var(--hz) * var(--z) * 0.8), rgb(3 5 10 / 0.22) calc(var(--hz) * var(--z) * 1.05), rgb(3 5 10 / 0.09) calc(var(--hz) * var(--z) * 1.3), rgb(3 5 10 / 0.02) calc(var(--hz) * var(--z) * 1.5), transparent calc(var(--hz) * var(--z) * 1.6));
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 140px);
   mask-image: linear-gradient(180deg, transparent, #000 140px);
 }
@@ -1308,11 +1377,12 @@ button:disabled {
 .home-call {
   max-width: 440px;
 }
-/* a quiet outlined pill: New chat, Join, Open the room */
+/* a quiet outlined button: New chat, Join, Open the room. Soft corners, not a pill: the round
+   pill shape is kept for the one gold key action, so shape means something */
 .ghost-pill {
   height: 32px;
   padding: 0 14px;
-  border-radius: 9999px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1499,14 +1569,15 @@ button:disabled {
 }
 .halo-light {
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(var(--halo-rgb) / 0.22), rgb(var(--halo-rgb) / 0.08) 45%, rgb(var(--halo-rgb) / 0) 100%);
+  /* light falls off on a smooth curve, so a halo has no rim */
+  background: radial-gradient(closest-side, rgb(var(--halo-rgb) / 0.22), rgb(var(--halo-rgb) / 0.15) 22%, rgb(var(--halo-rgb) / 0.08) 45%, rgb(var(--halo-rgb) / 0.04) 62%, rgb(var(--halo-rgb) / 0.015) 80%, rgb(var(--halo-rgb) / 0) 100%);
 }
 .halo-room.is-key .halo-light {
-  background: radial-gradient(closest-side, rgb(var(--halo-rgb) / 0.27), rgb(var(--halo-rgb) / 0.09) 45%, rgb(var(--halo-rgb) / 0) 100%);
+  background: radial-gradient(closest-side, rgb(var(--halo-rgb) / 0.27), rgb(var(--halo-rgb) / 0.18) 22%, rgb(var(--halo-rgb) / 0.09) 45%, rgb(var(--halo-rgb) / 0.045) 62%, rgb(var(--halo-rgb) / 0.017) 80%, rgb(var(--halo-rgb) / 0) 100%);
 }
 .halo-core {
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(255 250 235 / 0.1), transparent);
+  background: radial-gradient(closest-side, rgb(255 250 235 / 0.1), rgb(255 250 235 / 0.06) 35%, rgb(255 250 235 / 0.025) 65%, transparent);
 }
 .halo-orbit {
   overflow: visible;
@@ -1559,7 +1630,7 @@ button.halo-ring:hover {
 .halo-tag {
   position: absolute;
   left: 50%;
-  top: calc(100% + 6px);
+  top: calc(100% + 3px);
   transform: translateX(-50%);
   white-space: nowrap;
   font-size: calc(12px * var(--tk));
@@ -1567,10 +1638,14 @@ button.halo-ring:hover {
   color: var(--color-regolith);
   text-shadow: 0 1px 10px #000, 0 0 2px #000;
   pointer-events: none;
+  /* a long name stops before it reaches the next face's (the padding keeps its glow from being clipped) */
+  max-width: calc(88px * var(--tk) + 16px);
+  padding: 3px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+/* names always sit under their face, even behind the orbit, so they read as one row */
 .halo-face.is-back .halo-tag {
-  top: auto;
-  bottom: calc(100% + 6px);
   color: var(--color-dust);
 }
 .halo-more-face {
@@ -2927,130 +3002,353 @@ html[data-vt='lift']::view-transition-new(root) {
   }
 }
 
-/* Impact: an anime impact frame, built like the real thing. Animators hold 2 to 4 drawings on
-   contact, each for a couple of frames (no in-betweens, so everything here steps instead of easing),
-   in stark two-tone rather than grey, often flipping black and white, with the focus lines redrawn
-   for every drawing. Here, at normal speed (--d is one drawing, about 2 frames at 24 fps):
-   drawing 1 ink (black page, white text and lines), drawing 2 paper (flipped), drawing 3 ink again,
-   then a hard cut to the new place, which shakes in 3 steps and settles. The paper drawing is the
-   only bright one and lasts one drawing; Impact runs at most once every 1.5 s (skyRouter.tsx). */
+/* Impact: a hit that belongs to what you tapped. --vt-c is its colour (the space's circle, the
+   chat's picture; the moon's when it has none). It's fluid, all eased, about half a second:
+   - what you tapped punches up and glows in --vt-c, then flies at you and fades
+   - the page flinches (a quick dip and a shove away from the hit) and fades
+   - the sky dips, then flares in --vt-c and settles: the background feels the hit too
+   - a shockwave ring runs out from the hit across the screen, a fainter second one behind it
+   - the new place lands slightly too close and rumbles to a stop (a damped shake) */
 html[data-vt='impact'] {
-  --d: calc(0.075s * var(--vt-k));
+  --vt-c: #e4e7ee;
 }
-.vt-lines {
+.vt-ring {
   position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
   pointer-events: none;
   z-index: 100;
+  border-radius: 50%;
+  view-transition-name: vt-ring;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(from var(--vt-c) r g b / 0) 78%,
+    rgb(from var(--vt-c) r g b / 0.22) 92%,
+    color-mix(in srgb, var(--vt-c) 85%, white) 95.5%,
+    rgb(from var(--vt-c) r g b / 0) 97.5%
+  );
 }
-::view-transition-group(vt-lines-a),
-::view-transition-group(vt-lines-b),
-::view-transition-group(vt-lines-c) {
+::view-transition-group(vt-ring) {
   z-index: 2;
   animation: none;
 }
-::view-transition-new(vt-lines-a),
-::view-transition-new(vt-lines-b),
-::view-transition-new(vt-lines-c) {
-  opacity: 0;
-  animation: vt-one-drawing var(--d) steps(1, end) both;
+::view-transition-new(vt-ring) {
+  animation: vt-ring calc(0.42s * var(--vt-k)) cubic-bezier(0.1, 0.7, 0.3, 1) both;
 }
-::view-transition-new(vt-lines-b) {
-  animation-delay: var(--d);
-  filter: invert(1);
-}
-::view-transition-new(vt-lines-c) {
-  animation-delay: calc(var(--d) * 2);
-}
-@keyframes vt-one-drawing {
-  0%,
-  99.9% {
+@keyframes vt-ring {
+  0% {
+    transform: scale(0.04);
     opacity: 1;
   }
-}
-/* the three drawings of the page, the sky and what you tapped */
-html[data-vt='impact']::view-transition-old(root) {
-  animation: vt-ink-page calc(var(--d) * 3) steps(1, end) both;
-  transform-origin: var(--vt-ox) var(--vt-oy);
-}
-@keyframes vt-ink-page {
-  0% {
-    filter: grayscale(1) contrast(9) brightness(0.9);
-    transform: scale(1.02) translate(5px, -3px);
-  }
-  33.3% {
-    filter: grayscale(1) contrast(9) brightness(0.9) invert(1);
-    transform: scale(1.035) translate(-4px, 3px);
-  }
-  66.6% {
-    filter: grayscale(1) contrast(9) brightness(0.9);
-    transform: scale(1.05) translate(2px, 1px);
+  25% {
+    opacity: 0.85;
   }
   100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+/* the spark burst at the hit: a drawn spray in --vt-c that flies out and fades */
+html[data-vt='impact']::view-transition-old(vt-hero) {
+  animation: vt-hit-hero calc(0.42s * var(--vt-k)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes vt-hit-hero {
+  0% {
+    transform: none;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  16% {
+    transform: scale(1.32);
+    filter: brightness(1.5) drop-shadow(0 0 26px var(--vt-c)) drop-shadow(0 0 6px var(--vt-c));
+    opacity: 1;
+  }
+  32% {
+    transform: scale(1.2);
+    filter: brightness(1.3) drop-shadow(0 0 18px var(--vt-c));
+    opacity: 1;
+  }
+  /* gone before the new place has landed, so it doesn't leave a smudge on it */
+  68%,
+  100% {
+    transform: translate(calc(var(--hero-dx) * 0.22), calc(var(--hero-dy) * 0.22)) scale(calc(var(--hero-s) * 1.2));
+    filter: blur(3px) brightness(1.4) drop-shadow(0 0 20px var(--vt-c));
+    opacity: 0;
+  }
+}
+html[data-vt='impact']::view-transition-old(root) {
+  animation: vt-hit-page calc(0.34s * var(--vt-k)) cubic-bezier(0.3, 0.6, 0.3, 1) both;
+  transform-origin: var(--vt-ox) var(--vt-oy);
+}
+@keyframes vt-hit-page {
+  0% {
+    transform: none;
+  }
+  14% {
+    transform: scale(0.97) translate(6px, -4px);
+    filter: brightness(0.45) saturate(0.5);
+  }
+  28% {
+    transform: scale(0.99) translate(-5px, 3px);
+  }
+  100% {
+    transform: scale(1.1);
+    filter: brightness(0.5) saturate(0.6);
     opacity: 0;
   }
 }
 html[data-vt='impact']::view-transition-new(sky) {
-  animation: vt-ink-sky calc(var(--d) * 3) steps(1, end) both;
+  animation: vt-hit-sky calc(0.6s * var(--vt-k)) cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
-@keyframes vt-ink-sky {
+@keyframes vt-hit-sky {
   0% {
-    filter: grayscale(1) brightness(0.5) contrast(12);
+    filter: none;
   }
-  33.3% {
-    filter: grayscale(1) brightness(0.5) contrast(12) invert(1);
+  10% {
+    filter: brightness(0.6);
   }
-  66.6% {
-    filter: grayscale(1) brightness(0.5) contrast(12);
+  28% {
+    filter: brightness(2) saturate(1.8);
   }
   100% {
     filter: none;
   }
 }
-html[data-vt='impact']::view-transition-old(vt-hero) {
-  animation: vt-ink-hero calc(var(--d) * 3) steps(1, end) both;
-}
-@keyframes vt-ink-hero {
-  0% {
-    filter: brightness(0) invert(1);
-    transform: translate(calc(var(--hero-dx) * 0.1), calc(var(--hero-dy) * 0.1)) scale(1.3);
-  }
-  33.3% {
-    filter: brightness(0);
-    transform: translate(calc(var(--hero-dx) * 0.13), calc(var(--hero-dy) * 0.13)) scale(1.42) rotate(-1.5deg);
-  }
-  66.6% {
-    filter: brightness(0) invert(1);
-    transform: translate(calc(var(--hero-dx) * 0.16), calc(var(--hero-dy) * 0.16)) scale(1.5) rotate(1deg);
-  }
-  100% {
-    opacity: 0;
-  }
-}
-/* the cut: the new place is just there, shaking in three steps */
 html[data-vt='impact']::view-transition-new(root) {
-  animation: vt-cut-shake calc(var(--d) * 3) steps(1, end) calc(var(--d) * 3) both;
+  animation: vt-hit-land calc(0.44s * var(--vt-k)) linear calc(0.14s * var(--vt-k)) both;
 }
-@keyframes vt-cut-shake {
+@keyframes vt-hit-land {
   0% {
     opacity: 0;
+    transform: scale(1.05);
   }
-  0.1% {
+  14% {
     opacity: 1;
-    transform: translate(-7px, 4px) scale(1.012);
+    transform: scale(1.025) translate(-12px, 6px);
   }
-  33.3% {
-    transform: translate(5px, -3px);
+  28% {
+    transform: scale(1.01) translate(9px, -6px);
   }
-  66.6% {
-    transform: translate(-2px, 1px);
+  44% {
+    transform: translate(-5px, 3px);
+  }
+  62% {
+    transform: translate(3px, -2px);
+  }
+  80% {
+    transform: translate(-1px, 0);
   }
   100% {
     opacity: 1;
     transform: none;
   }
+}
+
+/* Boss-fight typing (lib/bossFx.ts, only with Impact): sparks on one canvas, a combo counter that
+   grows and heats up, a glow on the message box in the heat's colour, shockwaves on send. */
+.boss-sparks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 70;
+}
+.boss-world {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 65;
+}
+.boss-glass {
+  /* the broken pieces under the crack lines (lib/glassGL.ts) */
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 64;
+}
+.boss-frost {
+  /* under the thick edges of the black ice the page goes a little soft; the middle stays sharp */
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 63;
+  backdrop-filter: blur(3px) saturate(0.8);
+  -webkit-backdrop-filter: blur(3px) saturate(0.8);
+  mask-image: radial-gradient(ellipse at center, transparent 45%, #000 95%);
+  opacity: var(--f, 0);
+}
+.boss-winter {
+  /* black ice or a floor of snow, drawn at half size and stretched (it's soft anyway) */
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 64;
+}
+.boss-combo {
+  /* a fighting game's hit counter, up in the empty corner under your picture */
+  position: fixed;
+  top: 64px;
+  right: 44px;
+  pointer-events: none;
+  z-index: 71;
+  display: grid;
+  justify-items: end;
+  line-height: 0.9;
+  transform-origin: 100% 0;
+}
+.boss-combo-n {
+  font-family: var(--font-display, serif);
+  font-style: italic;
+  font-weight: 800;
+  font-size: var(--size, 56px);
+  letter-spacing: -0.04em;
+  padding: 0 0.22em 0.05em 0.2em;
+  /* hot metal: bright top, the heat colour through the middle, dark at the bottom, with a shine
+     that sweeps across */
+  background:
+    linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.85) 48%, transparent 60%) -200% 0 / 250% 100% no-repeat,
+    linear-gradient(to bottom, #fff 0%, var(--heat-c) 50%, color-mix(in srgb, var(--heat-c) 80%, #2a0a00) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(10 6 4 / 0.9);
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--heat-c) 70%, transparent)) drop-shadow(0 4px 0 rgb(0 0 0 / 0.7));
+  animation: boss-shine 0.9s linear infinite;
+}
+.boss-combo[data-hot='hot'] .boss-combo-n {
+  animation-duration: 0.55s;
+}
+.boss-combo[data-hot='max'] .boss-combo-n {
+  animation-duration: 0.35s;
+  filter: drop-shadow(0 0 26px var(--heat-c)) drop-shadow(0 0 6px #fff) drop-shadow(0 4px 0 rgb(0 0 0 / 0.7));
+}
+@keyframes boss-shine {
+  to {
+    background-position: 200% 0, 0 0;
+  }
+}
+.boss-combo-hits {
+  font-weight: 800;
+  font-size: calc(var(--size, 56px) * 0.24);
+  letter-spacing: 0.32em;
+  margin-right: -0.32em;
+  text-transform: uppercase;
+  color: #f4efe4;
+  -webkit-text-stroke: 0.6px rgb(0 0 0 / 0.8);
+  text-shadow: 0 0 10px var(--heat-c), 0 2px 0 rgb(0 0 0 / 0.8);
+  margin-top: 2px;
+}
+.boss-combo-word {
+  margin-top: 6px;
+  font-family: var(--font-display, serif);
+  font-style: italic;
+  font-weight: 800;
+  font-size: calc(var(--size, 56px) * 0.42);
+  color: color-mix(in srgb, var(--heat-c) 70%, #fff);
+  -webkit-text-stroke: 0.5px rgb(0 0 0 / 0.85);
+  text-shadow: 0 0 16px var(--heat-c), 0 3px 0 rgb(0 0 0 / 0.8);
+}
+.boss-combo-word:empty {
+  display: none;
+}
+.composer-box.boss-hot {
+  box-shadow:
+    0 0 calc(var(--heat, 0) * 1.6px) color-mix(in srgb, var(--heat-c, var(--color-moon)) calc(var(--heat, 0) * 3.2%), transparent),
+    var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--shadow-rise);
+  transition: box-shadow 0.2s ease-out;
+}
+.boss-ring {
+  position: fixed;
+  pointer-events: none;
+  z-index: 60;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(from var(--ring, #e4e7ee) r g b / 0) 80%,
+    rgb(from var(--ring, #e4e7ee) r g b / 0.2) 91%,
+    var(--ring, #e4e7ee) 95%,
+    rgb(from var(--ring, #e4e7ee) r g b / 0) 97.5%
+  );
+}
+
+/* The rare wave (skyRouter.tsx): a wave about 70% of the window wide rolls in from the left and out
+   to the right, carrying a picture on its crest; the old place is washed away behind its middle
+   and the new place is already there underneath. Linear on purpose, so the wash keeps pace with
+   the wave. */
+.vt-wave {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 70vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 100;
+  view-transition-name: vt-wave;
+}
+.vt-wave-sea {
+  /* painted 15% wider than the box so the lip's spray isn't cut off; its shadow is painted in */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 115%;
+  height: 100%;
+  /* the back of the wave trails off instead of ending in an edge */
+  mask-image: linear-gradient(to right, transparent 0%, black 38%);
+}
+.vt-wave-rider {
+  position: absolute;
+  left: 66%;
+  top: -1%;
+  width: 22%;
+  transform: rotate(-12deg);
+}
+.vt-wave-rider > * {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+::view-transition-group(vt-wave) {
+  z-index: 5;
+  animation: none;
+}
+::view-transition-new(vt-wave) {
+  animation: vt-wave calc(1.5s * var(--vt-k)) linear both;
+}
+@keyframes vt-wave {
+  0% {
+    transform: translate(-72vw, 2vh) rotate(-1deg);
+  }
+  50% {
+    transform: translate(15vw, -1vh) rotate(0.5deg);
+  }
+  100% {
+    transform: translate(104vw, 2vh) rotate(-1deg);
+  }
+}
+/* the new place is on top of the old one, so it's revealed behind the wave rather than the old
+   one being cut away */
+html[data-vt='wave']::view-transition-new(root) {
+  animation: vt-wave-wash calc(1.5s * var(--vt-k)) linear both;
+}
+@keyframes vt-wave-wash {
+  /* the wave's middle (about 45% into it) crosses the left edge at 23% and the right at 80% */
+  0%,
+  23% {
+    clip-path: inset(0 100% 0 0);
+  }
+  80%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+html[data-vt='wave']::view-transition-old(root) {
+  animation: none;
 }
 
 /* the band on top stays put between chats, so only the page moves */
@@ -3064,4 +3362,178 @@ html[data-vt='impact']::view-transition-new(root) {
 ::view-transition-old(band),
 ::view-transition-new(band) {
   animation-duration: 0.2s;
+}
+
+/* Messages slip softly under the chat's header instead of being cut by its line (an eased fade) */
+.msg-scroll {
+  -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0.35) 6px, rgb(0 0 0 / 0.7) 12px, rgb(0 0 0 / 0.92) 18px, #000 24px);
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0.35) 6px, rgb(0 0 0 / 0.7) 12px, rgb(0 0 0 / 0.92) 18px, #000 24px);
+}
+
+/* ------------------------------------------------------------------ A pinch of salt (lib/salt.ts)
+   Three small personality flavors, tried on one device with localStorage `themoon:salt`. */
+
+/* Moonlight: raised things catch the moon's light on their top-left edge, the way a real object
+   would, and pointing at a row lights it from the moon's side instead of flat grey. */
+[data-salt~='moonlight'] :is(.composer-box, .ghost-pill, .halo-btn, .keycap) {
+  position: relative;
+}
+[data-salt~='moonlight'] :is(.composer-box, .ghost-pill, .halo-btn, .btn-moon, .keycap)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(118deg, rgb(var(--accent-rgb) / 0.75), rgb(var(--accent-rgb) / 0.32) 18%, rgb(var(--accent-rgb) / 0.1) 38%, rgb(var(--accent-rgb) / 0.02) 58%, rgb(var(--accent-rgb) / 0) 75%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+[data-salt~='moonlight'] .btn-moon {
+  position: relative;
+  box-shadow:
+    inset 0 1px 0 rgb(255 250 232 / 0.6),
+    inset 0 -1px 0 rgb(120 84 20 / 0.28),
+    0 1px 2px rgb(60 40 5 / 0.35),
+    0 10px 28px -10px rgb(var(--gold-rgb) / 0.55);
+}
+[data-salt~='moonlight'] .btn-moon::before {
+  background: linear-gradient(118deg, rgb(255 251 238 / 0.9), rgb(255 251 238 / 0.3) 30%, rgb(255 251 238 / 0) 60%);
+}
+[data-salt~='moonlight'] .glass {
+  box-shadow: inset 0 1px 0 rgb(var(--accent-rgb) / 0.1), var(--shadow-pop);
+}
+/* a soft sheen where the light lands, on the same side as the rim */
+[data-salt~='moonlight'] :is(.composer-box, .ghost-pill, .halo-btn:not(.btn-moon), .glass) {
+  background-image: radial-gradient(130% 160% at 0% 0%, rgb(var(--accent-rgb) / 0.075), rgb(var(--accent-rgb) / 0.03) 35%, rgb(var(--accent-rgb) / 0.008) 60%, transparent 80%);
+}
+/* faces are lit from the moon's side too: a thin rim of light on their upper left */
+[data-salt~='moonlight'] .halo-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 2px 2px 2px -1px rgb(246 242 230 / 0.55), inset 6px 6px 14px -8px rgb(246 242 230 / 0.35);
+}
+[data-salt~='moonlight'] .msg-row:not(.msg-mention):is(:hover, :focus-within) {
+  background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.06), rgb(var(--accent-rgb) / 0.025) 35%, rgb(var(--accent-rgb) / 0.008) 70%, transparent);
+}
+[data-salt~='moonlight'] .chat-row:is(:hover, .is-active) {
+  background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.085), rgb(var(--accent-rgb) / 0.04) 45%, rgb(var(--accent-rgb) / 0.015) 80%, rgb(var(--accent-rgb) / 0.01));
+  box-shadow: inset 0 1px 0 rgb(var(--accent-rgb) / 0.06);
+}
+[data-salt~='moonlight'] .bg-badge {
+  box-shadow: 0 0 10px -1px rgb(var(--accent-rgb) / 0.45);
+}
+[data-salt~='moonlight'] .home-greeting {
+  text-shadow: -18px 0 48px rgb(var(--accent-rgb) / 0.14);
+}
+
+/* Moments: small answers to what you do. Your message gets a sweep of moonlight as it lands,
+   the send arrow flies off and a new one rises, a reaction pops when it becomes yours and its
+   count rolls, faces lift when you point at them, the moon turns a little toward you. */
+@keyframes salt-sweep {
+  from {
+    background-position: -60% 0;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    background-position: 160% 0;
+    opacity: 0;
+  }
+}
+[data-salt~='moments'] .msg-in.is-mine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgb(var(--accent-rgb) / 0.07) 30%, rgb(var(--accent-rgb) / 0.15) 50%, rgb(var(--accent-rgb) / 0.07) 70%, transparent) no-repeat;
+  background-size: 45% 100%;
+  animation: salt-sweep 0.9s var(--ease-glide) 0.06s both;
+}
+@keyframes salt-send {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  40% {
+    transform: translateY(-18px);
+    opacity: 0;
+  }
+  41% {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+[data-salt~='moments'] .send-btn {
+  overflow: hidden;
+}
+[data-salt~='moments'] .send-btn.is-sent svg {
+  animation: salt-send 0.46s var(--ease-glide);
+}
+@keyframes salt-pop {
+  0% {
+    transform: scale(0.55);
+  }
+  55% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes salt-roll {
+  from {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+[data-salt~='moments'] .react-glyph.is-new {
+  animation: salt-pop 0.42s var(--ease-spring);
+}
+[data-salt~='moments'] .react-count.is-new {
+  display: inline-block;
+  animation: salt-roll 0.24s var(--ease-glide);
+}
+[data-salt~='moments'] .halo-ring {
+  transition: box-shadow 0.2s var(--ease-glide), transform 0.32s var(--ease-spring);
+}
+[data-salt~='moments'] .halo-face:hover .halo-ring {
+  transform: translateY(-3px) scale(1.04);
+  box-shadow: 0 0 0 2px var(--color-night-1), 0 0 0 3px rgb(var(--accent-rgb) / 0.6), 0 8px 20px -6px rgb(1 4 18 / 0.8);
+}
+[data-salt~='moments'] .moon-emblem > img {
+  transition: transform 1.6s var(--ease-glide), filter 1.6s var(--ease-glide);
+}
+[data-salt~='moments'] .moon-emblem:hover > img {
+  transform: rotate(-9deg) scale(1.04);
+  filter: brightness(1.08) drop-shadow(0 0 30px var(--moon-glow));
+}
+
+
+/* Picture framer (settings/PictureFramer.tsx): the frame is a hairline of moonlight, the rest is dimmed. */
+.framer {
+  touch-action: none;
+}
+.framer .framer-area {
+  border: 1px solid rgb(var(--accent-rgb) / 0.55);
+  color: rgb(4 6 12 / 0.72);
+}
+.framer:focus-visible .framer-area,
+.framer-area:focus-visible {
+  outline: 2px solid rgb(var(--accent-rgb) / 0.8);
+  outline-offset: 2px;
 }

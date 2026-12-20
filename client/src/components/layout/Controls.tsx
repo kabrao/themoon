@@ -106,7 +106,7 @@ export function VoiceCapsule() {
  * Your call, small enough for the top of a chat: where you are, who you're with, and mute, sound
  * and leave. Click the name to go back to the call.
  */
-export function CallPill() {
+export function CallPill({ here }: { here?: boolean } = {}) {
   const navigate = useNavigate();
   const v = useVoice((s) => ({ status: s.status, channelId: s.channelId, guildId: s.guildId, deaf: s.selfDeaf }), shallow);
   const meId = useStore((s) => s.me?.id);
@@ -157,15 +157,20 @@ export function CallPill() {
           </span>
         ) : null}
       </button>
-      <MicButton />
-      <CapsuleButton label={v.deaf ? 'Undeafen' : 'Deafen'} on={v.deaf} onClick={() => void toggleDeafen()}>
-        {v.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
-      </CapsuleButton>
-      <Tooltip label="Leave">
-        <button aria-label="Leave" onClick={leaveVoice} className="press w-9 h-9 rounded-xl bg-rose text-snow flex items-center justify-center hover:bg-rose-lo">
-          <PhoneOff size={17} />
-        </button>
-      </Tooltip>
+      {/* In the room itself, its own bar at the bottom has these: one set of call buttons on screen. */}
+      {here ? null : (
+        <>
+          <MicButton />
+          <CapsuleButton label={v.deaf ? 'Undeafen' : 'Deafen'} on={v.deaf} onClick={() => void toggleDeafen()}>
+            {v.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
+          </CapsuleButton>
+          <Tooltip label="Leave">
+            <button aria-label="Leave" onClick={leaveVoice} className="press w-9 h-9 rounded-xl bg-rose text-snow flex items-center justify-center hover:bg-rose-lo">
+              <PhoneOff size={17} />
+            </button>
+          </Tooltip>
+        </>
+      )}
     </div>
   );
 }
@@ -310,7 +315,7 @@ function MeMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
             <div className="text-xs text-shade truncate">@{me.username}</div>
           </div>
         </div>
-        <div className="rounded-card bg-night-0/50 border border-white/[0.05] p-2.5">
+        <div className="px-1">
           <label className="text-xs text-shade flex items-center gap-1.5">
             <Smile size={13} /> What are you up to?
           </label>
@@ -320,10 +325,9 @@ function MeMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
               onChange={(e) => setCustom(e.target.value)}
               placeholder="Listening to… playing… studying…"
               maxLength={128}
-              className="h-9"
               onKeyDown={(e) => e.key === 'Enter' && void saveCustom()}
             />
-            <Button size="sm" className="h-9" onClick={() => void saveCustom()}>
+            <Button size="md" className="h-11 shrink-0" onClick={() => void saveCustom()}>
               Save
             </Button>
           </div>
@@ -334,9 +338,10 @@ function MeMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
               key={s.key}
               title={s.hint}
               onClick={() => void setStatus(s.key)}
-              className={cn('press flex items-center gap-2 h-9 px-2.5 rounded-xl text-sm text-left', me.status === s.key ? 'bg-white/[0.09] text-regolith' : 'text-dust hover:bg-white/[0.05]')}
+              className={cn('press flex items-center gap-2 h-9 px-2.5 rounded-control text-sm text-left', me.status === s.key ? 'bg-white/[0.09] text-regolith' : 'text-dust hover:bg-white/[0.05]')}
             >
-              <span className="relative w-3 h-3 shrink-0">
+              {/* the dot with its 3px ring is 18px, so an 18px box keeps it level with the text */}
+              <span className="relative w-[18px] h-[18px] shrink-0">
                 <StatusDot status={s.key === 'invisible' ? 'offline' : s.key} size={12} cutout="transparent" className="!right-0 !bottom-0" />
               </span>
               {s.label}

@@ -1,5 +1,5 @@
 import { useStore, type State } from './store';
-import { ALL_PERMISSIONS, Permissions, hasPermission } from './types';
+import { ALL_PERMISSIONS, Permissions, applyTimeout, hasPermission } from './types';
 
 export function guildPerms(s: State, guildId: string | null | undefined): number {
   if (!guildId) return 0;
@@ -11,7 +11,8 @@ export function guildPerms(s: State, guildId: string | null | undefined): number
   const mine = s.members[guildId]?.[me.id]?.roles ?? [];
   let p = 0;
   for (const r of Object.values(roles)) if (r.isDefault || mine.includes(r.id)) p |= r.permissions;
-  return p & Permissions.ADMINISTRATOR ? ALL_PERMISSIONS : p;
+  // The server ends timeouts on time and sends the update, so no clock is needed here.
+  return applyTimeout(p & Permissions.ADMINISTRATOR ? ALL_PERMISSIONS : p, s.members[guildId]?.[me.id]?.timeoutUntil);
 }
 
 export function highestPosition(s: State, guildId: string, userId: string): number {

@@ -95,27 +95,27 @@ export function UpdateBanner() {
   };
 
   return (
-    <div className="shrink-0 flex items-center justify-center gap-3 bg-moon/15 text-moon-hi text-sm py-1.5 px-3">
+    <div className="shrink-0 flex items-center justify-center gap-3 bg-night-2 border-b border-[var(--line)] text-dust text-[13px] min-h-11 py-1.5 px-3">
       {notice.kind === 'restart' ? (
         <>
-          <RefreshCw size={15} className="shrink-0" />
+          <RefreshCw size={15} className="shrink-0 text-shade" />
           <span className="truncate">TheMoon {notice.version} is ready.</span>
-          <button className="font-semibold underline-offset-2 hover:underline" onClick={() => desktop?.updates?.install()}>
+          <button type="button" className="btn-moon press shrink-0 h-8 px-3.5 rounded-full text-[13px]" onClick={() => desktop?.updates?.install()}>
             Restart to update
           </button>
         </>
       ) : (
         <>
-          <Download size={15} className="shrink-0" />
+          <Download size={15} className="shrink-0 text-shade" />
           <span className="truncate">
             {notice.web ? `TheMoon for Windows ${notice.version} is out.` : `A new version of TheMoon is out (${notice.version}).`}
           </span>
-          <a className="font-semibold underline-offset-2 hover:underline" href={notice.url} target="_blank" rel="noreferrer" download>
+          <a className="btn-moon press shrink-0 inline-flex items-center h-8 px-3.5 rounded-full text-[13px]" href={notice.url} target="_blank" rel="noreferrer" download>
             {notice.web ? 'Get it for Windows' : 'Download and install'}
           </a>
         </>
       )}
-      <button className="ml-1 opacity-70 hover:opacity-100" onClick={close} aria-label="Hide">
+      <button type="button" className="ml-1 w-8 h-8 grid place-items-center rounded-control text-shade hover:text-regolith hover:bg-night-4 transition-colors" onClick={close} aria-label="Hide">
         <X size={15} />
       </button>
     </div>
