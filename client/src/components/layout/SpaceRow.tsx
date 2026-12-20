@@ -4,7 +4,7 @@ import { ChevronDown, Headphones } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { useGuildPerms } from '../../lib/perms';
 import { jsonEq, useStore } from '../../lib/store';
-import { joinVoice, useVoice } from '../../voice/voice';
+import { useVoice } from '../../voice/voice';
 import { Avatar, GuildIcon } from '../Avatar';
 import { channelMenu, useSpaceMenu } from '../space/spaceMenu';
 import { MenuList, Popover, openContextMenu } from '../ui';
@@ -129,10 +129,8 @@ function TopicTab({ id, active }: { id: string; active: boolean }) {
   return (
     <button
       data-topic={id}
-      onClick={() => {
-        navigate(convoPath(info));
-        if (isRoom && !inThis) void joinVoice(id);
-      }}
+      // a room opens its page; only the page's own Join joins
+      onClick={() => navigate(convoPath(info))}
       onContextMenu={(e) => {
         const items = channelMenu(channel, perms, info.unread);
         // open it just under the tab, so it doesn't cover the tab you clicked

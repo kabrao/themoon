@@ -5,7 +5,6 @@ import { CornerDownLeft, Headphones, MessagesSquare, Search, Users, X } from 'lu
 import { cn } from '../../lib/format';
 import { dmName, displayName, getState, isUnread, useStore } from '../../lib/store';
 import { openSwitcher, useUI } from '../../lib/ui';
-import { joinVoice } from '../../voice/voice';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import { GroupIcon } from './bits';
@@ -84,10 +83,8 @@ function QuickSwitcher() {
           icon: c.type === 'voice' ? <Headphones size={18} className="text-dust" /> : <MessagesSquare size={18} className="text-dust" />,
           unread: c.type === 'text' && isUnread(s, c.id),
           recent: c.lastMessageId ?? '',
-          go: () => {
-            navigate(`/channels/${guildId}/${c.id}`);
-            if (c.type === 'voice') void joinVoice(c.id);
-          },
+          // a room opens its page; only the page's own Join joins
+          go: () => navigate(`/channels/${guildId}/${c.id}`),
         });
       }
     }
