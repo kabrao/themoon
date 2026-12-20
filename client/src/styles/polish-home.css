@@ -50,7 +50,9 @@
   transition: background-color 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
 }
 .group:hover .band-join,
-.group:focus-visible .band-join {
+.group:focus-visible .band-join,
+button.band-join:hover,
+button.band-join:focus-visible {
   background: color-mix(in oklab, var(--color-mint) 12%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-mint) 55%, transparent);
 }

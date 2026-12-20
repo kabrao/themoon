@@ -117,15 +117,27 @@
 }
 
 /* Topic row: a partly hidden topic fades out fully at the edge instead of showing a sharp,
-   readable sliver ("ht") next to the space chip. A short fully clear strip, then a longer ramp. */
+   readable sliver ("ht") next to the space chip. A short fully clear strip, then a longer ramp.
+   On phones the row is only ~195px wide, so the fade is shorter there, or it would hide the open
+   topic. SpaceRow reads --row-fade to keep the open topic clear of it. */
+.topic-scroller {
+  --row-fade: 64px;
+  --row-clear: 26px;
+}
+@media (max-width: 639.98px) {
+  .topic-scroller {
+    --row-fade: 22px;
+    --row-clear: 4px;
+  }
+}
 .topic-scroller[data-fade='l'] {
-  mask-image: linear-gradient(90deg, transparent 0, transparent 26px, #000 64px);
+  mask-image: linear-gradient(90deg, transparent 0, transparent var(--row-clear), #000 var(--row-fade));
 }
 .topic-scroller[data-fade='r'] {
-  mask-image: linear-gradient(90deg, #000 calc(100% - 64px), transparent calc(100% - 26px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - var(--row-fade)), transparent calc(100% - var(--row-clear)), transparent);
 }
 .topic-scroller[data-fade='lr'] {
-  mask-image: linear-gradient(90deg, transparent 0, transparent 26px, #000 64px, #000 calc(100% - 64px), transparent calc(100% - 26px), transparent);
+  mask-image: linear-gradient(90deg, transparent 0, transparent var(--row-clear), #000 var(--row-fade), #000 calc(100% - var(--row-fade)), transparent calc(100% - var(--row-clear)), transparent);
 }
 
 /* Polish round 4: sliders. One look for every <input type="range"> in all three themes: a thin
