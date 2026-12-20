@@ -142,7 +142,7 @@ function PhoneVoice() {
             ))}
           </span>
         </button>
-        <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}`} className="band-join press shrink-0 h-[22px] px-3 rounded-full text-[12px] font-medium flex items-center">
+        <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}`} className="band-join band-join-touch press relative shrink-0 h-[22px] px-3 rounded-full text-[12px] font-medium flex items-center">
           Join
         </button>
       </div>
