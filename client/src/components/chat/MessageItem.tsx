@@ -167,12 +167,12 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
     );
   }
   return (
-    <div className="msg-row flex items-center gap-3 px-4 sm:px-6 md:px-8 py-1.5 mt-1.5">
+    <div id={`msg-${m.id}`} role="article" aria-labelledby={`msg-${m.id}-text`} className="msg-row flex items-center gap-3 px-4 sm:px-6 md:px-8 py-1.5 mt-1.5">
       <div className="w-[38px] shrink-0 flex justify-center">
         <span className="w-7 h-7 rounded-full ring-1 ring-white/[0.1] flex items-center justify-center">{icon}</span>
       </div>
       <div className="min-w-0 text-[13.5px] text-dust">
-        <span className="min-w-0">
+        <span id={`msg-${m.id}-text`} className="min-w-0">
           {body}
           {time}
         </span>
@@ -308,6 +308,8 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   });
   const author = useStore((s) => (m.authorId ? s.users[m.authorId] : null));
   const authorBlocked = useStore((s) => !!(m.authorId && s.blocked[m.authorId]));
+  // what a screen reader says when the message gets focus: who and when, then the message itself
+  const authorName = useStore((s) => displayName(s, m.authorId, guildId));
   const [reveal, setReveal] = useState(false);
   const lastRect = useRef<DOMRect | null>(null);
   // press and hold on a phone opens the message menu (iPhones never send a right-click)
@@ -317,7 +319,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   if (m.type !== 'default' && m.type !== 'reply') return <SystemMessage m={m} channel={channel} />;
   if (authorBlocked && !reveal) {
     return (
-      <div id={`msg-${m.id}`} className="msg-row flex items-center gap-3.5 px-4 sm:px-6 md:px-8 py-1">
+      <div id={`msg-${m.id}`} role="article" aria-label="A message from someone you blocked" className="msg-row flex items-center gap-3.5 px-4 sm:px-6 md:px-8 py-1">
         <div className="w-[38px] shrink-0" />
         <p className="text-[13px] text-shade">
           A message from someone you blocked.{' '}
@@ -404,6 +406,9 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     <div
       id={`msg-${m.id}`}
       data-msg={m.id}
+      role="article"
+      aria-label={`${authorName}, ${formatFull(m.createdAt)}`}
+      aria-describedby={m.content && !editing ? `msg-${m.id}-text` : undefined}
       onContextMenu={(e) => {
         endHold();
         onContext(e);
@@ -456,7 +461,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
             <EditBox m={m} channel={channel} />
           </div>
         ) : m.content ? (
-          <div className={cn('max-w-[760px] w-full text-regolith', local && 'opacity-60')}>
+          <div id={`msg-${m.id}-text`} className={cn('max-w-[760px] w-full text-regolith', local && 'opacity-60')}>
             <MessageContent content={m.content} guildId={guildId} edited={m.editedAt} className={cn(m.failed && 'text-rose')} />
           </div>
         ) : null}
@@ -478,8 +483,8 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         </div>
         <Reactions m={m} guildId={guildId} canReact={canReact} />
         {m.failed ? (
-          <div className="text-xs text-rose mt-1 flex items-center gap-3">
-            Didn’t send.
+          <div className="text-xs text-rose mt-1 flex flex-wrap items-center gap-x-3 gap-y-1" role="alert">
+            <span>Didn’t send.{m.error ? ` ${m.error}` : ''}</span>
             <button className="text-sky hover:underline inline-flex items-center gap-1" onClick={() => retrySend(m.nonce!)}>
               <RotateCw size={12} /> Try again
             </button>
@@ -497,7 +502,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       </div>
 
       {!local && !editing ? (
-        <div className="msg-toolbar absolute right-4 sm:right-6 md:right-8 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
+        <div className="msg-toolbar absolute right-4 sm:right-6 md:right-8 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto group-focus-visible/msg:opacity-100 group-focus-visible/msg:pointer-events-auto group-has-[:focus-visible]/msg:opacity-100 group-has-[:focus-visible]/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
           {canReact ? (
             <IconButton label="Add reaction" onClick={(e) => setReactAnchor(e.currentTarget.getBoundingClientRect())}>
               <SmilePlus size={17} />

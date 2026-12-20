@@ -612,8 +612,15 @@ button:disabled {
   transition: background-color 0.16s var(--ease-glide);
 }
 .msg-row:hover,
-.msg-row:focus-within {
+.msg-row:focus-within:not(:focus:not(:focus-visible)) {
   background: color-mix(in oklab, var(--color-white) 3%, transparent);
+}
+/* The message list is one Tab stop (arrow keys move between messages): the message with focus gets
+   an inset ring (the list clips anything outside it) and shows its buttons, as on hover (see
+   .msg-toolbar in MessageItem). A click that focuses a row lights nothing. */
+.msg-row:focus-visible {
+  outline-offset: -2px;
+  border-radius: 12px;
 }
 .msg-mention {
   background: linear-gradient(90deg, rgb(var(--mention-wash-rgb) / 0.15), transparent 70%);
@@ -630,7 +637,7 @@ button:disabled {
   pointer-events: none;
 }
 .msg-mention:hover,
-.msg-mention:focus-within {
+.msg-mention:focus-within:not(:focus:not(:focus-visible)) {
   background: linear-gradient(90deg, rgb(var(--mention-wash-rgb) / 0.21), transparent 70%);
 }
 
@@ -3417,7 +3424,7 @@ html[data-vt='wave']::view-transition-old(root) {
   pointer-events: none;
   box-shadow: inset 2px 2px 2px -1px rgb(246 242 230 / 0.55), inset 6px 6px 14px -8px rgb(246 242 230 / 0.35);
 }
-[data-salt~='moonlight'] .msg-row:not(.msg-mention):is(:hover, :focus-within) {
+[data-salt~='moonlight'] .msg-row:not(.msg-mention):is(:hover, :focus-within:not(:focus:not(:focus-visible))) {
   background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.06), rgb(var(--accent-rgb) / 0.025) 35%, rgb(var(--accent-rgb) / 0.008) 70%, transparent);
 }
 [data-salt~='moonlight'] .chat-row:is(:hover, .is-active) {
