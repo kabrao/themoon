@@ -3565,7 +3565,7 @@ html[data-vt='wave']::view-transition-old(root) {
 .studio-stage[data-theme='night']::before {
   opacity: 1;
 }
-.studio-stage > * {
+.studio-stage > .studio-swap {
   position: relative;
 }
 [data-theme='simple'].studio-stage,

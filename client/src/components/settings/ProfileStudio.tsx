@@ -18,7 +18,7 @@ import { PictureFramer } from './PictureFramer';
 type Kind = 'avatar' | 'banner';
 type Saving = 'idle' | 'saving' | 'saved' | 'error';
 type ThemeId = 'night' | 'luxe' | 'simple';
-type Framing = { kind: Kind; start?: 'gif' | 'camera'; file?: File };
+type Framing = { kind: Kind; start?: 'gif' | 'camera' | 'sky'; file?: File };
 
 const canCamera = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
@@ -329,9 +329,9 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
         <div className="lg:w-[260px] shrink-0 space-y-7 lg:pt-2">
           <Rail title="Color" note={accent === null && tryAccent === undefined ? 'Automatic, from your name' : colorName(tryAccent !== undefined ? tryAccent : accent)}>
             <div className="grid grid-cols-7 gap-2 w-fit" onMouseLeave={() => setTryAccent(undefined)}>
-              <Swatch label="Automatic" selected={accent === null} onPick={() => setAccent(null)} onTry={() => setTryAccent(null)} fill={`conic-gradient(from 200deg, ${idColor(me.id)}, var(--color-night-4), ${idColor(me.id)})`} />
+              <Swatch label="Automatic" selected={accent === null} onPick={() => setAccent(null)} onTry={() => setTryAccent(null)} onLeave={() => setTryAccent(undefined)} fill={`conic-gradient(from 200deg, ${idColor(me.id)}, var(--color-night-4), ${idColor(me.id)})`} />
               {PROFILE_COLORS.map((p) => (
-                <Swatch key={p.c} label={p.name} selected={accent === p.c} onPick={() => setAccent(p.c)} onTry={() => setTryAccent(p.c)} fill={colorHex(p.c)!} />
+                <Swatch key={p.c} label={p.name} selected={accent === p.c} onPick={() => setAccent(p.c)} onTry={() => setTryAccent(p.c)} onLeave={() => setTryAccent(undefined)} fill={colorHex(p.c)!} />
               ))}
               <label
                 className={cn('studio-swatch relative cursor-pointer flex items-center justify-center', accent !== null && !PROFILE_COLORS.some((p) => p.c === accent) && !fromPicture.includes(accent) && 'is-on')}
@@ -346,7 +346,7 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
               <div className="mt-3 flex items-center gap-2" onMouseLeave={() => setTryAccent(undefined)}>
                 <span className="text-xs text-shade mr-1">From your picture</span>
                 {fromPicture.map((c) => (
-                  <Swatch key={c} label={`From your picture, ${colorHex(c)}`} selected={accent === c} onPick={() => setAccent(c)} onTry={() => setTryAccent(c)} fill={colorHex(c)!} />
+                  <Swatch key={c} label={`From your picture, ${colorHex(c)}`} selected={accent === c} onPick={() => setAccent(c)} onTry={() => setTryAccent(c)} onLeave={() => setTryAccent(undefined)} fill={colorHex(c)!} />
                 ))}
               </div>
             ) : null}
@@ -354,12 +354,11 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
           </Rail>
 
           <Rail title="See it in">
-            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="See your card in a theme">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="See your card in a theme">
               {([null, 'night', 'luxe', 'simple'] as const).map((t) => (
                 <button
                   key={t ?? 'mine'}
-                  role="radio"
-                  aria-checked={theme === t}
+                  aria-pressed={theme === t}
                   onClick={() => setTheme(t)}
                   className={cn('h-8 px-3 rounded-full text-[13px] ring-1 transition-colors', theme === t ? 'ring-[rgb(var(--accent-rgb)/0.7)] bg-white/[0.06] text-regolith' : 'ring-[var(--line-strong)] text-dust hover:text-regolith')}
                 >
@@ -370,7 +369,7 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
           </Rail>
 
           <Rail title="View">
-            <div className="flex rounded-full ring-1 ring-[var(--line-strong)] p-0.5 w-fit" role="radiogroup" aria-label="How you see your card">
+            <div className="flex rounded-full ring-1 ring-[var(--line-strong)] p-0.5 w-fit" role="group" aria-label="How you see your card">
               <ViewButton on={!asFriend} onClick={() => setAsFriend(false)} icon={<Pencil size={14} />}>
                 Editing
               </ViewButton>
@@ -435,7 +434,7 @@ function Rail({ title, note, children }: { title: string; note?: string; childre
   );
 }
 
-function Swatch({ label, selected, onPick, onTry, fill }: { label: string; selected: boolean; onPick: () => void; onTry: () => void; fill: string }) {
+function Swatch({ label, selected, onPick, onTry, onLeave, fill }: { label: string; selected: boolean; onPick: () => void; onTry: () => void; onLeave: () => void; fill: string }) {
   return (
     <button
       className={cn('studio-swatch', selected && 'is-on')}
@@ -443,6 +442,7 @@ function Swatch({ label, selected, onPick, onTry, fill }: { label: string; selec
       onClick={onPick}
       onMouseEnter={onTry}
       onFocus={onTry}
+      onBlur={onLeave}
       aria-label={label}
       aria-pressed={selected}
       title={label}
@@ -453,8 +453,7 @@ function Swatch({ label, selected, onPick, onTry, fill }: { label: string; selec
 function ViewButton({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) {
   return (
     <button
-      role="radio"
-      aria-checked={on}
+      aria-pressed={on}
       onClick={onClick}
       className={cn('h-8 px-3 rounded-full text-[13px] flex items-center gap-1.5 transition-colors', on ? 'bg-white/[0.08] text-regolith' : 'text-shade hover:text-regolith')}
     >
@@ -680,7 +679,7 @@ function Counter({ n, max }: { n: number; max: number }) {
 }
 
 /** The small menu that opens from the banner or the picture. */
-function PictureMenu({ kind, current, onClose, onFrame, onChooseFile, onRemove, onRestore }: { kind: Kind; current: string | null; onClose: () => void; onFrame: (start?: 'gif' | 'camera') => void; onChooseFile: () => void; onRemove: () => void; onRestore: (key: string) => void }) {
+function PictureMenu({ kind, current, onClose, onFrame, onChooseFile, onRemove, onRestore }: { kind: Kind; current: string | null; onClose: () => void; onFrame: (start?: 'gif' | 'camera' | 'sky') => void; onChooseFile: () => void; onRemove: () => void; onRestore: (key: string) => void }) {
   const gifs = useStore((s) => !!s.config?.gifProvider);
   const recent = useRecent(kind, current);
   const go = (fn: () => void) => () => {
@@ -688,19 +687,32 @@ function PictureMenu({ kind, current, onClose, onFrame, onChooseFile, onRemove, 
     fn();
   };
   const word = kind === 'avatar' ? 'picture' : 'banner';
+  // focus goes into the menu, and the arrow keys move through it
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true });
+  }, []);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
+    if (to === null || !items.length) return;
+    e.preventDefault();
+    items[(to + items.length) % items.length].focus();
+  };
   return (
-    <div className="w-[280px] rounded-sheet glass shadow-pop p-2" role="menu" aria-label={`Change your ${word}`}>
+    <div ref={ref} onKeyDown={onKeyDown} className="w-[280px] rounded-sheet glass shadow-pop p-2" role="menu" aria-label={`Change your ${word}`}>
       {recent.length ? (
         <div className="px-2 pt-1.5 pb-2.5 mb-1 border-b border-[var(--line)]">
           <div className="text-xs text-shade mb-2">Used before</div>
           <div className="flex gap-2 flex-wrap">
-            {recent.map((p) => (
+            {recent.map((p, i) => (
               <button
                 key={p.key}
                 role="menuitem"
                 onClick={go(() => onRestore(p.key))}
-                title={`From ${formatStamp(p.createdAt)}`}
-                aria-label={`Use the ${word} from ${formatStamp(p.createdAt)} again`}
+                title={`Used before (${i + 1} of ${recent.length}), from ${formatStamp(p.createdAt)}`}
+                aria-label={`Use ${word} ${i + 1} of ${recent.length} again, from ${formatStamp(p.createdAt)}`}
                 className={cn('press overflow-hidden ring-1 ring-[var(--line)] hover:ring-[rgb(var(--accent-rgb)/0.6)] bg-night-3 shrink-0', kind === 'avatar' ? 'w-10 h-10 rounded-full' : 'w-[76px] h-[30px] rounded-md')}
               >
                 <img src={`/files/${p.key}${p.animated ? '_s' : ''}.webp`} alt="" className="w-full h-full object-cover" />
@@ -709,7 +721,7 @@ function PictureMenu({ kind, current, onClose, onFrame, onChooseFile, onRemove, 
           </div>
         </div>
       ) : null}
-      <MenuRow icon={<ImagePlus size={16} />} onClick={go(onChooseFile)}>
+      <MenuRow first icon={<ImagePlus size={16} />} onClick={go(onChooseFile)}>
         Upload a {word}
       </MenuRow>
       {canCamera ? (
@@ -723,7 +735,7 @@ function PictureMenu({ kind, current, onClose, onFrame, onChooseFile, onRemove, 
         </MenuRow>
       ) : null}
       {kind === 'banner' ? (
-        <MenuRow icon={<MoonStar size={16} />} onClick={go(() => onFrame())}>
+        <MenuRow icon={<MoonStar size={16} />} onClick={go(() => onFrame('sky'))}>
           Pick a night sky
         </MenuRow>
       ) : null}
@@ -739,9 +751,9 @@ function PictureMenu({ kind, current, onClose, onFrame, onChooseFile, onRemove, 
   );
 }
 
-function MenuRow({ icon, children, onClick, danger }: { icon: ReactNode; children: ReactNode; onClick: () => void; danger?: boolean }) {
+function MenuRow({ icon, children, onClick, danger, first }: { icon: ReactNode; children: ReactNode; onClick: () => void; danger?: boolean; first?: boolean }) {
   return (
-    <button role="menuitem" onClick={onClick} className={cn('w-full h-10 px-2.5 rounded-control flex items-center gap-3 text-[14px] text-left hover:bg-white/[0.06] focus-visible:bg-white/[0.06] outline-none', danger ? 'text-rose' : 'text-regolith')}>
+    <button role="menuitem" data-first={first ? '' : undefined} onClick={onClick} className={cn('w-full h-10 px-2.5 rounded-control flex items-center gap-3 text-[14px] text-left hover:bg-white/[0.06] focus-visible:bg-white/[0.06] outline-none', danger ? 'text-rose' : 'text-regolith')}>
       <span className={danger ? 'text-rose' : 'text-dust'}>{icon}</span>
       {children}
     </button>

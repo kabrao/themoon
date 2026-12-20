@@ -57,7 +57,7 @@ export function PictureFramer({
   name: string;
   ownerId: string;
   /** open straight on GIF search or the camera */
-  start?: 'gif' | 'camera';
+  start?: 'gif' | 'camera' | 'sky';
   /** open straight on framing this file (e.g. one dropped on the page) */
   initialFile?: File | null;
   /** after a successful save, with the server's answer */
@@ -87,15 +87,38 @@ export function PictureFramer({
   // exactly instead of starting zoomed in on its middle.
   const shown = useRef({ w: 0, h: 0 });
   const [cover, setCover] = useState(1);
-  const coverFor = (rot: number) => {
-    const box = document.querySelector<HTMLElement>('.framer');
-    const { w, h } = shown.current;
-    if (!box || !w || !h) return 1;
-    const cw = Math.min(box.clientWidth, box.clientHeight * aspect);
-    const ch = cw / aspect;
+  // The frame is sized from the box, never from the picture (a contained picture would shrink it).
+  const box = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const pad = 12; // a little of the picture shows around the frame
+      const width = Math.max(40, Math.min(el.clientWidth - pad * 2, (el.clientHeight - pad * 2) * aspect));
+      setFrame({ width, height: width / aspect });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [kind, step, source]);
+  const coverFor = (rot: number, f = frame) => {
+    // the picture's size as laid out ("contain" in the box), from its own size and the box's
+    const el = box.current;
+    const n = natural.current;
+    if (!f || !el || !n.w || !n.h) return 1;
+    const fit = Math.min(el.clientWidth / n.w, el.clientHeight / n.h);
+    const w = n.w * fit;
+    const h = n.h * fit;
     const [mw, mh] = rot % 180 ? [h, w] : [w, h];
-    return Math.max(cw / mw, ch / mh);
+    return Math.max(f.width / mw, f.height / mh);
   };
+  // the box can change size (window, phone turning): keep "fills the frame" true
+  useEffect(() => {
+    if (frame && shown.current.w) setCover(coverFor(canRotateRef.current ? rotation : 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frame]);
   // while saving, a paste or drop must not swap the picture under the upload
   const savingRef = useRef(false);
   savingRef.current = saving !== null;
@@ -104,6 +127,8 @@ export function PictureFramer({
   // turning is for still pictures: the server can only turn moving ones upside down
   const [moving, setMoving] = useState(false);
   const canRotate = source?.type === 'file' && source.file.type !== 'image/gif' && !moving;
+  const canRotateRef = useRef(canRotate);
+  canRotateRef.current = canRotate;
   // WebP and AVIF files can move too; look inside them before offering to turn them
   useEffect(() => {
     setMoving(false);
@@ -267,7 +292,7 @@ export function PictureFramer({
   const zoomBy = (d: number) => setZoom((z) => Math.min(4, Math.max(minZoom, +(z + d).toFixed(2))));
 
   const busy = saving !== null;
-  const title = step === 'gif' ? 'Find a GIF' : step === 'camera' ? 'Take a photo' : step === 'frame' ? TEXT[kind].title : TEXT[kind].change;
+  const title = !source && start === 'sky' && kind === 'banner' && step === 'choose' ? 'Pick a night sky' : step === 'gif' ? 'Find a GIF' : step === 'camera' ? 'Take a photo' : step === 'frame' ? TEXT[kind].title : TEXT[kind].change;
 
   return (
     <Modal
@@ -306,6 +331,8 @@ export function PictureFramer({
               setStep(source ? 'frame' : 'choose');
             }}
           />
+        ) : (step === 'choose' || !source) && start === 'sky' && kind === 'banner' && !source ? (
+          <SceneGrid disabled={busy} onPick={(f) => takeFile(f)} only />
         ) : step === 'choose' || !source ? (
           <div
             onDragOver={(e) => {
@@ -350,7 +377,7 @@ export function PictureFramer({
         ) : (
           <div className="flex flex-col md:flex-row gap-6">
             <div className="flex-1 min-w-0">
-              <div className={cn('relative w-full rounded-xl overflow-hidden bg-night-0', kind === 'banner' ? 'h-[240px]' : 'h-[300px] max-sm:h-[46dvh]')}>
+              <div ref={box} className={cn('relative w-full rounded-xl overflow-hidden bg-night-0', kind === 'banner' ? 'h-[240px]' : 'h-[300px] max-sm:h-[46dvh]')}>
                 <Cropper
                   image={source.url}
                   crop={crop}
@@ -360,6 +387,7 @@ export function PictureFramer({
                   maxZoom={4 * cover}
                   zoomSpeed={0.15}
                   aspect={aspect}
+                  cropSize={frame ?? undefined}
                   cropShape={round ? 'round' : 'rect'}
                   showGrid={false}
                   objectFit="contain"
@@ -523,7 +551,7 @@ function CameraShot({ round, aspect, onShot, onBack, onError }: { round: boolean
 }
 
 /** Night-sky banners cut from the real sky photos. Picking one opens it in the framer like any picture. */
-function SceneGrid({ onPick, disabled }: { onPick: (f: File) => void; disabled: boolean }) {
+function SceneGrid({ onPick, disabled, only }: { onPick: (f: File) => void; disabled: boolean; /** the whole sheet, opened from "Pick a night sky" */ only?: boolean }) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => {
@@ -550,8 +578,8 @@ function SceneGrid({ onPick, disabled }: { onPick: (f: File) => void; disabled: 
     }
   };
   return (
-    <div className="mt-5">
-      <div className="text-[13px] font-medium text-dust mb-2">Or pick a night sky</div>
+    <div className={only ? '' : 'mt-5'}>
+      {only ? <p className="text-sm text-dust mb-3">Real photos of the night sky. You can move and zoom it next.</p> : <div className="text-[13px] font-medium text-dust mb-2">Or pick a night sky</div>}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {SKY_SCENES.map((s) => (
           <button
