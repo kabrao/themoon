@@ -23,19 +23,23 @@ export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: str
     const box = row.current;
     const el = activeId ? box?.querySelector<HTMLElement>(`[data-topic="${activeId}"]`) : null;
     if (!box || !el) return;
-    // Bring the open topic into view, but land the left edge on the start of a tab, so no cut-off
-    // sliver of the tab before it ("ht") shows next to the space chip.
-    const start = el.offsetLeft;
-    const end = start + el.offsetWidth;
-    if (start >= box.scrollLeft && end <= box.scrollLeft + box.clientWidth) return;
-    if (start < box.scrollLeft) {
-      box.scrollLeft = start;
-      return;
-    }
-    const need = end - box.clientWidth;
-    const tabs = Array.from(box.querySelectorAll<HTMLElement>('[data-topic]'));
-    const first = tabs.find((t) => t.offsetLeft >= need);
-    box.scrollLeft = first ? first.offsetLeft : need;
+    // Bring the open topic fully into view, clear of the faded edges (--row-fade, see
+    // polish-settings.css). Measure against the scroller itself: offsetLeft is measured from
+    // .space-row, which also holds the space chip, so it was ~180px off.
+    const fade = parseFloat(getComputedStyle(box).getPropertyValue('--row-fade')) || 0;
+    const max = box.scrollWidth - box.clientWidth;
+    const r = el.getBoundingClientRect();
+    const start = r.left - box.getBoundingClientRect().left + box.scrollLeft;
+    const end = start + r.width;
+    const sl = box.scrollLeft;
+    const clearL = sl + (sl > 2 ? fade : 0);
+    const clearR = sl + box.clientWidth - (sl < max - 2 ? fade : 0);
+    if (start >= clearL && end <= clearR) return;
+    // too far left, or too wide to fit between both fades: line its start up just past the left fade
+    let to = start < clearL || end - start > box.clientWidth - 2 * fade ? start - fade : end + fade - box.clientWidth;
+    if (to <= 2) to = 0;
+    if (to >= max - 2) to = max;
+    box.scrollLeft = Math.max(0, Math.min(max, to));
   }, [activeId]);
   return (
     <div className="space-row shrink-0 relative z-10">
