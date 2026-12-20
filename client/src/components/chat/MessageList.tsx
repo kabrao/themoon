@@ -347,7 +347,9 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
       <div ref={scroller} onScroll={onScroll} className="msg-scroll absolute inset-0 overflow-y-auto overflow-x-hidden scroll-thin" role="log" aria-label="Messages">
         <div ref={content} className="min-h-full flex flex-col justify-end pt-6 pb-6" onFocus={onFocusIn} onKeyDown={onListKey}>
           {cm?.loaded && !cm.hasMore ? <Intro channel={channel} /> : null}
-          {!cm?.loaded || (cm.loading && cm.hasMore) ? (
+          {!cm?.loaded && !rows.length ? (
+            <MessageShapes />
+          ) : !cm?.loaded || (cm.loading && cm.hasMore) ? (
             <div className="flex justify-center py-6 text-shade">
               <Spinner />
             </div>
@@ -363,6 +365,44 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
           <ArrowDown size={15} /> Back to now
         </button>
       ) : null}
+    </div>
+  );
+}
+
+// name and line widths for the placeholder messages, so they look like a real conversation
+const SHAPES: [number, number[]][] = [
+  [92, [62]],
+  [70, [84, 40]],
+  [110, [52]],
+  [84, [72]],
+  [64, [90, 66]],
+  [98, [46]],
+];
+
+/**
+ * While a chat's first messages are on their way: calm grey message shapes, shown only after a
+ * short wait (300ms), so a fast load never flashes them.
+ */
+function MessageShapes() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShow(true), 300);
+    return () => clearTimeout(t);
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="msg-shapes" role="status" aria-label="Loading messages">
+      {SHAPES.map(([name, lines], i) => (
+        <div key={i} className="msg-shape flex gap-3.5 px-4 sm:px-6 md:px-8 pt-4">
+          <span className="msg-shape-bar w-[38px] h-[38px] rounded-full shrink-0" />
+          <span className="min-w-0 flex-1 flex flex-col gap-2 pt-1">
+            <span className="msg-shape-bar h-3 rounded-full" style={{ width: name }} />
+            {lines.map((w, j) => (
+              <span key={j} className="msg-shape-bar h-3 rounded-full" style={{ width: `${w}%`, maxWidth: Math.round(5.6 * w) }} />
+            ))}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
