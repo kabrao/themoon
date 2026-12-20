@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Check, Copy, ImagePlus, Monitor, Plus, Search, Shield, Smartphone } from 'lucide-react';
+import { Ban, Bell, Check, Copy, ImagePlus, KeyRound, Mic, Monitor, MonitorSmartphone, Music, Palette, Plus, Search, Shield, Smartphone, SmilePlus, UserRound } from 'lucide-react';
 import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
 import { cn, colorHex, formatBytes, formatStamp, hexToInt, rangeFill } from '../../lib/format';
 import { activitySupport, setSharing, useMyActivity } from '../../lib/activity';
@@ -17,40 +17,44 @@ import { ActivityCard } from '../profile/ActivityBits';
 import { PictureFramer } from './PictureFramer';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
-import { Card, RangeField, SectionTitle, SettingsShell, SubTitle, SWATCHES } from './SettingsShell';
+import { Card, RangeField, SaveBar, SectionTitle, SettingsShell, SubTitle, SWATCHES } from './SettingsShell';
 import { MotionSettings, SoundSettings, ThemePicker } from './LookAndSound';
 import { AppUpdates } from './AppUpdates';
 import { MicFinder, MicTest } from './MicTools';
 import { TwoStepSettings } from './TwoStepSettings';
 
+/** Old section names that links may still use. */
+const SECTION_ALIASES: Record<string, string> = { sound: 'notifications', updates: 'appearance' };
+
 export function UserSettings({ section }: { section?: string }) {
   const me = useStore((s) => s.me);
-  const [active, setActive] = useState(section ?? 'account');
+  const [active, setActive] = useState(SECTION_ALIASES[section ?? ''] ?? section ?? 'account');
   if (!me) return null;
+  const i = (Icon: typeof UserRound) => <Icon size={17} />;
   const groups = [
     {
       title: 'Your account',
       items: [
-        { key: 'account', label: 'My account' },
-        { key: 'profile', label: 'Profile' },
-        { key: 'security', label: 'Two-step login' },
-        { key: 'devices', label: 'Devices' },
-        { key: 'blocked', label: 'Blocked people' },
+        { key: 'account', label: 'My account', icon: i(UserRound) },
+        { key: 'profile', label: 'Profile', icon: i(SmilePlus) },
+        { key: 'security', label: 'Two-step login', icon: i(KeyRound) },
+        { key: 'devices', label: 'Devices', icon: i(MonitorSmartphone) },
+        { key: 'blocked', label: 'Blocked people', icon: i(Ban) },
       ],
     },
     {
-      title: 'App',
+      title: 'On this device',
       items: [
-        { key: 'voice', label: 'Voice & video' },
-        { key: 'notifications', label: 'Notifications' },
-        { key: 'playing', label: 'What you play' },
-        { key: 'appearance', label: 'Look, sound and updates' },
+        { key: 'voice', label: 'Voice and video', icon: i(Mic) },
+        { key: 'notifications', label: 'Notifications and sound', icon: i(Bell) },
+        { key: 'appearance', label: 'Look and motion', icon: i(Palette) },
+        { key: 'playing', label: 'What you play', icon: i(Music) },
       ],
     },
-    ...(me.isAdmin ? [{ title: 'Admin', items: [{ key: 'admin', label: 'Admin' }] }] : []),
+    ...(me.isAdmin ? [{ title: 'This server', items: [{ key: 'admin', label: 'Admin', icon: i(Shield) }] }] : []),
   ];
   return (
-    <SettingsShell groups={groups} active={active} onSelect={setActive} onClose={closeModal}>
+    <SettingsShell groups={groups} active={active} onSelect={setActive} onClose={closeModal} startOnList={!section} footer={<AppUpdates />}>
       {active === 'account' ? <Account me={me} /> : null}
       {active === 'profile' ? <ProfileEditor me={me} /> : null}
       {active === 'security' ? <TwoStepSettings /> : null}
@@ -125,45 +129,49 @@ function Account({ me }: { me: SelfUser }) {
       </Card>
       <StorageMeter />
 
-      <h3 className="text-base font-semibold mt-10 mb-3">Username</h3>
-      <form onSubmit={saveUsername} className="space-y-3 max-w-md">
-        <Field label="New username" hint="Lowercase letters, numbers, _ and . only.">
-          <Input value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ''))} maxLength={Limits.USERNAME_MAX} autoCapitalize="none" />
-        </Field>
-        <Field label="Your password">
-          <Input type="password" value={pw1} onChange={(e) => setPw1(e.target.value)} autoComplete="current-password" />
-        </Field>
-        {uMsg ? <p className={cn('text-sm', uMsg.ok ? 'text-mint' : 'text-rose')}>{uMsg.t}</p> : null}
-        <Button type="submit" loading={busy === 'u'} disabled={username === me.username || !pw1}>
-          Change username
-        </Button>
-      </form>
+      <Card title="Username" sub="Friends find you and log in with it." className="mt-6">
+        <form onSubmit={saveUsername} className="space-y-3 max-w-md">
+          <Field label="New username" hint="Lowercase letters, numbers, _ and . only.">
+            <Input value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ''))} maxLength={Limits.USERNAME_MAX} autoCapitalize="none" />
+          </Field>
+          <Field label="Your password">
+            <Input type="password" value={pw1} onChange={(e) => setPw1(e.target.value)} autoComplete="current-password" />
+          </Field>
+          {uMsg ? <p className={cn('text-sm', uMsg.ok ? 'text-mint' : 'text-rose')}>{uMsg.t}</p> : null}
+          <Button type="submit" variant="secondary" loading={busy === 'u'} disabled={username === me.username || !pw1}>
+            Change username
+          </Button>
+        </form>
+      </Card>
 
-      <h3 className="text-base font-semibold mt-10 mb-3">Password</h3>
-      <form onSubmit={savePassword} className="space-y-3 max-w-md">
-        <Field label="Current password">
-          <Input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />
-        </Field>
-        <Field label="New password" hint={`At least ${Limits.PASSWORD_MIN} characters.`}>
-          <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={Limits.PASSWORD_MIN} />
-        </Field>
-        <Field label="New password again">
-          <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-        </Field>
-        {pMsg ? <p className={cn('text-sm', pMsg.ok ? 'text-mint' : 'text-rose')}>{pMsg.t}</p> : null}
-        <Button type="submit" loading={busy === 'p'} disabled={!cur || !next}>
-          Change password
-        </Button>
-      </form>
+      <Card title="Password" sub="Changing it logs you out on your other devices." className="mt-3">
+        <form onSubmit={savePassword} className="space-y-3 max-w-md">
+          <Field label="Current password">
+            <Input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />
+          </Field>
+          <Field label="New password" hint={`At least ${Limits.PASSWORD_MIN} characters.`}>
+            <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={Limits.PASSWORD_MIN} />
+          </Field>
+          <Field label="New password again">
+            <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+          </Field>
+          {pMsg ? <p className={cn('text-sm', pMsg.ok ? 'text-mint' : 'text-rose')}>{pMsg.t}</p> : null}
+          <Button type="submit" variant="secondary" loading={busy === 'p'} disabled={!cur || !next}>
+            Change password
+          </Button>
+        </form>
+      </Card>
 
       {/* at the bottom of My account, far from Close (it used to sit 4px from it on phones) */}
-      <div className="mt-12 pt-6 border-t border-white/5">
-        <h3 className="text-base font-semibold mb-2">Log out</h3>
-        <p className="text-sm text-dust max-w-[68ch]">Sign out of TheMoon on this device. You stay logged in on your other devices.</p>
-        <Button variant="secondary" className="mt-4" onClick={() => void logout().then(closeModal)}>
+      <Card className="mt-3 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="flex-1 min-w-0">
+          <h3 className="text-base font-semibold">Log out</h3>
+          <p className="text-[13px] text-dust mt-0.5">Sign out of TheMoon on this device. You stay logged in on your other devices.</p>
+        </div>
+        <Button variant="secondary" className="self-start sm:self-auto" onClick={() => void logout().then(closeModal)}>
           Log out
         </Button>
-      </div>
+      </Card>
 
       <DeleteAccount me={me} />
     </>
@@ -192,17 +200,17 @@ function DeleteAccount({ me }: { me: SelfUser }) {
     }
   };
   return (
-    <div className="mt-12 pt-6 border-t border-white/5">
-      <h3 className="text-base font-semibold mb-2">Delete my account</h3>
-      <p className="text-sm text-dust max-w-[68ch]">
-        This removes your account, your messages and your files for good, and takes you out of every space and group. It can’t be undone. If you own a space, give it to someone else or delete it first.
-      </p>
+    <Card
+      className="mt-10 border-rose/25"
+      title="Delete my account"
+      sub="This removes your account, your messages and your files for good, and takes you out of every space and group. It can’t be undone. If you own a space, give it to someone else or delete it first."
+    >
       {!open ? (
-        <Button variant="danger" className="mt-4" onClick={() => setOpen(true)}>
+        <Button variant="danger" onClick={() => setOpen(true)}>
           Delete my account
         </Button>
       ) : (
-        <form onSubmit={submit} className="space-y-3 mt-4 max-w-md">
+        <form onSubmit={submit} className="space-y-3 max-w-md">
           <Field label="Your password">
             <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus />
           </Field>
@@ -222,7 +230,7 @@ function DeleteAccount({ me }: { me: SelfUser }) {
           </div>
         </form>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -428,17 +436,7 @@ function ProfileEditor({ me }: { me: SelfUser }) {
           <ProfileCard userId={me.id} guildId={null} preview={preview} />
         </div>
       </div>
-      {dirty ? (
-        <div className="settings-savebar sticky bottom-4 mt-8 flex items-center gap-3 p-3 pl-4 rounded-card glass shadow-pop">
-          <span className="flex-1 text-sm">You have unsaved changes.</span>
-          <Button variant="ghost" size="sm" onClick={reset}>
-            Reset
-          </Button>
-          <Button variant="primary" size="sm" onClick={() => void save()} loading={busy}>
-            Save changes
-          </Button>
-        </div>
-      ) : null}
+      <SaveBar show={dirty} onSave={() => void save()} onReset={reset} busy={busy} />
     </>
   );
 }
@@ -617,7 +615,7 @@ function VoiceSettings() {
 
   return (
     <>
-      <SectionTitle>Voice & video</SectionTitle>
+      <SectionTitle>Voice and video</SectionTitle>
       {noLabels ? (
         <Card className="mb-6 flex items-center gap-4">
           <p className="flex-1 text-sm text-dust">Allow your microphone once so device names show up here.</p>
@@ -787,18 +785,24 @@ function VoiceSettings() {
   );
 }
 
-// ------------------------------------------------------------------ notifications + appearance
+// ------------------------------------------------------------------ notifications and sound
 
+/** Pop-ups and sounds together: what tells you something happened. (Notifications used to be a
+ *  tab of its own with one switch, and its text sent you to Sound in another tab.) */
 function NotificationSettings() {
   const prefs = usePrefs();
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
   return (
     <>
-      <SectionTitle sub="Each space has its own notify setting in its menu. Sounds are under Look, sound and updates.">Notifications</SectionTitle>
+      <SectionTitle sub="How TheMoon lets you know something happened. Each space also has its own notify setting, in its menu.">Notifications and sound</SectionTitle>
       <div className="divide-y divide-white/5">
         <SwitchRow
-          title="Desktop notifications"
-          description={perm === 'denied' ? 'Your browser is blocking notifications for this site. Allow them in the site settings.' : 'Pop-ups for DMs and mentions when the app isn’t focused.'}
+          title="Pop-up notifications"
+          description={
+            perm === 'denied'
+              ? 'Your browser is blocking notifications for this site. Allow them in the site settings.'
+              : 'For direct messages, mentions and calls while you’re not looking at TheMoon, even when it’s closed.'
+          }
           checked={prefs.desktopNotifications && perm === 'granted'}
           disabled={perm === 'denied'}
           onChange={async (v) => {
@@ -810,6 +814,10 @@ function NotificationSettings() {
             setPrefs({ desktopNotifications: v });
           }}
         />
+      </div>
+      <div className="mt-8">
+        <SubTitle>Sound</SubTitle>
+        <SoundSettings />
       </div>
     </>
   );
@@ -893,26 +901,22 @@ function Appearance() {
   const prefs = usePrefs();
   return (
     <>
-      <SectionTitle sub="Changes right away, on this device only.">Look, sound and updates</SectionTitle>
+      <SectionTitle sub="Changes right away, on this device only.">Look and motion</SectionTitle>
       <SubTitle>Theme</SubTitle>
       <ThemePicker />
       <div className="mt-8">
-        <SubTitle>Sky and motion</SubTitle>
+        <SubTitle>{prefs.theme === 'night' ? 'Sky and motion' : 'Motion'}</SubTitle>
         <MotionSettings />
       </div>
       <div className="mt-8">
-        <SubTitle>Sound</SubTitle>
-        <SoundSettings />
-      </div>
-      <div className="mt-8" />
-      <SubTitle>Text and avatars</SubTitle>
-      <RangeField label="Chat text size" value={`${prefs.chatFontSize}px`}>
+        <SubTitle>Text and avatars</SubTitle>
+        <RangeField label="Chat text size" value={`${prefs.chatFontSize}px`}>
           <input type="range" min={13} max={20} value={prefs.chatFontSize} style={rangeFill(prefs.chatFontSize, 13, 20)} onChange={(e) => setPrefs({ chatFontSize: Number(e.target.value) })} aria-label="Chat text size" className="w-full accent-[var(--color-moon)]" />
-      </RangeField>
-      <div className="divide-y divide-white/5 mt-4">
-        <SwitchRow title="Always animate avatars" description="Otherwise animated avatars only move when you hover them." checked={prefs.animateAlways} onChange={(v) => setPrefs({ animateAlways: v })} />
+        </RangeField>
+        <div className="divide-y divide-white/5 mt-4">
+          <SwitchRow title="Always animate avatars" description="Otherwise animated avatars only move when you hover them." checked={prefs.animateAlways} onChange={(v) => setPrefs({ animateAlways: v })} />
+        </div>
       </div>
-      <AppUpdates />
     </>
   );
 }

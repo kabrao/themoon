@@ -1,76 +1,11 @@
 /* Polish round 2: settings area. See /mnt/project-files/polish/AUDIT.md */
 
-/* The settings sheet uses the sheet radius from DESIGN.md (was 26px) */
-.settings-sheet {
-  border-radius: var(--radius-sheet);
-}
-@media (max-width: 767px) {
-  .settings-sheet {
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  }
-}
+/* Polish round 5: the settings popup's layout (list down the left, list-then-page on phones)
+   lives with the rest of it in styles.css. */
 
-/* Tabs keep their width when they're selected: reserve the bold label's width, so tabs after it
-   don't shift a pixel each time you switch. */
-.settings-tab {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-.settings-tab::before {
-  content: attr(data-label);
-  font-weight: 600;
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  pointer-events: none;
-  user-select: none;
-}
-
-/* The floating "unsaved changes" bar sits above everything it scrolls over */
-.settings-savebar {
-  z-index: 2;
-}
-
-/* Polish round 3: one content column. Every row (fields, sliders, meters, selects, cards, toggles)
-   ends on the same right edge: the sheet's width minus its 32px padding on each side (916px in the
-   980px sheet). Before, the page stopped at 760px and left a dead gutter on the right. Text-entry
-   forms (username, password, nickname, two-step, delete) stay a fixed 448px wide on purpose. */
-.settings-page {
-  max-width: none;
-}
-/* long switch descriptions keep a readable line length in the wider column */
+/* long switch descriptions keep a readable line length */
 .settings-page .flex.items-start.py-3 > .flex-1 > .text-dust {
   max-width: 68ch;
-}
-
-/* Tab row: the same breathing room on both ends. The labels start 32px in (24px row padding + 8px
-   tab padding), lined up with the title and the page, and a 24px spacer after the last tab gives
-   it the same 32px at the right. A spacer instead of padding-right, because a scrolling flex row
-   can drop its end padding. Tabs are a little tighter (8px instead of 10px) so the full row of
-   your settings fits the sheet without scrolling. */
-.settings-tabs {
-  padding: 0 0 0 24px;
-}
-.settings-tabs::after {
-  content: '';
-  flex: 0 0 24px;
-}
-.settings-tab {
-  padding: 0 8px;
-}
-.settings-tab[aria-selected='true']::after {
-  left: 8px;
-  right: 8px;
-}
-@media (max-width: 767px) {
-  .settings-tabs {
-    padding: 0 0 0 12px;
-  }
-  .settings-tabs::after {
-    flex-basis: 12px;
-  }
 }
 
 /* Polish round 4: slimmer phone chrome. Four bars sat above the first message (tabs 52, live band

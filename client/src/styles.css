@@ -2205,7 +2205,11 @@ button.card-ring:hover {
   text-overflow: ellipsis;
 }
 
-/* ------------------------------------------------------------------ Settings popup */
+/* ------------------------------------------------------------------ Settings popup
+   One sheet for your settings and a space's settings (settings/SettingsShell.tsx).
+   Desktop: a quiet list down the left, sunk one step (night-1), and the open section on the
+   sheet's own surface (night-2) on the right. Phones: the list is a page of its own, and each
+   section opens as the next page with a back button. */
 .settings-backdrop {
   position: fixed;
   inset: 0;
@@ -2222,33 +2226,156 @@ button.card-ring:hover {
   background: rgb(20 21 42 / 0.28);
 }
 .settings-sheet {
+  --nav-w: 244px;
+  --row-on: rgb(255 255 255 / 0.065);
+  --row-hover: rgb(255 255 255 / 0.035);
   position: relative;
   width: min(980px, 100%);
-  height: min(820px, 100%);
+  height: min(800px, 100%);
   display: flex;
-  flex-direction: column;
-  border-radius: 26px;
+  border-radius: var(--radius-sheet);
   background: var(--color-night-2);
   box-shadow: var(--shadow-sheet);
   overflow: hidden;
   outline: none;
+}
+[data-theme='simple'] .settings-sheet {
+  --row-on: rgb(20 21 42 / 0.07);
+  --row-hover: rgb(20 21 42 / 0.04);
 }
 [data-theme='luxe'] .settings-sheet {
   background:
     radial-gradient(ellipse 50% 40% at 92% -8%, rgb(var(--gold-rgb) / 0.08), transparent 70%),
     var(--color-night-2);
 }
-.settings-head {
-  flex-shrink: 0;
+
+/* the list */
+.settings-nav {
+  flex: 0 0 var(--nav-w);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 12px 16px;
+  background: var(--color-night-1);
+}
+.settings-nav-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 22px 20px 0 32px;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 8px 0 12px;
+  margin-bottom: 20px;
 }
-.settings-head h2 {
-  font-size: 32px;
-  line-height: 1.1;
+.settings-nav-head h2 {
+  flex: 1;
   min-width: 0;
+  font-size: 28px;
+  line-height: 1.1;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.settings-nav-head h2:not(:only-of-type) {
+  font-size: 22px;
+}
+.settings-nav-close {
+  display: none;
+}
+.settings-group + .settings-group {
+  margin-top: 20px;
+}
+.settings-group-label {
+  height: 26px;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 26px;
+  font-weight: 500;
+  color: var(--color-shade);
+}
+.settings-group-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--color-dust);
+  transition:
+    background-color 0.16s var(--ease-glide),
+    color 0.16s var(--ease-glide);
+}
+.settings-row:hover {
+  color: var(--color-regolith);
+  background: var(--row-hover);
+}
+.settings-row[aria-selected='true'] {
+  color: var(--color-regolith);
+  background: var(--row-on);
+}
+/* the open section gets the same moonlight mark the tabs had, turned on its side */
+.settings-row[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-moon);
+}
+.settings-row:focus-visible {
+  outline-offset: -2px;
+}
+.settings-row-icon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--color-shade);
+  transition: color 0.16s var(--ease-glide);
+}
+.settings-row:hover .settings-row-icon {
+  color: var(--color-dust);
+}
+.settings-row[aria-selected='true'] .settings-row-icon {
+  color: var(--color-moon);
+}
+.settings-row.is-danger {
+  color: var(--color-rose);
+}
+.settings-row-chev {
+  display: none;
+}
+.settings-foot {
+  margin-top: auto;
+  padding: 24px 12px 0;
+}
+
+/* the open section */
+.settings-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.settings-bar {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 3;
+}
+.settings-back {
+  display: none;
 }
 .settings-close {
   width: 38px;
@@ -2258,86 +2385,55 @@ button.card-ring:hover {
   align-items: center;
   justify-content: center;
   color: var(--color-dust);
+  /* solid, so a section scrolling under it never shows through */
+  background: var(--color-night-2);
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .settings-close:hover {
   color: var(--color-regolith);
-  background: rgb(255 255 255 / 0.06);
-}
-.settings-tabs {
-  flex-shrink: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-  overflow-x: auto;
-  margin-top: 14px;
-  padding: 0 24px;
-  box-shadow: inset 0 -1px 0 var(--line);
-}
-.settings-tab-group {
-  display: flex;
-  flex-shrink: 0;
-}
-.settings-tab-group + .settings-tab-group {
-  margin-left: 12px;
-  padding-left: 12px;
-  position: relative;
-}
-.settings-tab-group + .settings-tab-group::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 14px;
-  bottom: 14px;
-  width: 1px;
-  background: var(--line-strong);
-}
-.settings-tab {
-  position: relative;
-  flex-shrink: 0;
-  height: 46px;
-  padding: 0 10px;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--color-dust);
-  border-radius: 10px 10px 0 0;
-  transition: color 0.16s var(--ease-glide);
-}
-.settings-tab:hover {
-  color: var(--color-regolith);
-}
-.settings-tab[aria-selected='true'] {
-  color: var(--color-regolith);
-  font-weight: 600;
-}
-.settings-tab[aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-moon);
-}
-.settings-tab:focus-visible {
-  outline-offset: -4px;
+  background: color-mix(in oklab, var(--color-night-2), var(--color-regolith) 6%);
 }
 .settings-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  outline: none;
 }
+/* one column, one right edge: everything runs to the page's right padding; text fields keep a
+   readable width inside full-width cards (see Card in SettingsShell.tsx) */
 .settings-page {
-  max-width: 760px;
-  padding: 28px 32px 48px;
+  padding: 28px 40px 48px 36px;
 }
 .settings-h {
-  font-size: 26px;
+  font-size: 28px;
   line-height: 1.15;
+  /* clear of the close button */
+  padding-right: 48px;
 }
+/* a short explanation in place of controls that don't apply (like motion in Simple) */
+.settings-note {
+  max-width: 68ch;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-night-1);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-dust);
+}
+.settings-savebar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 2;
+  margin-top: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 16px;
+  border-radius: var(--radius-card);
+}
+
 @media (max-width: 767px) {
   .settings-backdrop {
     align-items: flex-end;
@@ -2346,20 +2442,136 @@ button.card-ring:hover {
   .settings-sheet {
     width: 100%;
     height: 100%;
-    border-radius: 22px 22px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
-  .settings-head {
-    padding: 16px 12px 0 20px;
+  .settings-sheet[data-view='list'] .settings-main,
+  .settings-sheet[data-view='page'] .settings-nav {
+    display: none;
   }
-  .settings-head h2 {
-    font-size: 26px;
+  .settings-nav {
+    flex: 1;
+    padding: 0 16px calc(28px + env(safe-area-inset-bottom, 0px));
+    background: transparent;
   }
-  .settings-tabs {
-    padding: 0 12px;
-    margin-top: 8px;
+  .settings-nav-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: 64px;
+    margin: 0 -16px 4px;
+    padding: 8px 10px 0 20px;
+    background: var(--color-night-2);
+  }
+  .settings-nav-head h2 {
+    font-size: 28px;
+  }
+  .settings-nav-head h2:not(:only-of-type) {
+    font-size: 24px;
+  }
+  .settings-nav-close {
+    display: block;
+  }
+  .settings-group + .settings-group {
+    margin-top: 16px;
+  }
+  .settings-group-label {
+    height: 30px;
+    padding: 0 16px;
+    font-size: 13px;
+    line-height: 30px;
+  }
+  /* each group is one raised card of rows, split by hairlines that start after the icon */
+  .settings-group-rows {
+    gap: 0;
+    border-radius: var(--radius-card);
+    background: var(--color-night-3);
+    box-shadow: inset 0 0 0 1px var(--line);
+    overflow: hidden;
+  }
+  .settings-row {
+    height: 48px;
+    gap: 14px;
+    padding: 0 12px 0 16px;
+    border-radius: 0;
+    font-size: 16px;
+    color: var(--color-regolith);
+  }
+  .settings-row + .settings-row::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 48px;
+    height: 1px;
+    background: var(--line);
+  }
+  .settings-row:hover,
+  .settings-row[aria-selected='true'] {
+    background: transparent;
+  }
+  .settings-row:active {
+    background: var(--row-on);
+  }
+  .settings-row[aria-selected='true']::before {
+    display: none;
+  }
+  .settings-row-icon,
+  .settings-row[aria-selected='true'] .settings-row-icon {
+    color: var(--color-dust);
+  }
+  .settings-row-chev {
+    display: block;
+    flex-shrink: 0;
+    color: var(--color-shade);
+  }
+  .settings-foot {
+    margin-top: 24px;
+    padding: 0 16px;
+  }
+
+  .settings-bar {
+    position: static;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 56px;
+    padding: 6px 10px 0 6px;
+  }
+  .settings-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    max-width: 75%;
+    height: 44px;
+    padding: 0 12px 0 6px;
+    border-radius: var(--radius-control);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--color-dust);
+  }
+  .settings-back:hover {
+    color: var(--color-regolith);
+  }
+  .settings-close {
+    width: 44px;
+    height: 44px;
   }
   .settings-page {
-    padding: 20px 18px calc(36px + env(safe-area-inset-bottom, 0px));
+    padding: 14px 16px calc(36px + env(safe-area-inset-bottom, 0px));
+  }
+  /* cards inside a phone's narrow page keep more room for their fields */
+  .settings-page .rounded-card.p-5 {
+    padding: 16px;
+  }
+  .settings-h {
+    font-size: 28px;
+    padding-right: 0;
+  }
+  .settings-savebar {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   }
 }
 

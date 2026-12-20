@@ -15,7 +15,7 @@ import { frameLook, frames, FRAME_TIMING } from './impactFrames';
  *
  * The look is Focus: the chat row, tab or space circle you tapped lifts off the page as its own
  * layer and moves while the page itself stays sharp, only fading from the old place to the new.
- * Three ways it moves (Settings → Look, sound and updates → Sky and motion):
+ * Three ways it moves (Settings → Look and motion → Sky and motion):
  * - glide: it glides to the middle and grows, then melts away as the new place appears.
  * - depth: the page sinks back into the dark, it comes forward to the middle and holds a beat.
  * - lift: it lifts where it is and swells from there (the quickest).
