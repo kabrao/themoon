@@ -304,6 +304,10 @@ export async function sendMessage(
       // Lost connection: try again by itself once the app is back online (see retryOfflineSends).
       if (err instanceof ApiError && err.status === 0) offline.set(n, Date.now());
       else offline.delete(n);
+      // If you've moved to another chat meanwhile, the inline line can't be seen: say so once.
+      if (!location.pathname.endsWith(`/${channel.id}`)) {
+        toast(`A message to ${channel.name ? channel.name : 'a chat'} didn't send.`, 'error');
+      }
     }
   };
   retries.set(n, attempt);
