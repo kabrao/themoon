@@ -202,9 +202,9 @@ export function Button({
     ghost: 'bg-transparent text-dust hover:text-regolith hover:bg-night-4',
     link: 'bg-transparent text-sky hover:underline px-0',
   };
-  // One shape for every button: a soft rectangle. The corner grows a little with the height, so a
+  // One shape for every button: a soft rectangle on the corner scale (8 small, 12 otherwise), so a
   // small button reads as the same shape as a big one instead of turning into a pill.
-  const sizes = { sm: 'h-8 px-3 text-[13px] rounded-[9px]', md: 'h-10 px-4 text-sm rounded-control', lg: 'h-12 px-6 text-[15px] rounded-control' };
+  const sizes = { sm: 'h-8 px-3 text-[13px] rounded-chip', md: 'h-10 px-4 text-sm rounded-control', lg: 'h-12 px-6 text-[15px] rounded-control' };
   return (
     <button
       {...rest}
@@ -238,7 +238,7 @@ export function IconButton({
         aria-pressed={active}
         {...rest}
         className={cn(
-          'press inline-flex items-center justify-center rounded-[10px] w-9 h-9',
+          'press inline-flex items-center justify-center rounded-control w-9 h-9',
           danger ? 'text-rose hover:bg-rose/15' : active ? 'text-moon bg-moon/[0.12]' : 'text-dust hover:text-regolith hover:bg-white/[0.07]',
           className,
         )}
@@ -424,7 +424,7 @@ export function Modal({
         )}
       >
         {!bare ? (
-          <button data-close onClick={requestClose} aria-label="Close" className="press absolute right-5 top-[22px] text-shade hover:text-regolith p-1.5 rounded-[10px] hover:bg-white/[0.07]">
+          <button data-close onClick={requestClose} aria-label="Close" className="press absolute right-5 top-[22px] text-shade hover:text-regolith p-1.5 rounded-chip hover:bg-white/[0.07]">
             <X size={20} />
           </button>
         ) : null}
@@ -559,7 +559,7 @@ function TooltipBubble({ rect, side, label, leaving }: { rect: DOMRect; side: Si
       ref={ref}
       role="tooltip"
       style={{ left: pos.left, top: pos.top }}
-      className={cn(leaving ? 'fade-out' : 'fade-in', 'fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-[10px] bg-night-0 border border-white/10 text-[12px] font-medium text-regolith shadow-pop max-w-xs')}
+      className={cn(leaving ? 'fade-out' : 'fade-in', 'fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-chip bg-night-0 border border-white/10 text-[12px] font-medium text-regolith shadow-pop max-w-xs')}
     >
       {withKeys(label)}
     </div>,

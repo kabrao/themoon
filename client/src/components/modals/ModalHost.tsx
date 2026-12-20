@@ -12,6 +12,7 @@ import { closeModal, copyText, openModal, toastError, useUI, type ModalSpec } fr
 import { inviteUrl } from '../../lib/urls';
 import { Avatar } from '../Avatar';
 import { EmptyState } from '../chat/EmptyState';
+import { useFadeEdges } from '../layout/bits';
 import { MessageContent } from '../chat/MessageContent';
 import { Button, Field, Input, Modal, Presence, Select, Spinner, Textarea } from '../ui';
 import { GuildSettings } from '../settings/GuildSettings';
@@ -226,11 +227,18 @@ function NicknameModal({ spec }: { spec: Extract<ModalSpec, { type: 'nickname' }
 
 // ------------------------------------------------------------------ create / join server
 
+/** A name you don't already have: "Kabra's space", else "Kabra's space 2", 3… (case doesn't count). */
+function freeSpaceName(base: string) {
+  const taken = new Set(Object.values(useStore.getState().guilds).map((g) => g.name.trim().toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
+}
+
 function CreateGuildModal() {
   const navigate = useNavigate();
   const me = useStore((s) => s.me);
   const [mode, setMode] = useState<'create' | 'join'>('create');
-  const [name, setName] = useState(`${me?.displayName || me?.username}'s space`);
+  const [name, setName] = useState(() => freeSpaceName(`${me?.displayName || me?.username}'s space`));
   const [icon, setIcon] = useState<File | null>(null);
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
@@ -284,7 +292,7 @@ function CreateGuildModal() {
               }}
               className={cn('flex-1 h-8 rounded-chip text-sm font-medium', mode === m ? 'bg-night-4 text-regolith' : 'text-dust hover:text-regolith')}
             >
-              {m === 'create' ? 'Start one' : 'Join with a link'}
+              {m === 'create' ? 'Create one' : 'Join with a link'}
             </button>
           ))}
         </div>
@@ -335,24 +343,24 @@ const AGES: [number, string][] = [
   [0, 'Never'],
 ];
 const USES: [number, string][] = [
-  [0, 'No limit'],
-  [1, '1 use'],
-  [5, '5 uses'],
-  [10, '10 uses'],
-  [25, '25 uses'],
-  [100, '100 uses'],
+  [0, 'Any number of times'],
+  [1, 'Once'],
+  [5, '5 times'],
+  [10, '10 times'],
+  [25, '25 times'],
+  [100, '100 times'],
 ];
 
-/** "Expires in 7 days (Saturday, Dec 26)", "Expires in 6 hours": words, not an all-number date */
+/** "expires in 7 days (Saturday, Dec 26)", "expires in 6 hours": words, not an all-number date */
 function expiresLabel(iso: string): string {
   const ms = new Date(iso).getTime() - Date.now();
-  if (ms <= 0) return 'Expired';
+  if (ms <= 0) return 'has expired';
   const mins = Math.round(ms / 60000);
-  if (mins < 60) return `Expires in ${plural(Math.max(1, mins), 'minute')}`;
+  if (mins < 60) return `expires in ${plural(Math.max(1, mins), 'minute')}`;
   const hours = Math.round(ms / 3600000);
-  if (hours < 24) return `Expires in ${plural(hours, 'hour')}`;
+  if (hours < 24) return `expires in ${plural(hours, 'hour')}`;
   const day = new Date(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
-  return `Expires in ${plural(Math.round(ms / 86400000), 'day')} (${day})`;
+  return `expires in ${plural(Math.round(ms / 86400000), 'day')} (${day})`;
 }
 
 function InviteModal({ guildId }: { guildId: string }) {
@@ -432,8 +440,12 @@ function InviteModal({ guildId }: { guildId: string }) {
             {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? 'Copied' : 'Copy'}
           </Button>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Link expires after">
+        {/* what this link does, right under it, so it's never mistaken for the choices below (those are for a new link) */}
+        <p className="-mt-2 text-xs text-shade min-h-4">
+          {invite ? `This link ${invite.expiresAt ? expiresLabel(invite.expiresAt) : 'never expires'}${invite.maxUses ? ` and works ${invite.maxUses === 1 ? 'once' : `${invite.maxUses} times`}` : ''}.` : ''}
+        </p>
+        <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--line)]">
+          <Field label="New link expires after">
             <Select value={age} onChange={(e) => setAge(Number(e.target.value))}>
               {AGES.map(([v, l]) => (
                 <option key={v} value={v}>
@@ -442,7 +454,7 @@ function InviteModal({ guildId }: { guildId: string }) {
               ))}
             </Select>
           </Field>
-          <Field label="Number of uses">
+          <Field label="New link works">
             <Select value={uses} onChange={(e) => setUses(Number(e.target.value))}>
               {USES.map(([v, l]) => (
                 <option key={v} value={v}>
@@ -453,13 +465,9 @@ function InviteModal({ guildId }: { guildId: string }) {
           </Field>
         </div>
         {error ? <p className="text-sm text-rose">{error}</p> : null}
-        <div className="flex justify-between items-center">
-          <span className="text-xs text-shade">
-            {invite ? (invite.expiresAt ? expiresLabel(invite.expiresAt) : 'Never expires') : ''}
-            {invite?.maxUses ? `, ${plural(invite.maxUses, 'use')}` : ''}
-          </span>
+        <div className="flex justify-end items-center">
           <Button variant="secondary" size="sm" onClick={() => void make(age, uses)}>
-            <Link2 size={15} /> New link
+            <Link2 size={15} /> Make a new link
           </Button>
         </div>
       </div>
@@ -650,7 +658,7 @@ function NewDmModal({ addTo }: { addTo?: string }) {
     const existing = addTo ? (s.channels[addTo]?.recipientIds ?? []) : [];
     return [...ids]
       .filter((id) => !existing.includes(id) && s.users[id])
-      .map((id) => ({ id, name: displayName(s, id, null), username: s.users[id].username, friend: s.relationships[id]?.type === 'friend' }))
+      .map((id) => ({ id, name: displayName(s, id, null), username: s.users[id].username, custom: s.users[id].customStatus ?? '', friend: s.relationships[id]?.type === 'friend' }))
       .sort((a, b) => Number(b.friend) - Number(a.friend) || a.name.localeCompare(b.name));
   }, jsonEq);
   const [q, setQ] = useState('');
@@ -658,6 +666,9 @@ function NewDmModal({ addTo }: { addTo?: string }) {
   const [busy, setBusy] = useState(false);
   const shown = people.filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()) || p.username.includes(q.toLowerCase()));
   const max = Limits.GROUP_DM_MAX - 1;
+  // the list fades at the bottom while more people are below (it used to stop dead after the sixth)
+  const list = useRef<HTMLDivElement>(null);
+  useFadeEdges(list, 'y');
   const go = async () => {
     if (!picked.length) return;
     setBusy(true);
@@ -683,7 +694,7 @@ function NewDmModal({ addTo }: { addTo?: string }) {
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-shade" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" className="pl-9" autoFocus />
         </div>
-        <div className="max-h-72 overflow-y-auto scroll-thin -mx-2">
+        <div ref={list} className="max-h-72 overflow-y-auto scroll-thin -mx-2">
           {shown.length === 0 ? <p className="text-sm text-shade text-center py-6">Nobody here yet. Add friends or join a space first.</p> : null}
           {shown.map((p) => {
             const on = picked.includes(p.id);
@@ -691,12 +702,13 @@ function NewDmModal({ addTo }: { addTo?: string }) {
               <button
                 key={p.id}
                 onClick={() => setPicked((x) => (on ? x.filter((y) => y !== p.id) : x.length >= max ? x : [...x, p.id]))}
-                className="w-full flex items-center gap-3 px-2 h-12 rounded-md hover:bg-night-3 text-left"
+                className="w-full flex items-center gap-3 px-2 h-[52px] rounded-control hover:bg-night-3 text-left"
               >
-                <Avatar userId={p.id} size={32} status />
+                <Avatar userId={p.id} size={36} status />
+                {/* the same second line as Friends and People: their status if they set one */}
                 <span className="flex-1 min-w-0">
-                  <span className="block truncate">{p.name}</span>
-                  <span className="block text-xs text-shade truncate">@{p.username}</span>
+                  <span className="block truncate text-[15px] font-medium">{p.name}</span>
+                  {p.custom ? <span className="block text-[13px] leading-5 text-shade truncate">{p.custom}</span> : null}
                 </span>
                 <span className={cn('w-5 h-5 rounded-md border-2 flex items-center justify-center', on ? 'bg-moon border-moon text-ink' : 'border-night-6')}>
                   {on ? <Check size={14} /> : null}
@@ -706,7 +718,7 @@ function NewDmModal({ addTo }: { addTo?: string }) {
           })}
         </div>
         <Button className="w-full mt-4" size="lg" onClick={() => void go()} loading={busy} disabled={!picked.length}>
-          {addTo ? `Add ${picked.length || ''}`.trim() : picked.length > 1 ? 'Create group' : 'Start conversation'}
+          {addTo ? `Add ${picked.length || ''}`.trim() : picked.length > 1 ? 'Start group chat' : 'Start chat'}
         </Button>
       </div>
     </Modal>

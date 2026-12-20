@@ -311,3 +311,39 @@
     user-select: none;
   }
 }
+
+/* Round 5: while a chat's first messages load, calm grey message shapes fade in (after 300ms) and
+   breathe slowly. Older ones fade, like the conversation trails off upward. */
+.msg-shapes {
+  animation: msg-shapes-in 0.4s var(--ease-glide) both;
+}
+.msg-shape:nth-child(1) {
+  opacity: 0.45;
+}
+.msg-shape:nth-child(2) {
+  opacity: 0.6;
+}
+.msg-shape:nth-child(3) {
+  opacity: 0.75;
+}
+.msg-shape-bar {
+  display: block;
+  background: rgb(255 255 255 / 0.06);
+  animation: msg-shape-breathe 1.6s ease-in-out infinite alternate;
+}
+[data-theme='simple'] .msg-shape-bar {
+  background: var(--color-night-4);
+}
+@keyframes msg-shapes-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes msg-shape-breathe {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
