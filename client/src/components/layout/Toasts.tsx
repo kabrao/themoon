@@ -98,7 +98,7 @@ function ToastCard({ t }: { t: Toast }) {
             t.action?.run();
             dismiss();
           }}
-          className="press shrink-0 h-7 px-2.5 rounded-[9px] text-[13px] font-medium text-regolith ring-1 ring-inset ring-white/[0.14] hover:bg-white/[0.07]"
+          className="press shrink-0 h-7 px-2.5 rounded-chip text-[13px] font-medium text-regolith ring-1 ring-inset ring-white/[0.14] hover:bg-white/[0.07]"
         >
           {t.action.label}
         </button>
@@ -107,7 +107,7 @@ function ToastCard({ t }: { t: Toast }) {
         type="button"
         onClick={dismiss}
         aria-label="Dismiss"
-        className="press shrink-0 w-7 h-7 grid place-items-center rounded-[9px] text-shade hover:text-regolith hover:bg-white/[0.07]"
+        className="press shrink-0 w-7 h-7 grid place-items-center rounded-chip text-shade hover:text-regolith hover:bg-white/[0.07]"
       >
         <X size={14} aria-hidden />
       </button>

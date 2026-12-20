@@ -171,7 +171,7 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
       <div className="w-[38px] shrink-0 flex justify-center">
         <span className="w-7 h-7 rounded-full ring-1 ring-white/[0.1] flex items-center justify-center">{icon}</span>
       </div>
-      <div className="min-w-0 text-[13.5px] text-dust">
+      <div className="min-w-0 text-[13px] text-dust">
         <span id={`msg-${m.id}-text`} className="min-w-0">
           {body}
           {time}
@@ -186,7 +186,7 @@ function ReplyLine({ m, guildId, onJump, mine }: { m: Message; guildId: string |
   const author = useStore((s) => (r?.authorId ? s.users[r.authorId] : null));
   return (
     <div
-      className={cn('flex items-center gap-1.5 max-w-full min-w-0 mb-0.5 text-[12.5px] text-shade', mine && 'opacity-95')}
+      className={cn('flex items-center gap-1.5 max-w-full min-w-0 mb-0.5 text-[12px] text-shade', mine && 'opacity-95')}
     >
       <CornerUpLeft size={12} className="shrink-0" />
       {r ? (
@@ -430,7 +430,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       <div className="w-[38px] shrink-0">
         {grouped ? (
           <Tooltip label={formatFull(m.createdAt)}>
-            <span className="block text-right pr-0.5 pt-[3px] text-[10.5px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
+            <span className="block text-right pr-0.5 pt-[3px] text-[11px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
               {time}
             </span>
           </Tooltip>

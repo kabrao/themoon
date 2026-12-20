@@ -169,8 +169,9 @@
   --color-lilac: #d4c3ee;
   --color-mint: #a6d3b8;
   --color-amber: #e9b26a;
-  --color-rose: #d65a52;
-  --color-rose-lo: #bd463f;
+  /* light enough to read as text on every surface up to night-4 (4.9:1 or more) */
+  --color-rose: #e5736a;
+  --color-rose-lo: #cf5f56;
   --color-badge: #efe5cf;
   --color-badge-ink: #17130c;
   --color-white: #ffffff;
@@ -224,18 +225,18 @@
   --color-moon: #2b4a8b;
   --color-moon-hi: #36579b;
   --color-moon-lo: #223d75;
-  /* a clean amber, not mustard (4.75:1 on white, so it can be text too) */
-  --color-gold: #a8620c;
+  /* a clean amber, not mustard (5.6:1 on white and 4.7:1 on the top band, so it can be text too) */
+  --color-gold: #985809;
   --color-badge: #d9304f;
   --color-badge-ink: #ffffff;
-  --gold-rgb: 168 98 12;
+  --gold-rgb: 152 88 9;
   /* the wash behind a mention of you: a light honey, so it reads warm on white, not beige */
   --mention-wash-rgb: 245 176 46;
   --line: rgb(20 21 42 / 0.1);
   --line-strong: rgb(20 21 42 / 0.18);
   --color-sky: #2563eb;
   --color-lilac: #6d4fd8;
-  --color-mint: #0b7a5e; /* live, a little teal to sit with the blue (5.3:1 on white) */
+  --color-mint: #096c53; /* live, a little teal to sit with the blue (6.4:1 on white, 5:1 on the greyest surface) */
   --color-amber: #b45f06;
   --color-rose: #d9304f;
   --color-rose-lo: #b8223f;
@@ -1049,7 +1050,7 @@ button:disabled {
 .tab-item:not(.is-active):hover {
   color: var(--color-regolith);
   background: rgb(255 255 255 / 0.045);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   height: 34px;
   margin-bottom: 3px;
 }
@@ -1411,7 +1412,7 @@ button:disabled {
 .ghost-pill {
   height: 32px;
   padding: 0 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-chip);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1732,7 +1733,7 @@ button.halo-ring:hover {
 .halo-center span {
   display: block;
   margin-top: 6px;
-  font-size: calc(12.5px * var(--tk));
+  font-size: calc(12px * var(--tk));
   line-height: 1.45;
   color: var(--color-dust);
 }
@@ -1764,7 +1765,7 @@ button.halo-center:hover b {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: calc(13.5px * var(--tk));
+  font-size: calc(13px * var(--tk));
   font-weight: 500;
   color: var(--color-regolith);
   background: rgb(8 11 20 / 0.5);
@@ -1783,7 +1784,7 @@ button.halo-center:hover b {
   position: absolute;
   right: 0;
   bottom: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--color-shade);
 }
 
@@ -1815,7 +1816,7 @@ button.halo-center:hover b {
   line-height: 1.1;
 }
 .room-cards-head small {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--color-shade);
 }
 .room-cards-list {
@@ -1909,7 +1910,7 @@ button.halo-center:hover b {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13.5px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .glass-card-people {
@@ -1935,7 +1936,7 @@ button.halo-center:hover b {
 }
 .card-face b {
   max-width: 100%;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--color-regolith);
   white-space: nowrap;
@@ -2028,7 +2029,7 @@ button.card-ring:hover {
   gap: 9px;
   padding: 0 16px 0 8px;
   border-radius: 9999px;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--color-regolith);
   background: rgb(255 255 255 / 0.04);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -2597,7 +2598,7 @@ button.card-ring:hover {
   height: 20px;
   padding: 0 6px;
   border-radius: 6px;
-  font: 500 10.5px/1 var(--font-sans);
+  font: 500 11px/1 var(--font-sans);
   letter-spacing: 0.02em;
   color: var(--color-dust);
   background: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03));
@@ -2940,11 +2941,14 @@ html[data-vt='plain']::view-transition-new(root) {
 /* a blur on it is cheap: it's applied before it's scaled up */
 
 /* Glide: to the middle, growing, then it melts away as the new place appears */
+/* Opening a chat is the click people make most, so Glide is short: the new place is fully in by
+   about 0.38 s at Normal (it was 0.52 s), the same shape, just tighter */
 html[data-vt='glide']::view-transition-old(vt-hero) {
-  animation: vt-glide calc(0.56s * var(--vt-k)) cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: vt-glide calc(0.46s * var(--vt-k)) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 html[data-vt='glide']::view-transition-new(root) {
-  animation-delay: calc(0.2s * var(--vt-k));
+  animation-delay: calc(0.1s * var(--vt-k));
+  animation-duration: calc(0.28s * var(--vt-k));
 }
 @keyframes vt-glide {
   0% {
