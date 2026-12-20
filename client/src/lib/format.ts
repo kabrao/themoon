@@ -39,6 +39,13 @@ export function formatDate(iso: string | number): string {
   return dateFmt.format(new Date(iso));
 }
 
+/** Just the time for today, otherwise the day the way friends say it: "Last night, 11:40 PM", "Dec 3, 2026, 7:15 PM" */
+export function formatWhen(iso: string | number, now = new Date()): string {
+  const d = new Date(iso);
+  if (sameDay(d, now)) return timeFmt.format(d);
+  return `${nightDay(iso, now)}, ${timeFmt.format(d)}`;
+}
+
 /** "Today at 3:04 PM", "Yesterday at …", or a date */
 export function formatStamp(iso: string | number): string {
   const d = new Date(iso);
@@ -48,6 +55,35 @@ export function formatStamp(iso: string | number): string {
   if (sameDay(d, now)) return `Today at ${timeFmt.format(d)}`;
   if (sameDay(d, yest)) return `Yesterday at ${timeFmt.format(d)}`;
   return `${shortDate.format(d)} ${timeFmt.format(d)}`;
+}
+
+const weekdayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
+
+/** A day said the way friends say it at night: "Tonight", "Last night", "Thursday night", or a date. */
+export function nightDay(iso: string | number, now = new Date()): string {
+  const d = new Date(iso);
+  const h = d.getHours();
+  const evening = h >= 18 || h < 4;
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  if (sameDay(d, now)) return evening ? 'Tonight' : 'Today';
+  if (sameDay(d, yest)) return evening ? 'Last night' : 'Yesterday';
+  const days = (now.getTime() - d.getTime()) / 86_400_000;
+  if (days > 0 && days < 6.5) return `${weekdayFmt.format(d)}${evening ? ' night' : ''}`;
+  return dateFmt.format(d);
+}
+
+const dayMonth = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+/** When a timeout ends: "4:20 PM" today, "tomorrow at 4:20 PM", or "Thu, Dec 24 at 4:20 PM". */
+export function timeoutEnds(iso: string | number): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const tom = new Date(now);
+  tom.setDate(now.getDate() + 1);
+  if (sameDay(d, now)) return timeFmt.format(d);
+  if (sameDay(d, tom)) return `tomorrow at ${timeFmt.format(d)}`;
+  return `${dayMonth.format(d)} at ${timeFmt.format(d)}`;
 }
 
 export function isSameDay(a: string | number, b: string | number) {
@@ -111,4 +147,10 @@ export function initials(name: string): string {
 
 export function cn(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
+}
+
+/** Style for a slider (`<input type="range">`): how much of its track is filled, for the moon-colored part. */
+export function rangeFill(value: number, min: number, max: number): React.CSSProperties {
+  const pct = max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0;
+  return { ['--fill' as string]: `${pct}%` } as React.CSSProperties;
 }

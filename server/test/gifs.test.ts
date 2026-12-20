@@ -141,3 +141,31 @@ describe('toGifEmbed', () => {
     expect(toGifEmbed('klipy', { ...good, mp4: 'https://evil.example/x.mp4' })).toBeNull();
   });
 });
+
+describe('downloading a GIF to use as a picture', () => {
+  it('follows redirects only to GIF services, and stops at the size limit', async () => {
+    const { downloadGif } = await loadGifs({ KLIPY_API_KEY: 'k' });
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const fs = await import('node:fs/promises');
+    const dest = path.join(os.tmpdir(), `gif-test-${Date.now()}`);
+
+    // a redirect to somewhere else is refused
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest' } })));
+    await expect(downloadGif('https://static.klipy.com/a.gif', dest, 1000)).rejects.toMatchObject({ status: 400 });
+
+    // too big is refused
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(5000), { status: 200 })));
+    await expect(downloadGif('https://static.klipy.com/a.gif', dest, 1000)).rejects.toMatchObject({ status: 413 });
+
+    // a redirect inside the GIF service is fine
+    const f = vi.fn(async (u: string) =>
+      u.endsWith('a.gif') ? new Response(null, { status: 301, headers: { location: '/b.gif' } }) : new Response(new Uint8Array([71, 73, 70]), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', f);
+    await downloadGif('https://static.klipy.com/a.gif', dest, 1000);
+    expect(f).toHaveBeenLastCalledWith('https://static.klipy.com/b.gif', expect.anything());
+    expect((await fs.readFile(dest)).length).toBe(3);
+    await fs.rm(dest, { force: true });
+  });
+});

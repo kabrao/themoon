@@ -1,0 +1,205 @@
+/* Polish round 2: settings area. See /mnt/project-files/polish/AUDIT.md */
+
+/* The settings sheet uses the sheet radius from DESIGN.md (was 26px) */
+.settings-sheet {
+  border-radius: var(--radius-sheet);
+}
+@media (max-width: 767px) {
+  .settings-sheet {
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+}
+
+/* Tabs keep their width when they're selected: reserve the bold label's width, so tabs after it
+   don't shift a pixel each time you switch. */
+.settings-tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.settings-tab::before {
+  content: attr(data-label);
+  font-weight: 600;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The floating "unsaved changes" bar sits above everything it scrolls over */
+.settings-savebar {
+  z-index: 2;
+}
+
+/* Polish round 3: one content column. Every row (fields, sliders, meters, selects, cards, toggles)
+   ends on the same right edge: the sheet's width minus its 32px padding on each side (916px in the
+   980px sheet). Before, the page stopped at 760px and left a dead gutter on the right. Text-entry
+   forms (username, password, nickname, two-step, delete) stay a fixed 448px wide on purpose. */
+.settings-page {
+  max-width: none;
+}
+/* long switch descriptions keep a readable line length in the wider column */
+.settings-page .flex.items-start.py-3 > .flex-1 > .text-dust {
+  max-width: 68ch;
+}
+
+/* Tab row: the same breathing room on both ends. The labels start 32px in (24px row padding + 8px
+   tab padding), lined up with the title and the page, and a 24px spacer after the last tab gives
+   it the same 32px at the right. A spacer instead of padding-right, because a scrolling flex row
+   can drop its end padding. Tabs are a little tighter (8px instead of 10px) so the full row of
+   your settings fits the sheet without scrolling. */
+.settings-tabs {
+  padding: 0 0 0 24px;
+}
+.settings-tabs::after {
+  content: '';
+  flex: 0 0 24px;
+}
+.settings-tab {
+  padding: 0 8px;
+}
+.settings-tab[aria-selected='true']::after {
+  left: 8px;
+  right: 8px;
+}
+@media (max-width: 767px) {
+  .settings-tabs {
+    padding: 0 0 0 12px;
+  }
+  .settings-tabs::after {
+    flex-basis: 12px;
+  }
+}
+
+/* Polish round 4: slimmer phone chrome. Four bars sat above the first message (tabs 52, live band
+   52, space row 42, header 56 = ~202px of an 844px phone). Now: tabs 46, live band 32 (one compact
+   line), space row 34, header 40 = ~152px. Desktop is unchanged. */
+@media (max-width: 767px) {
+  /* in a call, the band's call pill is one line too: 36px (a little taller than the live room, so
+     mute, deafen and leave stay easy to hit), with the room and who's there side by side */
+  .phone-band.is-call > div {
+    height: 36px;
+    border-radius: 9999px;
+    padding-left: 2px;
+  }
+  .phone-band.is-call > div > button {
+    height: 32px;
+    gap: 8px;
+    border-radius: 9999px;
+  }
+  .phone-band.is-call > div > button > .min-w-0 {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .phone-band.is-call > div > button > .min-w-0 > span {
+    margin-top: 0;
+  }
+  .phone-band.is-call .font-display {
+    font-size: 15px;
+  }
+  .phone-band.is-call > div > button:not(:first-child) {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 639px) {
+  .topic-tab {
+    height: 34px;
+    padding: 0 10px;
+  }
+  .topic-tab.is-active::after {
+    left: 10px;
+    right: 10px;
+  }
+}
+
+/* Topic row: a partly hidden topic fades out fully at the edge instead of showing a sharp,
+   readable sliver ("ht") next to the space chip. A short fully clear strip, then a longer ramp. */
+.topic-scroller[data-fade='l'] {
+  mask-image: linear-gradient(90deg, transparent 0, transparent 26px, #000 64px);
+}
+.topic-scroller[data-fade='r'] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 64px), transparent calc(100% - 26px), transparent);
+}
+.topic-scroller[data-fade='lr'] {
+  mask-image: linear-gradient(90deg, transparent 0, transparent 26px, #000 64px, #000 calc(100% - 64px), transparent calc(100% - 26px), transparent);
+}
+
+/* Polish round 4: sliders. One look for every <input type="range"> in all three themes: a thin
+   track in night-5, the part up to the thumb filled with the accent (--fill comes from
+   rangeFill() in lib/format.ts), an 18px thumb with a soft rim, the moon focus ring on the thumb,
+   and a clearly dimmed disabled state. */
+input[type='range'] {
+  --range-track: var(--color-night-5);
+  --range-fill: var(--color-moon);
+  --range-thumb: var(--color-regolith);
+  --range-rim: rgb(1 4 18 / 0.55);
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+[data-theme='simple'] input[type='range'] {
+  --range-thumb: #ffffff;
+  --range-rim: rgb(20 21 42 / 0.22);
+}
+input[type='range']:focus-visible {
+  outline: none;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--range-fill) var(--fill, 0%), var(--range-track) var(--fill, 0%));
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--range-track);
+}
+input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--range-fill);
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--range-thumb);
+  box-shadow: 0 0 0 1px var(--range-rim), 0 1px 3px rgb(1 4 18 / 0.35);
+  transition: transform 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--range-thumb);
+  box-shadow: 0 0 0 1px var(--range-rim), 0 1px 3px rgb(1 4 18 / 0.35);
+  transition: transform 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+input[type='range']:not(:disabled):hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+input[type='range']:not(:disabled):hover::-moz-range-thumb {
+  transform: scale(1.08);
+}
+input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--color-night-2), 0 0 0 4px var(--color-moon);
+}
+input[type='range']:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--color-night-2), 0 0 0 4px var(--color-moon);
+}
+input[type='range']:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}

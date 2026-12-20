@@ -24,6 +24,8 @@ export interface Prefs {
   /** screen share size and frame rate */
   screenSize: '720p' | '1080p' | '1440p';
   screenFps: 30 | 60 | 120;
+  /** test: screen share in H.264 so the graphics card can encode it (1080p max) */
+  screenGpu: boolean;
   desktopNotifications: boolean;
   sounds: boolean;
   /** per-guild: 'all' | 'mentions' | 'none' */
@@ -47,6 +49,12 @@ export interface Prefs {
   transition: 'glide' | 'depth' | 'lift' | 'impact' | 'off';
   /** how fast those transitions play */
   transitionSpeed: 'relaxed' | 'normal' | 'quick';
+  /** desktop app: show people what you're playing (Spotify and other music apps). Off until you turn it on. */
+  shareActivity: boolean;
+  /** the account that turned it on: someone else logging in on this computer doesn't share by accident */
+  shareActivityUser: string;
+  /** ...and media playing in a browser (YouTube, any site) */
+  shareBrowserMedia: boolean;
 }
 
 const DEFAULTS: Prefs = {
@@ -66,6 +74,7 @@ const DEFAULTS: Prefs = {
   streamVolumes: {},
   screenSize: '1080p',
   screenFps: 30,
+  screenGpu: false,
   desktopNotifications: true,
   sounds: true,
   guildNotify: {},
@@ -82,6 +91,9 @@ const DEFAULTS: Prefs = {
   liveSky: true,
   transition: 'glide',
   transitionSpeed: 'normal',
+  shareActivity: false,
+  shareActivityUser: '',
+  shareBrowserMedia: false,
 };
 
 const KEY = 'themoon:prefs';

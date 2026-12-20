@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 import { WifiOff } from 'lucide-react';
+import { startActivitySharing } from '../../lib/activity';
 import { loggedOut } from '../../lib/session';
 import { connectSocket, setNavigate, startIdleWatch } from '../../lib/socket';
 import { sounds } from '../../lib/sounds';
@@ -8,6 +9,7 @@ import { useStore } from '../../lib/store';
 import { openSheet } from '../../lib/ui';
 import { MoonMark } from '../Avatar';
 import { ContextMenuHost, Spinner } from '../ui';
+import { PersonMenuHost } from '../profile/personMenu';
 import { ChannelView } from '../chat/ChannelView';
 import { HomeView } from '../home/HomeView';
 import { ModalHost } from '../modals/ModalHost';
@@ -34,6 +36,7 @@ export function AppShell() {
     setNavigate((p) => navigate(p));
     connectSocket(() => loggedOut());
     startIdleWatch();
+    startActivitySharing();
   }, [navigate]);
 
   if (!ready) {
@@ -64,6 +67,7 @@ export function AppShell() {
       <ProfilePopoutHost />
       <IncomingCallHost />
       <ContextMenuHost />
+      <PersonMenuHost />
       <QuickSwitcherHost />
       <SheetHost />
       <Toasts />
@@ -197,7 +201,7 @@ function TabSync() {
 function EmptyGuild() {
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-      <span className="drift">
+      <span>
         <MoonMark size={64} />
       </span>
       <h2 className="font-display mt-5 text-[22px] font-semibold">No topics yet</h2>

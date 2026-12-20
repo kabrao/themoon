@@ -27,6 +27,13 @@ export function setVoiceHooks(h: typeof voiceHooks) {
   voiceHooks = h;
 }
 
+const readyListeners = new Set<() => void>();
+/** Runs after every (re)connect, once the server has sent everything. Returns an unsubscribe. */
+export function onSocketReady(fn: () => void): () => void {
+  readyListeners.add(fn);
+  return () => readyListeners.delete(fn);
+}
+
 export function getSocket(): AppSocket | null {
   return socket;
 }
@@ -74,7 +81,7 @@ function onMessageCreate(m: Message) {
         title: where ? `${author} in ${where}` : author,
         body: text.replace(/<a?:(\w+):\d+>/g, ':$1:').replace(/<@!?(\d+)>/g, (_, id) => '@' + S.displayName(s, id, ch?.guildId)),
         icon: avatarUrl(s.users[m.authorId ?? '']),
-        tag: m.channelId,
+        tag: `ch${m.channelId}`, // same tag as the phone push, so the two replace each other instead of stacking
         url: ch?.guildId ? `/channels/${ch.guildId}/${ch.id}` : `/channels/@me/${m.channelId}`,
         onClick: () => navigateFn?.(ch?.guildId ? `/channels/${ch.guildId}/${ch.id}` : `/channels/@me/${m.channelId}`),
       });
@@ -116,7 +123,7 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
   'member:remove': ({ guildId, userId }) => S.removeMember(guildId, userId),
   'message:create': onMessageCreate,
   'message:update': (m) => S.updateMessage(m),
-  'message:delete': ({ id, channelId }) => S.deleteMessage(channelId, id),
+  'message:delete': ({ id, channelId, lastMessageId }) => S.deleteMessage(channelId, id, lastMessageId),
   'reaction:add': (p) => S.reactionChange(p, true),
   'reaction:remove': (p) => S.reactionChange(p, false),
   typing: ({ channelId, userId }) => {
@@ -128,6 +135,7 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
     S.setPresence(userId, status);
     if (was === 'offline' && status !== 'offline' && st.relationships[userId]?.type === 'friend') sounds.arrive(userId);
   },
+  activity: ({ userId, activity }) => S.setActivity(userId, activity),
   'voice:state': (v) => S.setVoiceState(v),
   'voice:remove': ({ userId, channelId }) => S.removeVoiceState(userId, channelId),
   'voice:force-leave': ({ reason }) => voiceHooks.onForceLeave?.(reason),
@@ -147,7 +155,10 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
     }
   },
   'relationship:remove': ({ userId }) => S.removeRelationship(userId),
-  'block:update': ({ userId, blocked, user }) => S.setBlocked(userId, blocked, user),
+  'block:update': ({ userId, blocked, user }) => {
+    S.setBlocked(userId, blocked, user);
+    if (blocked) S.setActivity(userId, null);
+  },
 };
 
 function dispatch(event: string, args: any[]) {
@@ -220,7 +231,13 @@ export function connectSocket(onUnauthorized: () => void) {
     for (const [e, a] of q) dispatch(e, a);
     updateTitle();
     voiceHooks.onReady?.();
+    for (const fn of readyListeners) fn();
     void syncPush();
+    // A new connection starts out "active" on the server: tell it again if we're idle or hidden.
+    if (idle) s.emit('presence:idle', true);
+    if (document.visibilityState === 'hidden') s.emit('presence:hidden', true);
+    // Send what failed while the connection was down.
+    void import('./chat').then((m) => m.retryOfflineSends());
     setLoadedVersion(S.getState().config?.version);
     void checkForNewVersion();
   });
@@ -258,7 +275,11 @@ function activity() {
   if (idleTimer) clearTimeout(idleTimer);
   idleTimer = setTimeout(() => setIdle(true), 10 * 60_000);
 }
+function visibilityChanged() {
+  socket?.emit('presence:hidden', document.visibilityState === 'hidden');
+}
 export function startIdleWatch() {
+  document.addEventListener('visibilitychange', visibilityChanged);
   for (const ev of ['mousemove', 'keydown', 'pointerdown', 'wheel', 'touchstart']) {
     window.addEventListener(ev, activity, { passive: true });
   }

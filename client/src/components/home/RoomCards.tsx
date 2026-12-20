@@ -7,6 +7,7 @@ import { Avatar, GuildIcon } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import type { LiveRoom } from '../layout/convo';
 import { FaceFlag, nameList, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStatus, useNames, usePeopleOrder, useRoomLine, useSpeaking, useYourRooms, type RoomRef } from './rooms';
+import { personProps } from '../profile/personMenu';
 
 /**
  * Quiet luxury (and Simple): live rooms as glass cards. The busiest room (or yours) is the big
@@ -102,7 +103,7 @@ function CardFace({ id, guildId, size }: { id: string; guildId: string | null; s
   const speaking = useSpeaking(id);
   const name = useStore((s) => displayName(s, id, guildId));
   return (
-    <li className={cn('card-face', speaking && 'is-talking')}>
+    <li className={cn('card-face', speaking && 'is-talking')} {...personProps(id, guildId)}>
       <span className="card-ring">
         <Avatar userId={id} size={size} />
         <FaceFlag id={id} />
@@ -157,7 +158,7 @@ function QuietCard() {
       {around.length ? (
         <ul className="glass-card-people">
           {around.map((id, i) => (
-            <li key={id} className="card-face">
+            <li key={id} className="card-face" {...personProps(id, null)}>
               <button type="button" className="card-ring is-online press" onClick={() => void openDm(id, navigate)} aria-label={`Message ${names[i]}`}>
                 <Avatar userId={id} size={52} />
               </button>

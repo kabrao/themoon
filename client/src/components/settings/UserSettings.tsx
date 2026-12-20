@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Check, Copy, ImagePlus, LogOut, Monitor, Shield, Smartphone } from 'lucide-react';
+import { Check, Copy, ImagePlus, Monitor, Plus, Search, Shield, Smartphone } from 'lucide-react';
 import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
-import { cn, colorHex, formatBytes, formatStamp, hexToInt } from '../../lib/format';
+import { cn, colorHex, formatBytes, formatStamp, hexToInt, rangeFill } from '../../lib/format';
+import { activitySupport, setSharing, useMyActivity } from '../../lib/activity';
 import { requestNotificationPermission } from '../../lib/notify';
 import { setPrefs, usePrefs } from '../../lib/prefs';
 import { loggedOut, logout } from '../../lib/session';
@@ -9,12 +10,14 @@ import { jsonEq, useStore } from '../../lib/store';
 import type { PublicUser, SelfUser, SessionInfo } from '../../lib/types';
 import { Limits } from '../../lib/types';
 import { closeModal, copyText, toast, toastError } from '../../lib/ui';
-import { normalizeScreen, restartMic, SCREEN_FPS, SCREEN_SIZES, switchDevice, type ScreenFps, type ScreenSize } from '../../voice/voice';
+import { canSendH264, normalizeScreen, restartMic, SCREEN_FPS, SCREEN_SIZES, switchDevice, type ScreenFps, type ScreenSize } from '../../voice/voice';
 import { screenNeeds } from '../voice/ScreenShareMenu';
 import { Avatar } from '../Avatar';
+import { ActivityCard } from '../profile/ActivityBits';
+import { PictureFramer } from './PictureFramer';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
-import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { Card, RangeField, SectionTitle, SettingsShell, SubTitle, SWATCHES } from './SettingsShell';
 import { MotionSettings, SoundSettings, ThemePicker } from './LookAndSound';
 import { AppUpdates } from './AppUpdates';
 import { MicFinder, MicTest } from './MicTools';
@@ -40,11 +43,12 @@ export function UserSettings({ section }: { section?: string }) {
       items: [
         { key: 'voice', label: 'Voice & video' },
         { key: 'notifications', label: 'Notifications' },
+        { key: 'playing', label: 'What you play' },
         { key: 'appearance', label: 'Look, sound and updates' },
       ],
     },
     ...(me.isAdmin ? [{ title: 'Admin', items: [{ key: 'admin', label: 'Admin' }] }] : []),
-    { items: [{ key: 'logout', label: 'Log out', danger: true, onClick: () => void logout().then(closeModal) }] },
+    { items: [{ key: 'logout', label: 'Log out', onClick: () => void logout().then(closeModal) }] },
   ];
   return (
     <SettingsShell groups={groups} active={active} onSelect={setActive} onClose={closeModal}>
@@ -55,6 +59,7 @@ export function UserSettings({ section }: { section?: string }) {
       {active === 'blocked' ? <BlockedPeople /> : null}
       {active === 'voice' ? <VoiceSettings /> : null}
       {active === 'notifications' ? <NotificationSettings /> : null}
+      {active === 'playing' ? <PlayingSettings /> : null}
       {active === 'appearance' ? <Appearance /> : null}
       {active === 'admin' && me.isAdmin ? <Admin /> : null}
     </SettingsShell>
@@ -152,12 +157,6 @@ function Account({ me }: { me: SelfUser }) {
         </Button>
       </form>
 
-      <div className="mt-12 pt-6 border-t border-white/5">
-        <Button variant="secondary" onClick={() => void logout().then(closeModal)}>
-          <LogOut size={16} /> Log out
-        </Button>
-      </div>
-
       <DeleteAccount me={me} />
     </>
   );
@@ -185,9 +184,9 @@ function DeleteAccount({ me }: { me: SelfUser }) {
     }
   };
   return (
-    <div className="mt-12 pt-6 border-t border-white/5 max-w-md">
+    <div className="mt-12 pt-6 border-t border-white/5">
       <h3 className="text-base font-semibold mb-2">Delete my account</h3>
-      <p className="text-sm text-dust">
+      <p className="text-sm text-dust max-w-[68ch]">
         This removes your account, your messages and your files for good, and takes you out of every space and group. It can’t be undone. If you own a space, give it to someone else or delete it first.
       </p>
       {!open ? (
@@ -195,7 +194,7 @@ function DeleteAccount({ me }: { me: SelfUser }) {
           Delete my account
         </Button>
       ) : (
-        <form onSubmit={submit} className="space-y-3 mt-4">
+        <form onSubmit={submit} className="space-y-3 mt-4 max-w-md">
           <Field label="Your password">
             <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus />
           </Field>
@@ -225,12 +224,11 @@ function BlockedPeople() {
   const people = useStore((s) => Object.keys(s.blocked).map((id) => s.users[id]).filter(Boolean) as PublicUser[], jsonEq);
   return (
     <>
-      <SectionTitle>Blocked people</SectionTitle>
-      <p className="text-sm text-dust mb-4 max-w-xl">
-        People you block can’t message you, call you or send you friend requests, and their messages are hidden for you. They aren’t told. Block someone from their profile.
-      </p>
+      <SectionTitle sub="People you block can’t message you, call you or send you friend requests, and their messages are hidden for you. They aren’t told. Block someone from their profile.">
+        Blocked people
+      </SectionTitle>
       {people.length ? (
-        <Card className="divide-y divide-white/5 p-0">
+        <Card flush className="divide-y divide-[var(--line)]">
           {people.map((u) => (
             <div key={u.id} className="flex items-center gap-3 px-4 py-3">
               <Avatar user={u} size={36} />
@@ -264,7 +262,11 @@ function StorageMeter() {
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium">Storage</span>
         <span className="text-sm text-dust tabular-nums">
-          {formatBytes(usage.used)} {usage.limit ? `of ${formatBytes(usage.limit)} used` : 'used, no limit'}
+          {usage.used === 0
+            ? usage.limit
+              ? `Nothing uploaded yet, ${formatBytes(usage.limit)} free`
+              : 'Nothing uploaded yet'
+            : `${formatBytes(usage.used)} ${usage.limit ? `of ${formatBytes(usage.limit)} used` : 'used, no limit'}`}
         </span>
       </div>
       {usage.limit ? (
@@ -286,33 +288,28 @@ function StorageMeter() {
 
 // ------------------------------------------------------------------ profile
 
-function ImagePicker({ label, hint, current, onPick, onRemove, round }: { label: string; hint: string; current: string | null; onPick: (f: File) => void; onRemove: () => void; round?: boolean }) {
-  const ref = useRef<HTMLInputElement>(null);
+function ImagePicker({ label, hint, current, onOpen, onRemove, gif }: { label: string; hint: string; current: string | null; onOpen: (start?: 'gif') => void; onRemove: () => void; gif?: boolean }) {
   return (
     <div>
       <div className="text-[13px] font-medium text-dust mb-1.5">{label}</div>
-      <div className="flex items-center gap-3">
-        <Button variant="secondary" size="sm" onClick={() => ref.current?.click()}>
-          <ImagePlus size={15} /> {current ? 'Change' : 'Upload'}
-        </Button>
-        {current ? (
-          <Button variant="ghost" size="sm" onClick={onRemove}>
-            Remove
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center gap-1.5">
+          <Button variant="secondary" size="sm" onClick={() => onOpen()}>
+            <ImagePlus size={15} /> {current ? 'Change' : 'Upload'}
           </Button>
-        ) : null}
-        <span className={cn('text-xs text-shade', round && '')}>{hint}</span>
+          {gif ? (
+            <Button variant="secondary" size="sm" onClick={() => onOpen('gif')}>
+              <Search size={15} /> Find a GIF
+            </Button>
+          ) : null}
+          {current ? (
+            <Button variant="secondary" size="sm" onClick={onRemove}>
+              Remove
+            </Button>
+          ) : null}
+        </div>
+        <span className="text-xs text-shade">{hint}</span>
       </div>
-      <input
-        ref={ref}
-        type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onPick(f);
-          e.target.value = '';
-        }}
-      />
     </div>
   );
 }
@@ -324,7 +321,8 @@ function ProfileEditor({ me }: { me: SelfUser }) {
   const [accent, setAccent] = useState<number | null>(me.accentColor);
   const [custom, setCustom] = useState(me.customStatus);
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState<string | null>(null);
+  const [framing, setFraming] = useState<{ kind: 'avatar' | 'banner'; start?: 'gif' } | null>(null);
+  const gifs = useStore((s) => !!s.config?.gifProvider);
 
   const dirty =
     (displayName || null) !== (me.displayName || null) || pronouns !== me.pronouns || bio !== me.bio || accent !== me.accentColor || custom !== me.customStatus;
@@ -346,20 +344,6 @@ function ProfileEditor({ me }: { me: SelfUser }) {
     }
   };
 
-  const uploadImage = async (kind: 'avatar' | 'banner', f: File) => {
-    setUploading(kind);
-    try {
-      const fd = new FormData();
-      fd.append('file', f);
-      await upload<SelfUser>('POST', `/users/@me/${kind}`, fd);
-      toast(kind === 'avatar' ? 'Avatar updated' : 'Banner updated', 'success');
-    } catch (err) {
-      toastError(err);
-    } finally {
-      setUploading(null);
-    }
-  };
-
   const reset = () => {
     setDisplayName(me.displayName ?? '');
     setPronouns(me.pronouns);
@@ -370,7 +354,7 @@ function ProfileEditor({ me }: { me: SelfUser }) {
 
   return (
     <>
-      <SectionTitle sub="Animated GIFs work for both your avatar and banner.">Profile</SectionTitle>
+      <SectionTitle sub="Moving GIFs work for both your picture and banner.">Profile</SectionTitle>
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="flex-1 space-y-5 min-w-0">
           <Field label="Display name">
@@ -379,14 +363,25 @@ function ProfileEditor({ me }: { me: SelfUser }) {
           <Field label="Pronouns">
             <Input value={pronouns} onChange={(e) => setPronouns(e.target.value)} maxLength={Limits.PRONOUNS_MAX} placeholder="Add your pronouns" />
           </Field>
-          <ImagePicker label="Avatar" hint={uploading === 'avatar' ? 'Uploading…' : 'PNG, JPG, GIF or WebP. Up to 10 MB.'} current={me.avatar} round onPick={(f) => void uploadImage('avatar', f)} onRemove={() => del('/users/@me/avatar').catch(toastError)} />
-          <ImagePicker label="Banner" hint={uploading === 'banner' ? 'Uploading…' : 'Wide images look best (5:2).'} current={me.banner} onPick={(f) => void uploadImage('banner', f)} onRemove={() => del('/users/@me/banner').catch(toastError)} />
+          <ImagePicker label="Picture" hint="You can move and zoom it before it’s saved." current={me.avatar} gif={gifs} onOpen={(start) => setFraming({ kind: 'avatar', start })} onRemove={() => del('/users/@me/avatar').catch(toastError)} />
+          <ImagePicker label="Banner" hint="Wide pictures look best." current={me.banner} gif={gifs} onOpen={(start) => setFraming({ kind: 'banner', start })} onRemove={() => del('/users/@me/banner').catch(toastError)} />
+          {framing ? (
+            <PictureFramer
+              kind={framing.kind}
+              start={framing.start}
+              endpoint={`/users/@me/${framing.kind}`}
+              gifEndpoint={`/users/@me/${framing.kind}/gif`}
+              name={me.displayName || me.username}
+              ownerId={me.id}
+              onClose={() => setFraming(null)}
+            />
+          ) : null}
           <div>
             <div className="text-[13px] font-medium text-dust mb-1.5">Profile color</div>
             <div className="flex flex-wrap gap-2 items-center">
               <button
                 onClick={() => setAccent(null)}
-                className={cn('w-8 h-8 rounded-md border-2 text-[10px] text-dust', accent === null ? 'border-regolith' : 'border-night-5')}
+                className={cn('w-8 h-8 rounded-md border-2 text-[11px] text-dust', accent === null ? 'border-regolith' : 'border-night-5')}
                 aria-label="Default color"
               >
                 Auto
@@ -402,7 +397,12 @@ function ProfileEditor({ me }: { me: SelfUser }) {
                   {accent === c ? <Check size={14} className="text-ink" /> : null}
                 </button>
               ))}
-              <label className="w-8 h-8 rounded-md border-2 border-dashed border-night-6 overflow-hidden cursor-pointer relative" title="Custom color">
+              <label
+                className="w-8 h-8 rounded-md border-2 border-dashed border-night-6 overflow-hidden cursor-pointer relative flex items-center justify-center"
+                style={accent !== null && !SWATCHES.includes(accent) ? { background: colorHex(accent) ?? undefined, borderStyle: 'solid', borderColor: 'var(--color-regolith)' } : undefined}
+                title="Custom color"
+              >
+                {accent !== null && !SWATCHES.includes(accent) ? <Check size={14} className="text-ink" /> : <Plus size={14} className="text-shade" />}
                 <input type="color" value={colorHex(accent) ?? '#f3ecd2'} onChange={(e) => setAccent(hexToInt(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Custom color" />
               </label>
             </div>
@@ -415,18 +415,18 @@ function ProfileEditor({ me }: { me: SelfUser }) {
             <Textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={Limits.BIO_MAX} rows={4} />
           </Field>
         </div>
-        <div className="shrink-0">
+        <div className="shrink-0 lg:sticky lg:top-6 self-start">
           <div className="text-[13px] font-medium text-dust mb-1.5">Preview</div>
           <ProfileCard userId={me.id} guildId={null} preview={preview} />
         </div>
       </div>
       {dirty ? (
-        <div className="sticky bottom-4 mt-8 flex items-center gap-3 p-3 pl-4 rounded-xl bg-night-0 border border-white/8 shadow-2xl">
+        <div className="settings-savebar sticky bottom-4 mt-8 flex items-center gap-3 p-3 pl-4 rounded-card glass shadow-pop">
           <span className="flex-1 text-sm">You have unsaved changes.</span>
           <Button variant="ghost" size="sm" onClick={reset}>
             Reset
           </Button>
-          <Button variant="success" size="sm" onClick={() => void save()} loading={busy}>
+          <Button variant="primary" size="sm" onClick={() => void save()} loading={busy}>
             Save changes
           </Button>
         </div>
@@ -449,14 +449,33 @@ function Devices() {
     const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iOS/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
     return { mobile, text: os ? `${browser} on ${os}` : browser };
   };
+  const [clearing, setClearing] = useState(false);
+  const others = list?.filter((s) => !s.current) ?? [];
+  const logOutOthers = async () => {
+    setClearing(true);
+    try {
+      for (const s of others) await del(`/users/@me/sessions/${s.id}`);
+      toast('Logged out of your other devices', 'success');
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setClearing(false);
+      void load();
+    }
+  };
   return (
     <>
       <SectionTitle sub="Everywhere you’re logged in. Log out anything you don’t recognize.">Devices</SectionTitle>
-      <div className="space-y-2">
+      {others.length > 1 ? (
+        <Button variant="secondary" size="sm" className="mb-4" loading={clearing} onClick={() => void logOutOthers()}>
+          Log out of all other devices
+        </Button>
+      ) : null}
+      <Card flush className="divide-y divide-[var(--line)]">
         {list?.map((s) => {
           const l = label(s.userAgent);
           return (
-            <Card key={s.id} className="flex items-center gap-4 py-4">
+            <div key={s.id} className="flex items-center gap-4 px-4 py-3">
               {l.mobile ? <Smartphone className="text-dust" /> : <Monitor className="text-dust" />}
               <div className="flex-1 min-w-0">
                 <div className="font-medium">
@@ -472,10 +491,10 @@ function Devices() {
                   Log out
                 </Button>
               ) : null}
-            </Card>
+            </div>
           );
         })}
-      </div>
+      </Card>
     </>
   );
 }
@@ -523,7 +542,7 @@ function CameraPreview() {
       <div className="aspect-video max-w-md rounded-xl bg-night-0 overflow-hidden flex items-center justify-center">
         {on ? <video ref={ref} autoPlay playsInline muted className="w-full h-full object-cover -scale-x-100" /> : <span className="text-sm text-shade">Camera preview is off</span>}
       </div>
-      <Button className="mt-3" variant={on ? 'secondary' : 'primary'} size="sm" onClick={() => setOn(!on)}>
+      <Button className="mt-3" variant="secondary" size="sm" onClick={() => setOn(!on)}>
         {on ? 'Stop preview' : 'Test camera'}
       </Button>
     </div>
@@ -625,18 +644,21 @@ function VoiceSettings() {
           </Select>
         </Field>
       </div>
+      {/* 0 to 200%, so 100% (normal) sits in the middle on purpose; the hint says so */}
       <div className="mt-4">
-      <Field label={`Input volume: ${Math.round(prefs.inputGain * 100)}%`} hint="Turn it up if friends say you’re quiet, down if you sound crackly.">
-        <input
-          type="range"
-          min={0}
-          max={2}
-          step={0.05}
-          value={prefs.inputGain}
-          onChange={(e) => setGain(Number(e.target.value))}
-          className="w-full accent-[var(--color-moon)]"
-        />
-      </Field>
+        <RangeField label="Input volume" value={`${Math.round(prefs.inputGain * 100)}%`} hint="The middle (100%) is normal. Turn it up if friends say you’re quiet, down if you sound crackly.">
+          <input
+            type="range"
+            min={0}
+            max={2}
+            step={0.05}
+            value={prefs.inputGain}
+            style={rangeFill(prefs.inputGain, 0, 2)}
+            onChange={(e) => setGain(Number(e.target.value))}
+            aria-label="Input volume"
+            className="w-full accent-[var(--color-moon)]"
+          />
+        </RangeField>
       </div>
       <div className="mt-5">
         <MicTest />
@@ -644,15 +666,17 @@ function VoiceSettings() {
       </div>
 
       <h3 className="text-base font-semibold mt-10 mb-2">Input mode</h3>
-      <div className="flex gap-2">
+      <div className="flex gap-2 items-stretch" role="radiogroup" aria-label="Input mode">
         {(['voice', 'ptt'] as const).map((m) => (
           <button
             key={m}
+            role="radio"
+            aria-checked={prefs.inputMode === m}
             onClick={() => setPrefs({ inputMode: m })}
-            className={cn('flex-1 p-3 rounded-lg border text-left', prefs.inputMode === m ? 'bg-night-4 border-moon/40' : 'bg-night-1 border-transparent hover:bg-night-3')}
+            className={cn('flex-1 p-4 rounded-card border text-left flex flex-col justify-start', prefs.inputMode === m ? 'bg-night-4 border-moon/40' : 'bg-night-1 border-[var(--line)] hover:bg-night-3')}
           >
             <div className="font-medium">{m === 'voice' ? 'Voice activity' : 'Push to talk'}</div>
-            <div className="text-xs text-dust">{m === 'voice' ? 'Your mic is on while you’re unmuted.' : (window as any).themoonDesktop?.globalPtt ? 'Hold a key to talk. Works even while you’re in another app or game.' : 'Hold a key to talk. Works while this tab is focused (the desktop app works everywhere).'}</div>
+            <div className="text-[13px] text-dust mt-0.5">{m === 'voice' ? 'Your mic is on while you’re unmuted.' : (window as any).themoonDesktop?.globalPtt ? 'Hold a key to talk. Works even while you’re in another app or game.' : 'Hold a key to talk. Works while this tab is focused (the desktop app works everywhere).'}</div>
           </button>
         ))}
       </div>
@@ -664,9 +688,9 @@ function VoiceSettings() {
               <span className="text-xs text-shade">{capturing ? '' : 'Change'}</span>
             </Button>
           </Field>
-          <Field label={`Release delay: ${prefs.pttReleaseDelay} ms`} hint="Keeps your mic on a moment after you let go.">
-            <input type="range" min={0} max={1000} step={20} value={prefs.pttReleaseDelay} onChange={(e) => setPrefs({ pttReleaseDelay: Number(e.target.value) })} className="w-full accent-[var(--color-moon)]" />
-          </Field>
+          <RangeField label="Release delay" value={`${prefs.pttReleaseDelay} ms`} hint="Keeps your mic on a moment after you let go.">
+            <input aria-label="Release delay" type="range" min={0} max={1000} step={20} value={prefs.pttReleaseDelay} style={rangeFill(prefs.pttReleaseDelay, 0, 1000)} onChange={(e) => setPrefs({ pttReleaseDelay: Number(e.target.value) })} className="w-full accent-[var(--color-moon)]" />
+          </RangeField>
         </div>
       ) : null}
 
@@ -705,7 +729,7 @@ function VoiceSettings() {
       </div>
 
       <h3 className="text-base font-semibold mt-10 mb-3">Camera</h3>
-      <Field label="Camera">
+      <Field label="Which camera">
         <Select value={prefs.videoDeviceId} onChange={(e) => void switchDevice('videoinput', e.target.value)}>
           <option value="">Default</option>
           {cams.map((d) => (
@@ -741,6 +765,16 @@ function VoiceSettings() {
         </Field>
       </div>
       <p className="text-xs text-shade mt-2">{screenNeeds(normalizeScreen(prefs).size, normalizeScreen(prefs).fps)}</p>
+      {canSendH264() && (
+        <div className="divide-y divide-white/5 mt-4">
+          <SwitchRow
+            title="Use my graphics card (test)"
+            description="Lets your graphics card encode the stream instead of the CPU, so games stutter less. Goes up to 1080p. If the card doesn’t take it, you’ll see a note and the CPU does it as before. Starts with your next share."
+            checked={!!prefs.screenGpu}
+            onChange={(v) => setPrefs({ screenGpu: v })}
+          />
+        </div>
+      )}
     </>
   );
 }
@@ -752,7 +786,7 @@ function NotificationSettings() {
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
   return (
     <>
-      <SectionTitle sub="Each space has its own notify setting in its menu. Sounds are under Look, sound & updates.">Notifications</SectionTitle>
+      <SectionTitle sub="Each space has its own notify setting in its menu. Sounds are under Look, sound and updates.">Notifications</SectionTitle>
       <div className="divide-y divide-white/5">
         <SwitchRow
           title="Desktop notifications"
@@ -773,25 +807,100 @@ function NotificationSettings() {
   );
 }
 
+// ------------------------------------------------------------------ what you play
+
+const PLAYING_ERRORS: Record<string, string> = {
+  playerctl: 'Install playerctl (from your package manager) so TheMoon can see what’s playing, then turn this off and on again.',
+  unavailable: 'Windows didn’t let TheMoon see what’s playing. Turn this off and on again, or restart the app.',
+  stopped: 'Checking what’s playing stopped. Turn this off and on again.',
+  unsupported: 'This works in the desktop app on Windows and Linux.',
+};
+
+function PlayingSettings() {
+  const prefs = usePrefs();
+  const mine = useMyActivity();
+  const meId = useStore((s) => s.me?.id);
+  const on = !!meId && prefs.shareActivity && prefs.shareActivityUser === meId;
+  const invisible = useStore((s) => s.me?.status === 'invisible');
+  return (
+    <>
+      <SectionTitle sub="Your friends and the people in your spaces see it on your profile and in people lists. Nothing is saved: it goes away when the music stops or you close the app.">
+        What you play
+      </SectionTitle>
+      {activitySupport === 'ready' ? (
+        <>
+          <div className="divide-y divide-white/5">
+            <SwitchRow
+              title="Show what I’m playing"
+              description="The song and artist from Spotify and other music apps, read from your computer’s now playing. Only on this computer."
+              checked={on}
+              onChange={setSharing}
+            />
+            <SwitchRow
+              title="Include browsers"
+              description="YouTube and anything else playing in Chrome, Edge or Firefox. Your computer can’t tell which site a video is from, so every site counts."
+              checked={on && prefs.shareBrowserMedia}
+              disabled={!on}
+              onChange={(v) => setPrefs({ shareBrowserMedia: v })}
+            />
+          </div>
+          {on ? (
+            <div className="mt-6">
+              <div className="text-[13px] font-medium text-dust mb-1.5">What people see now</div>
+              {mine.error ? (
+                <p className="text-sm text-rose">{PLAYING_ERRORS[mine.error] ?? PLAYING_ERRORS.stopped}</p>
+              ) : invisible ? (
+                <p className="text-sm text-shade">Nothing while you’re invisible.</p>
+              ) : mine.now ? (
+                <div className="max-w-sm -mt-3">
+                  <ActivityCard a={mine.now} />
+                </div>
+              ) : (
+                <p className="text-sm text-shade">Nothing right now. Play a song and it shows up here within a few seconds.</p>
+              )}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <Card>
+          <p className="text-sm text-regolith">
+            {activitySupport === 'old-app'
+              ? 'Update the desktop app to share what you play.'
+              : activitySupport === 'unsupported'
+                ? PLAYING_ERRORS.unsupported
+                : 'This needs the desktop app. A website can’t see your other apps, so here you’ll only see what friends share from theirs.'}
+          </p>
+          {activitySupport === 'web' ? (
+            <a className="inline-block mt-3 text-sm text-sky hover:underline" href="/downloads/desktop/latest">
+              Get the desktop app for Windows
+            </a>
+          ) : null}
+        </Card>
+      )}
+    </>
+  );
+}
+
 function Appearance() {
   const prefs = usePrefs();
   return (
     <>
-      <SectionTitle sub="Changes right away, on this device only.">Theme</SectionTitle>
+      <SectionTitle sub="Changes right away, on this device only.">Look, sound and updates</SectionTitle>
+      <SubTitle>Theme</SubTitle>
       <ThemePicker />
       <div className="mt-8">
-        <SectionTitle>Sky and motion</SectionTitle>
+        <SubTitle>Sky and motion</SubTitle>
         <MotionSettings />
       </div>
       <div className="mt-8">
-        <SectionTitle>Sound</SectionTitle>
+        <SubTitle>Sound</SubTitle>
         <SoundSettings />
       </div>
       <div className="mt-8" />
-      <SectionTitle>Text and avatars</SectionTitle>
-      <Field label={`Chat text size: ${prefs.chatFontSize}px`}>
-        <input type="range" min={13} max={20} value={prefs.chatFontSize} onChange={(e) => setPrefs({ chatFontSize: Number(e.target.value) })} className="w-full max-w-md accent-[var(--color-moon)]" />
-      </Field>
+      <SubTitle>Text and avatars</SubTitle>
+      <RangeField label="Chat text size" value={`${prefs.chatFontSize}px`}>
+          <input type="range" min={13} max={20} value={prefs.chatFontSize} style={rangeFill(prefs.chatFontSize, 13, 20)} onChange={(e) => setPrefs({ chatFontSize: Number(e.target.value) })} aria-label="Chat text size" className="w-full accent-[var(--color-moon)]" />
+      </RangeField>
       <div className="divide-y divide-white/5 mt-4">
         <SwitchRow title="Always animate avatars" description="Otherwise animated avatars only move when you hover them." checked={prefs.animateAlways} onChange={(v) => setPrefs({ animateAlways: v })} />
       </div>
@@ -830,13 +939,13 @@ function Admin() {
   };
   return (
     <>
-      <SectionTitle sub={`Sign-ups: ${config?.registration === 'open' ? 'anyone can sign up' : config?.registration === 'closed' ? 'closed' : 'invite link required'}. Change it with REGISTRATION in the server’s .env file.`}>
-        Accounts
+      <SectionTitle sub={`Sign-ups: ${config?.registration === 'open' ? 'anyone can join' : config?.registration === 'closed' ? 'closed' : 'you need an invite link'}. (Set in the server settings.)`}>
+        Admin
       </SectionTitle>
       <p className="text-sm text-dust mb-4">If a friend forgets their password, make them a reset link and send it to them. It works once, for 24 hours.</p>
-      <div className="space-y-2">
+      <Card flush className="divide-y divide-[var(--line)]">
         {users?.map((u) => (
-          <Card key={u.id} className="py-3">
+          <div key={u.id} className="px-4 py-3">
             <div className="flex items-center gap-3">
               <Avatar user={u} size={36} />
               <div className="flex-1 min-w-0">
@@ -852,9 +961,6 @@ function Admin() {
                 </div>
               </div>
               <div className="flex gap-1.5 flex-wrap justify-end">
-                <Button size="sm" variant="secondary" onClick={() => void resetLink(u)}>
-                  Reset link
-                </Button>
                 {u.mfaEnabled && u.id !== me?.id ? (
                   <Button
                     size="sm"
@@ -886,6 +992,9 @@ function Admin() {
                     </Button>
                   </>
                 ) : null}
+                <Button size="sm" variant="secondary" onClick={() => void resetLink(u)}>
+                  Reset link
+                </Button>
               </div>
             </div>
             {link?.id === u.id ? (
@@ -896,9 +1005,9 @@ function Admin() {
                 </Button>
               </div>
             ) : null}
-          </Card>
+          </div>
         ))}
-      </div>
+      </Card>
     </>
   );
 }

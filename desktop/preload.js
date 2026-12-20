@@ -34,6 +34,21 @@ contextBridge.exposeInMainWorld('themoonDesktop', {
       return () => ipcRenderer.removeListener('hotkeys:press', listener);
     },
   },
+  // What you're playing (Spotify, a YouTube video...), only while you've turned sharing on.
+  // watch({ browsers }) starts, watch(null) stops. onChange gets the song or video, or null.
+  activity: {
+    watch: (opts) => ipcRenderer.send('activity:watch', opts ? { browsers: !!opts.browsers } : null),
+    onChange: (cb) => {
+      const listener = (_e, a) => cb(a && typeof a === 'object' ? a : null);
+      ipcRenderer.on('activity:now', listener);
+      return () => ipcRenderer.removeListener('activity:now', listener);
+    },
+    onError: (cb) => {
+      const listener = (_e, why) => cb(String(why));
+      ipcRenderer.on('activity:error', listener);
+      return () => ipcRenderer.removeListener('activity:error', listener);
+    },
+  },
   globalPtt: {
     watch: (code) => ipcRenderer.send('ptt:watch', code == null ? null : String(code)),
     onChange: (cb) => {
