@@ -554,11 +554,7 @@ function CircleView({ tile, guildId, d, onClick }: { tile: Tile; guildId: string
   return (
     <button
       onClick={onClick}
-      onContextMenu={(e) => {
-        if (tile.isLocal) return;
-        e.preventDefault();
-        openProfile({ userId: tile.identity, guildId, rect: new DOMRect(e.clientX, e.clientY, 0, 0), side: 'right' });
-      }}
+      {...personProps(tile.identity, guildId)}
       className="pop-in group absolute inset-0 flex flex-col items-center justify-center gap-2.5 select-none"
       aria-label={name}
     >
