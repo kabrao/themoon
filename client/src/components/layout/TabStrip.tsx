@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Headphones, Plus, X } from 'lucide-react';
-import { openContextMenu, type MenuItem } from '../ui';
 import { cn } from '../../lib/format';
 import { jsonEq, useStore } from '../../lib/store';
 import { HOME, activateTab, closeTab, goTonight, openNewTab, tabChannel, useTabs, type Tab as TabT } from '../../lib/tabs';
@@ -9,6 +8,12 @@ import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { Tooltip } from '../ui';
 import { CountBadge, GroupIcon, RoomDot, useFadeEdges } from './bits';
 import { convoInfo, convoPath, type ConvoInfo } from './convo';
+import { TabListPanel } from './PhoneHead';
+
+const rectOf = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+};
 
 /** Where a tab's path really goes: a chat's own address (with its space), or home. */
 export function tabTarget(path: string | null): string | null {
@@ -30,6 +35,9 @@ export function TabStrip() {
   const active = useTabs((s) => s.active);
   const bar = useRef<HTMLDivElement>(null);
   useFadeEdges(bar);
+  // phones: the tab count opens the list of tabs, each with its own close button
+  const [list, setList] = useState<{ anchor: { left: number; top: number; right: number; bottom: number }; keyboard: boolean } | null>(null);
+  const closeList = useCallback(() => setList(null), []);
   // the big moon is on screen when the open tab is home, so no tab shows a small one then
   const onHome = !tabChannel(tabs.find((t) => t.id === active)?.path ?? HOME);
   const onTonight = active === null;
@@ -71,27 +79,14 @@ export function TabStrip() {
         <button
           className="tab-count press shrink-0 self-center"
           aria-label={`All tabs, ${tabs.length} open`}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            const st = useStore.getState();
-            const items: MenuItem[] = [{ heading: 'Your tabs' }];
-            for (const t of tabs) {
-              const cid = tabChannel(t.path);
-              const info = cid ? convoInfo(st, cid) : null;
-              items.push({
-                label: info ? (info.guild && info.type !== 'voice' ? `${info.name} · ${info.guild.name}` : info.name) : 'New tab',
-                icon: info ? <TabIcon info={info} /> : <Plus size={16} />,
-                checked: t.id === active,
-                onClick: () => go(activateTab(t.id)),
-              });
-            }
-            items.push({ separator: true }, { label: 'New tab', icon: <Plus size={16} />, onClick: () => go(openNewTab()) });
-            openContextMenu({ clientX: r.right, clientY: r.bottom + 6, preventDefault: () => {} }, items);
-          }}
+          aria-haspopup="dialog"
+          aria-expanded={!!list}
+          onClick={(e) => setList(list ? null : { anchor: rectOf(e.currentTarget), keyboard: e.detail === 0 })}
         >
           <span className="tab-count-box tabular-nums">{tabs.length}</span>
         </button>
       ) : null}
+      {list ? <TabListPanel anchor={list.anchor} keyboard={list.keyboard} onClose={closeList} /> : null}
       <Tooltip label="New tab (Ctrl T)" side="bottom">
         <button
           onClick={() => go(openNewTab())}
@@ -163,7 +158,7 @@ function Tab({ tab, active, onOpen, onClose }: { tab: TabT; active: boolean; onO
 }
 
 /** A small circle: a friend's face, a group, the space a topic is in, or a room. */
-function TabIcon({ info }: { info: ConvoInfo }) {
+export function TabIcon({ info }: { info: ConvoInfo }) {
   if (info.type === 'dm') return <Avatar userId={info.other} size={20} />;
   if (info.type === 'group_dm') return <GroupIcon size={20} />;
   if (info.type === 'voice')

@@ -172,6 +172,13 @@ export function closeTab(id: string): string | null {
   return next.path;
 }
 
+/** Closes every tab but the open one (the phone's tab list). */
+export function closeOtherTabs() {
+  const s = useTabs.getState();
+  if (s.active === null) return;
+  save({ tabs: s.tabs.filter((t) => t.id === s.active), active: s.active });
+}
+
 /** Tabs on chats that are gone (you left the space, the chat was deleted) go back home. */
 export function pruneTabs(exists: (channelId: string) => boolean) {
   const s = useTabs.getState();
