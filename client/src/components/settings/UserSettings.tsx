@@ -18,7 +18,7 @@ import { PictureFramer } from './PictureFramer';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
 import { Card, RangeField, SectionTitle, SettingsShell, SubTitle, SWATCHES } from './SettingsShell';
-import { SoundSettings, ThemePicker } from './LookAndSound';
+import { MotionSettings, SoundSettings, ThemePicker } from './LookAndSound';
 import { AppUpdates } from './AppUpdates';
 import { MicFinder, MicTest } from './MicTools';
 import { TwoStepSettings } from './TwoStepSettings';
@@ -888,6 +888,10 @@ function Appearance() {
       <SectionTitle sub="Changes right away, on this device only.">Look, sound and updates</SectionTitle>
       <SubTitle>Theme</SubTitle>
       <ThemePicker />
+      <div className="mt-8">
+        <SubTitle>Sky and motion</SubTitle>
+        <MotionSettings />
+      </div>
       <div className="mt-8">
         <SubTitle>Sound</SubTitle>
         <SoundSettings />

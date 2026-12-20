@@ -16,7 +16,6 @@ import { TabStrip } from '../layout/TabStrip';
 import { usePrefs } from '../../lib/prefs';
 import { SpacesBar } from './SpacesBar';
 import { HaloRooms } from './HaloRooms';
-import { NightSky } from './NightSky';
 import { RoomCards } from './RoomCards';
 
 /**
@@ -43,7 +42,8 @@ export function HomeView() {
 
   return (
     <div className="home-stage">
-      {halos ? <NightSky className="home-sky" /> : <span className="home-light" aria-hidden />}
+      {/* Cinematic night's sky is the live one behind the whole app (sky/LiveSky.tsx) */}
+      {halos ? null : <span className="home-light" aria-hidden />}
       <span className="home-scrim" aria-hidden />
 
       <header className="home-top" aria-label="Your chats">

@@ -43,6 +43,12 @@ export interface Prefs {
   uiSounds: boolean;
   /** 0..1, for every sound the app makes */
   soundVolume: number;
+  /** Cinematic night's sky moves (twinkling stars, a slow drift, shooting stars). Off keeps it still to save power. */
+  liveSky: boolean;
+  /** how moving between places looks (see lib/skyRouter.tsx) */
+  transition: 'glide' | 'depth' | 'lift' | 'impact' | 'off';
+  /** how fast those transitions play */
+  transitionSpeed: 'relaxed' | 'normal' | 'quick';
   /** desktop app: show people what you're playing (Spotify and other music apps). Off until you turn it on. */
   shareActivity: boolean;
   /** the account that turned it on: someone else logging in on this computer doesn't share by accident */
@@ -82,6 +88,9 @@ const DEFAULTS: Prefs = {
   theme: 'night',
   uiSounds: true,
   soundVolume: 0.6,
+  liveSky: true,
+  transition: 'glide',
+  transitionSpeed: 'normal',
   shareActivity: false,
   shareActivityUser: '',
   shareBrowserMedia: false,
