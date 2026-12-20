@@ -26,6 +26,7 @@ import { HOME, activeTab, closeTab, cycleTab, openNewTab, pruneTabs, setActivePa
 import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
 import { LiveSky } from '../sky/LiveSky';
+import { useIsPhone } from '../../lib/phone';
 
 export { lastChannelKey };
 
@@ -84,6 +85,8 @@ function Layout() {
   const guild = useStore((s) => (guildId ? s.guilds[guildId] : null));
   const channel = useStore((s) => (channelId ? s.channels[channelId] : null));
   const connected = useStore((s) => s.connected);
+  // phones: the chat's title opens the topics instead of a sideways row
+  const phone = useIsPhone();
   const firstChannel = useStore((s) => {
     if (!guildId) return null;
     const list = Object.values(s.channels).filter((c) => c.guildId === guildId && c.type === 'text');
@@ -139,7 +142,7 @@ function Layout() {
       ) : (
         <>
           <Horizon />
-          {guildId && channel ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
+          {guildId && channel && !phone ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
           <main className="sky flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative isolate">
             <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
               {main}

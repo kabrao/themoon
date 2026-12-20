@@ -113,39 +113,17 @@ function BandRoom() {
 }
 
 /**
- * On phones the room or call sits on its own slim line under the tabs: one compact row (room
- * light, name, count, a few small faces, a quiet Join), so seeing who's live costs ~32px, not 52.
+ * Phones, while you're in a call and looking somewhere else: your call on its own line under the
+ * tabs (who you're with, mic, deafen, leave), so those stay one tap away. Live rooms you're not in
+ * are in the title bar's "2 live" chip instead (PhoneHead.tsx).
  */
 function PhoneVoice() {
-  const navigate = useNavigate();
-  const { inRoom, here, room } = useBandRoom();
-  if (inRoom) {
-    // On a phone the room's own page says where you are and who's there: no second line.
-    if (here) return null;
-    return (
-      <div className="phone-band is-call md:hidden px-2 pb-1">
-        <CallPill />
-      </div>
-    );
-  }
-  if (!room) return null;
+  const { inRoom, here } = useBandRoom();
+  // On a phone the room's own page says where you are and who's there: no second line.
+  if (!inRoom || here) return null;
   return (
-    <div className="phone-band md:hidden px-2 pb-1">
-      <div className="w-full flex items-center h-7 pr-1 rounded-full ring-1 ring-inset ring-[var(--line)]">
-        <button onClick={() => navigate(roomPath(room))} aria-label={`Open ${room.name}, ${room.people.length} here`} className="press min-w-0 flex-1 h-full flex items-center gap-2 pl-1 pr-2 rounded-full hover:bg-white/[0.04]">
-          <RoomDot size={20} />
-          <span className="font-medium text-[13px] leading-none truncate min-w-0">{room.name}</span>
-          <span className="text-[12px] leading-none text-dust shrink-0">{room.people.length} here</span>
-          <span className="flex -space-x-1 shrink-0">
-            {room.people.slice(0, 4).map((id) => (
-              <Avatar key={id} userId={id} size={16} className="ring-[1.5px] ring-night-2" />
-            ))}
-          </span>
-        </button>
-        <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}`} className="band-join band-join-touch press relative shrink-0 h-[22px] px-3 rounded-full text-[12px] font-medium flex items-center">
-          Join
-        </button>
-      </div>
+    <div className="phone-band is-call md:hidden px-2 pb-1">
+      <CallPill />
     </div>
   );
 }

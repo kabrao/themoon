@@ -3,6 +3,7 @@ import './styles.css';
 import './styles/polish-home.css';
 import './styles/polish-chat.css';
 import './styles/polish-settings.css';
+import './styles/phone-head.css';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
