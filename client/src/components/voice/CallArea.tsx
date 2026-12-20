@@ -3,11 +3,12 @@ import { Phone, Video } from 'lucide-react';
 import { getSocket } from '../../lib/socket';
 import { jsonEq, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
-import { joinVoice, ring, toggleCamera, useVoice } from '../../voice/voice';
+import { joinVoice, ring, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { Button } from '../ui';
 import { cn } from '../../lib/format';
 import { VoiceStage, useAnyScreen } from './VoiceStage';
+import { personProps } from '../profile/personMenu';
 
 /** The top part of a DM when a call is going on. */
 export function CallArea({ channel }: { channel: Channel }) {
@@ -16,6 +17,7 @@ export function CallArea({ channel }: { channel: Channel }) {
   const inVoice = useStore((s) => Object.values(s.voice).filter((v) => v.channelId === channel.id).map((v) => v.userId), jsonEq);
   const meId = useStore((s) => s.me?.id);
   const ringingOthers = !!call && call.ringing.some((id) => id !== meId);
+  const declined = !!call && (call.declined ?? []).some((id) => id !== meId);
   const streaming = useAnyScreen();
 
   // Outgoing ring while we wait for them to pick up
@@ -36,7 +38,7 @@ export function CallArea({ channel }: { channel: Channel }) {
               'Ringing…'
             ) : (
               <>
-                No answer yet.
+                {declined ? 'They declined.' : 'No answer yet.'}
                 <button className="text-sky hover:underline" onClick={() => getSocket()?.emit('call:ring', channel.id)}>
                   Ring again
                 </button>
@@ -52,7 +54,9 @@ export function CallArea({ channel }: { channel: Channel }) {
     <div className="shrink-0 border-b border-black/40 bg-night-0 px-6 py-6 flex flex-col items-center">
       <div className="flex -space-x-3">
         {inVoice.map((id) => (
-          <Avatar key={id} userId={id} size={64} className="ring-4 ring-night-0" />
+          <span key={id} {...personProps(id, null)} className="inline-flex">
+            <Avatar userId={id} size={64} className="ring-4 ring-night-0" />
+          </span>
         ))}
       </div>
       <p className="text-dust mt-3">Call in progress</p>
@@ -63,7 +67,7 @@ export function CallArea({ channel }: { channel: Channel }) {
         <Button
           variant="secondary"
           onClick={async () => {
-            if (await joinVoice(channel.id)) void toggleCamera();
+            void joinVoice(channel.id, { video: true });
           }}
         >
           <Video size={16} /> Join with video

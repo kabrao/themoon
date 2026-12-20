@@ -76,7 +76,7 @@ const MARIA: [number, number, number, number, number][] = [
   [-0.58, 0.02, 0.26, 0.48, 0.55],
   [0.06, -0.3, 0.15, 0.14, 0.7],
   [0.28, -0.06, 0.22, 0.17, 0.7],
-  [0.58, -0.3, 0.1, 0.09, 0.8],
+  [0.58, -0.3, 0.12, 0.1, 0.55],
   [0.42, 0.3, 0.14, 0.16, 0.55],
   [-0.14, 0.38, 0.2, 0.12, 0.5],
   [0.14, 0.22, 0.1, 0.1, 0.45],
@@ -146,11 +146,14 @@ export function moonImage(S: number, phase: number, tint: [number, number, numbe
       const e = 0.012;
       const hx = (height(x + e, y) - height(x - e, y)) / (2 * e);
       const hy = (height(x, y + e) - height(x, y - e)) / (2 * e);
-      const nx = x - hx * 0.9 * z;
-      const ny = y - hy * 0.9 * z;
+      const mu0s = x * L[0] + z * L[2];
+      // relief only reads near the terminator: where the sun is high, crater rims cast almost no
+      // shadow, so the real moon looks flat and patchy there, not bubbly
+      const relief = 0.9 * (0.12 + 0.88 * (1 - smooth(0.02, 0.55, mu0s)));
+      const nx = x - hx * relief * z;
+      const ny = y - hy * relief * z;
       const nl = Math.hypot(nx, ny, z);
       const mu0 = (nx * L[0] + ny * L[1] + z * L[2]) / nl;
-      const mu0s = x * L[0] + z * L[2];
       const lit = smooth(-0.03, 0.05, mu0s);
       const ls = (Math.max(0, mu0) / (Math.max(0, mu0) + z + 0.05)) * 2;
       const b = alb * (0.32 + 0.9 * Math.min(1.1, ls)) * lit;

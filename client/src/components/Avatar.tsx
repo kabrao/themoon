@@ -1,7 +1,8 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { cn, initials } from '../lib/format';
 import { moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
 import { moonImage } from '../lib/sky';
+import { moonPhoto, moonPhotoNow } from '../lib/moonPhoto';
 import { usePrefs } from '../lib/prefs';
 import { useStore } from '../lib/store';
 import type { Guild, PresenceStatus, PublicUser } from '../lib/types';
@@ -75,8 +76,11 @@ export function Avatar({
   const u = user ?? fromStore ?? null;
   const id = u?.id ?? userId ?? '0';
   const name = u?.displayName || u?.username || '?';
+  // a picture that fails to load (e.g. on the logged-out invite page) falls back to the initial
+  const [bad, setBad] = useState<string | null>(null);
   const reduce = useReducedMotion();
-  const src = avatarUrl(u, reduce ? hover : (animate ?? (always || hover)));
+  const url = avatarUrl(u, reduce ? hover : (animate ?? (always || hover)));
+  const src = url && url !== bad ? url : null;
   const dot = typeof status === 'string' ? status : presence;
   return (
     <span
@@ -86,7 +90,7 @@ export function Avatar({
       onMouseLeave={() => setHover(false)}
     >
       {src ? (
-        <img src={src} alt="" draggable={false} className="w-full h-full rounded-full object-cover bg-night-3" loading="lazy" />
+        <img src={src} alt="" draggable={false} className="w-full h-full rounded-full object-cover bg-night-3" loading="lazy" onError={() => setBad(src)} />
       ) : (
         <span
           className="w-full h-full rounded-full flex items-center justify-center font-semibold text-snow select-none [text-shadow:0_1px_2px_rgb(0_0_0/0.25)]"
@@ -103,8 +107,10 @@ export function Avatar({
 
 export function GuildIcon({ guild, size = 48, className, animate }: { guild: Pick<Guild, 'id' | 'name' | 'icon' | 'iconAnimated'>; size?: number; className?: string; animate?: boolean }) {
   const [hover, setHover] = useState(false);
+  const [bad, setBad] = useState<string | null>(null);
   const reduce = useReducedMotion();
-  const src = guildIconUrl(guild, reduce ? hover : (animate ?? hover));
+  const url = guildIconUrl(guild, reduce ? hover : (animate ?? hover));
+  const src = url && url !== bad ? url : null;
   // tiny badges get one letter on the space's own color; two letters there read like a word
   const small = size < 28;
   const label = small ? (Array.from(guild.name.trim())[0] ?? '?').toUpperCase() : initials(guild.name);
@@ -116,7 +122,7 @@ export function GuildIcon({ guild, size = 48, className, animate }: { guild: Pic
       onMouseLeave={() => setHover(false)}
     >
       {src ? (
-        <img src={src} alt="" draggable={false} className="w-full h-full object-cover" />
+        <img src={src} alt="" draggable={false} className="w-full h-full object-cover" onError={() => setBad(src)} />
       ) : (
         <span className="font-semibold select-none" style={{ fontSize: small ? Math.max(10, size * 0.55) : Math.max(11, size * (label.length > 2 ? 0.28 : 0.34)) }}>
           {label}
@@ -143,7 +149,16 @@ export function MoonMark({ size = 40, glow = false, phase }: { size?: number | s
   const p = phase ?? moonPhase();
   const illum = moonIllumination(p);
   const px = typeof size === 'number' ? size : 160;
-  const [src] = useState(() => moonImage(Math.round(Math.min(320, px * Math.min(2, window.devicePixelRatio || 1))), p));
+  const S = Math.round(Math.min(640, px * Math.min(2, window.devicePixelRatio || 1)));
+  // the real moon from NASA's maps once they've loaded; the drawn one stands in for the first moment
+  const [src, setSrc] = useState(() => moonPhotoNow(S, p) ?? moonImage(S, p));
+  useEffect(() => {
+    let live = true;
+    void moonPhoto(S, p).then((url) => live && url && setSrc(url));
+    return () => {
+      live = false;
+    };
+  }, [S, p]);
   return (
     <img
       src={src}

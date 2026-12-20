@@ -435,6 +435,9 @@ usersRouter.post('/users/@me/channels', limit({ bucket: 'open-dm', max: 30, wind
     return rows[0];
   });
   const ch = toChannel(row, all, false);
+  // Members who don't share a space with each other don't know each other yet: send their profiles
+  // first, or the group showed "Unknown user" until a reload.
+  for (const u of await q('select * from users where id = any($1::bigint[])', [all])) emitToUsers(all, 'user:update', toPublicUser(u));
   emitToUsers(all, 'channel:create', ch);
   res.status(201).json(ch);
 });

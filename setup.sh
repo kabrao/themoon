@@ -152,6 +152,7 @@ done
 
 # Voice relay on port 443 for friends on strict networks (needs turn.<domain> to point here too).
 ./scripts/turn.sh || warn "The voice relay didn't turn on. Voice still works; see docs/DEPLOY.md."
+./scripts/network-tune.sh || warn "The network buffers weren't raised. Streams still work."
 
 echo
 bold "All set! Open https://$DOMAIN"

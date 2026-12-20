@@ -15,12 +15,18 @@ function roomService(): RoomServiceClient | null {
  * they connect: LiveKit hands connected people fresh tokens by itself. Keeping it short means someone
  * who is kicked, banned or removed from a group can't reuse it to get back into the call.
  */
-export async function createVoiceToken(opts: { userId: string; name: string; channelId: string; perms: number }) {
+/** What someone may send in a room: mic needs Speak, camera and screen share need Camera and screen share. */
+function publishSources(perms: number): TrackSource[] {
   const sources: TrackSource[] = [];
-  if (hasPermission(opts.perms, Permissions.SPEAK)) sources.push(TrackSource.MICROPHONE);
-  if (hasPermission(opts.perms, Permissions.VIDEO)) {
+  if (hasPermission(perms, Permissions.SPEAK)) sources.push(TrackSource.MICROPHONE);
+  if (hasPermission(perms, Permissions.VIDEO)) {
     sources.push(TrackSource.CAMERA, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
   }
+  return sources;
+}
+
+export async function createVoiceToken(opts: { userId: string; name: string; channelId: string; perms: number }) {
+  const sources = publishSources(opts.perms);
   const at = new AccessToken(config.livekit.apiKey, config.livekit.apiSecret, {
     identity: opts.userId,
     name: opts.name,
@@ -37,6 +43,30 @@ export async function createVoiceToken(opts: { userId: string; name: string; cha
     canUpdateOwnMetadata: false,
   });
   return at.toJwt();
+}
+
+/**
+ * Apply new permissions to someone already in a room (a role was changed or taken away). LiveKit
+ * stops any track they're no longer allowed to send, and its token refreshes carry the new grants.
+ */
+export async function updateVoicePermissions(channelId: string, userId: string, perms: number) {
+  const svc = roomService();
+  if (!svc) return;
+  const sources = publishSources(perms);
+  try {
+    await svc.updateParticipant(channelId, userId, {
+      permission: {
+        canSubscribe: true,
+        canPublish: sources.length > 0,
+        canPublishSources: sources,
+        canPublishData: false,
+        canUpdateMetadata: false,
+      },
+    });
+  } catch (err: any) {
+    const missing = err?.status === 404 || err?.code === 'not_found' || /not found|does not exist|404/i.test(String(err?.message ?? err));
+    if (!missing) log.warn('livekit updateParticipant failed', String(err));
+  }
 }
 
 /** Kick someone out of a voice room (kicked from server, banned, "disconnect" by a mod). */

@@ -94,8 +94,9 @@ export function MicTest() {
 
   return (
     <div>
+      {/* fills the column like the input volume slider above it, so the bars and switches end on one edge */}
       <div className="flex items-center gap-4">
-        <Button variant={on ? 'secondary' : 'primary'} size="sm" onClick={() => setOn(!on)}>
+        <Button variant="secondary" size="sm" onClick={() => setOn(!on)}>
           {on ? 'Stop test' : 'Test my mic'}
         </Button>
         <div className="flex-1 h-2.5 rounded-full bg-night-0 overflow-hidden" aria-label="Mic level">
@@ -190,7 +191,7 @@ export function MicFinder() {
         <Button variant="secondary" size="sm" onClick={() => void run()} loading={state === 'listening'}>
           {state === 'listening' ? 'Keep talking…' : 'Find my mic'}
         </Button>
-        <span className="text-sm text-dust">{state === 'listening' ? 'Say something for a few seconds.' : 'Not sure which one is yours? Press this and talk for 4 seconds.'}</span>
+        <span className="text-[13px] text-dust">{state === 'listening' ? 'Say something for a few seconds.' : 'Not sure which one is yours? Press this and talk for 4 seconds.'}</span>
       </div>
       {found.length ? (
         <div className="mt-3 divide-y divide-white/5 rounded-xl bg-night-1">

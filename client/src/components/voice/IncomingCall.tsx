@@ -5,7 +5,7 @@ import { desktopNotify, windowFocused } from '../../lib/notify';
 import { getSocket } from '../../lib/socket';
 import { displayName, dmName, getState, jsonEq, useStore } from '../../lib/store';
 import { avatarUrl } from '../../lib/urls';
-import { joinVoice, ring, toggleCamera, useVoice } from '../../voice/voice';
+import { joinVoice, ring, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { Tooltip } from '../ui';
 
@@ -30,7 +30,7 @@ export function IncomingCallHost() {
         title: `${caller} is calling`,
         body: 'Open the app to answer.',
         icon: avatarUrl(s.users[call.startedBy]),
-        tag: `call-${call.channelId}`,
+        tag: `call${call.channelId}`, // same as the push
         onClick: () => navigate(`/channels/@me/${call.channelId}`),
       });
     }
@@ -42,15 +42,16 @@ export function IncomingCallHost() {
   const decline = () => getSocket()?.emit('call:decline', call.channelId);
   const accept = async (video: boolean) => {
     navigate(`/channels/@me/${call.channelId}`);
-    if ((await joinVoice(call.channelId)) && video) void toggleCamera();
+    // Answering is a clear choice: switch calls without asking.
+    await joinVoice(call.channelId, { video, force: true });
   };
 
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[300px] max-w-[calc(100vw-2rem)] rounded-sheet glass shadow-[0_20px_60px_rgba(0,0,0,0.6)] p-5 slide-up flex flex-col items-center" role="alertdialog" aria-label={`Incoming call from ${caller}`}>
+    <div className="fixed top-4 md:top-[104px] left-1/2 -translate-x-1/2 z-[70] w-[300px] max-w-[calc(100vw-2rem)] rounded-sheet glass shadow-sheet p-5 slide-up flex flex-col items-center" role="alertdialog" aria-label={`Incoming call from ${caller}`}>
       <div className="rounded-full ring-pulse">
         <Avatar userId={call.startedBy} size={80} animate />
       </div>
-      <div className="mt-4 font-semibold text-lg text-center truncate max-w-full">{caller}</div>
+      <div className="mt-4 font-display text-[26px] leading-tight text-center truncate max-w-full">{caller}</div>
       <div className="text-sm text-dust truncate max-w-full">{where !== caller ? `Calling in ${where}` : 'Incoming call'}</div>
       <div className="flex gap-4 mt-5">
         <Tooltip label="Decline">
