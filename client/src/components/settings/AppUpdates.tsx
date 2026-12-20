@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
+import { cn } from '../../lib/format';
 import { Button } from '../ui';
-import { SubTitle } from './SettingsShell';
 
 type DesktopUpdate = {
   state: 'idle' | 'checking' | 'downloading' | 'ready' | 'manual' | 'error';
@@ -18,7 +18,10 @@ type UpdatesApi = {
 
 const updates = ((window as any).themoonDesktop as { updates?: UpdatesApi } | undefined)?.updates;
 
-/** Version, "Check for updates" (desktop app) and a reload button, at the bottom of Appearance. */
+/**
+ * The app's version and updates, quiet at the bottom of the settings list: "Check for updates"
+ * (or "Restart to update" / "Download") in the desktop app, and "Reload" everywhere.
+ */
 export function AppUpdates() {
   const [s, setS] = useState<DesktopUpdate | null>(null);
   const [asked, setAsked] = useState(false);
@@ -50,21 +53,20 @@ export function AppUpdates() {
                 ? 'You’re up to date.'
                 : null;
 
+  const help = updates
+    ? 'The app checks for updates by itself every couple of hours. Press F5 to reload, or Ctrl+F5 to reload and clear the cache.'
+    : 'The website updates itself. If something looks stuck, reload it.';
+  const link = 'press text-[12.5px] font-medium text-dust hover:text-regolith underline-offset-4 hover:underline disabled:opacity-50 disabled:no-underline';
+
   return (
-    <div className="mt-8">
-      <SubTitle
-        sub={
-          <>
-            {updates && s ? `You have version ${s.current}. ` : ''}
-            {updates
-              ? 'The app checks for updates by itself every couple of hours. Press F5 to reload, or Ctrl+F5 to reload and clear the cache.'
-              : 'The website updates itself. If something looks stuck, reload it.'}
-          </>
-        }
-      >
-        {updates ? 'Desktop app' : 'Updates'}
-      </SubTitle>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="text-[12px] leading-relaxed text-shade" title={help}>
+      <div>{updates ? (s ? `TheMoon ${s.current}` : 'TheMoon desktop app') : 'TheMoon website, updates itself'}</div>
+      {status ? (
+        <div className={cn('mt-0.5', s?.state === 'ready' ? 'text-mint' : s?.state === 'error' ? 'text-rose' : 'text-dust')} aria-live="polite">
+          {status}
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
         {updates ? (
           s?.state === 'ready' ? (
             <Button size="sm" onClick={() => updates.install()}>
@@ -75,23 +77,21 @@ export function AppUpdates() {
               Download {s.version}
             </Button>
           ) : (
-            <Button
-              size="sm"
-              loading={s?.state === 'checking'}
-              disabled={s?.state === 'downloading'}
+            <button
+              className={link}
+              disabled={s?.state === 'checking' || s?.state === 'downloading'}
               onClick={() => {
                 setAsked(true);
                 updates.check();
               }}
             >
               Check for updates
-            </Button>
+            </button>
           )
         ) : null}
-        <Button size="sm" variant="secondary" onClick={() => location.reload()}>
-          Reload TheMoon
-        </Button>
-        {status ? <span className="text-sm text-dust">{status}</span> : null}
+        <button className={link} onClick={() => location.reload()}>
+          Reload
+        </button>
       </div>
     </div>
   );

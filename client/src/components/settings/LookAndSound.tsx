@@ -134,26 +134,36 @@ export function SoundSettings() {
   );
 }
 
-/** The live sky and how moving between places looks. */
+/** The live sky and how moving between places looks. Each theme only offers what it plays:
+ *  the live sky and its pictures are Cinematic night's, and Simple keeps still on purpose
+ *  (lib/skyRouter.tsx switches places without an animation there), so it says so instead of
+ *  offering choices that would do nothing. */
 export function MotionSettings() {
   const prefs = usePrefs();
   const current = normalizeTransition(prefs.transition);
+  if (prefs.theme === 'simple') {
+    return (
+      <p className="settings-note">
+        Simple keeps still on purpose: there’s no sky, and places switch at once. To pick how moving between places looks, choose Cinematic night or Quiet luxury.
+      </p>
+    );
+  }
   return (
     <div>
-      <div className="divide-y divide-white/5">
-        <SwitchRow
-          title="Live sky"
-          description={
-            prefs.theme === 'night'
-              ? 'Twinkling stars, a slow drift and the odd shooting star behind everything. Turn it off to save power: the sky stays, but still. It also holds still while you share your screen.'
-              : 'Only in Cinematic night: twinkling stars, a slow drift and the odd shooting star behind everything.'
-          }
-          checked={prefs.liveSky}
-          onChange={(v) => setPrefs({ liveSky: v })}
-        />
-      </div>
-      {prefs.theme === 'night' ? <SkyPictureChoice /> : null}
-      <div className="mt-3 text-[15px] text-regolith">Moving between places</div>
+      {prefs.theme === 'night' ? (
+        <>
+          <div className="divide-y divide-white/5">
+            <SwitchRow
+              title="Live sky"
+              description="Twinkling stars, a slow drift and the odd shooting star behind everything. Turn it off to save power: the sky stays, but still. It also holds still while you share your screen."
+              checked={prefs.liveSky}
+              onChange={(v) => setPrefs({ liveSky: v })}
+            />
+          </div>
+          <SkyPictureChoice />
+        </>
+      ) : null}
+      <div className={cn('text-[15px] text-regolith', prefs.theme === 'night' && 'mt-6')}>Moving between places</div>
       <div className="text-[13px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Moving between places">
         {TRANSITIONS.map((t) => {
@@ -214,7 +224,7 @@ function SkyPictureChoice() {
   const picture = usePrefs((p) => p.skyPicture);
   return (
     <>
-      <div className="mt-3 text-[15px] text-regolith">Night sky</div>
+      <div className="mt-4 text-[15px] text-regolith">Night sky</div>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-4 mt-3" role="radiogroup" aria-label="Night sky">
         {SKY_CHOICES.map((c) => {
           const on = picture === c.id;
