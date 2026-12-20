@@ -71,7 +71,9 @@ function pickKlipy(item: any): GifResult | null {
     preview: small?.webp?.url ?? small?.gif?.url ?? gif.url,
     width: Number(gif.width) || 200,
     height: Number(gif.height) || 200,
+    hd: f.hd?.gif?.url ?? null,
   };
+  if (result.hd && !isAllowedGifUrl(result.hd)) result.hd = null;
   return [result.gif, result.mp4, result.webm, result.preview].every((u) => !u || isAllowedGifUrl(u)) ? result : null;
 }
 
@@ -110,7 +112,10 @@ function pickGiphy(item: any): GifResult | null {
     preview: img?.fixed_width_small?.url ?? img?.preview_gif?.url ?? main.url,
     width: Number(main.width) || 200,
     height: Number(main.height) || 200,
+    // GIPHY's "downsized" copy is the original shrunk to stay under 2 MB: sharp enough for a picture
+    hd: img?.downsized?.url ?? img?.downsized_medium?.url ?? null,
   };
+  if (result.hd && !isAllowedGifUrl(result.hd)) result.hd = null;
   return [result.gif, result.mp4, result.preview].every((u) => !u || isAllowedGifUrl(u)) ? result : null;
 }
 

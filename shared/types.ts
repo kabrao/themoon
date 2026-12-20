@@ -339,6 +339,8 @@ export interface GifResult {
   preview: string;
   width: number;
   height: number;
+  /** A bigger copy of the GIF, used when it becomes a profile picture or banner (missing = use gif) */
+  hd?: string | null;
 }
 
 export interface GifPage {
@@ -553,3 +555,10 @@ export const Limits = {
 
 export const USERNAME_REGEX = /^[a-z0-9_.]+$/;
 export const EMOJI_NAME_REGEX = /^[A-Za-z0-9_]+$/;
+
+/** A picture or banner someone used before, kept for a while so they can switch back. */
+export interface RecentPicture {
+  key: string;
+  animated: boolean;
+  createdAt: string;
+}

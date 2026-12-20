@@ -15,8 +15,12 @@ import { toChannel, toEmoji, toGuild, toInvite, toMember, toPublicUser, toRole }
 import { createGuild, deleteGuild, findUsableInvite, joinGuild, removeMember } from '../services/guilds';
 import { logAudit, readAudit } from '../services/audit';
 import { scheduleTimeoutEnd } from '../services/timeouts';
-import { cleanupTmp, parseCrop, processEmoji, processProfileImage, removeAttachmentFiles, removeChannelFiles, removeKeyFiles } from '../storage';
-import { idParam, imageUpload } from './util';
+import { cleanupTmp, parseCrop, processEmoji, processProfileImage, randomKey, removeAttachmentFiles, removeChannelFiles, removeKeyFiles } from '../storage';
+import { idParam, imageUpload, tmpDir } from './util';
+import { downloadGif } from '../gifs';
+import { config } from '../config';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 export const guildsRouter = Router();
 
@@ -43,14 +47,27 @@ guildsRouter.patch('/guilds/:guildId', async (req, res) => {
   res.json(toGuild(row));
 });
 
+/**
+ * Swap the space picture and remove the old one's files. The old key is read under a row lock, at
+ * the moment of the swap, so two changes at once can't both delete the same file and leak another.
+ */
+async function setIcon(guildId: string, key: string | null, animated: boolean) {
+  const { row, old } = await tx(async (c) => {
+    const prev = await one<{ icon: string | null }>('select icon from guilds where id = $1 for update', [guildId], c);
+    const row = await one('update guilds set icon = $2, icon_animated = $3 where id = $1 returning *', [guildId, key, animated], c);
+    return { row, old: prev?.icon ?? null };
+  });
+  if (old && old !== key) await removeKeyFiles(old);
+  return row;
+}
+
 guildsRouter.post('/guilds/:guildId/icon', imageUpload, async (req, res) => {
   try {
     const a = await guildAccess(idParam(req, 'guildId'), me(req));
     requirePerm(a, Permissions.MANAGE_GUILD);
     if (!req.file) throw badRequest('No file uploaded.');
     const { key, animated } = await processProfileImage(req.file.path, 'icon', a.guild.id, parseCrop(req.body?.crop));
-    const row = await one('update guilds set icon = $2, icon_animated = $3 where id = $1 returning *', [a.guild.id, key, animated]);
-    await removeKeyFiles(a.guild.icon);
+    const row = await setIcon(a.guild.id, key, animated);
     emitToGuild(a.guild.id, 'guild:update', toGuild(row));
     void logAudit(a.guild.id, a.userId, 'space.update', null, { what: 'icon' });
     res.json(toGuild(row));
@@ -59,11 +76,29 @@ guildsRouter.post('/guilds/:guildId/icon', imageUpload, async (req, res) => {
   }
 });
 
+// Use a GIF from GIF search as the space picture (fetched from the GIF services only).
+guildsRouter.post('/guilds/:guildId/icon/gif', limit({ bucket: 'profile-img', max: 20, windowMs: 600_000 }), async (req, res) => {
+  const a = await guildAccess(idParam(req, 'guildId'), me(req));
+  requirePerm(a, Permissions.MANAGE_GUILD);
+  const b = parse(z.object({ url: z.string().url().max(2048), crop: z.unknown().optional() }), req.body);
+  const crop = parseCrop(b.crop ?? null);
+  const tmp = path.join(tmpDir, `gif-${randomKey()}`);
+  try {
+    await downloadGif(b.url, tmp, config.maxImageUploadMb * 1024 * 1024);
+    const { key, animated } = await processProfileImage(tmp, 'icon', a.guild.id, crop);
+    const row = await setIcon(a.guild.id, key, animated);
+    emitToGuild(a.guild.id, 'guild:update', toGuild(row));
+    void logAudit(a.guild.id, a.userId, 'space.update', null, { what: 'icon' });
+    res.json(toGuild(row));
+  } finally {
+    await fs.rm(tmp, { force: true }).catch(() => {});
+  }
+});
+
 guildsRouter.delete('/guilds/:guildId/icon', async (req, res) => {
   const a = await guildAccess(idParam(req, 'guildId'), me(req));
   requirePerm(a, Permissions.MANAGE_GUILD);
-  const row = await one('update guilds set icon = null, icon_animated = false where id = $1 returning *', [a.guild.id]);
-  await removeKeyFiles(a.guild.icon);
+  const row = await setIcon(a.guild.id, null, false);
   emitToGuild(a.guild.id, 'guild:update', toGuild(row));
   res.json(toGuild(row));
 });
