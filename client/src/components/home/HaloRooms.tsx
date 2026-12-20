@@ -11,7 +11,7 @@ import { FaceFlag, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStat
 
 /**
  * Cinematic night: every live room is a soft halo of light in the sky, with the people in it as
- * faces on a thin orbit and their names under (or, behind the orbit, over) them. The busiest room
+ * faces on a thin orbit and their names under them. The busiest room
  * (or yours) is the big one, with the night's one gold button. With nobody in a room, the friends
  * who are online drift on a dotted orbit around one clear action.
  */
@@ -19,12 +19,13 @@ import { FaceFlag, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStat
 const U = 16; // one "rem" of the sky, before it scales with the window
 const MAX_SHOWN = 4;
 
-// where the rooms sit, as fractions of the field: the key room first
+// where the rooms sit, as fractions of the field: the key room first. The small rooms share one
+// line, so their names and Join buttons sit level with each other.
 const SLOTS: [number, number][][] = [
   [[0.5, 0.4]],
   [[0.4, 0.3], [0.78, 0.72]],
-  [[0.53, 0.3], [0.21, 0.72], [0.8, 0.7]],
-  [[0.5, 0.27], [0.16, 0.75], [0.5, 0.8], [0.84, 0.75]],
+  [[0.53, 0.3], [0.21, 0.71], [0.8, 0.71]],
+  [[0.5, 0.27], [0.16, 0.79], [0.5, 0.79], [0.84, 0.79]],
 ];
 // how wide a small room may be (its orbit's half width), as a fraction of the field, so rooms never touch
 const SMALL_MAX = [0, 0.3, 0.2, 0.13];
@@ -89,10 +90,12 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
     } else {
       const K = Math.max(0.72, Math.min(1.7, size.w / 736, size.h / 640));
       const slots = SLOTS[shown.length - 1];
+      // small rooms are all the size of the busiest small one, so they line up
+      const smallN = Math.max(0, ...shown.slice(1).map((r) => Math.min(r.people.length, 5)));
       placed = shown.map((room, i) => {
         const key = i === 0;
         const n = room.people.length;
-        const want = (key ? (n >= 5 || shown.length === 1 ? 12.5 : 10.5) : 7.4 + 0.3 * Math.min(n, 5)) * U * K;
+        const want = (key ? (n >= 5 || shown.length === 1 ? 12.5 : 10.5) : 7.4 + 0.3 * smallN) * U * K;
         const rx = Math.min(want, size.w * (key ? 0.3 : SMALL_MAX[shown.length - 1]), size.h * (key ? 0.62 : 0.5));
         const scale = rx / want;
         return {
@@ -124,8 +127,17 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
   );
 }
 
-/** The thin orbit: faint at the back, brighter at the front where the moonlight catches it. */
-function Orbit({ rx, dotted }: { rx: number; dotted?: boolean }) {
+/** Where the room's name sits, measured from the room's center, so the orbit can fade out behind it. */
+interface TitleBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The thin orbit: faint at the back, brighter at the front where the moonlight catches it. It fades
+ *  out softly behind the room's name, so the hairline never runs through the letters. */
+function Orbit({ rx, dotted, gap }: { rx: number; dotted?: boolean; gap?: TitleBox | null }) {
   const id = useId().replace(/:/g, '');
   const ry = rx * 0.36;
   return (
@@ -136,17 +148,75 @@ function Orbit({ rx, dotted }: { rx: number; dotted?: boolean }) {
           <stop offset="0.55" style={{ stopColor: 'var(--orbit-mid)' }} />
           <stop offset="1" style={{ stopColor: 'var(--orbit-front)' }} />
         </linearGradient>
+        {gap ? (
+          <>
+            {/* a soft-edged hole the shape of the name: solid in the middle, fading out along a curve */}
+            <radialGradient id={`g${id}`}>
+              <stop offset="0" stopColor="#000" stopOpacity="1" />
+              <stop offset="0.55" stopColor="#000" stopOpacity="1" />
+              <stop offset="0.75" stopColor="#000" stopOpacity="0.7" />
+              <stop offset="0.9" stopColor="#000" stopOpacity="0.25" />
+              <stop offset="1" stopColor="#000" stopOpacity="0" />
+            </radialGradient>
+            <mask id={`m${id}`} maskUnits="userSpaceOnUse" x={-rx - 2} y={-ry - 2} width={rx * 2 + 4} height={ry * 2 + 4}>
+              <rect x={-rx - 2} y={-ry - 2} width={rx * 2 + 4} height={ry * 2 + 4} fill="#fff" />
+              <ellipse cx={gap.x} cy={gap.y} rx={gap.w / 2 + 28} ry={gap.h / 2 + 14} fill={`url(#g${id})`} />
+            </mask>
+          </>
+        ) : null}
       </defs>
-      <ellipse rx={rx} ry={ry} fill="none" stroke={`url(#o${id})`} strokeWidth={dotted ? 1.6 : 1} strokeDasharray={dotted ? '1 7' : undefined} strokeLinecap="round" />
+      <ellipse
+        rx={rx}
+        ry={ry}
+        fill="none"
+        stroke={`url(#o${id})`}
+        strokeWidth={dotted ? 1.6 : 1}
+        strokeDasharray={dotted ? '1 7' : undefined}
+        strokeLinecap="round"
+        mask={gap ? `url(#m${id})` : undefined}
+      />
     </svg>
   );
 }
 
-// Where faces sit on the orbit (degrees, 90 is front and center), clear of the room's name in the
-// middle and of the top of the orbit right over it.
-const ANGLES: number[][] = [[], [90], [60, 130], [90, 200, 340], [90, 145, 35, 200], [90, 145, 35, 200, 340], [90, 140, 40, 190, 350, 236], [90, 140, 40, 188, 352, 236, 304]];
+/** Measures the room's name relative to the room's center (the section sits at 0×0). */
+function useTitleBox(deps: unknown[]) {
+  const ref = useRef<HTMLElement>(null);
+  const [box, setBox] = useState<TitleBox | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const origin = el?.closest('.halo-room');
+    if (!el || !origin) return;
+    const update = () => {
+      const o = origin.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      // undo any scale from an entrance animation, so the numbers are in the orbit's own pixels
+      const k = el.offsetWidth ? r.width / el.offsetWidth : 1;
+      if (!k) return;
+      const next = { x: (r.left + r.width / 2 - o.left) / k, y: (r.top + r.height / 2 - o.top) / k, w: el.offsetWidth, h: el.offsetHeight };
+      setBox((b) => (b && Math.abs(b.x - next.x) < 0.5 && Math.abs(b.y - next.y) < 0.5 && Math.abs(b.w - next.w) < 0.5 && Math.abs(b.h - next.h) < 0.5 ? b : next));
+    };
+    update();
+    // the display font can arrive after the first paint and change the name's width
+    void document.fonts?.ready.then(update);
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return [ref, box] as const;
+}
+
+// Where faces sit on the orbit (degrees, 90 is front and center). Everyone sits on the front half,
+// spread evenly from side to side so no two faces touch, with every name under its face. The first
+// person (whoever is talking, or the room's first) gets the middle.
 function angles(n: number) {
-  return ANGLES[n] ?? Array.from({ length: n }, (_, i) => 90 + (i * 360) / n);
+  if (n <= 1) return [90];
+  const spread = n === 2 ? 0.6 : n === 3 ? 0.85 : 0.95; // how far out the outermost faces go (×rx)
+  const xs = Array.from({ length: n }, (_, i) => -spread + (2 * spread * i) / (n - 1));
+  // nearest the middle first, then outwards, alternating sides
+  xs.sort((a, b) => Math.abs(a) - Math.abs(b) || a - b);
+  return xs.map((x) => (Math.acos(x) * 180) / Math.PI);
 }
 
 function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
@@ -157,16 +227,17 @@ function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
   const line = useRoomLine(p.room);
   const { room, rx, face, key } = p;
   const ry = rx * 0.36;
-  const maxFaces = key ? 7 : 5;
+  const maxFaces = key ? 6 : 5; // the rest show as "+N", so faces and names never crowd
   const fit = people.length <= maxFaces ? people.length : maxFaces - 1;
   const faces: (string | number)[] = [...people.slice(0, fit), ...(people.length > fit ? [people.length - fit] : [])];
   const at = angles(faces.length);
+  const [titleRef, titleBox] = useTitleBox([room.name, p.title, rx]);
   const label = `${room.name}${room.guildId ? ` in ${room.where}` : ''}, ${peopleCount(room.people.length)}`;
   return (
     <section className={cn('halo-room', key && 'is-key')} style={{ left: p.x, top: p.y }} aria-label={label}>
       <span className="halo-light" style={{ width: rx * 2.5, height: rx * 1.6 }} aria-hidden />
       <span className="halo-core" style={{ width: rx * 0.9, height: rx * 0.55 }} aria-hidden />
-      <Orbit rx={rx} />
+      <Orbit rx={rx} gap={titleBox} />
       {faces.map((f, i) => {
         const a = (at[i] * Math.PI) / 180;
         const x = Math.cos(a) * rx;
@@ -184,7 +255,7 @@ function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
         );
       })}
       <button type="button" className="halo-center" onClick={() => navigate(roomPath(room))} aria-label={`Open ${room.name}`}>
-        <b className="font-display" style={{ fontSize: `${p.title}rem` }}>
+        <b ref={titleRef} className="font-display" style={{ fontSize: `${p.title}rem` }}>
           {room.name}
         </b>
         <span>
@@ -243,11 +314,12 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
   const face = 2.7 * U * K;
   const cx = w / 2;
   const cy = phone ? ry + face + 40 : h * 0.42;
+  const [titleRef, titleBox] = useTitleBox([rx, K]);
   const sub = around.length ? `${around.length === 1 ? `${names[0]} is` : `${around.length} friends are`} online` : 'Nobody’s around yet';
   return (
     <section className="halo-room is-quiet" style={{ left: cx, top: cy }} aria-label="Rooms">
       <span className="halo-light" style={{ width: rx * 2.5, height: rx * 1.6 }} aria-hidden />
-      <Orbit rx={rx} dotted />
+      <Orbit rx={rx} dotted gap={titleBox} />
       {around.map((id, i) => {
         const a = (QUIET_AT[i] * Math.PI) / 180;
         const x = Math.cos(a) * rx;
@@ -263,7 +335,7 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
         );
       })}
       <div className="halo-center is-static">
-        <b className="font-display" style={{ fontSize: `${1.9 * K}rem` }}>
+        <b ref={titleRef} className="font-display" style={{ fontSize: `${1.9 * K}rem` }}>
           Nobody’s in a room yet
         </b>
         <span>{sub}</span>

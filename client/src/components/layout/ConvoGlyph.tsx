@@ -29,6 +29,7 @@ export function ConvoGlyph({
 }) {
   const lit = !plain && (info.unread || info.mentions > 0);
   const isRoom = info.type === 'voice';
+  const badge = Math.max(16, Math.round(size * 0.44));
   return (
     <span className={cn('chat-moon shrink-0', active && 'chat-moon-on')} data-new={lit ? '' : undefined} style={{ width: size, height: size }}>
       {info.type === 'dm' ? (
@@ -52,8 +53,9 @@ export function ConvoGlyph({
         </span>
       )}
       {spaceBadge && info.guild ? (
-        <span className="absolute -right-1 -bottom-1 rounded-full" style={{ boxShadow: `0 0 0 2px ${cutout}` }}>
-          <GuildIcon guild={info.guild} size={Math.max(16, Math.round(size * 0.44))} />
+        // a block with a fixed size, so the cutout ring is a circle (an inline span took the line's height and drew an oval)
+        <span className="absolute -right-1 -bottom-1 block rounded-full leading-none" style={{ width: badge, height: badge, boxShadow: `0 0 0 2px ${cutout}` }}>
+          <GuildIcon guild={info.guild} size={badge} className="block" />
         </span>
       ) : null}
       {info.call ? <span className="absolute -top-0.5 -left-0.5 w-3 h-3 rounded-full bg-mint ring-2 ring-night-1 ring-pulse" aria-label="In a call" /> : null}

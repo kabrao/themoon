@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Check, MessageCircle, MoreHorizontal, Pencil, Plus, UserPlus, Volume2, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put } from '../../lib/api';
-import { colorHex, formatDate } from '../../lib/format';
+import { colorHex, formatDate, rangeFill } from '../../lib/format';
 import { can, canModerate, guildPerms, Permissions } from '../../lib/perms';
 import { usePrefs } from '../../lib/prefs';
 import { displayName, getState, jsonEq, upsertUser, useStore } from '../../lib/store';
@@ -28,8 +28,11 @@ export async function openDm(userId: string, navigate: (p: string) => void) {
 export function ProfilePopoutHost() {
   const p = useUI((s) => s.profile);
   if (!p) return null;
+  // On phones the card is nearly as wide as the screen, so it sits centred under (or over) what opened it
+  const narrow = window.innerWidth < 640;
+  const anchor = narrow ? { left: 0, right: window.innerWidth, top: p.rect.top, bottom: p.rect.bottom } : p.rect;
   return (
-    <Popover anchor={p.rect} onClose={() => openProfile(null)} side={p.side ?? 'right'} align="start">
+    <Popover anchor={anchor} onClose={() => openProfile(null)} side={narrow ? 'bottom' : (p.side ?? 'right')} align={narrow ? 'center' : 'start'}>
       <ProfileCard userId={p.userId} guildId={p.guildId} />
     </Popover>
   );
@@ -193,7 +196,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
           <div>
-            <div className="text-shade">Member since</div>
+            <div className="text-shade">On TheMoon since</div>
             <div className="text-dust mt-0.5">{formatDate(user.createdAt)}</div>
           </div>
           {member ? (
@@ -204,7 +207,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
           ) : null}
         </div>
 
-        {guildId && (myRoles.length || canRoles) ? (
+        {guildId && (myRoles.length || (canRoles && assignable.length)) ? (
           <div className="mt-3">
             <div className="text-xs text-shade mb-1.5">Roles</div>
             <div className="flex flex-wrap gap-1">
@@ -225,7 +228,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
             <div className="text-xs text-shade mb-1 flex items-center gap-1.5">
               <Volume2 size={13} /> Their volume for you: {Math.round(volume * 100)}%
             </div>
-            <input type="range" min={0} max={100} value={Math.round(volume * 100)} onChange={(e) => setUserVolume(userId, Number(e.target.value) / 100)} className="w-full accent-[var(--color-moon)]" aria-label="User volume" />
+            <input type="range" min={0} max={100} value={Math.round(volume * 100)} style={rangeFill(volume * 100, 0, 100)} onChange={(e) => setUserVolume(userId, Number(e.target.value) / 100)} className="w-full accent-[var(--color-moon)]" aria-label="User volume" />
           </div>
         ) : null}
 

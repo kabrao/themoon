@@ -17,7 +17,8 @@ export function GuildSettings({ guildId, section }: { guildId: string; section?:
   const guild = useStore((s) => s.guilds[guildId]);
   const perms = useGuildPerms(guildId);
   const isOwner = useStore((s) => s.guilds[guildId]?.ownerId === s.me?.id);
-  const [active, setActive] = useState(section ?? 'overview');
+  // "delete" used to be its own tab; it now lives at the bottom of Overview
+  const [active, setActive] = useState(section === 'delete' ? 'overview' : (section ?? 'overview'));
   if (!guild) return null;
   const items = [
     ...(can(perms, Permissions.MANAGE_GUILD) ? [{ key: 'overview', label: 'Overview' }] : []),
@@ -30,28 +31,24 @@ export function GuildSettings({ guildId, section }: { guildId: string; section?:
     { key: 'myprofile', label: 'My profile here' },
   ];
   const current = items.some((i) => i.key === active) ? active : items[0].key;
-  const groups = [
-    { title: guild.name, items },
-    ...(isOwner ? [{ items: [{ key: 'delete', label: 'Delete space', danger: true }] }] : []),
-  ];
+  const groups = [{ title: guild.name, items }];
   return (
-    <SettingsShell title={guild.name} groups={groups} active={active === 'delete' ? 'delete' : current} onSelect={setActive} onClose={closeModal}>
-      {active === 'delete' && isOwner ? <DeleteGuild guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'overview' ? <Overview guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'roles' ? <Roles guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'emoji' ? <Emojis guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'members' ? <Members guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'invites' ? <Invites guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'bans' ? <Bans guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'history' ? <History guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'myprofile' ? <MyServerProfile guildId={guildId} /> : null}
+    <SettingsShell title={guild.name} groups={groups} active={current} onSelect={setActive} onClose={closeModal}>
+      {current === 'overview' ? <Overview guildId={guildId} isOwner={isOwner} /> : null}
+      {current === 'roles' ? <Roles guildId={guildId} /> : null}
+      {current === 'emoji' ? <Emojis guildId={guildId} /> : null}
+      {current === 'members' ? <Members guildId={guildId} /> : null}
+      {current === 'invites' ? <Invites guildId={guildId} /> : null}
+      {current === 'bans' ? <Bans guildId={guildId} /> : null}
+      {current === 'history' ? <History guildId={guildId} /> : null}
+      {current === 'myprofile' ? <MyServerProfile guildId={guildId} /> : null}
     </SettingsShell>
   );
 }
 
 // ------------------------------------------------------------------ overview
 
-function Overview({ guildId }: { guildId: string }) {
+function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
   const guild = useStore((s) => s.guilds[guildId])!;
   const [name, setName] = useState(guild.name);
   const [busy, setBusy] = useState(false);
@@ -78,21 +75,20 @@ function Overview({ guildId }: { guildId: string }) {
   };
   return (
     <>
-      <SectionTitle>Space overview</SectionTitle>
+      <SectionTitle>Overview</SectionTitle>
       <div className="flex flex-col sm:flex-row gap-6">
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-start gap-3">
           <GuildIcon guild={guild} size={96} animate />
-          <div className="flex gap-1">
-            <Button size="sm" variant="secondary" onClick={() => ref.current?.click()}>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="secondary" title="GIFs stay animated" onClick={() => ref.current?.click()}>
               <ImagePlus size={15} /> {guild.icon ? 'Change' : 'Upload'}
             </Button>
             {guild.icon ? (
-              <Button size="sm" variant="ghost" onClick={() => del(`/guilds/${guildId}/icon`).catch(toastError)}>
+              <Button size="sm" variant="secondary" onClick={() => del(`/guilds/${guildId}/icon`).catch(toastError)}>
                 Remove
               </Button>
             ) : null}
           </div>
-          <span className="text-xs text-shade">GIFs stay animated</span>
           <input
             ref={ref}
             type="file"
@@ -114,6 +110,7 @@ function Overview({ guildId }: { guildId: string }) {
           </Button>
         </div>
       </div>
+      {isOwner ? <DeleteGuild guildId={guildId} /> : null}
     </>
   );
 }
@@ -123,7 +120,7 @@ function Overview({ guildId }: { guildId: string }) {
 function ColorPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   return (
     <div className="flex flex-wrap gap-2 items-center">
-      <button onClick={() => onChange(null)} className={cn('w-9 h-9 rounded-md border-2 text-[10px] text-dust bg-night-3', value === null ? 'border-regolith' : 'border-night-5')} aria-label="No color">
+      <button onClick={() => onChange(null)} className={cn('w-9 h-9 rounded-md border-2 text-[11px] text-dust bg-night-3', value === null ? 'border-regolith' : 'border-night-5')} aria-label="No color">
         None
       </button>
       {SWATCHES.map((c) => (
@@ -304,17 +301,18 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
           })}
         </div>
       </div>
-      {canEdit ? (
-        <div className="sticky bottom-4 flex items-center gap-2 p-3 rounded-xl bg-night-0 border border-white/8 shadow-2xl">
-          {!role.isDefault ? (
-            <Button variant="ghost" size="sm" className="text-rose hover:text-rose" onClick={remove}>
-              <Trash2 size={15} /> Delete role
-            </Button>
-          ) : null}
-          <span className="flex-1" />
-          {dirty ? <span className="text-sm text-dust mr-2">Unsaved changes</span> : null}
-          <Button variant="success" size="sm" onClick={() => void save()} loading={busy} disabled={!dirty}>
+      {canEdit && dirty ? (
+        <div className="settings-savebar sticky bottom-4 flex items-center gap-3 p-3 pl-4 rounded-card glass shadow-pop">
+          <span className="flex-1 text-sm">You have unsaved changes.</span>
+          <Button variant="primary" size="sm" onClick={() => void save()} loading={busy}>
             Save changes
+          </Button>
+        </div>
+      ) : null}
+      {canEdit && !role.isDefault ? (
+        <div className="pt-2">
+          <Button variant="secondary" size="sm" className="text-rose hover:text-rose" onClick={remove}>
+            <Trash2 size={15} /> Delete role
           </Button>
         </div>
       ) : null}
@@ -360,14 +358,14 @@ function Emojis({ guildId }: { guildId: string }) {
   };
   return (
     <>
-      <SectionTitle sub={`Up to ${Limits.MAX_GUILD_EMOJIS} emojis. Square images look best. Animated GIFs work too. Everyone in your spaces can use them.`}>Emoji</SectionTitle>
+      <SectionTitle sub={`Up to ${Limits.MAX_GUILD_EMOJIS} emojis. Square images look best. Animated GIFs work too. Everyone in this space can use them.`}>Emoji</SectionTitle>
       <Card className="flex flex-col sm:flex-row gap-4 sm:items-end">
         <button onClick={() => ref.current?.click()} className="w-16 h-16 shrink-0 rounded-lg border-2 border-dashed border-night-6 flex items-center justify-center text-dust hover:text-moon hover:border-moon overflow-hidden" aria-label="Choose emoji image">
           {preview ? <img src={preview} alt="" className="w-12 h-12 object-contain" /> : <ImagePlus size={22} />}
         </button>
         <input ref={ref} type="file" accept="image/png,image/gif,image/webp,image/jpeg" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
         <Field label="Name">
-          <Input value={name} onChange={(e) => setName(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} maxLength={32} placeholder="moon_cat" />
+          <Input value={name} onChange={(e) => setName(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} maxLength={32} placeholder="e.g. moon_cat" />
         </Field>
         <Button onClick={() => void add()} loading={busy} disabled={!file || !name}>
           Upload emoji
@@ -422,6 +420,11 @@ function Members({ guildId }: { guildId: string }) {
   const shown = rows.filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()) || r.username.includes(q.toLowerCase()));
   const myHighest = useStore((s) => (s.me ? highestPosition(s, guildId, s.me.id) : 0));
 
+  // the Manage button: you can act on someone else if you can moderate them, or if you own the space
+  const canManage = (userId: string) => userId !== meId && (canModerate(getState(), guildId, userId) || (ownerId === meId && userId !== ownerId));
+  // keep a column for it only when at least one row has one, so dates line up with the search box otherwise
+  const anyManage = shown.some((m) => canManage(m.userId));
+
   const setRoles = (userId: string, ids: string[]) => patch(`/guilds/${guildId}/members/${userId}`, { roles: ids }).catch(toastError);
   const back = { type: 'guildSettings' as const, guildId, section: 'members' };
   const moderate = (userId: string, action: 'timeout' | 'kick' | 'ban') => openModal({ type: 'moderate', guildId, userId, action, back });
@@ -471,7 +474,7 @@ function Members({ guildId }: { guildId: string }) {
               <Avatar userId={m.userId} size={36} />
               <div className="flex-1 min-w-0">
                 <div className="font-medium truncate flex items-center gap-1.5">
-                  {m.name} {m.userId === ownerId ? <Crown size={13} className="text-amber" /> : null}
+                  {m.name} {m.userId === ownerId ? <span title="Space owner" aria-label="Space owner" className="inline-flex shrink-0"><Crown size={13} className="text-dust" /></span> : null}
                   <span className="text-xs text-shade font-normal">@{m.username}</span>
                 </div>
                 <div className="flex flex-wrap gap-1 mt-1">
@@ -485,8 +488,8 @@ function Members({ guildId }: { guildId: string }) {
                     ) : null;
                   })}
                   {can(perms, Permissions.MANAGE_ROLES) && (mod || m.userId === meId) ? (
-                    <button className="h-5 px-1.5 rounded bg-night-3 text-[11px] text-dust hover:text-regolith" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'roles' })}>
-                      Edit roles
+                    <button className="inline-flex items-center gap-1 rounded-chip h-6 px-2 text-[12px] text-dust ring-1 ring-inset ring-white/10 bg-transparent hover:bg-white/[0.06] hover:text-regolith" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'roles' })}>
+                      <Plus size={12} /> Edit roles
                     </button>
                   ) : null}
                 </div>
@@ -496,10 +499,14 @@ function Members({ guildId }: { guildId: string }) {
               ) : (
                 <div className="text-xs text-shade hidden sm:block">Joined {formatDate(m.joinedAt)}</div>
               )}
-              {m.userId !== meId && memberActions(m.userId, mod).length ? (
-                <Button size="sm" variant="ghost" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'actions' })}>
-                  Manage
-                </Button>
+              {anyManage ? (
+                <div className="w-[76px] shrink-0 flex justify-end">
+                  {canManage(m.userId) ? (
+                    <Button size="sm" variant="ghost" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'actions' })}>
+                      Manage
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           );
@@ -549,12 +556,14 @@ function Invites({ guildId }: { guildId: string }) {
   return (
     <>
       <SectionTitle sub="Links that still work. Revoke any you don’t want floating around.">Invites</SectionTitle>
-      <div className="space-y-1">
-        {list?.length === 0 ? <p className="text-sm text-shade">No active invites.</p> : null}
-        {list?.map((i) => (
-          <InviteRow key={i.code} i={i} guildId={guildId} onRevoke={() => del(`/invites/${i.code}`).then(load).catch(toastError)} />
-        ))}
-      </div>
+      {list?.length === 0 ? <p className="text-sm text-shade">No active invites.</p> : null}
+      {list?.length ? (
+        <Card flush className="divide-y divide-[var(--line)]">
+          {list.map((i) => (
+            <InviteRow key={i.code} i={i} guildId={guildId} onRevoke={() => del(`/invites/${i.code}`).then(load).catch(toastError)} />
+          ))}
+        </Card>
+      ) : null}
     </>
   );
 }
@@ -562,14 +571,14 @@ function Invites({ guildId }: { guildId: string }) {
 function InviteRow({ i, guildId, onRevoke }: { i: Invite; guildId: string; onRevoke: () => void }) {
   const by = useStore((s) => (i.inviterId ? displayName(s, i.inviterId, guildId) : 'Someone'));
   return (
-    <div className="flex items-center gap-3 p-2.5 rounded-lg bg-night-1">
+    <div className="flex items-center gap-3 px-4 py-3">
       <div className="flex-1 min-w-0">
         <button className="font-mono text-sm text-sky hover:underline" onClick={() => void copyText(inviteUrl(i.code), 'Invite link copied')}>
           {i.code}
         </button>
         <div className="text-xs text-shade">
           By {by}, used {i.uses}
-          {i.maxUses ? `/${i.maxUses}` : ''} times, {i.expiresAt ? `expires ${formatStamp(i.expiresAt)}` : 'never expires'}
+          {i.maxUses ? `/${i.maxUses}` : ''} times, {i.expiresAt ? `expires ${formatDate(i.expiresAt)}` : 'never expires'}
         </div>
       </div>
       <Button size="sm" variant="ghost" className="text-rose hover:text-rose" onClick={onRevoke}>
@@ -587,16 +596,17 @@ function Bans({ guildId }: { guildId: string }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <SectionTitle>Bans</SectionTitle>
+      <SectionTitle sub="People you ban can’t rejoin with an invite.">Bans</SectionTitle>
       {list?.length === 0 ? <p className="text-sm text-shade">Nobody is banned.</p> : null}
-      <div className="space-y-1">
-        {list?.map((b) => (
-          <div key={b.user.id} className="flex items-center gap-3 p-2.5 rounded-lg bg-night-1">
+      {list?.length ? (
+      <Card flush className="divide-y divide-[var(--line)]">
+        {list.map((b) => (
+          <div key={b.user.id} className="flex items-center gap-3 px-4 py-3">
             <Avatar user={b.user} size={32} />
             <div className="flex-1 min-w-0">
               <div className="font-medium truncate">{b.user.displayName || b.user.username}</div>
               <div className="text-xs text-shade">
-                Banned {formatStamp(b.createdAt)}
+                Banned {formatDate(b.createdAt)}
                 {b.reason ? `: ${b.reason}` : ''}
               </div>
             </div>
@@ -605,7 +615,8 @@ function Bans({ guildId }: { guildId: string }) {
             </Button>
           </div>
         ))}
-      </div>
+      </Card>
+      ) : null}
     </>
   );
 }
@@ -638,28 +649,33 @@ function MyServerProfile({ guildId }: { guildId: string }) {
             }
           }}
         >
-          Save
+          Save changes
         </Button>
       </div>
     </>
   );
 }
 
+/** The danger zone at the bottom of Overview, only for the owner: type the space's name, then delete. */
 function DeleteGuild({ guildId }: { guildId: string }) {
   const navigate = useNavigate();
   const guild = useStore((s) => s.guilds[guildId])!;
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <>
-      <SectionTitle>Delete space</SectionTitle>
+    <section className="mt-12 pt-6 border-t border-white/5" aria-labelledby="delete-space-title">
+      <h3 id="delete-space-title" className="text-base font-semibold mb-3">
+        Delete this space
+      </h3>
       <Card className="border-rose/30">
-        <p className="text-[15px]">
-          This deletes <strong>{guild.name}</strong> for everyone: every topic, room, message, file and emoji. It can’t be undone.
+        <p className="text-sm text-dust max-w-[68ch]">
+          This deletes <strong className="text-regolith">{guild.name}</strong> for everyone: every topic, room, message, file and emoji. It can’t be undone.
         </p>
-        <Field label={`Type the space name to confirm`}>
-          <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={guild.name} className="mt-4" />
-        </Field>
+        <div className="mt-4 max-w-md">
+          <Field label="Type the space name to confirm">
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="" />
+          </Field>
+        </div>
         <Button
           variant="danger"
           className="mt-4"
@@ -680,7 +696,7 @@ function DeleteGuild({ guildId }: { guildId: string }) {
           Delete space forever
         </Button>
       </Card>
-    </>
+    </section>
   );
 }
 

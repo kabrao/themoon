@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Headphones, MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
+import { MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { setViewingChannel } from '../../lib/notify';
 import { guildPerms, Permissions } from '../../lib/perms';
@@ -34,10 +34,10 @@ function useChannelPerms(channel: Channel) {
 export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
-    const isDm = channel.type === 'dm' || channel.type === 'group_dm';
+  const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   const sub = useStore((s) => {
-    if (channel.guildId) return channel.topic || (s.guilds[channel.guildId]?.name ?? '');
+    if (channel.guildId) return channel.topic || '';
     if (channel.type === 'dm') {
       const u = other ? s.users[other] : null;
       return u?.customStatus || (u ? `@${u.username}` : '');
@@ -45,20 +45,19 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
     return `${channel.recipientIds?.length ?? 0} people`;
   });
   return (
-    <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 md:h-[58px] border-b hairline bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
+    <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 max-sm:h-10 max-sm:gap-2 md:h-[58px] chat-head bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
       {channel.type === 'dm' ? (
-        <span className="orbit still rounded-full" style={sigStyle(other)}>
+        <span className="orbit still rounded-full ml-1" style={sigStyle(other)}>
           <Avatar userId={other} size={32} status cutout="var(--color-night-1)" />
         </span>
       ) : channel.type === 'group_dm' ? (
-        <GroupIcon size={32} />
-      ) : channel.type === 'voice' ? (
-        <span className="shrink-0 w-8 h-8 rounded-full bg-mint/10 text-mint ring-1 ring-inset ring-mint/30 flex items-center justify-center">
-          <Headphones size={16} />
+        // on phones the group's name needs the room more than its icon does
+        <span className="max-sm:hidden shrink-0">
+          <GroupIcon size={32} />
         </span>
       ) : null}
       <div className="min-w-0 flex-1 flex items-baseline gap-3.5">
-        <h1 className="font-display text-[26px] md:text-[30px] tracking-[-0.01em] truncate leading-none pr-1 shrink-0 max-w-full">{name}</h1>
+        <h1 className="font-display text-[26px] max-sm:text-[21px] md:text-[30px] tracking-[-0.01em] truncate leading-none pr-1 shrink-0 max-w-full">{name}</h1>
         {sub ? (
           <Tooltip label={sub}>
             <p className="max-sm:hidden text-[13.5px] text-shade truncate leading-tight max-w-[56ch] min-w-0">{sub}</p>
@@ -95,7 +94,8 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
           </>
         ) : null}
         {channel.type === 'group_dm' ? (
-          <IconButton label="Add friends to the group" onClick={() => openModal({ type: 'newDm', addToChannelId: channel.id })} tooltipSide="bottom">
+          // on phones this lives at the top of the group's people list instead, so the name isn't cut
+          <IconButton label="Add friends to the group" className="max-sm:hidden" onClick={() => openModal({ type: 'newDm', addToChannelId: channel.id })} tooltipSide="bottom">
             <UserPlus size={20} />
           </IconButton>
         ) : null}
@@ -163,6 +163,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
   if (channel.type === 'voice') {
     return (
       <div className="flex-1 flex flex-col min-h-0">
+        <div className="shrink-0 w-full max-w-[1120px] mx-auto">
         <ChannelHeader
           channel={channel}
           extra={
@@ -176,10 +177,11 @@ export function ChannelView({ channel }: { channel: Channel }) {
             </IconButton>
           }
         />
+        </div>
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
-            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-14 md:max-lg:top-[58px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
+            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-14 max-sm:top-10 md:max-lg:top-[58px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
               <ChatPane channel={channel} perms={perms} />
             </div>
           ) : null}

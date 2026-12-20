@@ -28,9 +28,14 @@ export function MoonFrame({ children }: { children: ReactNode }) {
             Tonight: {moonPhaseName(p).toLowerCase()}, {Math.round(moonIllumination(p) * 100)}% lit
           </p>
         </div>
-        <div className="lg:flex-1 flex items-start lg:items-center justify-center px-4 pb-12 lg:py-16">
-          <div className="slide-up w-full max-w-[420px] bg-night-2/90 backdrop-blur-xl rounded-sheet p-6 sm:p-8 shadow-sheet">
-            {children}
+        {/* The card's top stays put (an error line under a field, or switching between log in and sign up,
+            grows it downwards instead of making it jump). The login card's middle lines up with the middle of
+            the moon side, and short cards (reset link expired) sit in the middle of that same band, not high up. */}
+        <div className="lg:flex-1 flex items-start justify-center px-4 pb-12 lg:pb-16 lg:pt-[max(64px,calc(50vh-220px))]">
+          <div className="w-full max-w-[420px] flex flex-col lg:justify-center lg:min-h-[400px]">
+            <div className="slide-up w-full bg-night-2/90 backdrop-blur-xl rounded-sheet p-6 sm:p-8 shadow-sheet">
+              {children}
+            </div>
           </div>
         </div>
       </div>
@@ -61,10 +66,18 @@ export function RegisterForm({ invite, onDone, submitLabel = 'Create account' }:
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<{ username?: string; password?: string }>({});
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    // our own friendly checks instead of the browser's grey bubbles
+    const fe: { username?: string; password?: string } = {};
+    if (!username) fe.username = 'Pick a username.';
+    else if (username.length < Limits.USERNAME_MIN) fe.username = `Use at least ${Limits.USERNAME_MIN} characters.`;
+    if (password.length < Limits.PASSWORD_MIN) fe.password = `Use at least ${Limits.PASSWORD_MIN} characters.`;
+    setFieldError(fe);
+    if (fe.username || fe.password) return;
     setBusy(true);
     try {
       const r = await post<{ user: SelfUser; guildId: string | null }>('/auth/register', {
@@ -81,14 +94,17 @@ export function RegisterForm({ invite, onDone, submitLabel = 'Create account' }:
     }
   };
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-4">
       <Field label="Display name" hint="What friends see. You can use spaces, emoji, anything.">
         <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={Limits.DISPLAY_NAME_MAX} autoComplete="nickname" />
       </Field>
-      <Field label="Username" hint="Lowercase letters, numbers, _ and . only. Used to log in.">
+      <Field label="Username" hint="Lowercase letters, numbers, _ and . only. Used to log in." error={fieldError.username}>
         <Input
           value={username}
-          onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ''))}
+          onChange={(e) => {
+            setUsername(e.target.value.toLowerCase().replace(/\s/g, ''));
+            if (fieldError.username) setFieldError((f) => ({ ...f, username: undefined }));
+          }}
           required
           minLength={Limits.USERNAME_MIN}
           maxLength={Limits.USERNAME_MAX}
@@ -97,8 +113,19 @@ export function RegisterForm({ invite, onDone, submitLabel = 'Create account' }:
           spellCheck={false}
         />
       </Field>
-      <Field label="Password" hint={`At least ${Limits.PASSWORD_MIN} characters.`}>
-        <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={Limits.PASSWORD_MIN} autoComplete="new-password" />
+      <Field label="Password" hint={`At least ${Limits.PASSWORD_MIN} characters.`} error={fieldError.password}>
+        <Input
+          type="password"
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldError.password) setFieldError((f) => ({ ...f, password: undefined }));
+          }}
+          required
+          minLength={Limits.PASSWORD_MIN}
+          autoComplete="new-password"
+          aria-invalid={!!fieldError.password}
+        />
       </Field>
       {error ? <p className="text-sm text-rose">{error}</p> : null}
       <Button type="submit" size="lg" className="w-full" loading={busy}>
@@ -116,6 +143,10 @@ export function LoginForm({ onDone }: { onDone: (u: SelfUser) => void }) {
   const [ticket, setTicket] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!username.trim() || !password) {
+      setError(!username.trim() ? 'Type your username.' : 'Type your password.');
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
@@ -146,7 +177,7 @@ export function LoginForm({ onDone }: { onDone: (u: SelfUser) => void }) {
     );
   }
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} noValidate className="space-y-4">
       <Field label="Username">
         <Input value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus />
       </Field>
