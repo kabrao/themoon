@@ -1198,6 +1198,19 @@ button:disabled {
   isolation: isolate;
   background: var(--color-night-1);
 }
+/* Wider than a phone, home is one composed screen. When the window is too short for it (or the
+   rooms stack, --rooms-h from HaloRooms), home grows taller than the window and the page scrolls,
+   with the tabs staying on top, so no Join is ever under the spaces or out of reach. */
+@media (min-width: 768px) {
+  .home-stage {
+    --home-min: 640px;
+    min-height: max(var(--home-min), calc(var(--top-h) + 128px + var(--rooms-h, 0px) + 8px + var(--hz) * var(--z)));
+  }
+  .home-top {
+    position: sticky;
+    top: 0;
+  }
+}
 @media (min-width: 1280px) {
   .home-stage {
     --col-l: 4vw;
@@ -1541,6 +1554,10 @@ button:disabled {
     right: 4vw;
     top: calc(var(--top-h) + 24px);
     bottom: calc(var(--hz) * var(--z) + 8px);
+  }
+  /* stacked in a narrow window: start under the greeting, which runs wider than its column */
+  .home-rooms.is-stacked {
+    top: calc(var(--top-h) + 128px);
   }
 }
 
