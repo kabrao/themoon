@@ -48,7 +48,6 @@ export function UserSettings({ section }: { section?: string }) {
       ],
     },
     ...(me.isAdmin ? [{ title: 'Admin', items: [{ key: 'admin', label: 'Admin' }] }] : []),
-    { items: [{ key: 'logout', label: 'Log out', onClick: () => void logout().then(closeModal) }] },
   ];
   return (
     <SettingsShell groups={groups} active={active} onSelect={setActive} onClose={closeModal}>
@@ -156,6 +155,15 @@ function Account({ me }: { me: SelfUser }) {
           Change password
         </Button>
       </form>
+
+      {/* at the bottom of My account, far from Close (it used to sit 4px from it on phones) */}
+      <div className="mt-12 pt-6 border-t border-white/5">
+        <h3 className="text-base font-semibold mb-2">Log out</h3>
+        <p className="text-sm text-dust max-w-[68ch]">Sign out of TheMoon on this device. You stay logged in on your other devices.</p>
+        <Button variant="secondary" className="mt-4" onClick={() => void logout().then(closeModal)}>
+          Log out
+        </Button>
+      </div>
 
       <DeleteAccount me={me} />
     </>
