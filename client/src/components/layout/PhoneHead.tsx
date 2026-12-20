@@ -449,7 +449,7 @@ export function TabListPanel({ anchor, keyboard, onClose }: { anchor: Anchor; ke
   return (
     <>
       <Scrim top={anchor.bottom} />
-      <Popover anchor={anchor} onClose={onClose} align="end" offset={6}>
+      <Popover anchor={{ ...anchor, left: 8 }} onClose={onClose} align="start" offset={6}>
         <div ref={box} role="dialog" aria-label="Your tabs" className="ph-panel is-tabs glass">
           <p className="ph-cap">Your tabs</p>
           <div className="ph-list scroll-thin" role="list">

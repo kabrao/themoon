@@ -281,9 +281,6 @@
 }
 
 /* the phone's tab list: each tab with its own 44px close button */
-.ph-panel.is-tabs {
-  width: min(360px, calc(100vw - 16px));
-}
 .ph-row.is-tab {
   padding-right: 0;
   color: var(--color-regolith);
