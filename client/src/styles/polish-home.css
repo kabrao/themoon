@@ -136,9 +136,9 @@ svg.lucide:is([width='9'], [width='10'], [width='11'], [width='12'], [width='13'
   border-radius: 11px;
 }
 
-/* Phone strip: Join is the only thing that joins, so give it a fingertip-sized hit area (44px wide-ish) without changing how it looks. */
+/* Phone strip: Join is the only thing that joins, so give it a fingertip-sized hit area (about 34x70px) without changing how it looks. */
 .band-join-touch::after {
   content: '';
   position: absolute;
-  inset: -11px -8px -6px -10px;
+  inset: -6px -8px -6px -10px;
 }
