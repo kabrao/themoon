@@ -21,7 +21,7 @@ import { QuickSwitcherHost } from './QuickSwitcher';
 import { Horizon } from './Horizon';
 import { SheetHost } from './Sheets';
 import { SpaceRow } from './SpaceRow';
-import { HOME, activeTab, closeTab, cycleTab, newTab, pruneTabs, setActivePath } from '../../lib/tabs';
+import { HOME, activeTab, closeTab, cycleTab, openNewTab, pruneTabs, setActivePath } from '../../lib/tabs';
 import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
 import { LiveSky } from '../sky/LiveSky';
@@ -129,7 +129,7 @@ function Layout() {
       ) : null}
       <UpdateBanner />
       {home ? (
-        <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative isolate">
+        <main className="flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto scroll-thin relative isolate">
           <div key="@home" className="tune-in flex-1 min-h-0 flex flex-col">
             {main}
           </div>
@@ -182,7 +182,7 @@ function TabSync() {
     const on = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === 't' && !e.shiftKey) go(newTab());
+      if (k === 't' && !e.shiftKey) go(openNewTab());
       else if (k === 'w' && !e.shiftKey) {
         const cur = activeTab();
         if (!cur) return;

@@ -30,6 +30,9 @@ const SLOTS: [number, number][][] = [
 ];
 // how wide a small room may be (its orbit's half width), as a fraction of the field, so rooms never touch
 const SMALL_MAX = [0, 0.3, 0.2, 0.13];
+// below these widths (of the rooms' column) the composed sky gets too tight, so the rooms stack
+const STACK_BELOW = 500;
+const STACK_BELOW_4 = 600;
 
 function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -44,6 +47,19 @@ function useSize<T extends HTMLElement>() {
     return () => ro.disconnect();
   }, []);
   return [ref, size] as const;
+}
+
+/** True while the window matches the query. Home's layout switches on the window, not on a column. */
+function useMedia(query: string) {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia(query);
+    const update = () => setOn(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [query]);
+  return on;
 }
 
 /** Names, buttons and small lines grow a little with a big sky, so they stay readable at 1440p and up. */
@@ -64,16 +80,20 @@ interface Placed {
 
 export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inRoom: string | null; className?: string }) {
   const [field, size] = useSize<HTMLDivElement>();
-  const phone = size.w > 0 && size.w < 640;
+  // phones are decided by the window (the same 768px line the page's layout uses), never by how
+  // wide the rooms' column happens to be, or a desktop window would get the phone stack
+  const phone = useMedia('(max-width: 767px)');
   const ordered = [...rooms].sort((a, b) => (a.id === inRoom ? -1 : b.id === inRoom ? 1 : 0));
   const shown = ordered.slice(0, MAX_SHOWN);
   const hidden = rooms.length - shown.length;
+  // a narrow desktop window has no room for the composed sky: the rooms stack, and home scrolls
+  const stacked = phone || (size.w > 0 && size.w < (shown.length >= 4 ? STACK_BELOW_4 : STACK_BELOW));
 
   let placed: Placed[] = [];
   let stackH = 0;
   if (size.w > 0 && shown.length) {
-    if (phone) {
-      // phones: one room under another, each centered
+    if (stacked) {
+      // phones and narrow windows: one room under another, each centered
       const K = Math.max(0.62, Math.min(1, size.w / 560));
       let y = 0;
       placed = shown.map((room, i) => {
@@ -112,14 +132,26 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
     }
   }
 
+  // a stack taller than the window makes home taller, so the page scrolls to every Join
+  const tall = !phone && stacked && stackH ? stackH : 0;
+  useLayoutEffect(() => {
+    const stage = field.current?.closest<HTMLElement>('.home-stage');
+    if (!stage) return;
+    if (tall) stage.style.setProperty('--rooms-h', `${Math.ceil(tall)}px`);
+    else stage.style.removeProperty('--rooms-h');
+    return () => {
+      stage.style.removeProperty('--rooms-h');
+    };
+  }, [field, tall]);
+
   return (
     <div
       ref={field}
-      className={cn('halo-field', rooms.length === 0 && 'is-quiet', className)}
-      style={{ ...(phone && stackH ? { height: stackH } : null), '--tk': textScale(size.w, size.h, phone) } as React.CSSProperties}
+      className={cn('halo-field', rooms.length === 0 && 'is-quiet', stacked && rooms.length > 0 && 'is-stacked', className)}
+      style={{ ...(stacked && stackH ? { height: stackH } : null), '--tk': textScale(size.w, size.h, stacked) } as React.CSSProperties}
     >
       {rooms.length === 0 ? (
-        size.w > 0 ? <QuietHalo w={size.w} h={size.h} phone={phone} /> : null
+        size.w > 0 ? <QuietHalo w={size.w} h={size.h} phone={phone || size.w < 640} /> : null
       ) : (
         placed.map((p) => <HaloRoom key={p.room.id} p={p} mine={p.room.id === inRoom} />)
       )}

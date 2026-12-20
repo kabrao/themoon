@@ -59,6 +59,10 @@ interface UIState {
   lens: Lens;
   /** the "jump to anything" box (Ctrl+K) */
   switcher: boolean;
+  /** what the box starts with, when you began typing before it opened */
+  switcherSeed: string;
+  /** a new tab asked for the cursor in Find anything (when it asked, or 0) */
+  findFocus: number;
   /** side panels: friends, people */
   sheet: SheetSpec | null;
   showMembers: boolean;
@@ -75,6 +79,8 @@ export const useUI = create<UIState>(() => ({
   editing: null,
   lens: localStorage.getItem('themoon:lens') || 'all',
   switcher: false,
+  switcherSeed: '',
+  findFocus: 0,
   sheet: null,
   showMembers: true,
   voiceChatOpen: false,
@@ -140,9 +146,14 @@ export function openSheet(sheet: SheetSpec | null) {
   set({ sheet, profile: null });
 }
 
-export function openSwitcher(open = true) {
+export function openSwitcher(open = true, seed = '') {
   if (open !== useUI.getState().switcher) (open ? sounds.open : sounds.close)();
-  set({ switcher: open, profile: null });
+  set({ switcher: open, switcherSeed: open ? seed : '', profile: null });
+}
+
+/** A new tab puts the cursor in Find anything, like a browser's address bar, so typing works at once. */
+export function requestFindFocus() {
+  set({ findFocus: Date.now() });
 }
 
 export function confirmDialog(opts: Omit<Extract<ModalSpec, { type: 'confirm' }>, 'type'>) {

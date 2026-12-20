@@ -1,8 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { MessageCircleHeart, Search, SquarePen, UserPlus } from 'lucide-react';
 import { daysUntilFull, daysUntilNew, moonIllumination, moonPhase, moonPhaseName } from '../../lib/moon';
 import { displayName, jsonEq, useStore } from '../../lib/store';
-import { openModal, openSheet, openSwitcher } from '../../lib/ui';
+import { openModal, openSheet, openSwitcher, useUI } from '../../lib/ui';
 import { useVoice } from '../../voice/voice';
 import { Avatar, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
@@ -39,6 +40,7 @@ export function HomeView() {
   const greeting = hasSalt('words') ? nightGreeting(myName) : `${timeGreeting()}, ${myName}`;
   const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
   const halos = usePrefs((p) => p.theme === 'night');
+  const find = useFindFocus();
 
   return (
     <div className="home-stage">
@@ -51,7 +53,17 @@ export function HomeView() {
           <TabStrip />
         </div>
         <div className="shrink-0 self-center flex items-center gap-1">
-          <button onClick={() => openSwitcher()} className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[13px]" aria-label="Find anything">
+          <button
+            ref={find}
+            onClick={() => openSwitcher()}
+            onKeyDown={(e) => {
+              // typing here opens the box with what you typed, so Ctrl+T and type just works
+              if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                e.preventDefault();
+                openSwitcher(true, e.key);
+              }
+            }}
+            className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[13px]" aria-label="Find anything">
             <Search size={16} className="shrink-0" />
             <span className="max-lg:hidden">Find anything</span>
             <kbd className="max-lg:hidden ml-auto keycap">Ctrl K</kbd>
@@ -94,6 +106,18 @@ export function HomeView() {
       <SpacesBar />
     </div>
   );
+}
+
+/** A new tab (Ctrl+T or "+") puts the cursor in Find anything, like a browser's address bar. */
+function useFindFocus() {
+  const ref = useRef<HTMLButtonElement>(null);
+  const asked = useUI((s) => s.findFocus);
+  useEffect(() => {
+    if (!asked) return;
+    useUI.setState({ findFocus: 0 });
+    if (Date.now() - asked < 3000) ref.current?.focus();
+  }, [asked]);
+  return ref;
 }
 
 /** Every chat, the ones waiting for you first. It scrolls on its own. */

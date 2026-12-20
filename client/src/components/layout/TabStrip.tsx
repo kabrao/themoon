@@ -4,7 +4,7 @@ import { Headphones, Plus, X } from 'lucide-react';
 import { openContextMenu, type MenuItem } from '../ui';
 import { cn } from '../../lib/format';
 import { jsonEq, useStore } from '../../lib/store';
-import { HOME, activateTab, closeTab, goTonight, newTab, tabChannel, useTabs, type Tab as TabT } from '../../lib/tabs';
+import { HOME, activateTab, closeTab, goTonight, openNewTab, tabChannel, useTabs, type Tab as TabT } from '../../lib/tabs';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { Tooltip } from '../ui';
 import { CountBadge, GroupIcon, RoomDot, useFadeEdges } from './bits';
@@ -85,7 +85,7 @@ export function TabStrip() {
                 onClick: () => go(activateTab(t.id)),
               });
             }
-            items.push({ separator: true }, { label: 'New tab', icon: <Plus size={16} />, onClick: () => go(newTab()) });
+            items.push({ separator: true }, { label: 'New tab', icon: <Plus size={16} />, onClick: () => go(openNewTab()) });
             openContextMenu({ clientX: r.right, clientY: r.bottom + 6, preventDefault: () => {} }, items);
           }}
         >
@@ -94,7 +94,7 @@ export function TabStrip() {
       ) : null}
       <Tooltip label="New tab (Ctrl T)" side="bottom">
         <button
-          onClick={() => go(newTab())}
+          onClick={() => go(openNewTab())}
           aria-label="New tab"
           className="tab-new press shrink-0 self-center ml-1 w-8 h-8 rounded-full text-dust hover:text-ink hover:bg-moon flex items-center justify-center"
         >
