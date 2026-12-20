@@ -1,7 +1,8 @@
 import { Crown, UserPlus } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, jsonEq, roleColor, useStore, type State } from '../../lib/store';
-import type { Channel, PresenceStatus } from '../../lib/types';
+import type { Activity, Channel, PresenceStatus } from '../../lib/types';
+import { ActivityLine } from '../profile/ActivityBits';
 import { openModal, openProfile } from '../../lib/ui';
 import { Avatar, statusLabel } from '../Avatar';
 import { Tooltip } from '../ui';
@@ -15,6 +16,7 @@ interface Row {
   color?: string;
   status: PresenceStatus;
   custom: string;
+  activity: Activity | null;
   owner: boolean;
 }
 interface Section {
@@ -41,6 +43,7 @@ function buildSections(s: State, guildId: string): Section[] {
       color: roleColor(s, guildId, m.userId),
       status,
       custom: s.users[m.userId]?.customStatus ?? '',
+      activity: s.activities[m.userId] ?? null,
       owner: owner === m.userId,
     };
     if (status === 'offline') {
@@ -87,6 +90,8 @@ function MemberRow({ row, guildId, implied }: { row: Row; guildId: string | null
         </span>
         {timeout ? (
           <span className="block truncate text-[13px] leading-5 text-amber">Timed out until {timeoutEnds(timeout)}</span>
+        ) : row.activity ? (
+          <ActivityLine a={row.activity} className="text-[13px] leading-5" />
         ) : line ? (
           <span className="block truncate text-[13px] leading-5 text-shade">{line}</span>
         ) : null}
@@ -137,6 +142,7 @@ export function RecipientList({ channel }: { channel: Channel }) {
           name: displayName(s, id, null),
           status: s.presences[id] ?? 'offline',
           custom: s.users[id]?.customStatus ?? '',
+          activity: s.activities[id] ?? null,
           owner: channel.ownerId === id,
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),

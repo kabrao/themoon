@@ -36,6 +36,7 @@
       "preload.js",
       "ptt.js",
       "hotkeys.js",
+      "activity.js",
       "updates.js",
       "picker-preload.js",
       "setup.html",

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 import { WifiOff } from 'lucide-react';
+import { startActivitySharing } from '../../lib/activity';
 import { loggedOut } from '../../lib/session';
 import { connectSocket, setNavigate, startIdleWatch } from '../../lib/socket';
 import { sounds } from '../../lib/sounds';
@@ -34,6 +35,7 @@ export function AppShell() {
     setNavigate((p) => navigate(p));
     connectSocket(() => loggedOut());
     startIdleWatch();
+    startActivitySharing();
   }, [navigate]);
 
   if (!ready) {

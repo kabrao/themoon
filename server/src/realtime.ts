@@ -1,6 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import type {
+  Activity,
   CallState,
   ClientToServerEvents,
   PresenceStatus,
@@ -8,9 +9,9 @@ import type {
   StatusSetting,
   VoiceState,
 } from '../../shared/types';
-import { Permissions, hasPermission } from '../../shared/types';
+import { Limits, Permissions, hasPermission } from '../../shared/types';
 import { channelAccess, guildAccess } from './access';
-import { blockedEither, blockersAmong } from './blocks';
+import { blockedEither, blockedEitherWay, blockersAmong } from './blocks';
 import { parseCookies, resolveSession, SESSION_COOKIE } from './auth';
 import { config } from './config';
 import { one, q } from './db';
@@ -176,6 +177,77 @@ async function broadcastPresence(userId: string) {
 export function setStatusSetting(userId: string, status: StatusSetting) {
   statusSetting.set(userId, status);
   void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
+  // Invisible hides what you're playing too; coming back shows it again.
+  void broadcastActivity(userId).catch((e) => log.warn('activity broadcast failed', e));
+}
+
+// ---------------------------------------------------------------- activity (what someone is playing)
+
+// Only in memory: what each person's devices last said they're playing, one entry per connection
+// (the newest wins). Gone when that connection closes. Hidden while they look offline (invisible),
+// and never shown to anyone they blocked or who blocked them.
+const activities = new Map<string, Map<string, { activity: Activity; at: number }>>();
+const lastActivity = new Map<string, string>();
+
+export function activityOf(userId: string): Activity | null {
+  if (presenceOf(userId) === 'offline') return null;
+  let best: { activity: Activity; at: number } | null = null;
+  for (const e of activities.get(userId)?.values() ?? []) if (!best || e.at > best.at) best = e;
+  return best?.activity ?? null;
+}
+
+/** What these people are playing, as `viewerId` may see it. */
+export async function activitiesFor(viewerId: string, userIds: Iterable<string>): Promise<Record<string, Activity>> {
+  const out: Record<string, Activity> = {};
+  for (const id of userIds) {
+    const a = activityOf(id);
+    if (a) out[id] = a;
+  }
+  if (Object.keys(out).length) for (const id of await blockedEitherWay(viewerId)) delete out[id];
+  return out;
+}
+
+async function broadcastActivity(userId: string) {
+  const a = activityOf(userId);
+  const key = a ? JSON.stringify(a) : '';
+  if ((lastActivity.get(userId) ?? '') === key) return;
+  if (key) lastActivity.set(userId, key);
+  else lastActivity.delete(userId);
+  if (!io) return;
+  const [rooms, hidden] = await Promise.all([audienceRooms(userId), blockedEitherWay(userId)]);
+  let target = io.to(rooms);
+  if (hidden.length) target = target.except(hidden.map(room.user));
+  target.emit('activity', { userId, activity: a });
+}
+
+/** One line of text from a player: no control characters, no runs of spaces, cut to size. */
+function cleanText(v: unknown, max: number): string {
+  if (typeof v !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return [...v.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
+}
+
+/** Checks what a client says it's playing. Anything odd becomes null (nothing). */
+export function parseActivity(raw: unknown): Activity | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const kind = r.kind === 'watching' ? 'watching' : r.kind === 'listening' ? 'listening' : null;
+  const title = cleanText(r.title, Limits.ACTIVITY_TEXT_MAX);
+  const source = cleanText(r.source, Limits.ACTIVITY_SOURCE_MAX);
+  if (!kind || !title || !source) return null;
+  return { kind, title, by: cleanText(r.by, Limits.ACTIVITY_TEXT_MAX), source };
+}
+
+function setActivity(userId: string, socketId: string, a: Activity | null) {
+  let mine = activities.get(userId);
+  if (a) {
+    if (!mine) activities.set(userId, (mine = new Map()));
+    mine.set(socketId, { activity: a, at: Date.now() });
+  } else {
+    mine?.delete(socketId);
+    if (mine && mine.size === 0) activities.delete(userId);
+  }
+  void broadcastActivity(userId).catch((e) => log.warn('activity broadcast failed', e));
 }
 
 // ---------------------------------------------------------------- voice states
@@ -733,9 +805,16 @@ async function onConnection(socket: Sock) {
     if (hidden === true) hiddenSockets.add(socket.id);
     else hiddenSockets.delete(socket.id);
   });
+  socket.on('activity:set', (a) => {
+    // A desktop app checks every few seconds and only sends changes, so this is plenty.
+    if (!allow(socket, 'activity:set', 30, 10_000)) return;
+    setActivity(userId, socket.id, parseActivity(a));
+  });
   socket.on('disconnect', () => {
     idleSockets.delete(socket.id);
     hiddenSockets.delete(socket.id);
+    const mine = activities.get(userId);
+    if (mine?.delete(socket.id) && mine.size === 0) activities.delete(userId);
     const s = userSockets.get(userId);
     s?.delete(socket.id);
     if (!s || s.size === 0) {
@@ -746,10 +825,12 @@ async function onConnection(socket: Sock) {
         setTimeout(() => {
           offlineTimers.delete(userId);
           void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
+          void broadcastActivity(userId).catch((e) => log.warn('activity broadcast failed', e));
         }, 5000),
       );
     } else {
       void broadcastPresence(userId).catch((e) => log.warn('presence broadcast failed', e));
+      void broadcastActivity(userId).catch((e) => log.warn('activity broadcast failed', e));
     }
     // Give a dropped connection a few seconds to come back before removing them from voice.
     const v = voice.get(userId);

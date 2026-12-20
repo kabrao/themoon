@@ -9,6 +9,7 @@ import type { RelationshipType } from '../../lib/types';
 import { confirmDialog, openSheet, toastError } from '../../lib/ui';
 import { Avatar } from '../Avatar';
 import { MoonMark } from '../Avatar';
+import { ActivityLine } from '../profile/ActivityBits';
 import { openDm } from '../profile/ProfilePopout';
 import { Button, IconButton, Input, openContextMenu, type MenuItem } from '../ui';
 
@@ -29,6 +30,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
           username: s.users[r.userId]?.username ?? '',
           status: s.presences[r.userId] ?? 'offline',
           custom: s.users[r.userId]?.customStatus ?? '',
+          activity: s.activities[r.userId] ?? null,
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     jsonEq,
@@ -130,9 +132,13 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
                     <Avatar userId={r.id} size={40} status={r.status} cutout="var(--color-night-1)" />
                     <div className="flex-1 min-w-0">
                       <div className="font-medium truncate">{r.name}</div>
-                      <div className={cn('text-[13px] truncate', r.custom && r.type === 'friend' ? 'text-lilac' : 'text-shade')}>
-                        {r.type === 'incoming' ? 'Wants to be your friend' : r.type === 'outgoing' ? 'Friend request sent' : r.custom || `@${r.username}`}
-                      </div>
+                      {r.type === 'friend' && r.activity ? (
+                        <ActivityLine a={r.activity} className="text-[13px]" />
+                      ) : (
+                        <div className={cn('text-[13px] truncate', r.custom && r.type === 'friend' ? 'text-lilac' : 'text-shade')}>
+                          {r.type === 'incoming' ? 'Wants to be your friend' : r.type === 'outgoing' ? 'Friend request sent' : r.custom || `@${r.username}`}
+                        </div>
+                      )}
                     </div>
                     <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
                       {r.type === 'friend' ? (

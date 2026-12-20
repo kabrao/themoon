@@ -14,6 +14,7 @@ import { setUserVolume, useVoice } from '../../voice/voice';
 import { Avatar, statusLabel } from '../Avatar';
 import { moderationItems } from './personMenu';
 import { MessageContent } from '../chat/MessageContent';
+import { ActivityCard } from './ActivityBits';
 import { Button, Input, MenuList, Modal, Popover, type MenuItem } from '../ui';
 
 export async function openDm(userId: string, navigate: (p: string) => void) {
@@ -63,6 +64,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
   const user = preview ?? stored;
   const me = useStore((s) => s.me);
   const presence = useStore((s) => s.presences[userId] ?? 'offline');
+  const activity = useStore((s) => s.activities[userId] ?? null);
   const member = useStore((s) => (guildId ? s.members[guildId]?.[userId] : undefined), jsonEq);
   const guildName = useStore((s) => (guildId ? s.guilds[guildId]?.name : ''));
   const roles = useStore(
@@ -169,6 +171,7 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
         </div>
         {user.customStatus ? <div className="mt-2 text-sm text-regolith">{user.customStatus}</div> : null}
         {!preview ? <div className="text-xs text-shade mt-1">{statusLabel(presence)}</div> : null}
+        {!preview && activity ? <ActivityCard a={activity} /> : null}
 
         {user.bio ? (
           <div className="mt-3 rounded-lg bg-night-0/60 p-3">

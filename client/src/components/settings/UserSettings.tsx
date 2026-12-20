@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Copy, ImagePlus, Monitor, Plus, Search, Shield, Smartphone } from 'lucide-react';
 import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
 import { cn, colorHex, formatBytes, formatStamp, hexToInt, rangeFill } from '../../lib/format';
+import { activitySupport, setSharing, useMyActivity } from '../../lib/activity';
 import { requestNotificationPermission } from '../../lib/notify';
 import { setPrefs, usePrefs } from '../../lib/prefs';
 import { loggedOut, logout } from '../../lib/session';
@@ -12,6 +13,7 @@ import { closeModal, copyText, toast, toastError } from '../../lib/ui';
 import { canSendH264, normalizeScreen, restartMic, SCREEN_FPS, SCREEN_SIZES, switchDevice, type ScreenFps, type ScreenSize } from '../../voice/voice';
 import { screenNeeds } from '../voice/ScreenShareMenu';
 import { Avatar } from '../Avatar';
+import { ActivityCard } from '../profile/ActivityBits';
 import { PictureFramer } from './PictureFramer';
 import { ProfileCard } from '../profile/ProfilePopout';
 import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
@@ -41,6 +43,7 @@ export function UserSettings({ section }: { section?: string }) {
       items: [
         { key: 'voice', label: 'Voice & video' },
         { key: 'notifications', label: 'Notifications' },
+        { key: 'playing', label: 'What you play' },
         { key: 'appearance', label: 'Look, sound and updates' },
       ],
     },
@@ -56,6 +59,7 @@ export function UserSettings({ section }: { section?: string }) {
       {active === 'blocked' ? <BlockedPeople /> : null}
       {active === 'voice' ? <VoiceSettings /> : null}
       {active === 'notifications' ? <NotificationSettings /> : null}
+      {active === 'playing' ? <PlayingSettings /> : null}
       {active === 'appearance' ? <Appearance /> : null}
       {active === 'admin' && me.isAdmin ? <Admin /> : null}
     </SettingsShell>
@@ -799,6 +803,80 @@ function NotificationSettings() {
           }}
         />
       </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ what you play
+
+const PLAYING_ERRORS: Record<string, string> = {
+  playerctl: 'Install playerctl (from your package manager) so TheMoon can see what’s playing, then turn this off and on again.',
+  unavailable: 'Windows didn’t let TheMoon see what’s playing. Turn this off and on again, or restart the app.',
+  stopped: 'Checking what’s playing stopped. Turn this off and on again.',
+  unsupported: 'This works in the desktop app on Windows and Linux.',
+};
+
+function PlayingSettings() {
+  const prefs = usePrefs();
+  const mine = useMyActivity();
+  const meId = useStore((s) => s.me?.id);
+  const on = !!meId && prefs.shareActivity && prefs.shareActivityUser === meId;
+  const invisible = useStore((s) => s.me?.status === 'invisible');
+  return (
+    <>
+      <SectionTitle sub="Your friends and the people in your spaces see it on your profile and in people lists. Nothing is saved: it goes away when the music stops or you close the app.">
+        What you play
+      </SectionTitle>
+      {activitySupport === 'ready' ? (
+        <>
+          <div className="divide-y divide-white/5">
+            <SwitchRow
+              title="Show what I’m playing"
+              description="The song and artist from Spotify and other music apps, read from your computer’s now playing. Only on this computer."
+              checked={on}
+              onChange={setSharing}
+            />
+            <SwitchRow
+              title="Include browsers"
+              description="YouTube and anything else playing in Chrome, Edge or Firefox. Your computer can’t tell which site a video is from, so every site counts."
+              checked={on && prefs.shareBrowserMedia}
+              disabled={!on}
+              onChange={(v) => setPrefs({ shareBrowserMedia: v })}
+            />
+          </div>
+          {on ? (
+            <div className="mt-6">
+              <div className="text-[13px] font-medium text-dust mb-1.5">What people see now</div>
+              {mine.error ? (
+                <p className="text-sm text-rose">{PLAYING_ERRORS[mine.error] ?? PLAYING_ERRORS.stopped}</p>
+              ) : invisible ? (
+                <p className="text-sm text-shade">Nothing while you’re invisible.</p>
+              ) : mine.now ? (
+                <div className="max-w-sm -mt-3">
+                  <ActivityCard a={mine.now} />
+                </div>
+              ) : (
+                <p className="text-sm text-shade">Nothing right now. Play a song and it shows up here within a few seconds.</p>
+              )}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <Card>
+          <p className="text-sm text-regolith">
+            {activitySupport === 'old-app'
+              ? 'Update the desktop app to share what you play.'
+              : activitySupport === 'unsupported'
+                ? PLAYING_ERRORS.unsupported
+                : 'This needs the desktop app. A website can’t see your other apps, so here you’ll only see what friends share from theirs.'}
+          </p>
+          {activitySupport === 'web' ? (
+            <a className="inline-block mt-3 text-sm text-sky hover:underline" href="/downloads/desktop/latest">
+              Get the desktop app for Windows
+            </a>
+          ) : null}
+        </Card>
+      )}
     </>
   );
 }
