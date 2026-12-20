@@ -2,54 +2,54 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ArrowDown, ArrowUp, Check, Crown, ImagePlus, Plus, Search, Trash2, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put, upload } from '../../lib/api';
-import { cn, colorHex, formatDate, formatStamp, hexToInt, plural } from '../../lib/format';
+import { cn, colorHex, formatDate, formatStamp, hexToInt, plural, timeoutEnds } from '../../lib/format';
 import { can, canModerate, highestPosition, Permissions, useGuildPerms } from '../../lib/perms';
 import { displayName, getState, jsonEq, useStore } from '../../lib/store';
-import type { Ban, CustomEmoji, Invite, Role } from '../../lib/types';
-import { EMOJI_NAME_REGEX, Limits, PERMISSION_INFO } from '../../lib/types';
-import { closeModal, confirmDialog, copyText, toast, toastError } from '../../lib/ui';
+import type { AuditEntry, Ban, CustomEmoji, Invite, PublicUser, Role } from '../../lib/types';
+import { EMOJI_NAME_REGEX, Limits, PERMISSION_INFO, TIMEOUT_CHOICES, isTimedOut } from '../../lib/types';
+import { closeModal, confirmDialog, copyText, openModal, toast, toastError } from '../../lib/ui';
 import { emojiUrl, inviteUrl } from '../../lib/urls';
 import { Avatar, GuildIcon } from '../Avatar';
-import { Button, Field, Input, MenuList, Popover, Switch } from '../ui';
+import { Button, Field, Input, MenuList, Popover, Switch, openContextMenu, type MenuItem } from '../ui';
 import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { moderationItems } from '../profile/personMenu';
 
 export function GuildSettings({ guildId, section }: { guildId: string; section?: string }) {
   const guild = useStore((s) => s.guilds[guildId]);
   const perms = useGuildPerms(guildId);
   const isOwner = useStore((s) => s.guilds[guildId]?.ownerId === s.me?.id);
-  const [active, setActive] = useState(section ?? 'overview');
+  // "delete" used to be its own tab; it now lives at the bottom of Overview
+  const [active, setActive] = useState(section === 'delete' ? 'overview' : (section ?? 'overview'));
   if (!guild) return null;
   const items = [
     ...(can(perms, Permissions.MANAGE_GUILD) ? [{ key: 'overview', label: 'Overview' }] : []),
     ...(can(perms, Permissions.MANAGE_ROLES) ? [{ key: 'roles', label: 'Roles' }] : []),
     ...(can(perms, Permissions.MANAGE_EMOJIS) ? [{ key: 'emoji', label: 'Emoji' }] : []),
     { key: 'members', label: 'People' },
-    ...(can(perms, Permissions.MANAGE_GUILD) ? [{ key: 'invites', label: 'Invites' }] : []),
+    ...(can(perms, Permissions.MANAGE_GUILD) || can(perms, Permissions.CREATE_INVITE) ? [{ key: 'invites', label: 'Invites' }] : []),
     ...(can(perms, Permissions.BAN_MEMBERS) ? [{ key: 'bans', label: 'Bans' }] : []),
+    ...(canSeeHistory(perms) ? [{ key: 'history', label: 'History' }] : []),
     { key: 'myprofile', label: 'My profile here' },
   ];
   const current = items.some((i) => i.key === active) ? active : items[0].key;
-  const groups = [
-    { title: guild.name, items },
-    ...(isOwner ? [{ items: [{ key: 'delete', label: 'Delete space', danger: true }] }] : []),
-  ];
+  const groups = [{ title: guild.name, items }];
   return (
-    <SettingsShell title={guild.name} groups={groups} active={active === 'delete' ? 'delete' : current} onSelect={setActive} onClose={closeModal}>
-      {active === 'delete' && isOwner ? <DeleteGuild guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'overview' ? <Overview guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'roles' ? <Roles guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'emoji' ? <Emojis guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'members' ? <Members guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'invites' ? <Invites guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'bans' ? <Bans guildId={guildId} /> : null}
-      {active !== 'delete' && current === 'myprofile' ? <MyServerProfile guildId={guildId} /> : null}
+    <SettingsShell title={guild.name} groups={groups} active={current} onSelect={setActive} onClose={closeModal}>
+      {current === 'overview' ? <Overview guildId={guildId} isOwner={isOwner} /> : null}
+      {current === 'roles' ? <Roles guildId={guildId} /> : null}
+      {current === 'emoji' ? <Emojis guildId={guildId} /> : null}
+      {current === 'members' ? <Members guildId={guildId} /> : null}
+      {current === 'invites' ? <Invites guildId={guildId} /> : null}
+      {current === 'bans' ? <Bans guildId={guildId} /> : null}
+      {current === 'history' ? <History guildId={guildId} /> : null}
+      {current === 'myprofile' ? <MyServerProfile guildId={guildId} /> : null}
     </SettingsShell>
   );
 }
 
 // ------------------------------------------------------------------ overview
 
-function Overview({ guildId }: { guildId: string }) {
+function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
   const guild = useStore((s) => s.guilds[guildId])!;
   const [name, setName] = useState(guild.name);
   const [busy, setBusy] = useState(false);
@@ -76,21 +76,20 @@ function Overview({ guildId }: { guildId: string }) {
   };
   return (
     <>
-      <SectionTitle>Space overview</SectionTitle>
+      <SectionTitle>Overview</SectionTitle>
       <div className="flex flex-col sm:flex-row gap-6">
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-start gap-3">
           <GuildIcon guild={guild} size={96} animate />
-          <div className="flex gap-1">
-            <Button size="sm" variant="secondary" onClick={() => ref.current?.click()}>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="secondary" title="GIFs stay animated" onClick={() => ref.current?.click()}>
               <ImagePlus size={15} /> {guild.icon ? 'Change' : 'Upload'}
             </Button>
             {guild.icon ? (
-              <Button size="sm" variant="ghost" onClick={() => del(`/guilds/${guildId}/icon`).catch(toastError)}>
+              <Button size="sm" variant="secondary" onClick={() => del(`/guilds/${guildId}/icon`).catch(toastError)}>
                 Remove
               </Button>
             ) : null}
           </div>
-          <span className="text-xs text-shade">GIFs stay animated</span>
           <input
             ref={ref}
             type="file"
@@ -112,6 +111,7 @@ function Overview({ guildId }: { guildId: string }) {
           </Button>
         </div>
       </div>
+      {isOwner ? <DeleteGuild guildId={guildId} /> : null}
     </>
   );
 }
@@ -121,7 +121,7 @@ function Overview({ guildId }: { guildId: string }) {
 function ColorPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   return (
     <div className="flex flex-wrap gap-2 items-center">
-      <button onClick={() => onChange(null)} className={cn('w-9 h-9 rounded-md border-2 text-[10px] text-dust bg-night-3', value === null ? 'border-regolith' : 'border-night-5')} aria-label="No color">
+      <button onClick={() => onChange(null)} className={cn('w-9 h-9 rounded-md border-2 text-[11px] text-dust bg-night-3', value === null ? 'border-regolith' : 'border-night-5')} aria-label="No color">
         None
       </button>
       {SWATCHES.map((c) => (
@@ -288,7 +288,8 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
           {PERMISSION_INFO.map((p) => {
             const bit = Permissions[p.key];
             const on = (permissions & bit) === bit;
-            const allowed = canEdit && (isOwner || can(myPerms, bit));
+            // You can always take a power away; you can only give powers you have yourself.
+            const allowed = canEdit && (isOwner || on || can(myPerms, bit));
             return (
               <div key={p.key} className="flex items-start gap-4 py-3">
                 <div className="flex-1">
@@ -301,17 +302,18 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
           })}
         </div>
       </div>
-      {canEdit ? (
-        <div className="sticky bottom-4 flex items-center gap-2 p-3 rounded-xl bg-night-0 border border-white/8 shadow-2xl">
-          {!role.isDefault ? (
-            <Button variant="ghost" size="sm" className="text-rose hover:text-rose" onClick={remove}>
-              <Trash2 size={15} /> Delete role
-            </Button>
-          ) : null}
-          <span className="flex-1" />
-          {dirty ? <span className="text-sm text-dust mr-2">Unsaved changes</span> : null}
-          <Button variant="success" size="sm" onClick={() => void save()} loading={busy} disabled={!dirty}>
+      {canEdit && dirty ? (
+        <div className="settings-savebar sticky bottom-4 flex items-center gap-3 p-3 pl-4 rounded-card glass shadow-pop">
+          <span className="flex-1 text-sm">You have unsaved changes.</span>
+          <Button variant="primary" size="sm" onClick={() => void save()} loading={busy}>
             Save changes
+          </Button>
+        </div>
+      ) : null}
+      {canEdit && !role.isDefault ? (
+        <div className="pt-2">
+          <Button variant="secondary" size="sm" className="text-rose hover:text-rose" onClick={remove}>
+            <Trash2 size={15} /> Delete role
           </Button>
         </div>
       ) : null}
@@ -357,14 +359,14 @@ function Emojis({ guildId }: { guildId: string }) {
   };
   return (
     <>
-      <SectionTitle sub={`Up to ${Limits.MAX_GUILD_EMOJIS} emojis. Square images look best. Animated GIFs work too. Everyone in your spaces can use them.`}>Emoji</SectionTitle>
+      <SectionTitle sub={`Up to ${Limits.MAX_GUILD_EMOJIS} emojis. Square images look best. Animated GIFs work too. Everyone in this space can use them.`}>Emoji</SectionTitle>
       <Card className="flex flex-col sm:flex-row gap-4 sm:items-end">
         <button onClick={() => ref.current?.click()} className="w-16 h-16 shrink-0 rounded-lg border-2 border-dashed border-night-6 flex items-center justify-center text-dust hover:text-moon hover:border-moon overflow-hidden" aria-label="Choose emoji image">
           {preview ? <img src={preview} alt="" className="w-12 h-12 object-contain" /> : <ImagePlus size={22} />}
         </button>
         <input ref={ref} type="file" accept="image/png,image/gif,image/webp,image/jpeg" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
         <Field label="Name">
-          <Input value={name} onChange={(e) => setName(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} maxLength={32} placeholder="moon_cat" />
+          <Input value={name} onChange={(e) => setName(e.target.value.replace(/[^A-Za-z0-9_]/g, '_'))} maxLength={32} placeholder="e.g. moon_cat" />
         </Field>
         <Button onClick={() => void add()} loading={busy} disabled={!file || !name}>
           Upload emoji
@@ -419,7 +421,36 @@ function Members({ guildId }: { guildId: string }) {
   const shown = rows.filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()) || r.username.includes(q.toLowerCase()));
   const myHighest = useStore((s) => (s.me ? highestPosition(s, guildId, s.me.id) : 0));
 
+  // the Manage button: you can act on someone else if you can moderate them, or if you own the space
+  const canManage = (userId: string) => userId !== meId && (canModerate(getState(), guildId, userId) || (ownerId === meId && userId !== ownerId));
+  // keep a column for it only when at least one row has one, so dates line up with the search box otherwise
+  const anyManage = shown.some((m) => canManage(m.userId));
+
   const setRoles = (userId: string, ids: string[]) => patch(`/guilds/${guildId}/members/${userId}`, { roles: ids }).catch(toastError);
+  const back = { type: 'guildSettings' as const, guildId, section: 'members' };
+  const moderate = (userId: string, action: 'timeout' | 'kick' | 'ban') => openModal({ type: 'moderate', guildId, userId, action, back });
+
+  /** What I can do to this person. Empty means no Manage button at all. */
+  const memberActions = (userId: string, mod: boolean): MenuItem[] => {
+    const out: MenuItem[] = [];
+    if (ownerId === meId && userId !== ownerId) {
+      out.push({
+        label: 'Make space owner',
+        onClick: () =>
+          confirmDialog({
+            title: 'Transfer ownership?',
+            body: `${displayName(getState(), userId, guildId)} will own this space. You can’t undo this yourself.`,
+            confirmLabel: 'Transfer',
+            danger: true,
+            onConfirm: () => post(`/guilds/${guildId}/transfer`, { userId }),
+          }),
+      });
+    }
+    if (!mod) return out;
+    if (out.length) out.push({ separator: true });
+    out.push(...moderationItems(guildId, userId, { back }));
+    return out;
+  };
 
   return (
     <>
@@ -432,11 +463,18 @@ function Members({ guildId }: { guildId: string }) {
         {shown.map((m) => {
           const mod = canModerate(getState(), guildId, m.userId);
           return (
-            <div key={m.userId} className="flex items-center gap-3 p-2 rounded-lg hover:bg-night-1">
+            <div
+              key={m.userId}
+              className="flex items-center gap-3 p-2 rounded-lg hover:bg-night-1"
+              onContextMenu={(e) => {
+                const items = m.userId === meId ? [] : memberActions(m.userId, mod);
+                if (items.length) openContextMenu(e, items);
+              }}
+            >
               <Avatar userId={m.userId} size={36} />
               <div className="flex-1 min-w-0">
                 <div className="font-medium truncate flex items-center gap-1.5">
-                  {m.name} {m.userId === ownerId ? <Crown size={13} className="text-amber" /> : null}
+                  {m.name} {m.userId === ownerId ? <span title="Space owner" aria-label="Space owner" className="inline-flex shrink-0"><Crown size={13} className="text-dust" /></span> : null}
                   <span className="text-xs text-shade font-normal">@{m.username}</span>
                 </div>
                 <div className="flex flex-wrap gap-1 mt-1">
@@ -450,17 +488,25 @@ function Members({ guildId }: { guildId: string }) {
                     ) : null;
                   })}
                   {can(perms, Permissions.MANAGE_ROLES) && (mod || m.userId === meId) ? (
-                    <button className="h-5 px-1.5 rounded bg-night-3 text-[11px] text-dust hover:text-regolith" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'roles' })}>
-                      Edit roles
+                    <button className="inline-flex items-center gap-1 rounded-chip h-6 px-2 text-[12px] text-dust ring-1 ring-inset ring-white/10 bg-transparent hover:bg-white/[0.06] hover:text-regolith" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'roles' })}>
+                      <Plus size={12} /> Edit roles
                     </button>
                   ) : null}
                 </div>
               </div>
-              <div className="text-xs text-shade hidden sm:block">Joined {formatDate(m.joinedAt)}</div>
-              {m.userId !== meId && (mod || (ownerId === meId && m.userId !== ownerId)) ? (
-                <Button size="sm" variant="ghost" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'actions' })}>
-                  Manage
-                </Button>
+              {isTimedOut(m.timeoutUntil) ? (
+                <span className="text-xs text-amber shrink-0">Timed out until {timeoutEnds(m.timeoutUntil!)}</span>
+              ) : (
+                <div className="text-xs text-shade hidden sm:block">Joined {formatDate(m.joinedAt)}</div>
+              )}
+              {anyManage ? (
+                <div className="w-[76px] shrink-0 flex justify-end">
+                  {canManage(m.userId) ? (
+                    <Button size="sm" variant="ghost" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'actions' })}>
+                      Manage
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           );
@@ -473,7 +519,7 @@ function Members({ guildId }: { guildId: string }) {
             {roles.map((r) => {
               const member = rows.find((x) => x.userId === menu.userId);
               const has = !!member?.roles.includes(r.id);
-              const allowed = ownerId === meId || r.position < myHighest;
+              const allowed = ownerId === meId || (r.position < myHighest && (can(perms, Permissions.ADMINISTRATOR) || (r.permissions & ~perms) === 0));
               return (
                 <button
                   key={r.id}
@@ -492,58 +538,7 @@ function Members({ guildId }: { guildId: string }) {
       ) : null}
       {menu?.mode === 'actions' ? (
         <Popover anchor={menu.rect} onClose={() => setMenu(null)} align="end">
-          <MenuList
-            onClose={() => setMenu(null)}
-            items={[
-              ...(ownerId === meId
-                ? [
-                    {
-                      label: 'Make space owner',
-                      onClick: () =>
-                        confirmDialog({
-                          title: 'Transfer ownership?',
-                          body: `${displayName(getState(), menu.userId, guildId)} will own this space. You can’t undo this yourself.`,
-                          confirmLabel: 'Transfer',
-                          danger: true,
-                          onConfirm: () => post(`/guilds/${guildId}/transfer`, { userId: menu.userId }),
-                        }),
-                    },
-                  ]
-                : []),
-              ...(can(perms, Permissions.KICK_MEMBERS)
-                ? [
-                    {
-                      label: 'Kick',
-                      danger: true,
-                      onClick: () =>
-                        confirmDialog({
-                          title: `Kick ${displayName(getState(), menu.userId, guildId)}?`,
-                          body: 'They can come back with a new invite.',
-                          confirmLabel: 'Kick',
-                          danger: true,
-                          onConfirm: () => del(`/guilds/${guildId}/members/${menu.userId}`),
-                        }),
-                    },
-                  ]
-                : []),
-              ...(can(perms, Permissions.BAN_MEMBERS)
-                ? [
-                    {
-                      label: 'Ban',
-                      danger: true,
-                      onClick: () =>
-                        confirmDialog({
-                          title: `Ban ${displayName(getState(), menu.userId, guildId)}?`,
-                          body: 'They’ll be removed and can’t rejoin until you unban them.',
-                          confirmLabel: 'Ban',
-                          danger: true,
-                          onConfirm: () => put(`/guilds/${guildId}/bans/${menu.userId}`, { reason: '' }),
-                        }),
-                    },
-                  ]
-                : []),
-            ]}
-          />
+          <MenuList onClose={() => setMenu(null)} items={memberActions(menu.userId, canModerate(getState(), guildId, menu.userId))} />
         </Popover>
       ) : null}
     </>
@@ -561,12 +556,14 @@ function Invites({ guildId }: { guildId: string }) {
   return (
     <>
       <SectionTitle sub="Links that still work. Revoke any you don’t want floating around.">Invites</SectionTitle>
-      <div className="space-y-1">
-        {list?.length === 0 ? <p className="text-sm text-shade">No active invites.</p> : null}
-        {list?.map((i) => (
-          <InviteRow key={i.code} i={i} guildId={guildId} onRevoke={() => del(`/invites/${i.code}`).then(load).catch(toastError)} />
-        ))}
-      </div>
+      {list?.length === 0 ? <p className="text-sm text-shade">No active invites.</p> : null}
+      {list?.length ? (
+        <Card flush className="divide-y divide-[var(--line)]">
+          {list.map((i) => (
+            <InviteRow key={i.code} i={i} guildId={guildId} onRevoke={() => del(`/invites/${i.code}`).then(load).catch(toastError)} />
+          ))}
+        </Card>
+      ) : null}
     </>
   );
 }
@@ -574,14 +571,14 @@ function Invites({ guildId }: { guildId: string }) {
 function InviteRow({ i, guildId, onRevoke }: { i: Invite; guildId: string; onRevoke: () => void }) {
   const by = useStore((s) => (i.inviterId ? displayName(s, i.inviterId, guildId) : 'Someone'));
   return (
-    <div className="flex items-center gap-3 p-2.5 rounded-lg bg-night-1">
+    <div className="flex items-center gap-3 px-4 py-3">
       <div className="flex-1 min-w-0">
         <button className="font-mono text-sm text-sky hover:underline" onClick={() => void copyText(inviteUrl(i.code), 'Invite link copied')}>
           {i.code}
         </button>
         <div className="text-xs text-shade">
           By {by}, used {i.uses}
-          {i.maxUses ? `/${i.maxUses}` : ''} times, {i.expiresAt ? `expires ${formatStamp(i.expiresAt)}` : 'never expires'}
+          {i.maxUses ? `/${i.maxUses}` : ''} times, {i.expiresAt ? `expires ${formatDate(i.expiresAt)}` : 'never expires'}
         </div>
       </div>
       <Button size="sm" variant="ghost" className="text-rose hover:text-rose" onClick={onRevoke}>
@@ -599,16 +596,18 @@ function Bans({ guildId }: { guildId: string }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <SectionTitle>Bans</SectionTitle>
+      <SectionTitle sub="People you ban can’t rejoin with an invite.">Bans</SectionTitle>
       {list?.length === 0 ? <p className="text-sm text-shade">Nobody is banned.</p> : null}
-      <div className="space-y-1">
-        {list?.map((b) => (
-          <div key={b.user.id} className="flex items-center gap-3 p-2.5 rounded-lg bg-night-1">
+      {list?.length ? (
+      <Card flush className="divide-y divide-[var(--line)]">
+        {list.map((b) => (
+          <div key={b.user.id} className="flex items-center gap-3 px-4 py-3">
             <Avatar user={b.user} size={32} />
             <div className="flex-1 min-w-0">
               <div className="font-medium truncate">{b.user.displayName || b.user.username}</div>
               <div className="text-xs text-shade">
-                Banned {formatStamp(b.createdAt)}
+                Banned {formatDate(b.createdAt)}
+                {b.bannedById ? ` by ${displayName(getState(), b.bannedById, guildId)}` : ''}
                 {b.reason ? `: ${b.reason}` : ''}
               </div>
             </div>
@@ -617,7 +616,8 @@ function Bans({ guildId }: { guildId: string }) {
             </Button>
           </div>
         ))}
-      </div>
+      </Card>
+      ) : null}
     </>
   );
 }
@@ -650,28 +650,33 @@ function MyServerProfile({ guildId }: { guildId: string }) {
             }
           }}
         >
-          Save
+          Save changes
         </Button>
       </div>
     </>
   );
 }
 
+/** The danger zone at the bottom of Overview, only for the owner: type the space's name, then delete. */
 function DeleteGuild({ guildId }: { guildId: string }) {
   const navigate = useNavigate();
   const guild = useStore((s) => s.guilds[guildId])!;
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <>
-      <SectionTitle>Delete space</SectionTitle>
+    <section className="mt-12 pt-6 border-t border-white/5" aria-labelledby="delete-space-title">
+      <h3 id="delete-space-title" className="text-base font-semibold mb-3">
+        Delete this space
+      </h3>
       <Card className="border-rose/30">
-        <p className="text-[15px]">
-          This deletes <strong>{guild.name}</strong> for everyone: every topic, room, message, file and emoji. It can’t be undone.
+        <p className="text-sm text-dust max-w-[68ch]">
+          This deletes <strong className="text-regolith">{guild.name}</strong> for everyone: every topic, room, message, file and emoji. It can’t be undone.
         </p>
-        <Field label={`Type the space name to confirm`}>
-          <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={guild.name} className="mt-4" />
-        </Field>
+        <div className="mt-4 max-w-md">
+          <Field label="Type the space name to confirm">
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="" />
+          </Field>
+        </div>
         <Button
           variant="danger"
           className="mt-4"
@@ -692,6 +697,191 @@ function DeleteGuild({ guildId }: { guildId: string }) {
           Delete space forever
         </Button>
       </Card>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ history
+
+const HISTORY_PERMS =
+  Permissions.MANAGE_GUILD | Permissions.MANAGE_ROLES | Permissions.MANAGE_CHANNELS | Permissions.KICK_MEMBERS | Permissions.BAN_MEMBERS;
+
+/** Same rule as the server: anyone who can change something in the space can read its history. */
+function canSeeHistory(perms: number): boolean {
+  return can(perms, Permissions.ADMINISTRATOR) || (perms & HISTORY_PERMS) !== 0;
+}
+
+const HISTORY_KINDS: { key: string; label: string }[] = [
+  { key: '', label: 'Everything' },
+  { key: 'member', label: 'People' },
+  { key: 'role', label: 'Roles' },
+  { key: 'channel', label: 'Topics and rooms' },
+  { key: 'invite', label: 'Invites' },
+  { key: 'space', label: 'Space' },
+];
+
+function howLong(minutes: number): string {
+  const known = TIMEOUT_CHOICES.find((c) => c.minutes === minutes);
+  if (known) return known.label;
+  if (minutes % 1440 === 0) return plural(minutes / 1440, 'day');
+  if (minutes % 60 === 0) return plural(minutes / 60, 'hour');
+  return plural(minutes, 'minute');
+}
+
+const placeWord = (type: unknown) => (type === 'voice' ? 'room' : type === 'category' ? 'group' : 'topic');
+const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const quoted = (xs: string[]) => list(xs.map((x) => `“${x}”`));
+
+/** One plain-English sentence for a history line (without the person who did it). */
+function describe(e: AuditEntry, who: (id: string | null) => string): string {
+  const d = e.details as Record<string, any>;
+  const t = who(e.targetUserId);
+  switch (e.action) {
+    case 'member.kick':
+      return `removed ${t} from the space`;
+    case 'member.ban': {
+      const h = Number(d.deletedHours) || 0;
+      return `banned ${t}${h ? ` and deleted their messages from the last ${h === 1 ? 'hour' : h === 24 ? 'day' : plural(h / 24, 'day')}` : ''}`;
+    }
+    case 'member.unban':
+      return `unbanned ${t}`;
+    case 'member.timeout':
+      return `timed out ${t} for ${howLong(Number(d.minutes) || 0)}`;
+    case 'member.timeout_end':
+      return `ended ${t}’s timeout early`;
+    case 'member.roles': {
+      const added: string[] = d.added ?? [];
+      const removed: string[] = d.removed ?? [];
+      const parts: string[] = [];
+      const roleWord = (xs: string[]) => `the ${quoted(xs)} role${xs.length > 1 ? 's' : ''}`;
+      if (added.length) parts.push(`gave ${t} ${roleWord(added)}`);
+      if (removed.length) parts.push(`took ${roleWord(removed)} from ${added.length ? 'them' : t}`);
+      return parts.join(' and ');
+    }
+    case 'member.nickname':
+      return d.to ? `changed ${t}’s nickname to “${d.to}”` : `cleared ${t}’s nickname`;
+    case 'member.disconnect':
+      return `disconnected ${t} from a room`;
+    case 'role.create':
+      return `made the role “${d.role}”`;
+    case 'role.update': {
+      const bits: string[] = [];
+      if (d.from) bits.push(`renamed it from “${d.from}”`);
+      const other = ((d.changes ?? []) as string[]).filter((c) => c !== 'name');
+      if (other.length) bits.push(`changed its ${list(other)}`);
+      if (d.added?.length) bits.push(`let it ${list((d.added as string[]).map((x) => x.toLowerCase()))}`);
+      if (d.removed?.length) bits.push(`took away ${list((d.removed as string[]).map((x) => x.toLowerCase()))}`);
+      return `changed the role “${d.role}”${bits.length ? `: ${bits.join('; ')}` : ''}`;
+    }
+    case 'role.delete':
+      return `deleted the role “${d.role}”`;
+    case 'space.update':
+      return d.what === 'icon' ? 'changed the space picture' : `renamed the space from “${d.from}” to “${d.to}”`;
+    case 'space.transfer':
+      return `made ${t} the owner of the space`;
+    case 'channel.create':
+      return `made the ${placeWord(d.type)} “${d.name}”`;
+    case 'channel.update':
+      return d.from ? `renamed the ${placeWord(d.type)} “${d.from}” to “${d.name}”` : `changed the ${list(d.changes ?? [])} of the ${placeWord(d.type)} “${d.name}”`;
+    case 'channel.delete':
+      return `deleted the ${placeWord(d.type)} “${d.name}”`;
+    case 'invite.create':
+      return `made an invite link (${d.code})`;
+    case 'invite.delete':
+      return `removed the invite link ${d.code}`;
+    case 'emoji.create':
+      return `added the emoji :${d.emoji}:`;
+    case 'emoji.delete':
+      return `deleted the emoji :${d.emoji}:`;
+    default:
+      return 'did something';
+  }
+}
+
+function History({ guildId }: { guildId: string }) {
+  const [kind, setKind] = useState('');
+  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
+  const [users, setUsers] = useState<Record<string, PublicUser>>({});
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const PAGE = 50;
+
+  const load = async (before?: string) => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({ limit: String(PAGE) });
+      if (kind) qs.set('kind', kind);
+      if (before) qs.set('before', before);
+      const r = await get<{ entries: AuditEntry[]; users: PublicUser[] }>(`/guilds/${guildId}/history?${qs}`);
+      setUsers((u) => ({ ...u, ...Object.fromEntries(r.users.map((x) => [x.id, x])) }));
+      setEntries((prev) => (before && prev ? [...prev, ...r.entries] : r.entries));
+      setMore(r.entries.length === PAGE);
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => {
+    setEntries(null);
+    void load();
+  }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const who = (id: string | null) => {
+    if (!id) return 'someone';
+    const s = getState();
+    if (s.members[guildId]?.[id]) return displayName(s, id, guildId);
+    const u = users[id] ?? s.users[id];
+    return u ? u.displayName || u.username : 'someone who left';
+  };
+
+  return (
+    <>
+      <SectionTitle sub="Who removed, banned or timed out people, and who changed roles, topics, rooms and settings. Kept for 6 months.">
+        History
+      </SectionTitle>
+      <div className="flex flex-wrap gap-1.5 mb-5" role="tablist" aria-label="Show">
+        {HISTORY_KINDS.map((k) => (
+          <button
+            key={k.key}
+            role="tab"
+            aria-selected={kind === k.key}
+            onClick={() => setKind(k.key)}
+            className={cn(
+              'h-8 px-3 rounded-full text-[13px] border transition-colors',
+              kind === k.key ? 'border-moon text-moon bg-moon/10' : 'border-night-5 text-dust hover:text-regolith',
+            )}
+          >
+            {k.label}
+          </button>
+        ))}
+      </div>
+      {entries === null ? <p className="text-sm text-shade">Loading…</p> : null}
+      {entries?.length === 0 ? <p className="text-sm text-shade">Nothing here yet. Changes made from now on will show up here.</p> : null}
+      <ol className="space-y-1">
+        {entries?.map((e) => {
+          const reason = typeof e.details.reason === 'string' && e.details.reason ? e.details.reason : null;
+          return (
+            <li key={e.id} className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-night-1">
+              {e.actorId ? <Avatar userId={e.actorId} user={users[e.actorId]} size={28} /> : <div className="w-7 h-7 rounded-full bg-night-3" />}
+              <div className="flex-1 min-w-0">
+                <div className="text-[15px] leading-snug">
+                  <span className="font-medium">{who(e.actorId)}</span> {describe(e, who)}
+                </div>
+                {reason ? <div className="text-[13px] text-dust mt-0.5">Reason: {reason}</div> : null}
+                <div className="text-xs text-shade mt-0.5">{formatStamp(e.createdAt)}</div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {more ? (
+        <div className="mt-4">
+          <Button variant="secondary" size="sm" loading={loading} onClick={() => entries?.length && void load(entries[entries.length - 1].id)}>
+            Show older
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 }

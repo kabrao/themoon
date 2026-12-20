@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { EMOJI_NAME_REGEX, Limits, Permissions, hasPermission, type Ban, type InvitePreview } from '../../../shared/types';
-import { assertCanModerate, guildAccess, requirePerm } from '../access';
+import { EMOJI_NAME_REGEX, Limits, PERMISSION_INFO, Permissions, TIMEOUT_MAX_MINUTES, hasPermission, type Ban, type InvitePreview } from '../../../shared/types';
+import { assertCanModerate, computePermissions, guildAccess, requirePerm } from '../access';
 import { me } from '../auth';
 import { one, q, tx } from '../db';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors';
@@ -10,9 +10,11 @@ import { limit } from '../lib/rateLimit';
 import { isSnowflake, snowflake } from '../lib/snowflake';
 import { log } from '../lib/log';
 import { deleteVoiceRoom, removeFromVoiceRooms } from '../livekit';
-import { dropVoice, dropVoiceForChannel, emitToGuild, presenceOf } from '../realtime';
+import { dropVoice, dropVoiceForChannel, emitToGuild, presenceOf, refreshVoicePermissions } from '../realtime';
 import { toChannel, toEmoji, toGuild, toInvite, toMember, toPublicUser, toRole } from '../serialize';
 import { createGuild, deleteGuild, findUsableInvite, joinGuild, removeMember } from '../services/guilds';
+import { logAudit, readAudit } from '../services/audit';
+import { scheduleTimeoutEnd } from '../services/timeouts';
 import { cleanupTmp, processEmoji, processProfileImage, removeAttachmentFiles, removeChannelFiles, removeKeyFiles } from '../storage';
 import { idParam, imageUpload } from './util';
 
@@ -37,6 +39,7 @@ guildsRouter.patch('/guilds/:guildId', async (req, res) => {
   const b = parse(z.object({ name: nameSchema }), req.body);
   const row = await one('update guilds set name = $2 where id = $1 returning *', [a.guild.id, b.name]);
   emitToGuild(a.guild.id, 'guild:update', toGuild(row));
+  if (b.name !== a.guild.name) void logAudit(a.guild.id, a.userId, 'space.update', null, { what: 'name', from: a.guild.name, to: b.name });
   res.json(toGuild(row));
 });
 
@@ -49,6 +52,7 @@ guildsRouter.post('/guilds/:guildId/icon', imageUpload, async (req, res) => {
     const row = await one('update guilds set icon = $2, icon_animated = $3 where id = $1 returning *', [a.guild.id, key, animated]);
     await removeKeyFiles(a.guild.icon);
     emitToGuild(a.guild.id, 'guild:update', toGuild(row));
+    void logAudit(a.guild.id, a.userId, 'space.update', null, { what: 'icon' });
     res.json(toGuild(row));
   } finally {
     await cleanupTmp(req.file ? [req.file] : undefined);
@@ -79,6 +83,8 @@ guildsRouter.post('/guilds/:guildId/transfer', async (req, res) => {
   if (!target) throw notFound('That member is not in this server.');
   const row = await one('update guilds set owner_id = $2 where id = $1 returning *', [a.guild.id, b.userId]);
   emitToGuild(a.guild.id, 'guild:update', toGuild(row));
+  void refreshVoicePermissions(a.guild.id);
+  void logAudit(a.guild.id, a.userId, 'space.transfer', b.userId);
   res.json(toGuild(row));
 });
 
@@ -99,7 +105,9 @@ guildsRouter.delete('/guilds/:guildId/members/:userId', async (req, res) => {
   const target = await one('select 1 from guild_members where guild_id = $1 and user_id = $2', [guildId, targetId]);
   if (!target) throw notFound('That member is not in this server.');
   await assertCanModerate(a, targetId);
-  await removeMember(guildId, targetId, 'You were kicked from the server.');
+  const kb = parse(z.object({ reason: z.string().trim().max(500).optional() }), req.query ?? {});
+  await removeMember(guildId, targetId, 'You were removed from the space.');
+  void logAudit(guildId, actorId, 'member.kick', targetId, { reason: kb.reason || null });
   res.json({ ok: true });
 });
 
@@ -117,21 +125,26 @@ guildsRouter.patch('/guilds/:guildId/members/:userId', async (req, res) => {
   const member = await one('select * from guild_members where guild_id = $1 and user_id = $2', [guildId, targetId]);
   if (!member) throw notFound('That member is not in this server.');
 
+  // Check everything first, so a refused role change doesn't leave a half-saved nickname.
   if (b.nickname !== undefined) {
     if (targetId === actorId) requirePerm(a, Permissions.CHANGE_NICKNAME);
     else {
       requirePerm(a, Permissions.MANAGE_NICKNAMES);
       await assertCanModerate(a, targetId);
     }
-    await q('update guild_members set nickname = $3 where guild_id = $1 and user_id = $2', [guildId, targetId, b.nickname || null]);
   }
+  if (b.roles !== undefined) requirePerm(a, Permissions.MANAGE_ROLES);
 
+  let wantedRoles: Set<string> | null = null;
+  let currentRoles: string[] = [];
+  let rolesAdded: string[] = [];
+  let rolesRemoved: string[] = [];
   if (b.roles !== undefined) {
-    requirePerm(a, Permissions.MANAGE_ROLES);
     if (targetId !== actorId) await assertCanModerate(a, targetId);
     const current = (await q('select role_id from member_roles where guild_id = $1 and user_id = $2', [guildId, targetId])).map(
       (r) => r.role_id as string,
     );
+    currentRoles = current;
     const wanted = new Set(b.roles);
     const byId = new Map(a.roles.map((r) => [r.id, r]));
     for (const id of wanted) {
@@ -143,7 +156,28 @@ guildsRouter.patch('/guilds/:guildId/members/:userId', async (req, res) => {
     for (const id of changed) {
       const r = byId.get(id);
       if (r && !a.isOwner && r.position >= a.highest) throw forbidden(`You can't give or take the "${r.name}" role.`);
+      // Roles can sit below yours and still hold powers you don't have (new roles start at the
+      // bottom). Giving one of those away would let a mod hand out, or take, more than they have.
+      if (r && !a.isOwner && !hasPermission(a.perms, Permissions.ADMINISTRATOR) && (Number(r.permissions) & ~a.perms) !== 0) {
+        throw forbidden(`The "${r.name}" role has powers you don't have, so you can't give or take it.`);
+      }
     }
+    wantedRoles = wanted;
+  }
+
+  if (b.nickname !== undefined) {
+    await q('update guild_members set nickname = $3 where guild_id = $1 and user_id = $2', [guildId, targetId, b.nickname || null]);
+    if (targetId !== actorId && (b.nickname || null) !== (member.nickname ?? null)) {
+      void logAudit(guildId, actorId, 'member.nickname', targetId, { from: member.nickname ?? null, to: b.nickname || null });
+    }
+  }
+  if (wantedRoles) {
+    const wanted = wantedRoles;
+    const before = new Set(currentRoles);
+    const names = (ids: string[]) => ids.map((id) => a.roles.find((r) => r.id === id)?.name ?? '?');
+    rolesAdded = names([...wanted].filter((id) => !before.has(id)));
+    rolesRemoved = names([...before].filter((id) => !wanted.has(id)));
+
     await tx(async (c) => {
       await c.query('delete from member_roles where guild_id = $1 and user_id = $2', [guildId, targetId]);
       for (const id of wanted) {
@@ -158,6 +192,10 @@ guildsRouter.patch('/guilds/:guildId/members/:userId', async (req, res) => {
   );
   const m = toMember(updated, roleIds);
   emitToGuild(guildId, 'member:update', m);
+  if (wantedRoles) {
+    void refreshVoicePermissions(guildId, targetId);
+    if (rolesAdded.length || rolesRemoved.length) void logAudit(guildId, actorId, 'member.roles', targetId, { added: rolesAdded, removed: rolesRemoved });
+  }
   res.json(m);
 });
 
@@ -171,7 +209,88 @@ guildsRouter.post('/guilds/:guildId/members/:userId/voice-disconnect', async (re
   // (a dropped socket or a token they never used to join through the app).
   const voiceChannels = await q<{ id: string }>(`select id from channels where guild_id = $1 and type = 'voice'`, [a.guild.id]);
   await removeFromVoiceRooms(voiceChannels.map((c) => c.id), targetId);
+  if (targetId !== a.userId) void logAudit(a.guild.id, a.userId, 'member.disconnect', targetId);
   res.json({ ok: true });
+});
+
+// ------------------------------------------------------------------ timeouts
+
+async function emitMember(guildId: string, userId: string) {
+  const m = await one('select * from guild_members where guild_id = $1 and user_id = $2', [guildId, userId]);
+  if (!m) return null;
+  const roleIds = (await q('select role_id from member_roles where guild_id = $1 and user_id = $2', [guildId, userId])).map((r) => r.role_id);
+  const out = toMember(m, roleIds);
+  emitToGuild(guildId, 'member:update', out);
+  return out;
+}
+
+guildsRouter.put('/guilds/:guildId/members/:userId/timeout', async (req, res) => {
+  const a = await guildAccess(idParam(req, 'guildId'), me(req));
+  const targetId = idParam(req, 'userId');
+  requirePerm(a, Permissions.KICK_MEMBERS);
+  if (targetId === a.userId) throw badRequest("You can't time yourself out.");
+  const b = parse(
+    z.object({ minutes: z.number().int().min(1).max(TIMEOUT_MAX_MINUTES), reason: z.string().trim().max(500).default('') }),
+    req.body ?? {},
+  );
+  const target = await one('select * from guild_members where guild_id = $1 and user_id = $2', [a.guild.id, targetId]);
+  if (!target) throw notFound('That person is not in this space.');
+  await assertCanModerate(a, targetId);
+  const theirRoles = (await q('select role_id from member_roles where guild_id = $1 and user_id = $2', [a.guild.id, targetId])).map((r) => r.role_id);
+  if (hasPermission(computePermissions(false, a.roles, theirRoles), Permissions.ADMINISTRATOR)) {
+    throw forbidden("Admins can't be timed out. Take away their admin role first.");
+  }
+  const until = new Date(Date.now() + b.minutes * 60_000);
+  await q('update guild_members set timeout_until = $3 where guild_id = $1 and user_id = $2', [a.guild.id, targetId, until]);
+  const m = await emitMember(a.guild.id, targetId);
+  scheduleTimeoutEnd(a.guild.id, targetId, until);
+  void refreshVoicePermissions(a.guild.id, targetId);
+  void logAudit(a.guild.id, a.userId, 'member.timeout', targetId, { minutes: b.minutes, until: until.toISOString(), reason: b.reason || null });
+  res.json(m);
+});
+
+guildsRouter.delete('/guilds/:guildId/members/:userId/timeout', async (req, res) => {
+  const a = await guildAccess(idParam(req, 'guildId'), me(req));
+  const targetId = idParam(req, 'userId');
+  requirePerm(a, Permissions.KICK_MEMBERS);
+  const target = await one('select * from guild_members where guild_id = $1 and user_id = $2', [a.guild.id, targetId]);
+  if (!target) throw notFound('That person is not in this space.');
+  if (targetId !== a.userId) await assertCanModerate(a, targetId);
+  else throw forbidden('Ask someone else to end your timeout.');
+  await q('update guild_members set timeout_until = null where guild_id = $1 and user_id = $2', [a.guild.id, targetId]);
+  const m = await emitMember(a.guild.id, targetId);
+  scheduleTimeoutEnd(a.guild.id, targetId, null);
+  void refreshVoicePermissions(a.guild.id, targetId);
+  if (target.timeout_until && new Date(target.timeout_until).getTime() > Date.now()) {
+    void logAudit(a.guild.id, a.userId, 'member.timeout_end', targetId);
+  }
+  res.json(m);
+});
+
+// ------------------------------------------------------------------ history
+
+/** Who can read a space's history: anyone who can change something in it. */
+const HISTORY_PERMS =
+  Permissions.MANAGE_GUILD | Permissions.MANAGE_ROLES | Permissions.MANAGE_CHANNELS | Permissions.KICK_MEMBERS | Permissions.BAN_MEMBERS;
+
+guildsRouter.get('/guilds/:guildId/history', async (req, res) => {
+  const a = await guildAccess(idParam(req, 'guildId'), me(req));
+  if (!hasPermission(a.perms, Permissions.ADMINISTRATOR) && (a.perms & HISTORY_PERMS) === 0) {
+    throw forbidden('Only people who manage this space can see its history.');
+  }
+  const b = parse(
+    z.object({
+      before: z.string().refine(isSnowflake).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      kind: z.enum(['member', 'role', 'space', 'channel', 'invite', 'emoji']).optional(),
+      userId: z.string().refine(isSnowflake).optional(),
+    }),
+    req.query ?? {},
+  );
+  const entries = await readAudit(a.guild.id, { before: b.before, limit: b.limit, action: b.kind ? `${b.kind}.` : undefined, userId: b.userId });
+  const ids = [...new Set(entries.flatMap((e) => [e.actorId, e.targetUserId]).filter((x): x is string => !!x))];
+  const users = ids.length ? await q('select * from users where id = any($1::bigint[])', [ids]) : [];
+  res.json({ entries, users: users.map(toPublicUser) });
 });
 
 // ------------------------------------------------------------------ bans
@@ -180,11 +299,11 @@ guildsRouter.get('/guilds/:guildId/bans', async (req, res) => {
   const a = await guildAccess(idParam(req, 'guildId'), me(req));
   requirePerm(a, Permissions.BAN_MEMBERS);
   const rows = await q(
-    `select b.reason, b.created_at, u.* from guild_bans b join users u on u.id = b.user_id
+    `select b.reason, b.created_at, b.banned_by, u.* from guild_bans b join users u on u.id = b.user_id
       where b.guild_id = $1 order by b.created_at desc`,
     [a.guild.id],
   );
-  const out: Ban[] = rows.map((r) => ({ user: toPublicUser(r), reason: r.reason, createdAt: r.created_at.toISOString() }));
+  const out: Ban[] = rows.map((r) => ({ user: toPublicUser(r), reason: r.reason, createdAt: r.created_at.toISOString(), bannedById: r.banned_by ?? null }));
   res.json(out);
 });
 
@@ -207,7 +326,8 @@ guildsRouter.put('/guilds/:guildId/bans/:userId', async (req, res) => {
      on conflict (guild_id, user_id) do update set reason = $3, banned_by = $4`,
     [a.guild.id, targetId, b.reason, a.userId],
   );
-  if (isMember) await removeMember(a.guild.id, targetId, 'You were banned from the server.');
+  if (isMember) await removeMember(a.guild.id, targetId, 'You were banned from the space.');
+  void logAudit(a.guild.id, a.userId, 'member.ban', targetId, { reason: b.reason || null, deletedHours: b.deleteMessageHours });
   if (b.deleteMessageHours > 0) {
     const files = await q(
       `select a.id, a.channel_id from attachments a join messages m on m.id = a.message_id
@@ -229,7 +349,8 @@ guildsRouter.put('/guilds/:guildId/bans/:userId', async (req, res) => {
 guildsRouter.delete('/guilds/:guildId/bans/:userId', async (req, res) => {
   const a = await guildAccess(idParam(req, 'guildId'), me(req));
   requirePerm(a, Permissions.BAN_MEMBERS);
-  await q('delete from guild_bans where guild_id = $1 and user_id = $2', [a.guild.id, idParam(req, 'userId')]);
+  const gone = await one('delete from guild_bans where guild_id = $1 and user_id = $2 returning user_id', [a.guild.id, idParam(req, 'userId')]);
+  if (gone) void logAudit(a.guild.id, a.userId, 'member.unban', gone.user_id);
   res.json({ ok: true });
 });
 
@@ -270,6 +391,7 @@ guildsRouter.post('/guilds/:guildId/roles', async (req, res) => {
   });
   const all = await q('select * from roles where guild_id = $1', [a.guild.id]);
   for (const r of all) emitToGuild(a.guild.id, 'role:upsert', toRole(r));
+  void logAudit(a.guild.id, a.userId, 'role.create', null, { role: row.name });
   res.status(201).json(toRole(row));
 });
 
@@ -294,6 +416,26 @@ guildsRouter.patch('/guilds/:guildId/roles/:roleId', async (req, res) => {
     ],
   );
   emitToGuild(a.guild.id, 'role:upsert', toRole(row));
+  if (perms !== Number(role.permissions)) void refreshVoicePermissions(a.guild.id);
+  {
+    const changes: string[] = [];
+    if (row.name !== role.name) changes.push('name');
+    if ((row.color ?? null) !== (role.color ?? null)) changes.push('color');
+    if (row.hoist !== role.hoist) changes.push('shown separately');
+    if (row.mentionable !== role.mentionable) changes.push('mentionable');
+    const was = Number(role.permissions);
+    const added = PERMISSION_INFO.filter((p) => perms & Permissions[p.key] && !(was & Permissions[p.key])).map((p) => p.label);
+    const removed = PERMISSION_INFO.filter((p) => !(perms & Permissions[p.key]) && was & Permissions[p.key]).map((p) => p.label);
+    if (changes.length || added.length || removed.length) {
+      void logAudit(a.guild.id, a.userId, 'role.update', null, {
+        role: row.name,
+        ...(row.name !== role.name ? { from: role.name } : {}),
+        changes,
+        added,
+        removed,
+      });
+    }
+  }
   res.json(toRole(row));
 });
 
@@ -349,6 +491,8 @@ guildsRouter.delete('/guilds/:guildId/roles/:roleId', async (req, res) => {
     );
     emitToGuild(a.guild.id, 'member:update', toMember(m, roleIds));
   }
+  if (holders.length) void refreshVoicePermissions(a.guild.id);
+  void logAudit(a.guild.id, a.userId, 'role.delete', null, { role: role.name, holders: holders.length });
   res.json({ ok: true });
 });
 
@@ -381,16 +525,19 @@ guildsRouter.post('/guilds/:guildId/invites', limit({ bucket: 'invite', max: 30,
     );
   }
   if (!row) throw conflict('Could not create an invite, try again.');
+  void logAudit(a.guild.id, a.userId, 'invite.create', null, { code: row.code });
   res.status(201).json(toInvite(row));
 });
 
 guildsRouter.get('/guilds/:guildId/invites', async (req, res) => {
   const a = await guildAccess(idParam(req, 'guildId'), me(req));
-  requirePerm(a, Permissions.MANAGE_GUILD);
+  // People who manage the space see every invite; everyone else sees the ones they made.
+  const all = hasPermission(a.perms, Permissions.MANAGE_GUILD);
+  if (!all) requirePerm(a, Permissions.CREATE_INVITE);
   const rows = await q(
     `select * from invites where guild_id = $1 and (expires_at is null or expires_at > now())
-       and (max_uses is null or uses < max_uses) order by created_at desc`,
-    [a.guild.id],
+       and (max_uses is null or uses < max_uses) and ($2::bigint is null or inviter_id = $2) order by created_at desc`,
+    [a.guild.id, all ? null : a.userId],
   );
   res.json(rows.map(toInvite));
 });
@@ -402,6 +549,7 @@ guildsRouter.delete('/invites/:code', async (req, res) => {
   const a = await guildAccess(inv.guild_id, userId);
   if (inv.inviter_id !== userId) requirePerm(a, Permissions.MANAGE_GUILD);
   await q('delete from invites where code = $1', [inv.code]);
+  void logAudit(inv.guild_id, userId, 'invite.delete', null, { code: inv.code });
   res.json({ ok: true });
 });
 
@@ -468,6 +616,7 @@ guildsRouter.post('/guilds/:guildId/emojis', imageUpload, async (req, res) => {
       [id, a.guild.id, b.name, animated, a.userId],
     );
     emitToGuild(a.guild.id, 'emoji:upsert', toEmoji(row));
+    void logAudit(a.guild.id, a.userId, 'emoji.create', null, { emoji: row.name });
     res.status(201).json(toEmoji(row));
   } finally {
     await cleanupTmp(req.file ? [req.file] : undefined);
@@ -494,6 +643,7 @@ guildsRouter.delete('/guilds/:guildId/emojis/:emojiId', async (req, res) => {
   // keep the file around for a while? No: messages show the :name: text if the image is gone.
   await removeKeyFiles(`emojis/${row.id}`);
   emitToGuild(a.guild.id, 'emoji:delete', { id: row.id, guildId: a.guild.id });
+  void logAudit(a.guild.id, a.userId, 'emoji.delete', null, { emoji: row.name });
   res.json({ ok: true });
 });
 
@@ -542,6 +692,7 @@ guildsRouter.post('/guilds/:guildId/channels', async (req, res) => {
     [snowflake(), a.guild.id, b.type, name, b.topic ?? '', parentId, pos?.p ?? 0],
   );
   emitToGuild(a.guild.id, 'channel:create', toChannel(row));
+  void logAudit(a.guild.id, a.userId, 'channel.create', null, { name: row.name, type: row.type });
   res.status(201).json(toChannel(row));
 });
 

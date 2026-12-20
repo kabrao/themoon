@@ -24,6 +24,8 @@ export interface Prefs {
   /** screen share size and frame rate */
   screenSize: '720p' | '1080p' | '1440p';
   screenFps: 30 | 60 | 120;
+  /** test: screen share in H.264 so the graphics card can encode it (1080p max) */
+  screenGpu: boolean;
   desktopNotifications: boolean;
   sounds: boolean;
   /** per-guild: 'all' | 'mentions' | 'none' */
@@ -60,6 +62,7 @@ const DEFAULTS: Prefs = {
   streamVolumes: {},
   screenSize: '1080p',
   screenFps: 30,
+  screenGpu: false,
   desktopNotifications: true,
   sounds: true,
   guildNotify: {},
