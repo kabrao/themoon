@@ -7,7 +7,8 @@ import { useGlide } from '../../lib/glide';
 import { displayName, jsonEq, useStore } from '../../lib/store';
 import type { RelationshipType } from '../../lib/types';
 import { confirmDialog, openSheet, toastError } from '../../lib/ui';
-import { Avatar } from '../Avatar';
+import { Avatar, statusLabel } from '../Avatar';
+import { useFadeEdges } from '../layout/bits';
 import { MoonMark } from '../Avatar';
 import { ActivityLine } from '../profile/ActivityBits';
 import { openDm } from '../profile/ProfilePopout';
@@ -44,6 +45,8 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
   });
 
   const tabRow = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  useFadeEdges(scroller, 'y', tab === 'add');
   const glide = useGlide(tabRow, tab);
   const tabs: { key: Tab; label: string }[] = [
     { key: 'online', label: 'Online' },
@@ -89,7 +92,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
       {tab === 'add' ? (
         <AddFriend />
       ) : (
-        <div className="flex-1 min-h-0 overflow-y-auto scroll-thin px-4 sm:px-6 py-5">
+        <div ref={scroller} className="flex-1 min-h-0 overflow-y-auto scroll-thin px-4 sm:px-6 py-5">
           {/* one column: the search box, the label and the rows' faces and buttons share a left and right edge
               (the "more" button sits before Message, so Message always ends on the search box's right edge) */}
           <div className="max-w-3xl">
@@ -102,7 +105,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
                 {tab === 'online' ? 'Online' : tab === 'all' ? 'All friends' : 'Pending'} <span className="tabular-nums">{list.length}</span>
               </h2>
             ) : null}
-            <div key={tab} className="flex flex-col -mx-3 stagger">
+            <div key={tab} className={cn('flex flex-col stagger', list.length > 0 && 'rounded-card bg-night-2 ring-1 ring-inset ring-[var(--line)] p-1')}>
               {list.map((r) => {
                 const open = () => void openDm(r.id, (p) => { openSheet(null); navigate(p); });
                 const more: MenuItem[] = [
@@ -125,20 +128,21 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
                 return (
                   <div
                     key={r.id}
-                    className={cn('group flex items-center gap-3 h-[58px] px-3 rounded-card hover:bg-white/[0.04] transition-colors duration-150', r.type === 'friend' && 'cursor-pointer')}
+                    className={cn('group flex items-center gap-3 h-[58px] px-2.5 rounded-control hover:bg-white/[0.05] transition-colors duration-150', r.type === 'friend' && 'cursor-pointer')}
                     onClick={() => r.type === 'friend' && open()}
                     onContextMenu={(e) => r.type === 'friend' && openContextMenu(e, more)}
                   >
-                    <Avatar userId={r.id} size={40} status={r.status} cutout="var(--color-night-1)" />
+                    <Avatar userId={r.id} size={40} status={r.status} cutout="var(--color-night-2)" />
+                    {/* one second line, the same as People: what they're up to or their status, else nothing */}
                     <div className="flex-1 min-w-0">
-                      <div className="font-medium truncate">{r.name}</div>
+                      <div className="text-[15px] font-medium truncate">{r.name}</div>
                       {r.type === 'friend' && r.activity ? (
-                        <ActivityLine a={r.activity} className="text-[13px]" />
-                      ) : (
-                        <div className={cn('text-[13px] truncate', r.custom && r.type === 'friend' ? 'text-lilac' : 'text-shade')}>
-                          {r.type === 'incoming' ? 'Wants to be your friend' : r.type === 'outgoing' ? 'Friend request sent' : r.custom || `@${r.username}`}
+                        <ActivityLine a={r.activity} className="text-[13px] leading-5" />
+                      ) : r.type !== 'friend' || r.custom || (tab === 'all' && r.status !== 'online') ? (
+                        <div className="text-[13px] leading-5 truncate text-shade">
+                          {r.type === 'incoming' ? 'Wants to be your friend' : r.type === 'outgoing' ? 'Friend request sent' : r.custom || statusLabel(r.status)}
                         </div>
-                      )}
+                      ) : null}
                     </div>
                     <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
                       {r.type === 'friend' ? (
@@ -232,14 +236,15 @@ function AddFriend() {
           value={name}
           onChange={(e) => setName(e.target.value.toLowerCase())}
           placeholder="e.g. salma"
-          className="flex-1 bg-transparent outline-none h-9"
+          className="flex-1 min-w-0 bg-transparent outline-none h-9"
           autoFocus
           autoCapitalize="none"
           spellCheck={false}
           aria-label="Username"
         />
-        <Button type="submit" loading={busy} disabled={!name.trim()}>
-          Send friend request
+        <Button type="submit" loading={busy} disabled={!name.trim()} className="shrink-0">
+          <span className="max-sm:hidden">Send friend request</span>
+          <span className="sm:hidden">Send request</span>
         </Button>
       </form>
       {result ? <p className={cn('text-sm mt-2', result.ok ? 'text-mint' : 'text-rose')}>{result.text}</p> : null}

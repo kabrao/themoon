@@ -4,12 +4,12 @@ import { MessageCircleHeart, Search, SquarePen, UserPlus } from 'lucide-react';
 import { daysUntilFull, daysUntilNew, moonIllumination, moonPhase, moonPhaseName } from '../../lib/moon';
 import { displayName, jsonEq, useStore } from '../../lib/store';
 import { openModal, openSheet, openSwitcher, useUI } from '../../lib/ui';
-import { useVoice } from '../../voice/voice';
+import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import { MeButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
-import { nightGreeting, timeGreeting } from '../layout/bits';
+import { RoomDot, nightGreeting, timeGreeting, useFadeEdges } from '../layout/bits';
 import { hasSalt } from '../../lib/salt';
 import { liveRooms, type LiveRoom } from '../layout/convo';
 import { ChatList, useChatCounts } from '../layout/ChatList';
@@ -18,6 +18,7 @@ import { usePrefs } from '../../lib/prefs';
 import { SpacesBar } from './SpacesBar';
 import { HaloRooms } from './HaloRooms';
 import { RoomCards } from './RoomCards';
+import { roomPath } from './rooms';
 
 /**
  * Home. Your open chats are tabs along the top, tonight's real moon sits by the greeting, all your
@@ -96,14 +97,16 @@ export function HomeView() {
                 <VoiceCapsule />
               </div>
             ) : null}
+            <PhoneLive rooms={rooms} inRoom={call?.id ?? null} />
             <AllChats />
           </div>
         </div>
 
         {halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
-      </div>
 
-      <SpacesBar />
+        {/* on phones it scrolls with the page, after the rooms; wider, it sits along the bottom */}
+        <SpacesBar />
+      </div>
     </div>
   );
 }
@@ -120,9 +123,56 @@ function useFindFocus() {
   return ref;
 }
 
+/**
+ * Phones: the live rooms on the first screen, right under the greeting, so the line that says who's
+ * in Late night has a Join beside it. One slim row per room (its light, name, where and how many, a
+ * few faces, a quiet Join). The row opens the room; only Join joins. Join stays quiet (mint on a
+ * hairline): the big halo or card further down keeps the screen's one gold button.
+ */
+function PhoneLive({ rooms, inRoom }: { rooms: LiveRoom[]; inRoom: string | null }) {
+  const navigate = useNavigate();
+  const list = rooms.filter((r) => r.id !== inRoom).slice(0, 3);
+  if (!list.length) return null;
+  return (
+    <ul className="phone-live md:hidden" aria-label="Live now">
+      {list.map((room) => (
+        <li key={room.id} className="phone-live-row">
+          <button onClick={() => navigate(roomPath(room))} aria-label={`Open ${room.name}, ${room.people.length} here`} className="press min-w-0 flex-1 self-stretch flex items-center gap-3 pl-3 pr-2 text-left">
+            <RoomDot size={30} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-medium leading-tight text-regolith truncate">{room.name}</span>
+              <span className="block text-[12px] leading-tight text-dust truncate mt-0.5">
+                {room.guildId ? `${room.where} · ` : ''}
+                {room.people.length} here
+              </span>
+            </span>
+            <span className="flex -space-x-1.5 shrink-0">
+              {room.people.slice(0, 3).map((id) => (
+                <Avatar key={id} userId={id} size={22} className="ring-2 ring-[var(--live-plate)]" />
+              ))}
+            </span>
+          </button>
+          <button
+            onClick={() => {
+              navigate(roomPath(room));
+              void joinVoice(room.id);
+            }}
+            aria-label={`Join ${room.name}`}
+            className="band-join band-join-touch press relative shrink-0 h-8 px-4 mr-2.5 rounded-full text-[13px] font-medium flex items-center"
+          >
+            Join
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Every chat, the ones waiting for you first. It scrolls on its own. */
 function AllChats() {
   const counts = useChatCounts();
+  const list = useRef<HTMLDivElement>(null);
+  useFadeEdges(list, 'y');
   return (
     <section className="home-chats" aria-labelledby="all-chats">
       <div className="flex items-baseline gap-2.5">
@@ -137,7 +187,7 @@ function AllChats() {
           <SquarePen size={14} /> New chat
         </button>
       </div>
-      <div className="home-chats-scroll scroll-thin">
+      <div ref={list} className="home-chats-scroll scroll-thin">
         <ChatList cutout="var(--home-cutout)" />
         {counts.all < 8 ? <ChatNudge /> : null}
       </div>
@@ -174,7 +224,7 @@ function ChatNudge() {
           </span>
           <p className="min-w-0 flex-1 text-[13px] text-dust leading-snug">Your friends are one message away. Say hi, or invite someone new.</p>
           <button onClick={() => openModal({ type: 'newDm' })} className="ghost-pill press shrink-0">
-            Start a chat
+            New chat
           </button>
         </div>
       )}

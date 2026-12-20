@@ -34,6 +34,17 @@ export function TabStrip() {
   const onHome = !tabChannel(tabs.find((t) => t.id === active)?.path ?? HOME);
   const onTonight = active === null;
 
+  // tabs shrink before they scroll: a tab narrower than ~92px shows only its picture (name in the tooltip)
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      for (const e of entries) (e.target as HTMLElement).toggleAttribute('data-narrow', e.contentRect.width < 92);
+    });
+    for (const t of el.children) ro.observe(t);
+    return () => ro.disconnect();
+  }, [tabs]);
+
   // keep the open tab in view
   useEffect(() => {
     bar.current?.querySelector<HTMLElement>(`[data-tab="${active}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -96,7 +107,7 @@ export function TabStrip() {
         <button
           onClick={() => go(openNewTab())}
           aria-label="New tab"
-          className="tab-new press shrink-0 self-center ml-1 w-8 h-8 rounded-full text-dust hover:text-ink hover:bg-moon flex items-center justify-center"
+          className="tab-new press shrink-0 self-center ml-1 w-8 h-8 rounded-full text-dust hover:text-regolith hover:bg-white/[0.06] flex items-center justify-center"
         >
           <Plus size={17} />
         </button>
@@ -140,19 +151,22 @@ function Tab({ tab, active, onOpen, onClose }: { tab: TabT; active: boolean; onO
           <>
             <TabIcon info={info} />
             {/* the space name shortens first, then the topic name */}
-            <span className="min-w-0 flex items-baseline gap-1">
+            <span className="tab-text min-w-0 flex items-baseline gap-1">
               <span className="truncate shrink-0 max-w-full">{info.name}</span>
               {info.guild && info.type !== 'voice' ? <span className="tab-sub truncate min-w-0">{info.guild.name}</span> : null}
             </span>
             {info.type === 'voice' && info.voice.length ? (
-              <span className="shrink-0 text-mint text-[12.5px] font-semibold tabular-nums" aria-hidden>
+              <span className="tab-text shrink-0 text-mint text-[12px] font-semibold tabular-nums" aria-hidden>
                 {info.voice.length}
               </span>
             ) : null}
             {info.mentions && !active ? <CountBadge count={info.mentions} className="shrink-0" /> : lit ? <span className="tab-dot" aria-hidden /> : null}
           </>
         ) : (
-          <span className="truncate min-w-0">New tab</span>
+          <>
+            <Plus size={16} className="tab-only-icon shrink-0" aria-hidden />
+            <span className="tab-text truncate min-w-0">New tab</span>
+          </>
         )}
       </button>
       <button onClick={onClose} aria-label={`Close ${info ? info.name : 'new tab'}`} className="tab-close">
