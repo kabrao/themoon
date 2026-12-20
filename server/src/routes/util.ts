@@ -8,7 +8,7 @@ import { config } from '../config';
 import { notFound } from '../lib/errors';
 import { isSnowflake } from '../lib/snowflake';
 
-const tmpDir = path.join(os.tmpdir(), 'themoon-uploads');
+export const tmpDir = path.join(os.tmpdir(), 'themoon-uploads');
 fs.mkdirSync(tmpDir, { recursive: true });
 
 const MB = 1024 * 1024;

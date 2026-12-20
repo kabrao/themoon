@@ -1,4 +1,5 @@
 import { DEFAULT_EVERYONE_PERMISSIONS } from '../../../shared/types';
+import { scheduleTimeoutEnd } from './timeouts';
 import { one, q, tx, type Db, pool } from '../db';
 import { badRequest, forbidden } from '../lib/errors';
 import { log } from '../lib/log';
@@ -88,7 +89,12 @@ export async function joinGuild(guildId: string, userId: string, inviteCode?: st
       if (!r.rowCount) throw badRequest('That invite is invalid or has expired.');
     }
     const { rows: mrows } = await c.query(
-      'insert into guild_members (guild_id, user_id) values ($1, $2) returning *',
+      // A timeout survives leaving and coming back: pick up the latest one from the history.
+      `insert into guild_members (guild_id, user_id, timeout_until) values ($1, $2, (
+         select (details->>'until')::timestamptz from guild_audit_log
+          where guild_id = $1 and target_user_id = $2 and action in ('member.timeout', 'member.timeout_end')
+          order by id desc limit 1
+       )) returning *`,
       [guildId, userId],
     );
     // "X joined the server" message in the first text channel
@@ -115,6 +121,9 @@ export async function joinGuild(guildId: string, userId: string, inviteCode?: st
   });
 
   if (result.already) return { guildId, alreadyMember: true };
+  if (result.member.timeout_until && new Date(result.member.timeout_until).getTime() > Date.now()) {
+    scheduleTimeoutEnd(guildId, userId, new Date(result.member.timeout_until));
+  }
 
   const userRow = await one('select * from users where id = $1', [userId]);
   emitToGuild(guildId, 'member:add', {

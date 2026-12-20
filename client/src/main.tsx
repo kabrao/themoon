@@ -1,4 +1,8 @@
 import './styles.css';
+// polish round 2 (Dec 2026): one file per area, loaded after the base so they win on ties
+import './styles/polish-home.css';
+import './styles/polish-chat.css';
+import './styles/polish-settings.css';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App from './App';
@@ -6,10 +10,18 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { startFreshness } from './lib/freshness';
 import { setMoonFavicon } from './lib/moon';
 import { usePrefs } from './lib/prefs';
+import { startSalt } from './lib/salt';
+import { placeSignatures } from './lib/signature';
+import { useStore } from './lib/store';
 import { startTheme } from './lib/theme';
 import { useVoice } from './voice/voice';
 
 startTheme();
+startSalt();
+// spread name colors over everyone this device knows, so no two friends share one
+useStore.subscribe((st, prev) => {
+  if (st.users !== prev.users) placeSignatures(Object.keys(st.users));
+});
 setMoonFavicon();
 startFreshness(() => useVoice.getState().status !== 'idle');
 setInterval(setMoonFavicon, 3_600_000);

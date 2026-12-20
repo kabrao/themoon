@@ -1,23 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Check, Copy, ExternalLink, Headphones, ImagePlus, Link2, MessagesSquare, Pin, Search, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, Headphones, ImagePlus, Link2, MessagesSquare, Search, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put, upload } from '../../lib/api';
-import { cn, formatStamp, plural } from '../../lib/format';
+import { cn, formatFull, formatWhen, plural } from '../../lib/format';
 import { can, Permissions, useGuildPerms } from '../../lib/perms';
-import { displayName, jsonEq, useStore } from '../../lib/store';
+import { displayName, jsonEq, roleColor, useStore } from '../../lib/store';
+import { sigStyle } from '../../lib/signature';
 import type { Channel, GuildBundle, Invite, Message } from '../../lib/types';
-import { Limits } from '../../lib/types';
-import { closeModal, copyText, toastError, useUI, type ModalSpec } from '../../lib/ui';
+import { Limits, TIMEOUT_CHOICES } from '../../lib/types';
+import { closeModal, copyText, openModal, toastError, useUI, type ModalSpec } from '../../lib/ui';
 import { inviteUrl } from '../../lib/urls';
 import { Avatar } from '../Avatar';
+import { EmptyState } from '../chat/EmptyState';
 import { MessageContent } from '../chat/MessageContent';
-import { Button, Field, Input, Modal, Select, Spinner, Textarea } from '../ui';
+import { Button, Field, Input, Modal, Presence, Select, Spinner, Textarea } from '../ui';
 import { GuildSettings } from '../settings/GuildSettings';
 import { UserSettings } from '../settings/UserSettings';
 
 export function ModalHost() {
   const modal = useUI((s) => s.modal);
-  if (!modal) return null;
+  // Presence keeps the last modal on screen for its short exit after it's closed. Settings draw their
+  // own sheet (SettingsShell), not a Modal, so they come and go as before.
+  if (modal?.type === 'guildSettings' || modal?.type === 'userSettings') return renderModal(modal);
+  return <Presence value={modal}>{renderModal}</Presence>;
+}
+
+function renderModal(modal: ModalSpec) {
   switch (modal.type) {
     case 'createGuild':
       return <CreateGuildModal />;
@@ -41,6 +49,10 @@ export function ModalHost() {
       return <SearchModal channelId={modal.channelId} />;
     case 'confirm':
       return <ConfirmModal spec={modal} />;
+    case 'moderate':
+      return <ModerateModal spec={modal} />;
+    case 'nickname':
+      return <NicknameModal spec={modal} />;
     default:
       return null;
   }
@@ -73,6 +85,138 @@ function ConfirmModal({ spec }: { spec: Extract<ModalSpec, { type: 'confirm' }> 
             }}
           >
             {spec.confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ time out / kick / ban
+
+const DELETE_CHOICES: [number, string][] = [
+  [0, 'Keep their messages'],
+  [1, 'Delete the last hour'],
+  [24, 'Delete the last day'],
+  [168, 'Delete the last 7 days'],
+];
+
+function ModerateModal({ spec }: { spec: Extract<ModalSpec, { type: 'moderate' }> }) {
+  const { guildId, userId, action } = spec;
+  const name = useStore((s) => displayName(s, userId, guildId));
+  const space = useStore((s) => s.guilds[guildId]?.name ?? 'the space');
+  const [minutes, setMinutes] = useState(60);
+  const [hours, setHours] = useState(0);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Opened from Space settings: go back there afterwards instead of closing everything.
+  const leave = () => (spec.back ? openModal(spec.back) : closeModal());
+  const title = action === 'timeout' ? `Time out ${name}?` : action === 'kick' ? `Remove ${name}?` : `Ban ${name}?`;
+  const body =
+    action === 'timeout'
+      ? `They can still read and listen, but can’t send messages, react, talk or share their screen in ${space} until it ends.`
+      : action === 'kick'
+        ? `They’ll be removed from ${space}. They can come back with a new invite.`
+        : `They’ll be removed from ${space} and can’t come back until someone unbans them.`;
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const why = reason.trim();
+      if (action === 'timeout') await put(`/guilds/${guildId}/members/${userId}/timeout`, { minutes, reason: why });
+      else if (action === 'kick') await del(`/guilds/${guildId}/members/${userId}${why ? `?reason=${encodeURIComponent(why)}` : ''}`);
+      else await put(`/guilds/${guildId}/bans/${userId}`, { reason: why, deleteMessageHours: hours });
+      leave();
+      spec.onDone?.();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal onClose={leave} title={title}>
+      <div className="px-6 pt-2 pb-6 space-y-4">
+        <p className="text-dust text-[15px]">{body}</p>
+        {action === 'timeout' ? (
+          <Field label="For how long">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {TIMEOUT_CHOICES.map((c) => (
+                <button
+                  key={c.minutes}
+                  type="button"
+                  onClick={() => setMinutes(c.minutes)}
+                  aria-pressed={minutes === c.minutes}
+                  className={cn(
+                    'h-10 rounded-lg text-sm border transition-colors',
+                    minutes === c.minutes ? 'border-moon text-moon bg-moon/10' : 'border-night-5 text-dust hover:text-regolith',
+                  )}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </Field>
+        ) : null}
+        {action === 'ban' ? (
+          <Field label="Their recent messages">
+            <Select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+              {DELETE_CHOICES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        <Field label="Reason (optional)" hint="Only people who manage the space see this, in its history.">
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="What happened?" />
+        </Field>
+        {error ? <p className="text-sm text-rose">{error}</p> : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={leave}>
+            Cancel
+          </Button>
+          <Button variant={action === 'timeout' ? 'primary' : 'danger'} loading={busy} onClick={() => void go()}>
+            {action === 'timeout' ? 'Time out' : action === 'kick' ? 'Remove' : 'Ban'}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function NicknameModal({ spec }: { spec: Extract<ModalSpec, { type: 'nickname' }> }) {
+  const { guildId, userId } = spec;
+  const current = useStore((s) => s.members[guildId]?.[userId]?.nickname ?? '');
+  const isMe = useStore((s) => s.me?.id === userId);
+  const placeholder = useStore((s) => displayName(s, userId, null));
+  const [nick, setNick] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const leave = () => (spec.back ? openModal(spec.back) : closeModal());
+  const save = async () => {
+    setBusy(true);
+    try {
+      await patch(`/guilds/${guildId}/members/${isMe ? '@me' : userId}`, { nickname: nick.trim() || null });
+      leave();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal onClose={leave} title="Change nickname">
+      <div className="px-6 pb-6 pt-3 space-y-4">
+        <p className="text-sm text-dust">Nicknames only show in this space. Leave it empty to use {isMe ? 'your' : 'their'} display name.</p>
+        <Input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={32} placeholder={placeholder} autoFocus onKeyDown={(e) => e.key === 'Enter' && void save()} />
+        {error ? <p className="text-sm text-rose">{error}</p> : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={leave}>
+            Cancel
+          </Button>
+          <Button onClick={() => void save()} loading={busy}>
+            Save
           </Button>
         </div>
       </div>
@@ -128,9 +272,9 @@ function CreateGuildModal() {
   };
 
   return (
-    <Modal onClose={closeModal} title={mode === 'create' ? 'Start a space' : 'Join a space'}>
+    <Modal onClose={closeModal} title="New space">
       <div className="px-6 pb-6 pt-2">
-        <div className="flex gap-1 p-1 rounded-lg bg-night-0 mb-5">
+        <div className="flex gap-1 p-1 rounded-control bg-night-0 mb-5">
           {(['create', 'join'] as const).map((m) => (
             <button
               key={m}
@@ -138,9 +282,9 @@ function CreateGuildModal() {
                 setMode(m);
                 setError(null);
               }}
-              className={cn('flex-1 h-8 rounded-md text-sm font-medium', mode === m ? 'bg-night-4 text-regolith' : 'text-dust hover:text-regolith')}
+              className={cn('flex-1 h-8 rounded-chip text-sm font-medium', mode === m ? 'bg-night-4 text-regolith' : 'text-dust hover:text-regolith')}
             >
-              {m === 'create' ? 'Create my own' : 'I have an invite'}
+              {m === 'create' ? 'Start one' : 'Join with a link'}
             </button>
           ))}
         </div>
@@ -166,7 +310,7 @@ function CreateGuildModal() {
           </div>
         ) : (
           <div className="space-y-5">
-            <Field label="Invite link" hint="Looks like https://your-server/invite/aB3dE5fG or just the code.">
+            <Field label="Invite link" hint={`Looks like ${location.host}/invite/aB3dE5fG, or just the code.`}>
               <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste the link here" autoFocus onKeyDown={(e) => e.key === 'Enter' && void join()} />
             </Field>
             {error ? <p className="text-sm text-rose">{error}</p> : null}
@@ -199,6 +343,18 @@ const USES: [number, string][] = [
   [100, '100 uses'],
 ];
 
+/** "Expires in 7 days (Saturday, Dec 26)", "Expires in 6 hours": words, not an all-number date */
+function expiresLabel(iso: string): string {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return 'Expired';
+  const mins = Math.round(ms / 60000);
+  if (mins < 60) return `Expires in ${plural(Math.max(1, mins), 'minute')}`;
+  const hours = Math.round(ms / 3600000);
+  if (hours < 24) return `Expires in ${plural(hours, 'hour')}`;
+  const day = new Date(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  return `Expires in ${plural(Math.round(ms / 86400000), 'day')} (${day})`;
+}
+
 function InviteModal({ guildId }: { guildId: string }) {
   const guild = useStore((s) => s.guilds[guildId]);
   const [invite, setInvite] = useState<Invite | null>(null);
@@ -216,7 +372,22 @@ function InviteModal({ guildId }: { guildId: string }) {
     }
   };
   useEffect(() => {
-    void make(604800, 0);
+    // Reuse a link you made before (no use limit, still good for a day or more) instead of making a
+    // new one every time this opens. That's what used to pile up dozens of invites.
+    let cancelled = false;
+    void (async () => {
+      const myId = useStore.getState().me?.id;
+      const mine = await get<Invite[]>(`/guilds/${guildId}/invites`).catch(() => [] as Invite[]);
+      const reusable = mine.find(
+        (i) => i.inviterId === myId && !i.maxUses && (!i.expiresAt || Date.parse(i.expiresAt) - Date.now() > 86_400_000),
+      );
+      if (cancelled) return;
+      if (reusable) setInvite(reusable);
+      else await make(604800, 0);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [guildId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const url = invite ? inviteUrl(invite.code) : '';
@@ -227,10 +398,19 @@ function InviteModal({ guildId }: { guildId: string }) {
         <div className="flex gap-2 items-stretch">
           <div
             ref={linkRef}
-            className="flex-1 min-w-0 rounded-lg bg-night-1 border border-night-5 px-3 py-2 font-mono text-sm break-all select-all cursor-text"
+            className="flex-1 min-w-0 h-11 rounded-control bg-night-0/70 border border-white/[0.08] px-3.5 flex items-center font-mono text-[13px] select-all cursor-text"
             aria-label="Invite link"
           >
-            {url || 'Making a link…'}
+            {/* the address can shrink, the code can't: it's the part that matters */}
+            {invite ? (
+              <>
+                <span className="sr-only">{location.protocol}//</span>
+                <span className="truncate text-dust">{location.host}/invite/</span>
+                <span className="shrink-0 text-regolith">{invite.code}</span>
+              </>
+            ) : (
+              <span className="truncate text-shade">Making a link…</span>
+            )}
           </div>
           <Button
             onClick={async () => {
@@ -247,7 +427,7 @@ function InviteModal({ guildId }: { guildId: string }) {
             }}
             disabled={!url}
             variant={copied ? 'success' : 'primary'}
-            className="self-start"
+            className="h-11"
           >
             {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? 'Copied' : 'Copy'}
           </Button>
@@ -275,7 +455,7 @@ function InviteModal({ guildId }: { guildId: string }) {
         {error ? <p className="text-sm text-rose">{error}</p> : null}
         <div className="flex justify-between items-center">
           <span className="text-xs text-shade">
-            {invite ? (invite.expiresAt ? `Expires ${formatStamp(invite.expiresAt)}` : 'Never expires') : ''}
+            {invite ? (invite.expiresAt ? expiresLabel(invite.expiresAt) : 'Never expires') : ''}
             {invite?.maxUses ? `, ${plural(invite.maxUses, 'use')}` : ''}
           </span>
           <Button variant="secondary" size="sm" onClick={() => void make(age, uses)}>
@@ -311,7 +491,7 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
     }
   };
   return (
-    <Modal onClose={closeModal} title={isCat ? 'New group of tabs' : 'New topic or room'}>
+    <Modal onClose={closeModal} title={isCat ? 'New section' : 'New topic or room'}>
       <div className="px-6 pb-6 pt-2 space-y-4">
         {!isCat ? (
           <div className="space-y-2" role="radiogroup" aria-label="Kind">
@@ -321,19 +501,21 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
                 role="radio"
                 aria-checked={type === t}
                 onClick={() => setType(t)}
-                className={cn('w-full flex items-center gap-3 p-3 rounded-lg text-left border', type === t ? 'bg-night-4 border-moon/40' : 'bg-night-3 border-transparent hover:bg-night-4')}
+                className={cn('w-full flex items-center gap-3 p-3 rounded-control text-left border transition-colors duration-150', type === t ? 'bg-night-4 border-moon/40' : 'bg-transparent border-[var(--line)] hover:bg-night-3')}
               >
                 {t === 'text' ? <MessagesSquare size={22} className="text-dust" /> : <Headphones size={22} className="text-dust" />}
                 <span className="flex-1">
                   <span className="block font-medium">{t === 'text' ? 'Topic' : 'Room'}</span>
                   <span className="block text-xs text-dust">{t === 'text' ? 'A place to chat: messages, pictures, GIFs, links' : 'Hang out: talk, video, share your screen'}</span>
                 </span>
-                <span className={cn('w-4 h-4 rounded-full border-2', type === t ? 'border-moon bg-moon' : 'border-shade')} />
+                <span className={cn('w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0', type === t ? 'border-moon' : 'border-shade')}>
+                  {type === t ? <span className="w-1.5 h-1.5 rounded-full bg-moon" /> : null}
+                </span>
               </button>
             ))}
           </div>
         ) : null}
-        <Field label={isCat ? 'Group name' : 'Name'}>
+        <Field label={isCat ? 'Section name' : 'Name'}>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -344,9 +526,9 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
           />
         </Field>
         {!isCat && categories.length ? (
-          <Field label="Group">
+          <Field label="Section">
             <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-              <option value="">No group</option>
+              <option value="">No section</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -361,7 +543,7 @@ function CreateChannelModal({ guildId, parentId, kind }: { guildId: string; pare
             Cancel
           </Button>
           <Button onClick={() => void create()} loading={busy} disabled={!name.trim()}>
-            {isCat ? 'New group of tabs' : 'New topic or room'}
+            {isCat ? 'Create section' : type === 'text' ? 'Create topic' : 'Create room'}
           </Button>
         </div>
       </div>
@@ -399,8 +581,8 @@ function ChannelSettingsModal({ channelId }: { channelId: string }) {
     useUI.setState({
       modal: {
         type: 'confirm',
-        title: `Delete ${isCat ? 'this group' : channel.name}?`,
-        body: isCat ? 'The topics and rooms inside will stay, just without a group.' : 'Every message in it will be gone for good.',
+        title: `Delete ${isCat ? 'this section' : channel.name}?`,
+        body: isCat ? 'The topics and rooms inside will stay, just without a section.' : 'Every message in it will be gone for good.',
         confirmLabel: 'Delete',
         danger: true,
         onConfirm: async () => {
@@ -410,7 +592,7 @@ function ChannelSettingsModal({ channelId }: { channelId: string }) {
       },
     });
   return (
-    <Modal onClose={closeModal} title={isCat ? 'Edit group' : 'Edit topic or room'}>
+    <Modal onClose={closeModal} title={isCat ? 'Edit section' : channel.type === 'voice' ? 'Edit room' : 'Edit topic'}>
       <div className="px-6 pb-6 pt-2 space-y-4">
         <Field label="Name">
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.CHANNEL_NAME_MAX} autoFocus />
@@ -421,9 +603,9 @@ function ChannelSettingsModal({ channelId }: { channelId: string }) {
           </Field>
         ) : null}
         {!isCat ? (
-          <Field label="Group">
+          <Field label="Section">
             <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-              <option value="">No group</option>
+              <option value="">No section</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -494,9 +676,9 @@ function NewDmModal({ addTo }: { addTo?: string }) {
     }
   };
   return (
-    <Modal onClose={closeModal} title={addTo ? 'Add people to the group' : 'New message'}>
+    <Modal onClose={closeModal} title={addTo ? 'Add people to the group' : 'New chat'}>
       <div className="px-6 pb-6 pt-2">
-        <p className="text-sm text-dust mb-3">{addTo ? 'Pick who to add.' : `Pick one person for a DM, or up to ${max} for a group.`}</p>
+        <p className="text-sm text-dust mb-3">{addTo ? 'Pick who to add.' : `Pick one person to chat with, or up to ${max} for a group.`}</p>
         <div className="relative mb-3">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-shade" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" className="pl-9" autoFocus />
@@ -538,11 +720,12 @@ function ImageViewer({ spec }: { spec: Extract<ModalSpec, { type: 'image' }> }) 
     <Modal onClose={closeModal} bare>
       <div className="flex flex-col items-center gap-3" onClick={closeModal}>
         <img src={spec.src} alt={spec.name ?? ''} className="max-w-[92vw] max-h-[82vh] object-contain rounded-lg" onClick={(e) => e.stopPropagation()} />
-        <div className="flex gap-4 text-sm" onClick={(e) => e.stopPropagation()}>
-          <a href={spec.original ?? spec.src} target="_blank" rel="noopener noreferrer" className="text-dust hover:text-regolith inline-flex items-center gap-1.5">
+        {/* padding so the round focus rings aren't cut off by the viewer's edge */}
+        <div className="flex gap-2 text-sm p-1" onClick={(e) => e.stopPropagation()}>
+          <a href={spec.original ?? spec.src} target="_blank" rel="noopener noreferrer" className="press h-9 px-3.5 rounded-full text-dust hover:text-regolith hover:bg-white/[0.07] inline-flex items-center gap-1.5">
             <ExternalLink size={15} /> Open original
           </a>
-          <button onClick={closeModal} className="text-dust hover:text-regolith inline-flex items-center gap-1.5">
+          <button onClick={closeModal} className="press h-9 px-3.5 rounded-full text-dust hover:text-regolith hover:bg-white/[0.07] inline-flex items-center gap-1.5">
             <X size={15} /> Close
           </button>
         </div>
@@ -571,22 +754,18 @@ function PinsModal({ channelId }: { channelId: string }) {
             <Spinner />
           </div>
         ) : pins.length === 0 ? (
-          <div className="text-center py-10">
-            <Pin size={32} className="mx-auto text-shade" />
-            <p className="text-dust mt-3">Nothing pinned yet. Pin important messages from their ⋯ menu.</p>
-          </div>
+          <EmptyState title="Nothing pinned yet">
+            Keep the good ones close: pin a message from its ⋯ menu and it will wait for you here.
+          </EmptyState>
         ) : (
           pins.map((m) => (
-            <div key={m.id} className="group rounded-lg bg-night-1 p-3 flex gap-3">
+            <div key={m.id} className="group rounded-card bg-night-1 px-3 py-2.5 flex items-start gap-3">
               <Avatar userId={m.authorId} size={36} />
               <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-medium">{displayName(useStore.getState(), m.authorId, channel?.guildId)}</span>
-                  <span className="text-xs text-shade">{formatStamp(m.createdAt)}</span>
-                </div>
+                <ResultHead m={m} guildId={channel?.guildId ?? null} />
                 {m.content ? <MessageContent content={m.content} guildId={channel?.guildId ?? null} /> : <span className="text-sm text-shade">Attachment</span>}
               </div>
-              <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -620,6 +799,22 @@ function PinsModal({ channelId }: { channelId: string }) {
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Name in the person's color (like in chat) and when they said it. */
+function ResultHead({ m, guildId }: { m: Message; guildId: string | null }) {
+  const name = useStore((s) => displayName(s, m.authorId, guildId));
+  const color = useStore((s) => roleColor(s, guildId, m.authorId));
+  return (
+    <div className="flex items-baseline gap-2 min-w-0">
+      <span className={cn('font-medium truncate', !color && 'sig-text')} style={color ? { color } : sigStyle(m.authorId)}>
+        {name}
+      </span>
+      <span className="text-xs text-shade shrink-0" title={formatFull(m.createdAt)}>
+        {formatWhen(m.createdAt)}
+      </span>
+    </div>
   );
 }
 
@@ -688,23 +883,26 @@ function SearchModal({ channelId }: { channelId: string }) {
             <Spinner />
           </div>
         ) : results && results.length === 0 ? (
-          <div className="text-center py-10">
-            <Search size={32} className="mx-auto text-shade" />
-            <p className="text-dust mt-3">No messages with “{text}”.</p>
-          </div>
+          <EmptyState
+            title="Nothing found"
+            action={
+              <Button size="sm" variant="secondary" onClick={() => setQuery('')}>
+                Clear search
+              </Button>
+            }
+          >
+            No messages with “{text}” here. Try another word, or fewer of them.
+          </EmptyState>
         ) : (
           <>
             {results?.map((m) => (
-              <div key={m.id} className="rounded-lg bg-night-1 p-3 flex gap-3">
+              <div key={m.id} className="rounded-card bg-night-1 px-3 py-2.5 flex items-start gap-3">
                 <Avatar userId={m.authorId} size={36} />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-medium">{displayName(useStore.getState(), m.authorId, channel?.guildId)}</span>
-                    <span className="text-xs text-shade">{formatStamp(m.createdAt)}</span>
-                  </div>
+                  <ResultHead m={m} guildId={channel?.guildId ?? null} />
                   <MessageContent content={m.content} guildId={channel?.guildId ?? null} />
                 </div>
-                <Button size="sm" variant="secondary" className="self-start" onClick={() => jump(m)}>
+                <Button size="sm" variant="secondary" className="shrink-0" onClick={() => jump(m)}>
                   Jump
                 </Button>
               </div>

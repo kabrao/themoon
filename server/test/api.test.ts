@@ -336,6 +336,80 @@ describe('profiles', () => {
     expect(ev.avatar).toBe(r.body.avatar);
   });
 
+  it('cuts the part of the picture you framed, and keeps GIFs moving', async () => {
+    // left half red, right half blue
+    const w = 200, h = 100;
+    const raw = Buffer.alloc(w * h * 3);
+    for (let i = 0; i < w * h; i++) raw[i * 3 + ((i % w) < 100 ? 0 : 2)] = 255;
+    const png = await sharp(raw, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer();
+    const fd = new FormData();
+    fd.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'a.png');
+    fd.append('crop', JSON.stringify({ x: 100, y: 0, w: 100, h: 100 }));
+    const r = await A.post('/api/users/@me/avatar', fd);
+    expect(r.status).toBe(200);
+    const pic = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()));
+    const { data, info } = await pic.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect(info.width).toBe(512);
+    const mid = ((256 * 512) + 256) * 3;
+    expect(data[mid + 2]).toBeGreaterThan(200); // blue
+    expect(data[mid]).toBeLessThan(60);
+
+    // zoomed out past the edges: the extra space is see-through
+    const fd2 = new FormData();
+    fd2.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'a.png');
+    fd2.append('crop', JSON.stringify({ x: 0, y: -50, w: 200, h: 200 }));
+    const r2 = await A.post('/api/users/@me/avatar', fd2);
+    expect(r2.status).toBe(200);
+    const raw2 = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r2.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()))
+      .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect(raw2.data[3]).toBe(0); // top-left corner is clear
+    expect(raw2.data[((256 * 512) + 256) * 4 + 3]).toBe(255); // middle is solid
+
+    // animated, cropped: still 3 frames
+    const gw = 60, gh = 40, n = 3;
+    const graw = Buffer.alloc(gw * gh * n * 3);
+    for (let f = 0; f < n; f++) for (let i = 0; i < gw * gh; i++) graw[(f * gw * gh + i) * 3] = f * 100;
+    const gif = await sharp(graw, { raw: { width: gw, height: gh * n, channels: 3, pageHeight: gh } as any }).gif({ delay: [100, 100, 100] }).toBuffer();
+    const fd3 = new FormData();
+    fd3.append('file', new Blob([new Uint8Array(gif)], { type: 'image/gif' }), 'a.gif');
+    fd3.append('crop', JSON.stringify({ x: 10, y: 0, w: 40, h: 40 }));
+    const r3 = await A.post('/api/users/@me/avatar', fd3);
+    expect(r3.status).toBe(200);
+    expect(r3.body.avatarAnimated).toBe(true);
+    const meta = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r3.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()), { animated: true }).metadata();
+    expect(meta.pages).toBe(3);
+    expect(meta.width).toBe(384);
+
+    // nonsense crops are refused
+    const fd4 = new FormData();
+    fd4.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'a.png');
+    fd4.append('crop', JSON.stringify({ x: 5000, y: 5000, w: 100, h: 100 }));
+    expect((await A.post('/api/users/@me/avatar', fd4)).status).toBe(400);
+  });
+
+  it('crops phone photos the way they show upright', async () => {
+    // stored sideways (left red, right blue) with an EXIF note to turn it: upright it's red on top
+    const raw = Buffer.alloc(200 * 100 * 3);
+    for (let i = 0; i < 200 * 100; i++) raw[i * 3 + ((i % 200) < 100 ? 0 : 2)] = 255;
+    const jpg = await sharp(raw, { raw: { width: 200, height: 100, channels: 3 } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    const fd = new FormData();
+    fd.append('file', new Blob([new Uint8Array(jpg)], { type: 'image/jpeg' }), 'p.jpg');
+    fd.append('crop', JSON.stringify({ x: 0, y: 0, w: 100, h: 100 }));
+    const r = await A.post('/api/users/@me/avatar', fd);
+    expect(r.status).toBe(200);
+    const px = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()))
+      .removeAlpha().resize(4, 4).raw().toBuffer();
+    expect(px[0]).toBeGreaterThan(200); // red
+    expect(px[2]).toBeLessThan(60);
+  });
+
+  it('only takes GIF-search pictures from the GIF services', async () => {
+    for (const url of ['https://example.com/a.gif', 'http://static.klipy.com/a.gif', 'https://127.0.0.1/a.gif', 'file:///etc/passwd']) {
+      const r = await A.post('/api/users/@me/avatar/gif', { url });
+      expect(r.status, url).toBe(400);
+    }
+  });
+
   it('rejects SVG avatars', async () => {
     const fd = new FormData();
     fd.append('file', new Blob(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], { type: 'image/svg+xml' }), 'x.svg');
@@ -422,7 +496,27 @@ describe('friends and DMs', () => {
     expect((await C.get(`/api/channels/${dm.id}/messages`)).status).toBe(404);
   });
 
+  it('a resend with the same nonce gives back the first message, and deleting an unread one takes its badge back', async () => {
+    const first = await A.post(`/api/channels/${dm.id}/messages`, { content: 'oops wrong chat', nonce: 'resend-1' });
+    expect(first.status).toBe(201);
+    const again = await A.post(`/api/channels/${dm.id}/messages`, { content: 'oops wrong chat', nonce: 'resend-1' });
+    expect(again.status).toBe(200);
+    expect(again.body.id).toBe(first.body.id);
+    expect(again.body.nonce).toBe('resend-1');
+    const list = (await A.get(`/api/channels/${dm.id}/messages`)).body as any[];
+    expect(list.filter((m) => m.content === 'oops wrong chat')).toHaveLength(1);
+    // B hasn't opened the DM: deleting it lowers B's badge and moves the chat's latest message back.
+    expect((await A.del(`/api/channels/${dm.id}/messages/${first.body.id}`)).status).toBe(200);
+    const gone = await B.waitFor('message:delete', (d) => d.id === first.body.id);
+    expect(gone.lastMessageId).not.toBe(first.body.id);
+    const rs = await B.waitFor('read:update', (r) => r.channelId === dm.id);
+    expect(rs.mentionCount).toBe(1); // "psst" is still unread
+  });
+
   it('DM calls ring and end', async () => {
+    // Do not disturb (set in the profile test above) isn't rung: back to online first.
+    expect((await B.patch('/api/users/@me', { status: 'online' })).status).toBe(200);
+    await A.waitFor('presence', (e) => e.status === 'online');
     const tok = await A.post('/api/voice/token', { channelId: dm.id });
     expect(tok.status).toBe(200);
     expect(tok.body.token.split('.')).toHaveLength(3);
@@ -435,6 +529,7 @@ describe('friends and DMs', () => {
     B.socket.emit('call:decline', dm.id);
     const declined = await A.waitFor('call:update', (c) => c.ringing.length === 0);
     expect(declined.ringing).toEqual([]);
+    expect(declined.declined).toEqual([bId]);
     A.socket.emit('voice:leave');
     await B.waitFor('call:delete', (c) => c.channelId === dm.id);
     const ended = await B.waitFor('message:update', (m) => m.id === callMsg.id);

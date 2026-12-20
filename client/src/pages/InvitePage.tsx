@@ -42,7 +42,7 @@ export function InvitePage() {
   if (error && !invite) {
     return (
       <MoonFrame>
-        <h2 className="text-2xl font-semibold tracking-tight">This invite doesn’t work</h2>
+        <h2 className="font-display text-[28px] leading-tight font-semibold">This invite doesn’t work</h2>
         <p className="text-dust mt-2 text-[15px]">{error} Ask your friend for a new link.</p>
         <Link to="/" className="inline-block mt-6 text-sky hover:underline">
           Go to the app
@@ -73,7 +73,7 @@ export function InvitePage() {
         ) : (
           <p className="mt-4 text-dust text-[15px]">You’re invited to</p>
         )}
-        <h2 className="text-2xl font-semibold tracking-tight mt-1">{invite.guild.name}</h2>
+        <h2 className="font-display text-[28px] leading-tight font-semibold mt-1">{invite.guild.name}</h2>
         <p className="text-sm text-shade mt-2 flex items-center gap-3">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-mint" />
@@ -103,9 +103,9 @@ export function InvitePage() {
                 navigate(guildId ? `/channels/${guildId}` : '/channels/@me', { replace: true });
               }}
             />
-            <p className="text-sm text-dust mt-5 text-center">
+            <p className="text-sm text-dust mt-6 text-center">
               Already have an account?{' '}
-              <button className="text-sky hover:underline" onClick={() => setMode('login')}>
+              <button type="button" className="text-sky hover:underline" onClick={() => setMode('login')}>
                 Log in to join
               </button>
             </p>
@@ -113,9 +113,9 @@ export function InvitePage() {
         ) : (
           <>
             <LoginForm onDone={afterLogin} />
-            <p className="text-sm text-dust mt-5 text-center">
+            <p className="text-sm text-dust mt-6 text-center">
               New here?{' '}
-              <button className="text-sky hover:underline" onClick={() => setMode('register')}>
+              <button type="button" className="text-sky hover:underline" onClick={() => setMode('register')}>
                 Create an account
               </button>
             </p>

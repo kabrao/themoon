@@ -19,6 +19,7 @@ if docker image inspect themoon-app:latest >/dev/null 2>&1; then docker tag them
 docker compose pull db livekit
 docker compose build --pull app caddy
 ./scripts/turn.sh || echo "(The voice relay couldn't be turned on. Voice still works as before.)"
+./scripts/network-tune.sh || echo "(The network buffers couldn't be raised. Streams still work as before.)"
 docker compose up -d
 # Only removes untagged leftovers. The previous version stays as themoon-app:prev.
 docker image prune -f >/dev/null

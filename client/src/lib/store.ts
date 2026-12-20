@@ -405,14 +405,17 @@ export function updateMessage(m: Message) {
   });
 }
 
-export function deleteMessage(channelId: string, id: string) {
+export function deleteMessage(channelId: string, id: string, lastMessageId?: string | null) {
   set((s) => {
+    const ch = s.channels[channelId];
+    // The newest message went: the chat's "latest" moves back, so it no longer looks unread.
+    const channels = ch && lastMessageId !== undefined && ch.lastMessageId === id ? { ...s.channels, [channelId]: { ...ch, lastMessageId } } : s.channels;
     const cm = s.messages[channelId];
-    if (!cm) return {};
+    if (!cm) return channels === s.channels ? {} : { channels };
     const items = cm.items
       .filter((x) => x.id !== id)
       .map((x) => (x.replyToId === id ? { ...x, replyTo: null } : x));
-    return { messages: { ...s.messages, [channelId]: { ...cm, items } } };
+    return { channels, messages: { ...s.messages, [channelId]: { ...cm, items } } };
   });
 }
 

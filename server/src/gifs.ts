@@ -163,3 +163,45 @@ export function toGifEmbed(provider: 'klipy' | 'giphy', g: GifResult): GifEmbed 
     height: Math.max(1, Math.min(4096, Math.round(g.height))),
   };
 }
+
+/**
+ * Download a GIF from a GIF search result into a temp file, so it can be used as a picture.
+ * Only the known GIF CDNs are allowed, at every redirect, and the download stops at maxBytes.
+ */
+export async function downloadGif(url: string, dest: string, maxBytes: number): Promise<void> {
+  const { createWriteStream } = await import('node:fs');
+  const { Readable, Transform } = await import('node:stream');
+  const { pipeline } = await import('node:stream/promises');
+  let current = url;
+  for (let hop = 0; hop < 4; hop++) {
+    if (!isAllowedGifUrl(current)) throw new HttpError(400, "That GIF can't be used. Pick one from GIF search.");
+    const res = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { accept: 'image/*' } });
+    if (res.status >= 300 && res.status < 400) {
+      await res.body?.cancel().catch(() => {});
+      const loc = res.headers.get('location');
+      if (!loc) break;
+      current = new URL(loc, current).toString();
+      continue;
+    }
+    if (!res.ok || !res.body) {
+      await res.body?.cancel().catch(() => {});
+      throw new HttpError(502, "Couldn't get that GIF. Try another one.");
+    }
+    if (Number(res.headers.get('content-length') || 0) > maxBytes) {
+      await res.body.cancel().catch(() => {});
+      throw new HttpError(413, 'That GIF is too big. Try another one.');
+    }
+    let total = 0;
+    const cap = new Transform({
+      transform(chunk: Buffer, _enc, done) {
+        total += chunk.length;
+        if (total > maxBytes) done(new HttpError(413, 'That GIF is too big. Try another one.'));
+        else done(null, chunk);
+      },
+    });
+    // pipeline passes on errors from any step (network, size cap, disk) and closes everything
+    await pipeline(Readable.fromWeb(res.body as any), cap, createWriteStream(dest));
+    return;
+  }
+  throw new HttpError(502, "Couldn't get that GIF. Try another one.");
+}

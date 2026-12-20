@@ -1,0 +1,135 @@
+/* Polish round 2: home area. See /mnt/project-files/polish/AUDIT.md */
+
+/* 3. All chats: the row's hover light pokes out 12px on both sides, so the scroller makes room on the
+   left too (it clipped the left edge before). Net layout doesn't move. */
+@media (min-width: 768px) {
+  .home-chats-scroll {
+    margin-left: -12px;
+    padding-left: 12px;
+  }
+}
+
+/* 4. Live rooms (cards themes): the heading sits on the same line as "All chats".
+   The chats column starts at the hero (88) + its 56px gap. */
+@media (min-width: 768px) {
+  .room-cards {
+    top: calc(var(--top-h) + 36px + (144px * var(--z)));
+  }
+}
+
+/* 27. Simple: unread is rose (badge), not gold. Gold is only for the one key action. */
+[data-theme='simple'] .chat-time-new {
+  color: var(--color-regolith);
+}
+[data-theme='simple'] .unread-dot {
+  background: var(--color-badge);
+}
+
+/* 32. Snap off-scale sizes to the type scale (12 / 13). */
+.halo-center span {
+  font-size: calc(12px * var(--tk));
+}
+.halo-btn {
+  font-size: calc(13px * var(--tk));
+}
+.halo-more,
+.room-cards-head small,
+.card-face b {
+  font-size: 12px;
+}
+.gold-pill,
+.room-chip {
+  font-size: 13px;
+}
+
+/* Round 3. The top band's Join is quiet: mint text on a hairline, never a filled pill, so the page's
+   own main action (the gold Join on home or on a room's page) is the only loud thing on screen. */
+.band-join {
+  color: var(--color-mint);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-mint) 38%, transparent);
+  transition: background-color 0.16s var(--ease-glide), box-shadow 0.16s var(--ease-glide);
+}
+.group:hover .band-join,
+.group:focus-visible .band-join {
+  background: color-mix(in oklab, var(--color-mint) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-mint) 55%, transparent);
+}
+
+/* Phones: browser-style tabs are too narrow to read ("La…"), so only the open tab shows, at full
+   width, and a count button (like a phone browser's) lists the rest. Tonight shrinks to its moon. */
+.tab-count {
+  display: none;
+}
+@media (max-width: 639px) {
+  .tab-strip {
+    flex: 1 1 auto;
+  }
+  .tab-scroller {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+  .tab-scroller .tab-item:not(.is-active) {
+    display: none;
+  }
+  .tab-scroller .tab-item.is-active {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+  .tab-new,
+  .tab-scroller .tab-sub {
+    display: none;
+  }
+  .tab-tonight.has-moon:not(.is-active) .font-display {
+    display: none;
+  }
+  .tab-tonight.has-moon:not(.is-active) {
+    padding-right: 2px;
+  }
+  .tab-count {
+    display: flex;
+    width: 36px;
+    height: 36px;
+    margin-left: 2px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    color: var(--color-dust);
+  }
+  .tab-count:active {
+    background: rgb(255 255 255 / 0.06);
+  }
+  .tab-count-box {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border: 1.6px solid currentColor;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 17px;
+    text-align: center;
+  }
+}
+
+/* Polish round 4: icons. Lucide scales its stroke with the icon's size (and a few icons asked for
+   2.2 to 2.4), so one screen drew lines from 1.3 to 1.9px. Every lucide icon now draws the same
+   line on screen, whatever its size. The very small ones (13px and under, the badges on faces) get
+   a slightly lighter line so they don't clog up. */
+svg.lucide {
+  stroke-width: 1.6px;
+}
+svg.lucide :is(path, line, circle, rect, polyline, polygon, ellipse) {
+  vector-effect: non-scaling-stroke;
+}
+svg.lucide:is([width='9'], [width='10'], [width='11'], [width='12'], [width='13']) {
+  stroke-width: 1.4px;
+}
+.face-flag > svg.lucide {
+  stroke-width: 1.3px;
+}
+
+/* quiet halo Joins get soft corners; only the gold key action stays a round pill */
+.halo-btn:not(.btn-moon) {
+  border-radius: 11px;
+}

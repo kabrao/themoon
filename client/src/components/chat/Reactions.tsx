@@ -1,5 +1,5 @@
 import { SmilePlus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toggleReaction } from '../../lib/chat';
 import { cn } from '../../lib/format';
 import { displayName, getState, useStore } from '../../lib/store';
@@ -18,20 +18,32 @@ function ReactionPill({ m, emoji, userIds, guildId }: { m: Message; emoji: strin
   const me = useStore((s) => s.me?.id);
   const names = useStore((s) => userIds.slice(0, 6).map((id) => displayName(s, id, guildId)).join(', '));
   const mine = !!me && userIds.includes(me);
+  // only things that change while you watch get a moment, never what was already there when the chat opened
+  const [poked, setPoked] = useState(false);
+  const firstCount = useRef(userIds.length);
+  const rolled = userIds.length !== firstCount.current;
   const c = parseCustomEmoji(emoji);
   const extra = userIds.length > 6 ? ` and ${userIds.length - 6} more` : '';
   return (
     <Tooltip label={`${names}${extra} reacted with ${c ? `:${c.name}:` : emoji}`}>
       <button
-        onClick={() => void toggleReaction(m, emoji)}
+        onClick={() => {
+          setPoked(true);
+          void toggleReaction(m, emoji);
+        }}
         aria-pressed={mine}
         className={cn(
           'press pop-in h-7 px-2 rounded-full flex items-center gap-1.5 border text-[13px]',
           mine ? 'bg-moon/[0.14] border-moon/60 text-moon-hi' : 'bg-white/[0.05] border-white/[0.06] text-dust hover:border-white/20 hover:text-regolith',
         )}
       >
-        <EmojiGlyph emoji={emoji} size={17} />
-        <span className="font-medium tabular-nums">{userIds.length}</span>
+        {/* keyed, so the emoji pops when it becomes yours and the count rolls when it changes ("moments") */}
+        <span key={mine ? 'mine' : 'not'} className={cn('react-glyph flex', poked && mine && 'is-new')}>
+          <EmojiGlyph emoji={emoji} size={17} />
+        </span>
+        <span key={userIds.length} className={cn('react-count font-medium tabular-nums', rolled && 'is-new')}>
+          {userIds.length}
+        </span>
       </button>
     </Tooltip>
   );

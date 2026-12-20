@@ -16,7 +16,7 @@ export function activitySentence(a: Activity): string {
 /** One quiet line under a name in lists: a small icon and the song or video. */
 export function ActivityLine({ a, className }: { a: Activity; className?: string }) {
   return (
-    <span className={cn('flex items-center gap-1 min-w-0 text-xs text-dust', className)} title={activitySentence(a)}>
+    <span className={cn('flex items-center gap-1 min-w-0 text-dust', className ?? 'text-xs')} title={activitySentence(a)}>
       <ActivityIcon a={a} size={12} />
       <span className="truncate">{a.title}</span>
     </span>

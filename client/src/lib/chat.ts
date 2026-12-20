@@ -1,4 +1,4 @@
-import { del, errorMessage, get, patch, post, put, upload } from './api';
+import { ApiError, api, del, errorMessage, get, patch, post, put, upload } from './api';
 import { shortcodeToEmoji } from './emoji';
 import { snowGt } from './format';
 import {
@@ -23,7 +23,7 @@ const latestWanted = new Set<string>();
 
 /**
  * Load the newest page of a room. Does nothing if it's already loaded and up to date, unless
- * force (used by "Jump to present" after looking at old messages).
+ * force (used by "Back to now" after looking at old messages).
  * After a reconnect (stale) it refreshes: overlapping history is kept, deleted messages dropped.
  * Messages still sending or failed always stay at the bottom.
  */
@@ -35,7 +35,7 @@ export async function loadLatest(channelId: string, force = false) {
     return;
   }
   if (cm?.loaded && cm.hasNewer && !force) {
-    // Looking at old messages after a jump: stay there. Newer ones load on scroll or "Jump to present".
+    // Looking at old messages after a jump: stay there. Newer ones load on scroll or "Back to now".
     if (cm.stale) setChannelMessages(channelId, (c) => ({ ...c, stale: false }));
     return;
   }
@@ -291,13 +291,19 @@ export async function sendMessage(
         for (const f of files) form.append('files', f, f.name);
         msg = await upload<Message>('POST', `/channels/${channel.id}/messages`, form, (p) => patchPending(channel.id, n, { progress: p }));
       } else {
-        msg = await post<Message>(`/channels/${channel.id}/messages`, body);
+        // Don't leave a message on "sending" for minutes on a dead connection: give up after 15 s and
+        // show Retry. Sending again is safe, the server spots the same nonce and won't make a copy.
+        msg = await api<Message>('POST', `/channels/${channel.id}/messages`, body, { timeoutMs: 15_000 });
       }
       retries.delete(n);
+      offline.delete(n);
       addMessage({ ...msg, nonce: n });
     } catch (err) {
       patchPending(channel.id, n, { pending: false, failed: true });
-      toast(errorMessage(err), 'error');
+      // Lost connection: try again by itself once the app is back online (see retryOfflineSends).
+      if (err instanceof ApiError && err.status === 0) offline.set(n, Date.now());
+      else offline.delete(n);
+      toast(errorMessage(err), 'error', { action: { label: 'Try again', run: () => retrySend(n) } });
     }
   };
   retries.set(n, attempt);
@@ -310,6 +316,20 @@ export function retrySend(n: string) {
 
 export function forgetRetry(n: string) {
   retries.delete(n);
+  offline.delete(n);
+}
+
+/** Messages that failed only because the connection was down, and when. */
+const offline = new Map<string, number>();
+
+/**
+ * Back online (the live connection reconnected): send what failed while offline, in order. Only
+ * recent ones: the server spots a repeat for 10 minutes, so older ones wait for a tap on Retry.
+ */
+export async function retryOfflineSends() {
+  const todo = [...offline].filter(([, at]) => Date.now() - at < 9 * 60_000).map(([n]) => n);
+  offline.clear();
+  for (const n of todo) await retries.get(n)?.();
 }
 
 /** Save an edit. Returns false (after showing why) if it didn't go through. */

@@ -5,6 +5,7 @@ import { cn } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import type { GifPage, GifResult } from '../../lib/types';
 import { toastError } from '../../lib/ui';
+import { MoonMark } from '../Avatar';
 import { Spinner } from '../ui';
 
 export function GifPicker({ onPick }: { onPick: (g: GifResult) => void }) {
@@ -87,7 +88,7 @@ export function GifPicker({ onPick }: { onPick: (g: GifResult) => void }) {
   };
 
   return (
-    <div className="w-[420px] max-w-[calc(100vw-16px)] h-[460px] max-h-[70vh] flex flex-col rounded-xl bg-night-1 border border-white/8 shadow-[0_16px_50px_rgba(0,0,0,0.55)] overflow-hidden">
+    <div className="w-[400px] max-w-[calc(100vw-16px)] h-[450px] max-h-[70vh] flex flex-col rounded-xl bg-night-1 border border-white/8 shadow-[0_16px_50px_rgba(0,0,0,0.55)] overflow-hidden">
       <div className="p-2.5 border-b border-white/5 space-y-2">
         <div className="relative">
           <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-shade" />
@@ -122,9 +123,13 @@ export function GifPicker({ onPick }: { onPick: (g: GifResult) => void }) {
       <div className="flex-1 overflow-y-auto scroll-thin p-2" onScroll={onScroll}>
         {error ? <p className="text-sm text-rose text-center py-8">{error}</p> : null}
         {!error && list.length === 0 && !loading ? (
-          <p className="text-sm text-shade text-center py-10">
-            {tab === 'favorites' ? 'Star a GIF to keep it here.' : `No GIFs found for “${query}”.`}
-          </p>
+          <div className="h-full flex flex-col items-center justify-center text-center px-8 pb-6">
+            <MoonMark size={44} />
+            <p className="font-display text-[20px] leading-tight mt-4">{tab === 'favorites' ? 'No favorites yet' : 'No GIFs found'}</p>
+            <p className="text-[13px] text-dust mt-1.5 [text-wrap:balance]">
+              {tab === 'favorites' ? 'Star a GIF and it will wait for you here.' : query ? `Nothing for “${query}”. Try another word.` : 'Try searching for something.'}
+            </p>
+          </div>
         ) : null}
         <div className="columns-2 gap-2">
           {list.map((g) => {
