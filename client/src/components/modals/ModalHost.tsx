@@ -717,7 +717,7 @@ function NewDmModal({ addTo }: { addTo?: string }) {
 
 function ImageViewer({ spec }: { spec: Extract<ModalSpec, { type: 'image' }> }) {
   return (
-    <Modal onClose={closeModal} bare>
+    <Modal onClose={closeModal} bare label={spec.name ? `Picture: ${spec.name}` : 'Picture'}>
       <div className="flex flex-col items-center gap-3" onClick={closeModal}>
         <img src={spec.src} alt={spec.name ?? ''} className="max-w-[92vw] max-h-[82vh] object-contain rounded-lg" onClick={(e) => e.stopPropagation()} />
         {/* padding so the round focus rings aren't cut off by the viewer's edge */}

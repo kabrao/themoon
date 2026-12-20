@@ -9,6 +9,7 @@ import { joinVoice } from '../../voice/voice';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import { GroupIcon } from './bits';
+import { useDialogFocus } from '../ui';
 import { lastChannelKey } from './bits';
 
 interface Item {
@@ -58,6 +59,9 @@ function QuickSwitcher() {
   // a phone-width placeholder that fits next to the close button
   const narrow = useMemo(() => window.matchMedia('(max-width: 639px)').matches, []);
   const list = useRef<HTMLDivElement>(null);
+  // the search box takes focus (autoFocus); Tab stays inside, and focus goes back on close
+  const dialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog);
   const close = () => openSwitcher(false);
 
   const items = useMemo<Item[]>(() => {
@@ -162,7 +166,15 @@ function QuickSwitcher() {
       className="fade-in fixed inset-0 z-[70] bg-black/60 backdrop-blur-[3px] flex items-start justify-center p-4 pt-[12vh]"
       onMouseDown={(e) => e.target === e.currentTarget && close()}
     >
-      <div role="dialog" aria-modal="true" aria-label="Jump to" className="pop-in w-full max-w-xl glass rounded-card shadow-[0_30px_100px_rgba(0,0,0,0.6)] overflow-hidden">
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label="Jump to" tabIndex={-1}
+        onKeyDown={(e) => {
+          // Escape closes from anywhere inside (Tab can reach the results now that it stays in here)
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          }
+        }}
+        className="outline-none pop-in w-full max-w-xl glass rounded-card shadow-[0_30px_100px_rgba(0,0,0,0.6)] overflow-hidden">
         <div className="flex items-center gap-3 px-4 h-14 border-b border-white/[0.06]">
           <Search size={19} className="text-moon shrink-0" />
           <input

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { createPortal } from 'react-dom';
 import { useFadeEdges } from '../layout/bits';
+import { useDialogFocus } from '../ui';
 
 export interface NavItem {
   key: string;
@@ -46,11 +47,8 @@ export function SettingsShell({
   }, [onClose]);
 
   // focus moves into the popup when it opens, and goes back where it was when it closes
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    sheet.current?.focus({ preventScroll: true });
-    return () => before?.focus?.({ preventScroll: true });
-  }, []);
+  // (and Tab stays inside it while it's open)
+  useDialogFocus(sheet);
 
   // a new section starts at the top, and its tab comes into view
   useEffect(() => {
