@@ -89,6 +89,7 @@ export async function deleteAccount(userId: string) {
   await q('delete from mfa_backup_codes where user_id = $1', [userId]);
   await q('delete from password_resets where user_id = $1', [userId]);
   await q('delete from read_states where user_id = $1', [userId]);
+  const oldPictures = await q<{ key: string }>('delete from profile_image_history where user_id = $1 returning key', [userId]);
 
   // Empty the profile. The random password hash means nobody can ever log in to it.
   const row = await one(
@@ -108,5 +109,6 @@ export async function deleteAccount(userId: string) {
     for (const a of atts) await removeAttachmentFiles(a.channel_id, a.id);
     await removeKeyFiles(self.avatar);
     await removeKeyFiles(self.banner);
+    for (const p of oldPictures) await removeKeyFiles(p.key);
   })().catch((e) => log.warn('account file cleanup failed', e));
 }

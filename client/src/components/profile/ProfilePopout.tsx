@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Check, MessageCircle, MoreHorizontal, Pencil, Plus, UserPlus, Volume2, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put } from '../../lib/api';
-import { colorHex, formatDate, rangeFill, timeoutEnds } from '../../lib/format';
+import { cn, colorHex, formatDate, rangeFill, timeoutEnds } from '../../lib/format';
 import { can, canModerate, guildPerms, Permissions } from '../../lib/perms';
 import { usePrefs } from '../../lib/prefs';
 import { displayName, getState, jsonEq, upsertUser, useStore } from '../../lib/store';
@@ -58,7 +58,9 @@ function RoleChip({ role, onRemove }: { role: Role; onRemove?: () => void }) {
   );
 }
 
-export function ProfileCard({ userId, guildId, preview }: { userId: string; guildId: string | null; preview?: PublicUser }) {
+export type ProfilePart = 'banner' | 'avatar' | 'name' | 'pronouns' | 'status' | 'bio';
+
+export function ProfileCard({ userId, guildId, preview, onEdit }: { userId: string; guildId: string | null; preview?: PublicUser; /** in Settings: make each part clickable to change it */ onEdit?: (part: ProfilePart) => void }) {
   const navigate = useNavigate();
   const stored = useStore((s) => s.users[userId]);
   const user = preview ?? stored;
@@ -148,6 +150,11 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
         style={{ background: banner ? undefined : user.accentColor != null ? accent : `linear-gradient(135deg, ${accent}99, ${accent}33 60%, var(--color-night-3))` }}
       >
         {banner ? <img src={banner} alt="" className="w-full h-full object-cover" /> : null}
+        {onEdit ? (
+          <button className="edit-spot absolute inset-0 flex items-end justify-end p-2" onClick={() => onEdit('banner')} aria-label="Change banner">
+            <span className="edit-pill">Change banner</span>
+          </button>
+        ) : null}
         {!preview && modItems.length ? (
           <button
             className="absolute top-2 right-2 w-8 h-8 rounded-full bg-night-0/60 text-regolith flex items-center justify-center hover:bg-night-0/85"
@@ -162,21 +169,60 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
         <div className="-mt-12 mb-2 flex items-end justify-between">
           <span className="relative rounded-full ring-[6px] ring-night-1 inline-block">
             <Avatar user={user} size={88} status={preview ? undefined : presence} cutout="var(--color-night-1)" animate />
+            {onEdit ? (
+              <button className="edit-spot absolute inset-0 rounded-full flex items-center justify-center" onClick={() => onEdit('avatar')} aria-label="Change picture">
+                <span className="edit-pill">Change</span>
+              </button>
+            ) : null}
           </span>
         </div>
-        <div className="font-display text-[22px] font-semibold leading-tight break-words">{name}</div>
-        <div className="text-sm text-dust">
+        {onEdit ? (
+          <button className="edit-text block text-left font-display text-[22px] font-semibold leading-tight break-words" onClick={() => onEdit('name')}>
+            {name}
+          </button>
+        ) : (
+          <div className="font-display text-[22px] font-semibold leading-tight break-words">{name}</div>
+        )}
+        <div className="text-sm text-dust [overflow-wrap:anywhere]">
           @{user.username}
-          {user.pronouns ? <span className="text-shade"> ({user.pronouns})</span> : null}
+          {user.pronouns ? (
+            onEdit ? (
+              <button className="edit-text text-shade" onClick={() => onEdit('pronouns')}>
+                &nbsp;({user.pronouns})
+              </button>
+            ) : (
+              <span className="text-shade"> ({user.pronouns})</span>
+            )
+          ) : onEdit ? (
+            <button className="edit-text edit-empty ml-1.5" onClick={() => onEdit('pronouns')}>
+              Add pronouns
+            </button>
+          ) : null}
         </div>
-        {user.customStatus ? <div className="mt-2 text-sm text-regolith">{user.customStatus}</div> : null}
+        {user.customStatus ? (
+          onEdit ? (
+            <button className="edit-text block text-left mt-2 text-sm text-regolith [overflow-wrap:anywhere]" onClick={() => onEdit('status')}>
+              {user.customStatus}
+            </button>
+          ) : (
+            <div className="mt-2 text-sm text-regolith [overflow-wrap:anywhere]">{user.customStatus}</div>
+          )
+        ) : onEdit ? (
+          <button className="edit-text edit-empty block mt-2 text-sm" onClick={() => onEdit('status')}>
+            Add a status
+          </button>
+        ) : null}
         {!preview ? <div className="text-xs text-shade mt-1">{statusLabel(presence)}</div> : null}
         {!preview && activity ? <ActivityCard a={activity} /> : null}
 
         {user.bio ? (
-          <div className="mt-3 rounded-lg bg-night-0/60 p-3">
+          <div className={cn('mt-3 rounded-lg bg-night-0/60 p-3', onEdit && 'edit-text cursor-pointer')} onClick={onEdit ? () => onEdit('bio') : undefined}>
             <MessageContent content={user.bio} guildId={guildId} className="text-sm" />
           </div>
+        ) : onEdit ? (
+          <button className="edit-text edit-empty mt-3 w-full text-left rounded-lg border border-dashed border-[var(--line-strong)] p-3 text-sm" onClick={() => onEdit('bio')}>
+            Write something about you
+          </button>
         ) : null}
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
