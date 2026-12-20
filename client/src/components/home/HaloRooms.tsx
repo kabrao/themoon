@@ -8,6 +8,7 @@ import { Avatar } from '../Avatar';
 import type { LiveRoom } from '../layout/convo';
 import { openDm } from '../profile/ProfilePopout';
 import { FaceFlag, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStatus, useNames, usePeopleOrder, useRoomLine, useSpeaking, useYourRooms } from './rooms';
+import { personProps } from '../profile/personMenu';
 
 /**
  * Cinematic night: every live room is a soft halo of light in the sky, with the people in it as
@@ -289,7 +290,7 @@ function HaloFace({ id, guildId, x, y, size, back }: { id: string; guildId: stri
   const speaking = useSpeaking(id);
   const name = useStore((s) => displayName(s, id, guildId));
   return (
-    <span className={cn('halo-face', back && 'is-back', speaking && 'is-talking')} style={{ left: x, top: y }}>
+    <span className={cn('halo-face', back && 'is-back', speaking && 'is-talking')} style={{ left: x, top: y }} {...personProps(id, guildId)}>
       <span className="halo-ring">
         <Avatar userId={id} size={size} />
         <FaceFlag id={id} />
@@ -326,7 +327,7 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
         const y = Math.sin(a) * ry;
         const back = y < -1;
         return (
-          <span key={id} className={cn('halo-face', back && 'is-back')} style={{ left: x, top: y }}>
+          <span key={id} className={cn('halo-face', back && 'is-back')} style={{ left: x, top: y }} {...personProps(id, null)}>
             <button type="button" className="halo-ring is-online press" onClick={() => void openDm(id, navigate)} aria-label={`Message ${names[i]}`}>
               <Avatar userId={id} size={Math.round(back ? face * 0.86 : face)} />
             </button>

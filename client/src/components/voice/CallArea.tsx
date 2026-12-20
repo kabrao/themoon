@@ -8,6 +8,7 @@ import { Avatar } from '../Avatar';
 import { Button } from '../ui';
 import { cn } from '../../lib/format';
 import { VoiceStage, useAnyScreen } from './VoiceStage';
+import { personProps } from '../profile/personMenu';
 
 /** The top part of a DM when a call is going on. */
 export function CallArea({ channel }: { channel: Channel }) {
@@ -53,7 +54,9 @@ export function CallArea({ channel }: { channel: Channel }) {
     <div className="shrink-0 border-b border-black/40 bg-night-0 px-6 py-6 flex flex-col items-center">
       <div className="flex -space-x-3">
         {inVoice.map((id) => (
-          <Avatar key={id} userId={id} size={64} className="ring-4 ring-night-0" />
+          <span key={id} {...personProps(id, null)} className="inline-flex">
+            <Avatar userId={id} size={64} className="ring-4 ring-night-0" />
+          </span>
         ))}
       </div>
       <p className="text-dust mt-3">Call in progress</p>

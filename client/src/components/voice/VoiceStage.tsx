@@ -3,13 +3,13 @@ import { Track, type Participant, type VideoTrack } from 'livekit-client';
 import { Eye, EyeOff, Headphones, HeadphoneOff, LayoutGrid, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import { cn, rangeFill } from '../../lib/format';
 import { displayName, jsonEq, useStore } from '../../lib/store';
-import { openProfile } from '../../lib/ui';
 import { bannerUrl, idColor } from '../../lib/urls';
 import { usePrefs } from '../../lib/prefs';
 import { getRoom, leaveVoice, setStreamVolume, stopScreenShare, toggleCamera, toggleDeafen, toggleMute, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { Tooltip } from '../ui';
 import { ScreenShareMenu } from './ScreenShareMenu';
+import { personProps } from '../profile/personMenu';
 
 export interface Tile {
   key: string;
@@ -311,11 +311,7 @@ function TileView({ tile, guildId, focused, small, onClick }: { tile: Tile; guil
       ref={box}
       onClick={onClick}
       onDoubleClick={fullscreen}
-      onContextMenu={(e) => {
-        if (tile.isLocal) return;
-        e.preventDefault();
-        openProfile({ userId: tile.identity, guildId, rect: new DOMRect(e.clientX, e.clientY, 0, 0), side: 'right' });
-      }}
+      {...personProps(tile.identity, guildId)}
       className={cn(
         'pop-in group relative rounded-card overflow-hidden cursor-pointer bg-night-3 select-none w-full h-full transition-shadow duration-200',
         speaking && 'shadow-[inset_0_0_0_3px_var(--color-mint),0_0_30px_-6px_rgb(94_211_162/0.5)]',

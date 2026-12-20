@@ -5,6 +5,9 @@ import type { Channel, PresenceStatus } from '../../lib/types';
 import { openModal, openProfile } from '../../lib/ui';
 import { Avatar, statusLabel } from '../Avatar';
 import { Tooltip } from '../ui';
+import { personProps } from '../profile/personMenu';
+import { isTimedOut } from '../../lib/types';
+import { timeoutEnds } from '../../lib/format';
 
 interface Row {
   id: string;
@@ -54,6 +57,10 @@ function buildSections(s: State, guildId: string): Section[] {
 }
 
 function MemberRow({ row, guildId, implied }: { row: Row; guildId: string | null; implied: PresenceStatus | null }) {
+  const timeout = useStore((s) => {
+    const t = guildId ? s.members[guildId]?.[row.id]?.timeoutUntil : null;
+    return isTimedOut(t) ? t! : null;
+  });
   // The section title already says "Online" or "Offline", so the row only says its status when it adds something
   const label = row.status === implied || (implied === 'online' && row.status === 'offline') ? '' : statusLabel(row.status);
   const line = row.custom || label;
@@ -64,6 +71,7 @@ function MemberRow({ row, guildId, implied }: { row: Row; guildId: string | null
         row.status === 'offline' && 'opacity-55 hover:opacity-100',
       )}
       onClick={(e) => openProfile({ userId: row.id, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'left' })}
+      {...personProps(row.id, guildId)}
     >
       <Avatar userId={row.id} size={40} status={row.status} cutout="var(--color-night-2)" />
       <span className="min-w-0 flex-1">
@@ -77,7 +85,11 @@ function MemberRow({ row, guildId, implied }: { row: Row; guildId: string | null
             </Tooltip>
           ) : null}
         </span>
-        {line ? <span className="block truncate text-[13px] leading-5 text-shade">{line}</span> : null}
+        {timeout ? (
+          <span className="block truncate text-[13px] leading-5 text-amber">Timed out until {timeoutEnds(timeout)}</span>
+        ) : line ? (
+          <span className="block truncate text-[13px] leading-5 text-shade">{line}</span>
+        ) : null}
       </span>
     </button>
   );

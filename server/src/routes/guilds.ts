@@ -299,11 +299,11 @@ guildsRouter.get('/guilds/:guildId/bans', async (req, res) => {
   const a = await guildAccess(idParam(req, 'guildId'), me(req));
   requirePerm(a, Permissions.BAN_MEMBERS);
   const rows = await q(
-    `select b.reason, b.created_at, u.* from guild_bans b join users u on u.id = b.user_id
+    `select b.reason, b.created_at, b.banned_by, u.* from guild_bans b join users u on u.id = b.user_id
       where b.guild_id = $1 order by b.created_at desc`,
     [a.guild.id],
   );
-  const out: Ban[] = rows.map((r) => ({ user: toPublicUser(r), reason: r.reason, createdAt: r.created_at.toISOString() }));
+  const out: Ban[] = rows.map((r) => ({ user: toPublicUser(r), reason: r.reason, createdAt: r.created_at.toISOString(), bannedById: r.banned_by ?? null }));
   res.json(out);
 });
 

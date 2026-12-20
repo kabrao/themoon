@@ -51,6 +51,8 @@ function renderModal(modal: ModalSpec) {
       return <ConfirmModal spec={modal} />;
     case 'moderate':
       return <ModerateModal spec={modal} />;
+    case 'nickname':
+      return <NicknameModal spec={modal} />;
     default:
       return null;
   }
@@ -177,6 +179,44 @@ function ModerateModal({ spec }: { spec: Extract<ModalSpec, { type: 'moderate' }
           </Button>
           <Button variant={action === 'timeout' ? 'primary' : 'danger'} loading={busy} onClick={() => void go()}>
             {action === 'timeout' ? 'Time out' : action === 'kick' ? 'Remove' : 'Ban'}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function NicknameModal({ spec }: { spec: Extract<ModalSpec, { type: 'nickname' }> }) {
+  const { guildId, userId } = spec;
+  const current = useStore((s) => s.members[guildId]?.[userId]?.nickname ?? '');
+  const isMe = useStore((s) => s.me?.id === userId);
+  const placeholder = useStore((s) => displayName(s, userId, null));
+  const [nick, setNick] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const leave = () => (spec.back ? openModal(spec.back) : closeModal());
+  const save = async () => {
+    setBusy(true);
+    try {
+      await patch(`/guilds/${guildId}/members/${isMe ? '@me' : userId}`, { nickname: nick.trim() || null });
+      leave();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal onClose={leave} title="Change nickname">
+      <div className="px-6 pb-6 pt-3 space-y-4">
+        <p className="text-sm text-dust">Nicknames only show in this space. Leave it empty to use {isMe ? 'your' : 'their'} display name.</p>
+        <Input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={32} placeholder={placeholder} autoFocus onKeyDown={(e) => e.key === 'Enter' && void save()} />
+        {error ? <p className="text-sm text-rose">{error}</p> : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={leave}>
+            Cancel
+          </Button>
+          <Button onClick={() => void save()} loading={busy}>
+            Save
           </Button>
         </div>
       </div>

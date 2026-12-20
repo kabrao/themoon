@@ -10,8 +10,9 @@ import { EMOJI_NAME_REGEX, Limits, PERMISSION_INFO, TIMEOUT_CHOICES, isTimedOut 
 import { closeModal, confirmDialog, copyText, openModal, toast, toastError } from '../../lib/ui';
 import { emojiUrl, inviteUrl } from '../../lib/urls';
 import { Avatar, GuildIcon } from '../Avatar';
-import { Button, Field, Input, MenuList, Popover, Switch, type MenuItem } from '../ui';
+import { Button, Field, Input, MenuList, Popover, Switch, openContextMenu, type MenuItem } from '../ui';
 import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { moderationItems } from '../profile/personMenu';
 
 export function GuildSettings({ guildId, section }: { guildId: string; section?: string }) {
   const guild = useStore((s) => s.guilds[guildId]);
@@ -446,16 +447,8 @@ function Members({ guildId }: { guildId: string }) {
       });
     }
     if (!mod) return out;
-    const timedOut = isTimedOut(getState().members[guildId]?.[userId]?.timeoutUntil);
-    if (can(perms, Permissions.KICK_MEMBERS)) {
-      out.push(
-        timedOut
-          ? { label: 'End timeout', onClick: () => void del(`/guilds/${guildId}/members/${userId}/timeout`).catch(toastError) }
-          : { label: 'Time out', onClick: () => moderate(userId, 'timeout') },
-        { label: 'Remove from space', danger: true, onClick: () => moderate(userId, 'kick') },
-      );
-    }
-    if (can(perms, Permissions.BAN_MEMBERS)) out.push({ label: 'Ban', danger: true, onClick: () => moderate(userId, 'ban') });
+    if (out.length) out.push({ separator: true });
+    out.push(...moderationItems(guildId, userId, { back }));
     return out;
   };
 
@@ -470,7 +463,14 @@ function Members({ guildId }: { guildId: string }) {
         {shown.map((m) => {
           const mod = canModerate(getState(), guildId, m.userId);
           return (
-            <div key={m.userId} className="flex items-center gap-3 p-2 rounded-lg hover:bg-night-1">
+            <div
+              key={m.userId}
+              className="flex items-center gap-3 p-2 rounded-lg hover:bg-night-1"
+              onContextMenu={(e) => {
+                const items = m.userId === meId ? [] : memberActions(m.userId, mod);
+                if (items.length) openContextMenu(e, items);
+              }}
+            >
               <Avatar userId={m.userId} size={36} />
               <div className="flex-1 min-w-0">
                 <div className="font-medium truncate flex items-center gap-1.5">
@@ -607,6 +607,7 @@ function Bans({ guildId }: { guildId: string }) {
               <div className="font-medium truncate">{b.user.displayName || b.user.username}</div>
               <div className="text-xs text-shade">
                 Banned {formatDate(b.createdAt)}
+                {b.bannedById ? ` by ${displayName(getState(), b.bannedById, guildId)}` : ''}
                 {b.reason ? `: ${b.reason}` : ''}
               </div>
             </div>
