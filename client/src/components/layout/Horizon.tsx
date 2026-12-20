@@ -17,7 +17,7 @@ import { TabStrip } from './TabStrip';
 export function Horizon() {
   return (
     <header className="horizon-band shrink-0 relative z-20 flex flex-col" aria-label="Your chats">
-      <div className="horizon-row flex items-stretch gap-2 pl-1 pr-2 md:pl-3 md:pr-4 h-[52px] max-sm:h-[46px]">
+      <div className="horizon-row flex items-stretch gap-2 pl-1 md:pl-3 h-[52px] max-sm:h-[46px]">
         <div className="min-w-0 flex-1 flex">
           <TabStrip />
         </div>
@@ -29,7 +29,7 @@ export function Horizon() {
             </button>
           </Tooltip>
           <FriendsButton />
-          <MeButton size={32} />
+          <MeButton size={34} />
         </div>
       </div>
       <PhoneVoice />

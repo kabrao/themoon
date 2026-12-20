@@ -1294,6 +1294,15 @@ button:disabled {
     padding: 0 calc(max(20px, 4vw - 12px) + var(--wco-right)) 0 12px;
   }
 }
+/* a chat's band keeps the same right edge as home's top, so Friends and your picture never jump */
+.horizon-row {
+  padding-right: calc(8px + var(--wco-right));
+}
+@media (min-width: 768px) {
+  .horizon-row {
+    padding-right: calc(max(20px, 4vw - 12px) + var(--wco-right));
+  }
+}
 .home-find {
   background: rgb(255 255 255 / 0.035);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -2605,9 +2614,6 @@ button.card-ring:hover {
 [data-frame='overlay'] .home-top :is(button, a, input, [role='tab'], .tab-item),
 [data-frame='overlay'] .horizon-row :is(button, a, input, [role='tab'], .tab-item) {
   -webkit-app-region: no-drag;
-}
-[data-frame='overlay'] .horizon-row {
-  padding-right: calc(12px + var(--wco-right));
 }
 
 @media (max-width: 767px) {
