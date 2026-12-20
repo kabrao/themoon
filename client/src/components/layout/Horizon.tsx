@@ -53,10 +53,14 @@ export function FriendsButton() {
 
 function useBandRoom() {
   const inRoom = useVoice((s) => (s.status !== 'idle' ? s.channelId : null));
+  const live = useStore((s) => liveRooms(s), jsonEq);
+  const path = useLocation().pathname;
+  // Looking at the room (or DM call) you're in? Its page has the call buttons already.
+  const here = !!inRoom && path.split('/').pop() === inRoom;
   // the room you're looking at already has its own big Join on the page, so the band offers another one
-  const openId = useLocation().pathname.match(/^\/channels\/[^/]+\/([^/?#]+)/)?.[1] ?? null;
-  const live = useStore((s) => liveRooms(s), jsonEq).filter((r) => r.id !== openId);
-  return { inRoom, room: live[0] ?? null, more: Math.max(0, live.length - 1) };
+  const openId = path.match(/^\/channels\/[^/]+\/([^/?#]+)/)?.[1] ?? null;
+  const others = live.filter((r) => r.id !== openId);
+  return { inRoom, here, room: others[0] ?? null, more: Math.max(0, others.length - 1) };
 }
 
 function join(navigate: ReturnType<typeof useNavigate>, room: LiveRoom) {
@@ -67,27 +71,27 @@ function join(navigate: ReturnType<typeof useNavigate>, room: LiveRoom) {
 /** The busiest live room with a Join button, or your call while you're in one. */
 function BandRoom() {
   const navigate = useNavigate();
-  const { inRoom, room, more } = useBandRoom();
+  const { inRoom, here, room, more } = useBandRoom();
   if (inRoom) {
     return (
       <div className="max-md:hidden mr-1">
-        <CallPill />
+        <CallPill here={here} />
       </div>
     );
   }
   if (!room) return null;
-  const here = `${room.people.length} here`;
+  const hereText = `${room.people.length} here`;
   return (
     <button
       onClick={() => join(navigate, room)}
       className="group max-md:hidden slide-up press mr-1 flex items-center gap-2.5 h-10 pl-2 pr-1 rounded-card ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.04] text-left transition-colors"
-      aria-label={`Join ${room.name}, ${here}`}
+      aria-label={`Join ${room.name}, ${hereText}`}
     >
       <RoomDot size={24} />
       <span className="min-w-0 max-xl:hidden">
         <span className="block font-display text-[17px] leading-none truncate max-w-[140px]">{room.name}</span>
         <span className="block text-[11px] text-dust mt-0.5 whitespace-nowrap">
-          {here}
+          {hereText}
           {more ? `, ${more} more ${more === 1 ? 'room' : 'rooms'} live` : room.guildId ? `, ${room.where}` : ''}
         </span>
       </span>
@@ -108,8 +112,10 @@ function BandRoom() {
  */
 function PhoneVoice() {
   const navigate = useNavigate();
-  const { inRoom, room } = useBandRoom();
+  const { inRoom, here, room } = useBandRoom();
   if (inRoom) {
+    // On a phone the room's own page says where you are and who's there: no second line.
+    if (here) return null;
     return (
       <div className="phone-band is-call md:hidden px-2 pb-1">
         <CallPill />

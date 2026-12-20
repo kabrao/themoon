@@ -397,6 +397,16 @@ button:disabled {
 [data-fade='lr'] {
   mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 }
+/* The same for an up-and-down scroller (the people beside a voice room's big picture) */
+[data-vfade='b'] {
+  mask-image: linear-gradient(180deg, #000 calc(100% - 40px), transparent);
+}
+[data-vfade='t'] {
+  mask-image: linear-gradient(180deg, transparent, #000 40px);
+}
+[data-vfade='tb'] {
+  mask-image: linear-gradient(180deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
 
 }
 

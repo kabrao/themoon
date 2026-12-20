@@ -82,6 +82,8 @@ interface VoiceUI {
   seen: Record<string, StreamSeen & { at: number }>;
   /** your share can't film TheMoon itself (a window is shared, or the app keeps itself out), so the live preview is safe */
   shareLoopFree: boolean;
+  /** whose stream you clicked to watch: only that one plays its sound and gets full size */
+  watching: string | null;
   error: string | null;
   /** the room whose last join failed (its page shows `error` under a "Try again" button) */
   failedChannelId: string | null;
@@ -105,6 +107,7 @@ export const useVoice = createWithEqualityFn<VoiceUI>()(() => ({
   quality: {},
   seen: {},
   shareLoopFree: false,
+  watching: null,
   error: null,
   failedChannelId: null,
 }), Object.is);
@@ -155,10 +158,11 @@ function volumeFor(identity: string, stream: boolean): number {
 }
 
 function applyAudio() {
-  const deaf = useVoice.getState().selfDeaf;
+  const { selfDeaf: deaf, watching } = useVoice.getState();
   for (const [key, el] of audioEls) {
     const [identity, , source] = key.split('|');
-    el.muted = deaf;
+    // A stream's sound plays only while you watch it.
+    el.muted = deaf || (source === Track.Source.ScreenShareAudio && watching !== identity);
     el.volume = volumeFor(identity, source === Track.Source.ScreenShareAudio);
   }
 }
@@ -540,6 +544,7 @@ function cleanup(emitLeave: boolean) {
     quality: {},
     seen: {},
     shareLoopFree: false,
+    watching: null,
     needsAudioUnlock: false,
     version: useVoice.getState().version + 1,
   });
@@ -979,6 +984,13 @@ export function setUserVolume(userId: string, volume: number) {
   applyAudio();
 }
 
+/** Start (or stop, with null) watching someone's stream: its sound plays and the picture goes full size. */
+export function watchStream(identity: string | null) {
+  if (useVoice.getState().watching === identity) return;
+  vset({ watching: identity });
+  applyAudio();
+}
+
 /** The volume of someone's stream sound (a game, a video), separate from their voice. */
 export function setStreamVolume(userId: string, volume: number) {
   setPrefs((p) => ({ streamVolumes: { ...p.streamVolumes, [userId]: volume } }));
@@ -1109,7 +1121,8 @@ setInterval(() => {
   for (const rp of r.remoteParticipants.values()) {
     const pub = rp.getTrackPublication(Track.Source.ScreenShare);
     const receiver: RTCRtpReceiver | undefined = (pub?.track as any)?.receiver;
-    if (!pub?.isSubscribed || !receiver) continue;
+    // Only for the stream you watch: the small preview before you click isn't what you'd see.
+    if (!pub?.isSubscribed || !receiver || useVoice.getState().watching !== rp.identity) continue;
     void receiver
       .getStats()
       .then((report) => {

@@ -106,7 +106,7 @@ export function VoiceCapsule() {
  * Your call, small enough for the top of a chat: where you are, who you're with, and mute, sound
  * and leave. Click the name to go back to the call.
  */
-export function CallPill() {
+export function CallPill({ here }: { here?: boolean } = {}) {
   const navigate = useNavigate();
   const v = useVoice((s) => ({ status: s.status, channelId: s.channelId, guildId: s.guildId, deaf: s.selfDeaf }), shallow);
   const meId = useStore((s) => s.me?.id);
@@ -157,15 +157,20 @@ export function CallPill() {
           </span>
         ) : null}
       </button>
-      <MicButton />
-      <CapsuleButton label={v.deaf ? 'Undeafen' : 'Deafen'} on={v.deaf} onClick={() => void toggleDeafen()}>
-        {v.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
-      </CapsuleButton>
-      <Tooltip label="Leave">
-        <button aria-label="Leave" onClick={leaveVoice} className="press w-9 h-9 rounded-xl bg-rose text-snow flex items-center justify-center hover:bg-rose-lo">
-          <PhoneOff size={17} />
-        </button>
-      </Tooltip>
+      {/* In the room itself, its own bar at the bottom has these: one set of call buttons on screen. */}
+      {here ? null : (
+        <>
+          <MicButton />
+          <CapsuleButton label={v.deaf ? 'Undeafen' : 'Deafen'} on={v.deaf} onClick={() => void toggleDeafen()}>
+            {v.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
+          </CapsuleButton>
+          <Tooltip label="Leave">
+            <button aria-label="Leave" onClick={leaveVoice} className="press w-9 h-9 rounded-xl bg-rose text-snow flex items-center justify-center hover:bg-rose-lo">
+              <PhoneOff size={17} />
+            </button>
+          </Tooltip>
+        </>
+      )}
     </div>
   );
 }
