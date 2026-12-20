@@ -202,12 +202,25 @@ function scheduleReconnect(s: AppSocket, onUnauthorized: () => void) {
   }, retryDelay);
 }
 
+let offlineHooked = false;
+
 export function connectSocket(onUnauthorized: () => void) {
   if (socket) return socket;
   sessionEnded = false;
   retryDelay = 3000;
   const s = (socket = io({ path: '/socket.io', transports: ['websocket', 'polling'], withCredentials: true }) as AppSocket);
   socket.on('connect', () => S.setConnected(true));
+  // The browser knows at once when the network drops; the live connection would only notice when its
+  // heartbeat times out (about half a minute). So show "Reconnecting" now, and close the dead
+  // connection so it starts reconnecting (and messages wait to be sent) right away.
+  if (!offlineHooked) {
+    offlineHooked = true;
+    window.addEventListener('offline', () => {
+      if (!socket) return;
+      S.setConnected(false);
+      socket.io.engine?.close();
+    });
+  }
   socket.on('disconnect', (reason) => {
     isReady = false;
     S.setConnected(false);
