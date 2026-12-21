@@ -1,41 +1,70 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { createPortal } from 'react-dom';
-import { useFadeEdges } from '../layout/bits';
+import { Button, useDialogFocus } from '../ui';
 
 export interface NavItem {
   key: string;
   label: string;
+  /** A small lucide icon for the row. */
+  icon?: ReactNode;
   danger?: boolean;
-  onClick?: () => void;
+}
+
+const PHONE = '(max-width: 767px)';
+
+function usePhone() {
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE);
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
 }
 
 /**
- * Settings as a popup: a centered sheet over the dimmed, blurred app, with its sections as tabs
- * along the top. Esc, the × or a click outside closes it; it scrolls inside. On phones it's a
- * full-height sheet. Items with onClick (like Log out) sit at the right of the header.
+ * Settings as a popup: a centered sheet over the dimmed, blurred app. On desktop a quiet list of
+ * sections runs down the left (grouped, with small labels) and the open section fills the right.
+ * On phones it's a full-height sheet that starts on the list; picking a row opens that section as
+ * its own page with a back button. Esc, the × or a click outside closes it.
+ *
+ * `startOnList`: on phones, open on the list rather than on `active` (when no section was asked for).
  */
 export function SettingsShell({
   title = 'Settings',
+  icon,
   groups,
   active,
   onSelect,
   onClose,
+  footer,
+  startOnList = true,
   children,
 }: {
   title?: string;
+  /** Shown before the title in the list's header (a space's picture). */
+  icon?: ReactNode;
   groups: { title?: string; items: NavItem[] }[];
   active: string;
   onSelect: (key: string) => void;
   onClose: () => void;
+  /** Quiet extras at the bottom of the list (the app's version and updates). */
+  footer?: ReactNode;
+  startOnList?: boolean;
   children: ReactNode;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
-  const tabs = useRef<HTMLDivElement>(null);
+  const nav = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const downOnBackdrop = useRef(false);
-  useFadeEdges(tabs);
+  const phone = usePhone();
+  const [onList, setOnList] = useState(startOnList);
+  const showList = phone && onList;
+  const panelId = useId();
+  const titleId = useId();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -46,31 +75,46 @@ export function SettingsShell({
   }, [onClose]);
 
   // focus moves into the popup when it opens, and goes back where it was when it closes
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    sheet.current?.focus({ preventScroll: true });
-    return () => before?.focus?.({ preventScroll: true });
-  }, []);
+  // (and Tab stays inside it while it's open). The sheet itself takes it, so nothing lights up
+  // on open; the first Tab lands on the open section's row (or, on a phone's page, Back).
+  useDialogFocus(sheet);
 
-  // a new section starts at the top, and its tab comes into view
+  // a new section starts at the top
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
-    // on phones the row scrolls, so the open tab is centred; on wider screens only scroll if it's cut off
-    const narrow = window.matchMedia('(max-width: 640px)').matches;
-    tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: narrow ? 'center' : 'nearest' });
   }, [active]);
 
-  const sections = groups.map((g) => g.items.filter((it) => !it.onClick)).filter((g) => g.length);
-  const actions = groups.flatMap((g) => g.items.filter((it) => it.onClick));
-  const all = sections.flat();
-  const move = (dir: number) => {
-    const i = all.findIndex((it) => it.key === active);
-    const next = all[(i + dir + all.length) % all.length];
-    if (next) {
-      onSelect(next.key);
-      requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>(`[data-key="${next.key}"]`)?.focus());
+  const sections = groups.filter((g) => g.items.length);
+  const all = sections.flatMap((g) => g.items);
+  // the rows are always there (only hidden on a phone's page), so focus moves at once and a quick
+  // second arrow press counts from the right row
+  const focusRow = (key: string) => nav.current?.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
+  const move = (to: number) => {
+    const next = all[(to + all.length) % all.length];
+    if (!next) return;
+    // on phones the arrows only move focus: opening a page is a deliberate tap or Enter
+    if (!phone) onSelect(next.key);
+    focusRow(next.key);
+  };
+  const open = (key: string) => {
+    onSelect(key);
+    if (phone) {
+      setOnList(false);
+      // the page's back button takes focus, so a screen reader lands on the new page
+      requestAnimationFrame(() => sheet.current?.querySelector<HTMLElement>('[data-back]')?.focus({ preventScroll: true }));
     }
   };
+  const back = () => {
+    setOnList(true);
+    requestAnimationFrame(() => focusRow(active));
+  };
+  const current = all.find((it) => it.key === active);
+
+  const close = (
+    <button onClick={onClose} className="settings-close press" aria-label="Close settings" title="Close (Esc)">
+      <X size={18} />
+    </button>
+  );
 
   return createPortal(
     <div
@@ -80,61 +124,115 @@ export function SettingsShell({
         if (downOnBackdrop.current && e.target === e.currentTarget) onClose();
       }}
     >
-      <div ref={sheet} className="settings-sheet pop-in" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-settings tabIndex={-1}>
-        <header className="settings-head">
-          <h2 id="settings-title" className="font-display truncate">
-            {title}
-          </h2>
-          <div className="ml-auto flex items-center gap-1 shrink-0">
-            {actions.map((it) => (
-              <button key={it.key} onClick={it.onClick} className={cn('press h-9 px-3.5 rounded-full text-[13.5px] font-medium', it.danger ? 'text-rose hover:bg-rose/10' : 'text-dust hover:text-regolith hover:bg-white/[0.06]')}>
-                {it.label}
-              </button>
-            ))}
-            <button onClick={onClose} className="settings-close press" aria-label="Close settings" title="Close (Esc)">
-              <X size={18} />
-            </button>
+      <div
+        ref={sheet}
+        className="settings-sheet pop-in"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        data-settings
+        data-view={showList ? 'list' : 'page'}
+        tabIndex={-1}
+      >
+        <nav className="settings-nav scroll-thin" aria-labelledby={titleId}>
+          <div className={icon ? 'settings-nav-head has-icon' : 'settings-nav-head'}>
+            {icon ? <span className="shrink-0">{icon}</span> : null}
+            <h2 id={titleId} className="font-display">
+              {title}
+            </h2>
+            <span className="settings-nav-close">{close}</span>
           </div>
-        </header>
-        <div
-          ref={tabs}
-          className="settings-tabs scroll-none"
-          role="tablist"
-          aria-label="Settings sections"
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowRight') move(1);
-            else if (e.key === 'ArrowLeft') move(-1);
-            else return;
-            e.preventDefault();
-          }}
-        >
-          {sections.map((items, gi) => (
-            <div key={gi} className="settings-tab-group">
-              {items.map((it) => (
-                <button
-                  key={it.key}
-                  data-key={it.key}
-                  role="tab"
-                  aria-selected={active === it.key}
-                  tabIndex={active === it.key ? 0 : -1}
-                  onClick={() => onSelect(it.key)}
-                  data-label={it.label}
-                  className={cn('settings-tab', it.danger && 'is-danger')}
-                >
-                  {it.label}
-                </button>
-              ))}
+          <div
+            ref={nav}
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label="Settings sections"
+            onKeyDown={(e) => {
+              const i = all.findIndex((it) => it.key === (document.activeElement as HTMLElement | null)?.dataset.key);
+              if (e.key === 'ArrowDown') move(i + 1);
+              else if (e.key === 'ArrowUp') move(i - 1);
+              else if (e.key === 'Home') move(0);
+              else if (e.key === 'End') move(all.length - 1);
+              else return;
+              e.preventDefault();
+            }}
+          >
+            {sections.map((g, gi) => (
+              <div key={gi} className="settings-group" role="presentation">
+                {g.title ? (
+                  <div className="settings-group-label" aria-hidden>
+                    {g.title}
+                  </div>
+                ) : null}
+                <div className="settings-group-rows" role="presentation">
+                  {g.items.map((it) => (
+                    <button
+                      key={it.key}
+                      data-key={it.key}
+                      role="tab"
+                      id={`${panelId}-${it.key}`}
+                      aria-selected={active === it.key}
+                      aria-controls={panelId}
+                      tabIndex={active === it.key ? 0 : -1}
+                      onClick={() => open(it.key)}
+                      className={cn('settings-row', it.danger && 'is-danger')}
+                    >
+                      {it.icon ? <span className="settings-row-icon">{it.icon}</span> : null}
+                      <span className="flex-1 min-w-0 truncate">{it.label}</span>
+                      <ChevronRight size={16} className="settings-row-chev" aria-hidden />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          {footer ? <div className="settings-foot">{footer}</div> : null}
+        </nav>
+        <div className="settings-main">
+          <div className="settings-bar">
+            <button data-back onClick={back} className="settings-back press" aria-label={`Back to ${title}`}>
+              <ChevronLeft size={20} />
+              <span className="truncate">{title}</span>
+            </button>
+            {close}
+          </div>
+          <div
+            ref={body}
+            id={panelId}
+            className="settings-body scroll-thin"
+            role="tabpanel"
+            aria-labelledby={current ? `${panelId}-${current.key}` : undefined}
+            tabIndex={-1}
+          >
+            <div key={active} className="view-in settings-page">
+              {children}
             </div>
-          ))}
-        </div>
-        <div ref={body} className="settings-body scroll-thin" role="tabpanel">
-          <div key={active} className="view-in settings-page">
-            {children}
           </div>
         </div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * The one way settings save: this bar floats up at the bottom of the section only once something
+ * has changed, with Reset (when given) and Save. Nothing changed, nothing to save, no bar.
+ */
+export function SaveBar({ show, onSave, onReset, busy, disabled }: { show: boolean; onSave: () => void; onReset?: () => void; busy?: boolean; disabled?: boolean }) {
+  if (!show) return null;
+  return (
+    <div className="settings-savebar glass slide-up" role="region" aria-label="Unsaved changes">
+      <span className="flex-1 min-w-0 text-sm">You have unsaved changes.</span>
+      {onReset ? (
+        <Button variant="ghost" size="sm" onClick={onReset}>
+          Reset
+        </Button>
+      ) : null}
+      <Button variant="primary" size="sm" onClick={onSave} loading={busy} disabled={disabled}>
+        Save changes
+      </Button>
+    </div>
   );
 }
 
@@ -147,7 +245,7 @@ export function SectionTitle({ children, sub }: { children: ReactNode; sub?: Rea
   );
 }
 
-/** A smaller heading for a group inside a section (like Theme or Sound under Look, sound and updates). */
+/** A smaller heading for a group inside a section (like Theme or Motion under Look and motion). */
 export function SubTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div className="mb-3">
@@ -172,9 +270,21 @@ export function RangeField({ label, value, hint, children }: { label: ReactNode;
   );
 }
 
-/** A raised panel. `flush` leaves out the padding, for lists whose rows run edge to edge. */
-export function Card({ children, className, flush }: { children: ReactNode; className?: string; flush?: boolean }) {
-  return <div className={cn('rounded-card bg-night-1 border border-[var(--line)]', !flush && 'p-5', className)}>{children}</div>;
+/** A raised panel. `flush` leaves out the padding, for lists whose rows run edge to edge.
+ *  Cards always run the full width of the section, so every section has one right edge; the
+ *  text fields inside keep a readable width (`.settings-fields`). */
+export function Card({ children, className, flush, title, sub }: { children: ReactNode; className?: string; flush?: boolean; title?: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className={cn('rounded-card bg-night-1 border border-[var(--line)]', !flush && 'p-5', className)}>
+      {title ? (
+        <div className="mb-4">
+          <h3 className="text-base font-semibold text-regolith">{title}</h3>
+          {sub ? <p className="text-[13px] text-dust mt-0.5 max-w-[68ch]">{sub}</p> : null}
+        </div>
+      ) : null}
+      {children}
+    </div>
+  );
 }
 
 export const SWATCHES = [0xf1dca7, 0xef6474, 0xf2b45c, 0x5ed3a2, 0x5cc6f2, 0x8fb4ff, 0xb58cff, 0xe98fd0, 0x9fd35e, 0xa7aecb, 0x7d8cff, 0xff8a5c];

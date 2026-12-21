@@ -33,6 +33,8 @@ import { Reactions } from './Reactions';
 import { collectLinks, parseMarkdown } from '../../lib/markdown';
 import { personProps } from '../profile/personMenu';
 import { moderationItems } from '../profile/personMenu';
+import { lastPointerWasTouch } from '../ui/ActionSheet';
+import { MessageSheet } from './MessageSheet';
 
 export interface MessageItemProps {
   m: ChatMessage;
@@ -167,12 +169,12 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
     );
   }
   return (
-    <div className="msg-row flex items-center gap-3 px-4 sm:px-6 md:px-8 py-1.5 mt-1.5">
+    <div id={`msg-${m.id}`} role="article" aria-labelledby={`msg-${m.id}-text`} className="msg-row flex items-center gap-3 px-4 sm:px-6 md:px-8 py-1.5 mt-1.5">
       <div className="w-[38px] shrink-0 flex justify-center">
         <span className="w-7 h-7 rounded-full ring-1 ring-white/[0.1] flex items-center justify-center">{icon}</span>
       </div>
-      <div className="min-w-0 text-[13.5px] text-dust">
-        <span className="min-w-0">
+      <div className="min-w-0 text-[13px] text-dust">
+        <span id={`msg-${m.id}-text`} className="min-w-0">
           {body}
           {time}
         </span>
@@ -186,7 +188,7 @@ function ReplyLine({ m, guildId, onJump, mine }: { m: Message; guildId: string |
   const author = useStore((s) => (r?.authorId ? s.users[r.authorId] : null));
   return (
     <div
-      className={cn('flex items-center gap-1.5 max-w-full min-w-0 mb-0.5 text-[12.5px] text-shade', mine && 'opacity-95')}
+      className={cn('flex items-center gap-1.5 max-w-full min-w-0 mb-0.5 text-[12px] text-shade', mine && 'opacity-95')}
     >
       <CornerUpLeft size={12} className="shrink-0" />
       {r ? (
@@ -293,6 +295,10 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   const compact = false;
   const [reactAnchor, setReactAnchor] = useState<DOMRect | null>(null);
   const [moreAnchor, setMoreAnchor] = useState<DOMRect | null>(null);
+  // phones: holding the message opens a sheet from the bottom edge instead of the menu
+  const [sheet, setSheet] = useState(false);
+  // the emoji picker opened from the sheet sits centred over the bottom edge, where the sheet was
+  const [reactFromSheet, setReactFromSheet] = useState(false);
   const guildId = channel.guildId;
   const isDm = !guildId;
   const mine = m.authorId === meId;
@@ -308,6 +314,8 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   });
   const author = useStore((s) => (m.authorId ? s.users[m.authorId] : null));
   const authorBlocked = useStore((s) => !!(m.authorId && s.blocked[m.authorId]));
+  // what a screen reader says when the message gets focus: who and when, then the message itself
+  const authorName = useStore((s) => displayName(s, m.authorId, guildId));
   const [reveal, setReveal] = useState(false);
   const lastRect = useRef<DOMRect | null>(null);
   // press and hold on a phone opens the message menu (iPhones never send a right-click)
@@ -317,7 +325,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   if (m.type !== 'default' && m.type !== 'reply') return <SystemMessage m={m} channel={channel} />;
   if (authorBlocked && !reveal) {
     return (
-      <div id={`msg-${m.id}`} className="msg-row flex items-center gap-3.5 px-4 sm:px-6 md:px-8 py-1">
+      <div id={`msg-${m.id}`} role="article" aria-label="A message from someone you blocked" className="msg-row flex items-center gap-3.5 px-4 sm:px-6 md:px-8 py-1">
         <div className="w-[38px] shrink-0" />
         <p className="text-[13px] text-shade">
           A message from someone you blocked.{' '}
@@ -350,8 +358,19 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         })(),
       ];
 
+  const openSheet = () => {
+    if (!menu.length) return;
+    navigator.vibrate?.(8);
+    setSheet(true);
+  };
   const onContext = (e: React.MouseEvent) => {
     if (!menu.length || (e.target as HTMLElement).closest('a, img, video')) return;
+    // a long press on a touch screen (Android sends it as a right-click): the sheet, not the menu
+    if (lastPointerWasTouch()) {
+      e.preventDefault();
+      if (!sheet) openSheet();
+      return;
+    }
     lastRect.current = new DOMRect(e.clientX, e.clientY, 0, 0);
     openContextMenu(e, menu);
     // one menu at a time: hide the hover toolbar until the menu closes (next click or key)
@@ -389,8 +408,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     const t = window.setTimeout(() => {
       hold.current = null;
       lastRect.current = new DOMRect(x, y, 0, 0);
-      navigator.vibrate?.(8);
-      openContextMenu({ clientX: x, clientY: y, preventDefault() {} }, menu);
+      openSheet();
     }, 480);
     hold.current = { t, x, y };
   };
@@ -404,6 +422,9 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
     <div
       id={`msg-${m.id}`}
       data-msg={m.id}
+      role="article"
+      aria-label={`${authorName}, ${formatFull(m.createdAt)}`}
+      aria-describedby={m.content && !editing ? `msg-${m.id}-text` : undefined}
       onContextMenu={(e) => {
         endHold();
         onContext(e);
@@ -425,7 +446,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       <div className="w-[38px] shrink-0">
         {grouped ? (
           <Tooltip label={formatFull(m.createdAt)}>
-            <span className="block text-right pr-0.5 pt-[3px] text-[10.5px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
+            <span className="block text-right pr-0.5 pt-[3px] text-[11px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
               {time}
             </span>
           </Tooltip>
@@ -456,7 +477,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
             <EditBox m={m} channel={channel} />
           </div>
         ) : m.content ? (
-          <div className={cn('max-w-[760px] w-full text-regolith', local && 'opacity-60')}>
+          <div id={`msg-${m.id}-text`} className={cn('max-w-[760px] w-full text-regolith', local && 'opacity-60')}>
             <MessageContent content={m.content} guildId={guildId} edited={m.editedAt} className={cn(m.failed && 'text-rose')} />
           </div>
         ) : null}
@@ -478,8 +499,8 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         </div>
         <Reactions m={m} guildId={guildId} canReact={canReact} />
         {m.failed ? (
-          <div className="text-xs text-rose mt-1 flex items-center gap-3">
-            Didn’t send.
+          <div className="text-xs text-rose mt-1 flex flex-wrap items-center gap-x-3 gap-y-1" role="alert">
+            <span>Didn’t send.{m.error ? ` ${m.error}` : ''}</span>
             <button className="text-sky hover:underline inline-flex items-center gap-1" onClick={() => retrySend(m.nonce!)}>
               <RotateCw size={12} /> Try again
             </button>
@@ -497,7 +518,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       </div>
 
       {!local && !editing ? (
-        <div className="msg-toolbar absolute right-4 sm:right-6 md:right-8 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
+        <div className="msg-toolbar absolute right-4 sm:right-6 md:right-8 -top-4 z-10 flex items-center glass rounded-control p-0.5 transition-opacity duration-100 opacity-0 pointer-events-none group-hover/msg:opacity-100 group-hover/msg:pointer-events-auto group-focus-visible/msg:opacity-100 group-focus-visible/msg:pointer-events-auto group-has-[:focus-visible]/msg:opacity-100 group-has-[:focus-visible]/msg:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto [@media(hover:none)]:hidden">
           {canReact ? (
             <IconButton label="Add reaction" onClick={(e) => setReactAnchor(e.currentTarget.getBoundingClientRect())}>
               <SmilePlus size={17} />
@@ -522,13 +543,39 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         <EmojiPickerPopover
           anchor={reactAnchor}
           guildId={guildId}
-          side="left"
-          align="start"
-          onClose={() => setReactAnchor(null)}
+          side={reactFromSheet ? 'top' : 'left'}
+          align={reactFromSheet ? 'center' : 'start'}
+          onClose={() => {
+            setReactAnchor(null);
+            setReactFromSheet(false);
+          }}
           onPick={(e) => {
             setReactAnchor(null);
+            setReactFromSheet(false);
             if (!m.reactions.find((r) => r.emoji === e)?.userIds.includes(meId ?? '')) void toggleReaction(m, e);
           }}
+        />
+      ) : null}
+      {sheet ? (
+        <MessageSheet
+          m={m}
+          guildId={guildId}
+          mine={mine}
+          canReact={canReact}
+          actions={[
+            ...(can(perms, Permissions.SEND_MESSAGES) ? [{ label: 'Reply', icon: <CornerUpLeft size={18} />, onClick: () => setReplying(channel.id, { messageId: m.id, ping: !mine }) }] : []),
+            ...(m.content ? [{ label: 'Copy text', icon: <Copy size={18} />, onClick: () => void copyText(decodeContent(m.content, guildId), 'Message copied') }] : []),
+            ...(mine ? [{ label: 'Edit message', icon: <Pencil size={18} />, onClick: () => setEditing(m.id) }] : []),
+            ...(canPin ? [{ label: m.pinned ? 'Unpin message' : 'Pin message', icon: m.pinned ? <PinOff size={18} /> : <Pin size={18} />, onClick: () => void togglePin(m) }] : []),
+          ]}
+          danger={mine || canManage ? [{ label: 'Delete message', icon: <Trash2 size={18} />, danger: true, onClick: () => confirmDelete(m) }] : []}
+          onMoreReactions={() => {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            setReactFromSheet(true);
+            setReactAnchor(new DOMRect(0, h - 12, w, 0));
+          }}
+          onClose={() => setSheet(false)}
         />
       ) : null}
       {moreAnchor ? (

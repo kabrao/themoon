@@ -25,6 +25,8 @@ export interface ChatMessage extends Message {
   /** optimistic, not yet confirmed by the server */
   pending?: boolean;
   failed?: boolean;
+  /** why it failed, shown on the message */
+  error?: string;
   /** upload progress 0..1 for pending messages with files */
   progress?: number;
   localFiles?: { name: string; size: number }[];

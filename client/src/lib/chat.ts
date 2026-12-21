@@ -282,7 +282,7 @@ export async function sendMessage(
 
   const body = { content, nonce: n, replyToId: opts.replyToId ?? null, replyPing: opts.replyPing ?? true, gif: opts.gif ? { provider, ...opts.gif } : null };
   const attempt = async () => {
-    patchPending(channel.id, n, { pending: true, failed: false, progress: files.length ? 0 : undefined });
+    patchPending(channel.id, n, { pending: true, failed: false, error: undefined, progress: files.length ? 0 : undefined });
     try {
       let msg: Message;
       if (files.length) {
@@ -299,11 +299,15 @@ export async function sendMessage(
       offline.delete(n);
       addMessage({ ...msg, nonce: n });
     } catch (err) {
-      patchPending(channel.id, n, { pending: false, failed: true });
+      // One error per failure: the message itself says why and offers Try again (no toast as well).
+      patchPending(channel.id, n, { pending: false, failed: true, error: errorMessage(err) });
       // Lost connection: try again by itself once the app is back online (see retryOfflineSends).
       if (err instanceof ApiError && err.status === 0) offline.set(n, Date.now());
       else offline.delete(n);
-      toast(errorMessage(err), 'error', { action: { label: 'Try again', run: () => retrySend(n) } });
+      // If you've moved to another chat meanwhile, the inline line can't be seen: say so once.
+      if (!location.pathname.endsWith(`/${channel.id}`)) {
+        toast(`A message to ${channel.name ? channel.name : 'a chat'} didn't send.`, 'error');
+      }
     }
   };
   retries.set(n, attempt);

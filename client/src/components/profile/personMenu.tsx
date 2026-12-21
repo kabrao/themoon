@@ -7,6 +7,7 @@ import { isTimedOut } from '../../lib/types';
 import { openModal, openProfile, toastError, type ModalSpec } from '../../lib/ui';
 import { openContextMenu, type MenuItem } from '../ui';
 import { openDm } from './ProfilePopout';
+import { lastPointerWasTouch, openPersonSheet } from '../ui/ActionSheet';
 
 /**
  * Everything I can do to a person in a space, in one place, so the right-click menu, the profile's
@@ -82,7 +83,9 @@ export function PersonMenuHost() {
       e.preventDefault();
       e.stopPropagation();
       const guildId = el.dataset.personSpace || null;
-      openContextMenu(e, personMenuItems(guildId, userId, { x: e.clientX, y: e.clientY }, (p) => navigate(p)));
+      // a long press on a phone: the person's sheet from the bottom edge
+      if (lastPointerWasTouch()) openPersonSheet(guildId, userId);
+      else openContextMenu(e, personMenuItems(guildId, userId, { x: e.clientX, y: e.clientY }, (p) => navigate(p)));
     };
     document.addEventListener('contextmenu', onMenu, true);
     return () => document.removeEventListener('contextmenu', onMenu, true);

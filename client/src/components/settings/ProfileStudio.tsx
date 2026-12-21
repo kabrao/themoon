@@ -249,7 +249,7 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
   const dropTarget = (e: React.DragEvent): Kind => ((e.target as HTMLElement).closest?.('[data-drop="banner"]') ? 'banner' : 'avatar');
 
   return (
-    <div className="profile-studio">
+    <div className="profile-studio @container">
       <input
         ref={fileInput}
         type="file"
@@ -269,11 +269,11 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
         <SaveState saving={saving} />
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-stretch lg:items-start">
+      <div className="flex flex-col @min-[600px]:flex-row gap-6 items-stretch @min-[600px]:items-start">
         {/* The stage: the card on the night of whichever theme you're looking at it in */}
         <div
           data-theme={theme ?? undefined}
-          className="studio-stage relative flex-1 min-w-0 rounded-sheet flex items-start justify-center px-3 py-5 sm:px-8 sm:py-10"
+          className="studio-stage relative flex-1 min-w-0 rounded-sheet flex items-start justify-center px-3 py-5 sm:px-5 sm:py-9"
           onDragOver={(e) => {
             if (framing || asFriend || !e.dataTransfer.types.includes('Files')) return;
             e.preventDefault();
@@ -326,9 +326,9 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
         </div>
 
         {/* Beside the card */}
-        <div className="lg:w-[260px] shrink-0 space-y-7 lg:pt-2">
+        <div className="@min-[600px]:w-[244px] shrink-0 space-y-7 @min-[600px]:pt-2">
           <Rail title="Color" note={accent === null && tryAccent === undefined ? 'Automatic, from your name' : colorName(tryAccent !== undefined ? tryAccent : accent)}>
-            <div className="grid grid-cols-7 gap-2 w-fit" onMouseLeave={() => setTryAccent(undefined)}>
+            <div className="grid grid-cols-7 gap-[7px] w-fit" onMouseLeave={() => setTryAccent(undefined)}>
               <Swatch label="Automatic" selected={accent === null} onPick={() => setAccent(null)} onTry={() => setTryAccent(null)} onLeave={() => setTryAccent(undefined)} fill={`conic-gradient(from 200deg, ${idColor(me.id)}, var(--color-night-4), ${idColor(me.id)})`} />
               {PROFILE_COLORS.map((p) => (
                 <Swatch key={p.c} label={p.name} selected={accent === p.c} onPick={() => setAccent(p.c)} onTry={() => setTryAccent(p.c)} onLeave={() => setTryAccent(undefined)} fill={colorHex(p.c)!} />
@@ -339,7 +339,7 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
                 title="Any color"
               >
                 {accent !== null && !PROFILE_COLORS.some((p) => p.c === accent) && !fromPicture.includes(accent) ? null : <Plus size={14} className="text-shade" />}
-                <input type="color" value={colorHex(accent) ?? '#c9d2e6'} onChange={(e) => setAccent(hexToInt(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Any color" />
+                <input type="color" value={colorHex(accent) ?? '#c9d2e6'} onChange={(e) => setAccent(hexToInt(e.target.value))} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" aria-label="Any color" />
               </label>
             </div>
             {fromPicture.length ? (

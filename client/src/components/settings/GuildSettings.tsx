@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowDown, ArrowUp, Check, Crown, ImagePlus, Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ban as BanIcon, Check, Crown, History as HistoryIcon, ImagePlus, Link2, Plus, Search, Settings2, Smile, Tags, Trash2, UserRound, Users, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put, upload } from '../../lib/api';
 import { cn, colorHex, formatDate, formatStamp, hexToInt, plural, timeoutEnds } from '../../lib/format';
 import { can, canModerate, highestPosition, Permissions, useGuildPerms } from '../../lib/perms';
@@ -12,7 +12,7 @@ import { emojiUrl, inviteUrl } from '../../lib/urls';
 import { PictureFramer } from './PictureFramer';
 import { Avatar, GuildIcon } from '../Avatar';
 import { Button, Field, Input, MenuList, Popover, Switch, openContextMenu, type MenuItem } from '../ui';
-import { Card, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { Card, SaveBar, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
 import { moderationItems } from '../profile/personMenu';
 
 export function GuildSettings({ guildId, section }: { guildId: string; section?: string }) {
@@ -22,20 +22,36 @@ export function GuildSettings({ guildId, section }: { guildId: string; section?:
   // "delete" used to be its own tab; it now lives at the bottom of Overview
   const [active, setActive] = useState(section === 'delete' ? 'overview' : (section ?? 'overview'));
   if (!guild) return null;
-  const items = [
-    ...(can(perms, Permissions.MANAGE_GUILD) ? [{ key: 'overview', label: 'Overview' }] : []),
-    ...(can(perms, Permissions.MANAGE_ROLES) ? [{ key: 'roles', label: 'Roles' }] : []),
-    ...(can(perms, Permissions.MANAGE_EMOJIS) ? [{ key: 'emoji', label: 'Emoji' }] : []),
-    { key: 'members', label: 'People' },
-    ...(can(perms, Permissions.MANAGE_GUILD) || can(perms, Permissions.CREATE_INVITE) ? [{ key: 'invites', label: 'Invites' }] : []),
-    ...(can(perms, Permissions.BAN_MEMBERS) ? [{ key: 'bans', label: 'Bans' }] : []),
-    ...(canSeeHistory(perms) ? [{ key: 'history', label: 'History' }] : []),
-    { key: 'myprofile', label: 'My profile here' },
+  const i = (Icon: typeof Users) => <Icon size={17} />;
+  const space = [
+    ...(can(perms, Permissions.MANAGE_GUILD) ? [{ key: 'overview', label: 'Overview', icon: i(Settings2) }] : []),
+    ...(can(perms, Permissions.MANAGE_ROLES) ? [{ key: 'roles', label: 'Roles', icon: i(Tags) }] : []),
+    ...(can(perms, Permissions.MANAGE_EMOJIS) ? [{ key: 'emoji', label: 'Emoji', icon: i(Smile) }] : []),
+    ...(can(perms, Permissions.MANAGE_GUILD) || can(perms, Permissions.CREATE_INVITE) ? [{ key: 'invites', label: 'Invites', icon: i(Link2) }] : []),
   ];
-  const current = items.some((i) => i.key === active) ? active : items[0].key;
-  const groups = [{ title: guild.name, items }];
+  const people = [
+    { key: 'members', label: 'People', icon: i(Users) },
+    ...(can(perms, Permissions.BAN_MEMBERS) ? [{ key: 'bans', label: 'Bans', icon: i(BanIcon) }] : []),
+    ...(canSeeHistory(perms) ? [{ key: 'history', label: 'History', icon: i(HistoryIcon) }] : []),
+  ];
+  const yours = [{ key: 'myprofile', label: 'My profile here', icon: i(UserRound) }];
+  const items = [...space, ...people, ...yours];
+  const current = items.some((it) => it.key === active) ? active : items[0].key;
+  const groups = [
+    { title: 'This space', items: space },
+    { title: 'People', items: people },
+    { title: 'Just you', items: yours },
+  ];
   return (
-    <SettingsShell title={guild.name} groups={groups} active={current} onSelect={setActive} onClose={closeModal}>
+    <SettingsShell
+      title={guild.name}
+      icon={<GuildIcon guild={guild} size={32} />}
+      groups={groups}
+      active={current}
+      onSelect={setActive}
+      onClose={closeModal}
+      startOnList={!section}
+    >
       {current === 'overview' ? <Overview guildId={guildId} isOwner={isOwner} /> : null}
       {current === 'roles' ? <Roles guildId={guildId} /> : null}
       {current === 'emoji' ? <Emojis guildId={guildId} /> : null}
@@ -69,8 +85,8 @@ function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
   return (
     <>
       <SectionTitle>Overview</SectionTitle>
-      <div className="flex flex-col sm:flex-row gap-6">
-        <div className="flex flex-col items-start gap-3">
+      <Card className="flex flex-col sm:flex-row gap-6 sm:items-center">
+        <div className="flex flex-col items-start gap-3 shrink-0">
           <GuildIcon guild={guild} size={96} animate />
           <div className="flex gap-1.5">
             <Button size="sm" variant="secondary" title="GIFs stay moving" onClick={() => setFraming(true)}>
@@ -86,15 +102,13 @@ function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
             <PictureFramer kind="icon" endpoint={`/guilds/${guildId}/icon`} gifEndpoint={`/guilds/${guildId}/icon/gif`} name={guild.name} ownerId={guild.id} onClose={() => setFraming(false)} />
           ) : null}
         </div>
-        <div className="flex-1 space-y-4">
-          <Field label="Space name">
+        <div className="flex-1 min-w-0 max-w-md">
+          <Field label="Space name" hint="Everyone in the space sees it.">
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.GUILD_NAME_MAX} />
           </Field>
-          <Button onClick={() => void save()} loading={busy} disabled={!name.trim() || name === guild.name}>
-            Save changes
-          </Button>
         </div>
-      </div>
+      </Card>
+      <SaveBar show={name !== guild.name} onSave={() => void save()} onReset={() => setName(guild.name)} busy={busy} disabled={!name.trim()} />
       {isOwner ? <DeleteGuild guildId={guildId} /> : null}
     </>
   );
@@ -170,7 +184,7 @@ function Roles({ guildId }: { guildId: string }) {
               return (
                 <div key={r.id} className={cn('group flex items-center gap-2 h-9 px-2 rounded-md cursor-pointer', sel === r.id ? 'bg-night-4' : 'hover:bg-night-3')} onClick={() => setSel(r.id)}>
                   <span className="w-3 h-3 rounded-full shrink-0" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />
-                  <span className="flex-1 truncate text-sm">{r.name}</span>
+                  <span className="flex-1 truncate text-sm">{r.isDefault ? 'Everyone' : r.name}</span>
                   {!r.isDefault ? <span className="text-xs text-shade tabular-nums">{counts[r.id] ?? 0}</span> : null}
                   {!r.isDefault && editable(r) ? (
                     <span className="hidden group-hover:flex">
@@ -192,7 +206,7 @@ function Roles({ guildId }: { guildId: string }) {
             <RoleEditor key={role.id} guildId={guildId} role={role} canEdit={editable(role)} myPerms={myPerms} onDeleted={() => setSel(null)} />
           ) : (
             <Card>
-              <p className="text-dust text-sm">Pick a role to edit it. The @everyone role sets what everybody can do by default.</p>
+              <p className="text-dust text-sm">Pick a role to edit it. The Everyone role sets what everybody can do by default.</p>
             </Card>
           )}
         </div>
@@ -257,7 +271,7 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
             <div className="flex items-center justify-between py-3">
               <div>
                 <div className="text-[15px]">Anyone can @mention this role</div>
-                <div className="text-[13px] text-dust">People with “Mention @everyone” can always mention it.</div>
+                <div className="text-[13px] text-dust">People with “Mention everyone” can always mention it.</div>
               </div>
               <Switch checked={mentionable} onChange={setMentionable} disabled={!canEdit} label="Mentionable" />
             </div>
@@ -286,14 +300,18 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
           })}
         </div>
       </div>
-      {canEdit && dirty ? (
-        <div className="settings-savebar sticky bottom-4 flex items-center gap-3 p-3 pl-4 rounded-card glass shadow-pop">
-          <span className="flex-1 text-sm">You have unsaved changes.</span>
-          <Button variant="primary" size="sm" onClick={() => void save()} loading={busy}>
-            Save changes
-          </Button>
-        </div>
-      ) : null}
+      <SaveBar
+        show={canEdit && dirty}
+        onSave={() => void save()}
+        onReset={() => {
+          setName(role.name);
+          setColor(role.color);
+          setPermissions(role.permissions);
+          setHoist(role.hoist);
+          setMentionable(role.mentionable);
+        }}
+        busy={busy}
+      />
       {canEdit && !role.isDefault ? (
         <div className="pt-2">
           <Button variant="secondary" size="sm" className="text-rose hover:text-rose" onClick={remove}>
@@ -615,28 +633,29 @@ function MyServerProfile({ guildId }: { guildId: string }) {
   return (
     <>
       <SectionTitle sub="A nickname only shows up in this space.">My profile here</SectionTitle>
-      <div className="max-w-md space-y-3">
-        <Field label="Nickname" hint={allowed ? 'Leave empty to use your display name.' : 'You don’t have permission to change your nickname here.'}>
-          <Input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={Limits.NICKNAME_MAX} disabled={!allowed} />
-        </Field>
-        <Button
-          disabled={!allowed || nick === (member?.nickname ?? '')}
-          loading={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await patch(`/guilds/${guildId}/members/@me`, { nickname: nick.trim() || null });
-              toast('Nickname saved', 'success');
-            } catch (err) {
-              toastError(err);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Save changes
-        </Button>
-      </div>
+      <Card>
+        <div className="max-w-md">
+          <Field label="Nickname" hint={allowed ? 'Leave empty to use your display name.' : 'You don’t have permission to change your nickname here.'}>
+            <Input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={Limits.NICKNAME_MAX} disabled={!allowed} />
+          </Field>
+        </div>
+      </Card>
+      <SaveBar
+        show={allowed && nick !== (member?.nickname ?? '')}
+        onReset={() => setNick(member?.nickname ?? '')}
+        busy={busy}
+        onSave={async () => {
+          setBusy(true);
+          try {
+            await patch(`/guilds/${guildId}/members/@me`, { nickname: nick.trim() || null });
+            toast('Nickname saved', 'success');
+          } catch (err) {
+            toastError(err);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
     </>
   );
 }
@@ -648,15 +667,17 @@ function DeleteGuild({ guildId }: { guildId: string }) {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <section className="mt-12 pt-6 border-t border-white/5" aria-labelledby="delete-space-title">
-      <h3 id="delete-space-title" className="text-base font-semibold mb-3">
-        Delete this space
-      </h3>
-      <Card className="border-rose/30">
-        <p className="text-sm text-dust max-w-[68ch]">
-          This deletes <strong className="text-regolith">{guild.name}</strong> for everyone: every topic, room, message, file and emoji. It can’t be undone.
-        </p>
-        <div className="mt-4 max-w-md">
+    <section className="mt-10" aria-label="Delete this space">
+      <Card
+        className="border-rose/25"
+        title="Delete this space"
+        sub={
+          <>
+            This deletes <strong className="text-regolith font-medium">{guild.name}</strong> for everyone: every topic, room, message, file and emoji. It can’t be undone.
+          </>
+        }
+      >
+        <div className="max-w-md">
           <Field label="Type the space name to confirm">
             <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="" />
           </Field>

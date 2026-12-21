@@ -169,8 +169,9 @@
   --color-lilac: #d4c3ee;
   --color-mint: #a6d3b8;
   --color-amber: #e9b26a;
-  --color-rose: #d65a52;
-  --color-rose-lo: #bd463f;
+  /* light enough to read as text on every surface up to night-4 (4.9:1 or more) */
+  --color-rose: #e5736a;
+  --color-rose-lo: #cf5f56;
   --color-badge: #efe5cf;
   --color-badge-ink: #17130c;
   --color-white: #ffffff;
@@ -224,18 +225,18 @@
   --color-moon: #2b4a8b;
   --color-moon-hi: #36579b;
   --color-moon-lo: #223d75;
-  /* a clean amber, not mustard (4.75:1 on white, so it can be text too) */
-  --color-gold: #a8620c;
+  /* a clean amber, not mustard (5.6:1 on white and 4.7:1 on the top band, so it can be text too) */
+  --color-gold: #985809;
   --color-badge: #d9304f;
   --color-badge-ink: #ffffff;
-  --gold-rgb: 168 98 12;
+  --gold-rgb: 152 88 9;
   /* the wash behind a mention of you: a light honey, so it reads warm on white, not beige */
   --mention-wash-rgb: 245 176 46;
   --line: rgb(20 21 42 / 0.1);
   --line-strong: rgb(20 21 42 / 0.18);
   --color-sky: #2563eb;
   --color-lilac: #6d4fd8;
-  --color-mint: #0b7a5e; /* live, a little teal to sit with the blue (5.3:1 on white) */
+  --color-mint: #096c53; /* live, a little teal to sit with the blue (6.4:1 on white, 5:1 on the greyest surface) */
   --color-amber: #b45f06;
   --color-rose: #d9304f;
   --color-rose-lo: #b8223f;
@@ -612,8 +613,15 @@ button:disabled {
   transition: background-color 0.16s var(--ease-glide);
 }
 .msg-row:hover,
-.msg-row:focus-within {
+.msg-row:focus-within:not(:focus:not(:focus-visible)) {
   background: color-mix(in oklab, var(--color-white) 3%, transparent);
+}
+/* The message list is one Tab stop (arrow keys move between messages): the message with focus gets
+   an inset ring (the list clips anything outside it) and shows its buttons, as on hover (see
+   .msg-toolbar in MessageItem). A click that focuses a row lights nothing. */
+.msg-row:focus-visible {
+  outline-offset: -2px;
+  border-radius: 12px;
 }
 .msg-mention {
   background: linear-gradient(90deg, rgb(var(--mention-wash-rgb) / 0.15), transparent 70%);
@@ -630,7 +638,7 @@ button:disabled {
   pointer-events: none;
 }
 .msg-mention:hover,
-.msg-mention:focus-within {
+.msg-mention:focus-within:not(:focus:not(:focus-visible)) {
   background: linear-gradient(90deg, rgb(var(--mention-wash-rgb) / 0.21), transparent 70%);
 }
 
@@ -1042,7 +1050,7 @@ button:disabled {
 .tab-item:not(.is-active):hover {
   color: var(--color-regolith);
   background: rgb(255 255 255 / 0.045);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   height: 34px;
   margin-bottom: 3px;
 }
@@ -1198,6 +1206,20 @@ button:disabled {
   isolation: isolate;
   background: var(--color-night-1);
 }
+/* Wider than a phone, home is one composed screen. When the window is too short for it (or the
+   rooms stack, --rooms-h from HaloRooms), home grows taller than the window and the page scrolls,
+   with the tabs staying on top, so no Join is ever under the spaces or out of reach. */
+@media (min-width: 768px) {
+  .home-stage {
+    --home-min: 640px;
+    min-height: max(var(--home-min), calc(var(--top-h) + 128px + var(--rooms-h, 0px) + 8px + var(--hz) * var(--z)));
+  }
+  /* doubled class: must beat the plain .home-top rule further down */
+  .home-top.home-top {
+    position: sticky;
+    top: 0;
+  }
+}
 @media (min-width: 1280px) {
   .home-stage {
     --col-l: 4vw;
@@ -1279,6 +1301,15 @@ button:disabled {
 @media (min-width: 768px) {
   .home-top {
     padding: 0 calc(max(20px, 4vw - 12px) + var(--wco-right)) 0 12px;
+  }
+}
+/* a chat's band keeps the same right edge as home's top, so Friends and your picture never jump */
+.horizon-row {
+  padding-right: calc(8px + var(--wco-right));
+}
+@media (min-width: 768px) {
+  .horizon-row {
+    padding-right: calc(max(20px, 4vw - 12px) + var(--wco-right));
   }
 }
 .home-find {
@@ -1382,7 +1413,7 @@ button:disabled {
 .ghost-pill {
   height: 32px;
   padding: 0 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-chip);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1542,6 +1573,10 @@ button:disabled {
     top: calc(var(--top-h) + 24px);
     bottom: calc(var(--hz) * var(--z) + 8px);
   }
+  /* stacked in a narrow window: start under the greeting, which runs wider than its column */
+  .home-rooms.is-stacked {
+    top: calc(var(--top-h) + 128px);
+  }
 }
 
 /* ---- halos */
@@ -1699,7 +1734,7 @@ button.halo-ring:hover {
 .halo-center span {
   display: block;
   margin-top: 6px;
-  font-size: calc(12.5px * var(--tk));
+  font-size: calc(12px * var(--tk));
   line-height: 1.45;
   color: var(--color-dust);
 }
@@ -1731,7 +1766,7 @@ button.halo-center:hover b {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: calc(13.5px * var(--tk));
+  font-size: calc(13px * var(--tk));
   font-weight: 500;
   color: var(--color-regolith);
   background: rgb(8 11 20 / 0.5);
@@ -1750,7 +1785,7 @@ button.halo-center:hover b {
   position: absolute;
   right: 0;
   bottom: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--color-shade);
 }
 
@@ -1782,7 +1817,7 @@ button.halo-center:hover b {
   line-height: 1.1;
 }
 .room-cards-head small {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--color-shade);
 }
 .room-cards-list {
@@ -1876,7 +1911,7 @@ button.halo-center:hover b {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13.5px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .glass-card-people {
@@ -1902,7 +1937,7 @@ button.halo-center:hover b {
 }
 .card-face b {
   max-width: 100%;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--color-regolith);
   white-space: nowrap;
@@ -1995,7 +2030,7 @@ button.card-ring:hover {
   gap: 9px;
   padding: 0 16px 0 8px;
   border-radius: 9999px;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--color-regolith);
   background: rgb(255 255 255 / 0.04);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -2172,7 +2207,11 @@ button.card-ring:hover {
   text-overflow: ellipsis;
 }
 
-/* ------------------------------------------------------------------ Settings popup */
+/* ------------------------------------------------------------------ Settings popup
+   One sheet for your settings and a space's settings (settings/SettingsShell.tsx).
+   Desktop: a quiet list down the left, sunk one step (night-1), and the open section on the
+   sheet's own surface (night-2) on the right. Phones: the list is a page of its own, and each
+   section opens as the next page with a back button. */
 .settings-backdrop {
   position: fixed;
   inset: 0;
@@ -2189,33 +2228,156 @@ button.card-ring:hover {
   background: rgb(20 21 42 / 0.28);
 }
 .settings-sheet {
+  --nav-w: 244px;
+  --row-on: rgb(255 255 255 / 0.065);
+  --row-hover: rgb(255 255 255 / 0.035);
   position: relative;
   width: min(980px, 100%);
-  height: min(820px, 100%);
+  height: min(800px, 100%);
   display: flex;
-  flex-direction: column;
-  border-radius: 26px;
+  border-radius: var(--radius-sheet);
   background: var(--color-night-2);
   box-shadow: var(--shadow-sheet);
   overflow: hidden;
   outline: none;
+}
+[data-theme='simple'] .settings-sheet {
+  --row-on: rgb(20 21 42 / 0.07);
+  --row-hover: rgb(20 21 42 / 0.04);
 }
 [data-theme='luxe'] .settings-sheet {
   background:
     radial-gradient(ellipse 50% 40% at 92% -8%, rgb(var(--gold-rgb) / 0.08), transparent 70%),
     var(--color-night-2);
 }
-.settings-head {
-  flex-shrink: 0;
+
+/* the list */
+.settings-nav {
+  flex: 0 0 var(--nav-w);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 12px 16px;
+  background: var(--color-night-1);
+}
+.settings-nav-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 22px 20px 0 32px;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 8px 0 12px;
+  margin-bottom: 20px;
 }
-.settings-head h2 {
-  font-size: 32px;
-  line-height: 1.1;
+.settings-nav-head h2 {
+  flex: 1;
   min-width: 0;
+  font-size: 28px;
+  line-height: 1.1;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.settings-nav-head.has-icon h2 {
+  font-size: 22px;
+}
+.settings-nav-close {
+  display: none;
+}
+.settings-group + .settings-group {
+  margin-top: 20px;
+}
+.settings-group-label {
+  height: 26px;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 26px;
+  font-weight: 500;
+  color: var(--color-shade);
+}
+.settings-group-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--color-dust);
+  transition:
+    background-color 0.16s var(--ease-glide),
+    color 0.16s var(--ease-glide);
+}
+.settings-row:hover {
+  color: var(--color-regolith);
+  background: var(--row-hover);
+}
+.settings-row[aria-selected='true'] {
+  color: var(--color-regolith);
+  background: var(--row-on);
+}
+/* the open section gets the same moonlight mark the tabs had, turned on its side */
+.settings-row[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-moon);
+}
+.settings-row:focus-visible {
+  outline-offset: -2px;
+}
+.settings-row-icon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--color-shade);
+  transition: color 0.16s var(--ease-glide);
+}
+.settings-row:hover .settings-row-icon {
+  color: var(--color-dust);
+}
+.settings-row[aria-selected='true'] .settings-row-icon {
+  color: var(--color-moon);
+}
+.settings-row.is-danger {
+  color: var(--color-rose);
+}
+.settings-row-chev {
+  display: none;
+}
+.settings-foot {
+  margin-top: auto;
+  padding: 24px 12px 0;
+}
+
+/* the open section */
+.settings-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.settings-bar {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 3;
+}
+.settings-back {
+  display: none;
 }
 .settings-close {
   width: 38px;
@@ -2225,86 +2387,55 @@ button.card-ring:hover {
   align-items: center;
   justify-content: center;
   color: var(--color-dust);
+  /* solid, so a section scrolling under it never shows through */
+  background: var(--color-night-2);
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 .settings-close:hover {
   color: var(--color-regolith);
-  background: rgb(255 255 255 / 0.06);
-}
-.settings-tabs {
-  flex-shrink: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-  overflow-x: auto;
-  margin-top: 14px;
-  padding: 0 24px;
-  box-shadow: inset 0 -1px 0 var(--line);
-}
-.settings-tab-group {
-  display: flex;
-  flex-shrink: 0;
-}
-.settings-tab-group + .settings-tab-group {
-  margin-left: 12px;
-  padding-left: 12px;
-  position: relative;
-}
-.settings-tab-group + .settings-tab-group::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 14px;
-  bottom: 14px;
-  width: 1px;
-  background: var(--line-strong);
-}
-.settings-tab {
-  position: relative;
-  flex-shrink: 0;
-  height: 46px;
-  padding: 0 10px;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--color-dust);
-  border-radius: 10px 10px 0 0;
-  transition: color 0.16s var(--ease-glide);
-}
-.settings-tab:hover {
-  color: var(--color-regolith);
-}
-.settings-tab[aria-selected='true'] {
-  color: var(--color-regolith);
-  font-weight: 600;
-}
-.settings-tab[aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-moon);
-}
-.settings-tab:focus-visible {
-  outline-offset: -4px;
+  background: color-mix(in oklab, var(--color-night-2), var(--color-regolith) 6%);
 }
 .settings-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  outline: none;
 }
+/* one column, one right edge: everything runs to the page's right padding; text fields keep a
+   readable width inside full-width cards (see Card in SettingsShell.tsx) */
 .settings-page {
-  max-width: 760px;
-  padding: 28px 32px 48px;
+  padding: 28px 40px 48px 36px;
 }
 .settings-h {
-  font-size: 26px;
+  font-size: 28px;
   line-height: 1.15;
+  /* clear of the close button */
+  padding-right: 48px;
 }
+/* a short explanation in place of controls that don't apply (like motion in Simple) */
+.settings-note {
+  max-width: 68ch;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-night-1);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-dust);
+}
+.settings-savebar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 2;
+  margin-top: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 16px;
+  border-radius: var(--radius-card);
+}
+
 @media (max-width: 767px) {
   .settings-backdrop {
     align-items: flex-end;
@@ -2313,20 +2444,136 @@ button.card-ring:hover {
   .settings-sheet {
     width: 100%;
     height: 100%;
-    border-radius: 22px 22px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
-  .settings-head {
-    padding: 16px 12px 0 20px;
+  .settings-sheet[data-view='list'] .settings-main,
+  .settings-sheet[data-view='page'] .settings-nav {
+    display: none;
   }
-  .settings-head h2 {
-    font-size: 26px;
+  .settings-nav {
+    flex: 1;
+    padding: 0 16px calc(28px + env(safe-area-inset-bottom, 0px));
+    background: transparent;
   }
-  .settings-tabs {
-    padding: 0 12px;
-    margin-top: 8px;
+  .settings-nav-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: 64px;
+    margin: 0 -16px 4px;
+    padding: 8px 10px 0 20px;
+    background: var(--color-night-2);
+  }
+  .settings-nav-head h2 {
+    font-size: 28px;
+  }
+  .settings-nav-head.has-icon h2 {
+    font-size: 24px;
+  }
+  .settings-nav-close {
+    display: block;
+  }
+  .settings-group + .settings-group {
+    margin-top: 16px;
+  }
+  .settings-group-label {
+    height: 30px;
+    padding: 0 16px;
+    font-size: 13px;
+    line-height: 30px;
+  }
+  /* each group is one raised card of rows, split by hairlines that start after the icon */
+  .settings-group-rows {
+    gap: 0;
+    border-radius: var(--radius-card);
+    background: var(--color-night-3);
+    box-shadow: inset 0 0 0 1px var(--line);
+    overflow: hidden;
+  }
+  .settings-row {
+    height: 48px;
+    gap: 14px;
+    padding: 0 12px 0 16px;
+    border-radius: 0;
+    font-size: 16px;
+    color: var(--color-regolith);
+  }
+  .settings-row + .settings-row::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 48px;
+    height: 1px;
+    background: var(--line);
+  }
+  .settings-row:hover,
+  .settings-row[aria-selected='true'] {
+    background: transparent;
+  }
+  .settings-row:active {
+    background: var(--row-on);
+  }
+  .settings-row[aria-selected='true']::before {
+    display: none;
+  }
+  .settings-row-icon,
+  .settings-row[aria-selected='true'] .settings-row-icon {
+    color: var(--color-dust);
+  }
+  .settings-row-chev {
+    display: block;
+    flex-shrink: 0;
+    color: var(--color-shade);
+  }
+  .settings-foot {
+    margin-top: 24px;
+    padding: 0 16px;
+  }
+
+  .settings-bar {
+    position: static;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 56px;
+    padding: 6px 10px 0 6px;
+  }
+  .settings-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    max-width: 75%;
+    height: 44px;
+    padding: 0 12px 0 6px;
+    border-radius: var(--radius-control);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--color-dust);
+  }
+  .settings-back:hover {
+    color: var(--color-regolith);
+  }
+  .settings-close {
+    width: 44px;
+    height: 44px;
   }
   .settings-page {
-    padding: 20px 18px calc(36px + env(safe-area-inset-bottom, 0px));
+    padding: 14px 16px calc(36px + env(safe-area-inset-bottom, 0px));
+  }
+  /* cards inside a phone's narrow page keep more room for their fields */
+  .settings-page .rounded-card.p-5 {
+    padding: 16px;
+  }
+  .settings-h {
+    font-size: 28px;
+    padding-right: 0;
+  }
+  .settings-savebar {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -2564,7 +2811,7 @@ button.card-ring:hover {
   height: 20px;
   padding: 0 6px;
   border-radius: 6px;
-  font: 500 10.5px/1 var(--font-sans);
+  font: 500 11px/1 var(--font-sans);
   letter-spacing: 0.02em;
   color: var(--color-dust);
   background: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03));
@@ -2588,9 +2835,6 @@ button.card-ring:hover {
 [data-frame='overlay'] .home-top :is(button, a, input, [role='tab'], .tab-item),
 [data-frame='overlay'] .horizon-row :is(button, a, input, [role='tab'], .tab-item) {
   -webkit-app-region: no-drag;
-}
-[data-frame='overlay'] .horizon-row {
-  padding-right: calc(12px + var(--wco-right));
 }
 
 @media (max-width: 767px) {
@@ -2910,11 +3154,14 @@ html[data-vt='plain']::view-transition-new(root) {
 /* a blur on it is cheap: it's applied before it's scaled up */
 
 /* Glide: to the middle, growing, then it melts away as the new place appears */
+/* Opening a chat is the click people make most, so Glide is short: the new place is fully in by
+   about 0.38 s at Normal (it was 0.52 s), the same shape, just tighter */
 html[data-vt='glide']::view-transition-old(vt-hero) {
-  animation: vt-glide calc(0.56s * var(--vt-k)) cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: vt-glide calc(0.46s * var(--vt-k)) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 html[data-vt='glide']::view-transition-new(root) {
-  animation-delay: calc(0.2s * var(--vt-k));
+  animation-delay: calc(0.1s * var(--vt-k));
+  animation-duration: calc(0.28s * var(--vt-k));
 }
 @keyframes vt-glide {
   0% {
@@ -3417,7 +3664,7 @@ html[data-vt='wave']::view-transition-old(root) {
   pointer-events: none;
   box-shadow: inset 2px 2px 2px -1px rgb(246 242 230 / 0.55), inset 6px 6px 14px -8px rgb(246 242 230 / 0.35);
 }
-[data-salt~='moonlight'] .msg-row:not(.msg-mention):is(:hover, :focus-within) {
+[data-salt~='moonlight'] .msg-row:not(.msg-mention):is(:hover, :focus-within:not(:focus:not(:focus-visible))) {
   background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.06), rgb(var(--accent-rgb) / 0.025) 35%, rgb(var(--accent-rgb) / 0.008) 70%, transparent);
 }
 [data-salt~='moonlight'] .chat-row:is(:hover, .is-active) {

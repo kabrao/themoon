@@ -181,11 +181,22 @@ export function LoginForm({ onDone }: { onDone: (u: SelfUser) => void }) {
       <Field label="Username">
         <Input value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus />
       </Field>
-      <Field label="Password">
-        <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+      <Field
+        label={
+          <span className="flex items-baseline justify-between gap-3">
+            Password
+            {/* no reset flow on purpose: the admin makes a reset link in Settings → Admin */}
+            <span className="text-[12px] font-normal text-shade">Forgot it? Ask the admin for a reset link.</span>
+          </span>
+        }
+      >
+        <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" aria-invalid={error ? true : undefined} />
       </Field>
-      {error ? <p className="text-sm text-rose">{error}</p> : null}
-      <Button type="submit" size="lg" className="w-full" loading={busy}>
+      {/* the error has its own line, kept even when empty, so Log in never jumps when one appears */}
+      <p className="-mt-2 min-h-5 text-sm leading-5 text-rose" role="alert">
+        {error}
+      </p>
+      <Button type="submit" size="lg" className="w-full !mt-2" loading={busy}>
         Log in
       </Button>
     </form>
