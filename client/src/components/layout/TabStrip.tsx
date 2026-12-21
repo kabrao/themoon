@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { Headphones, Plus, X } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { jsonEq, useStore } from '../../lib/store';
-import { HOME, activateTab, closeTab, goTonight, openNewTab, tabChannel, useTabs, type Tab as TabT } from '../../lib/tabs';
+import { CHAT_DRAG, HOME, TAB_DRAG, activateTab, closeTab, dropChatTab, goTonight, moveTab, openNewTab, tabChannel, useChatDrag, useTabs, type Tab as TabT } from '../../lib/tabs';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { Tooltip } from '../ui';
 import { CountBadge, GroupIcon, RoomDot, useFadeEdges } from './bits';
 import { convoInfo, convoPath, type ConvoInfo } from './convo';
 import { TabListPanel } from './PhoneHead';
+import { openChatBoard } from '../chat/ChatBoard';
 
 const rectOf = (el: HTMLElement) => {
   const r = el.getBoundingClientRect();
@@ -27,7 +28,8 @@ export function tabTarget(path: string | null): string | null {
 /**
  * The top left: a locked "Tonight" button that always takes you home (it can't be closed or
  * moved), then your tabs, like a browser's. Each tab remembers where it is; going somewhere moves
- * the open tab there. "+" opens a new tab on home, the × (or a middle click) closes one.
+ * the open tab there. "+" opens a new tab on home, the × (or a middle click) closes one. Drag a
+ * chat from anywhere onto the row (or the +) to give it a tab; drag tabs to put them in order.
  */
 export function TabStrip() {
   const navigate = useNavigate();
@@ -38,9 +40,49 @@ export function TabStrip() {
   // phones: the tab count opens the list of tabs, each with its own close button
   const [list, setList] = useState<{ anchor: { left: number; top: number; right: number; bottom: number }; keyboard: boolean } | null>(null);
   const closeList = useCallback(() => setList(null), []);
-  // the big moon is on screen when the open tab is home, so no tab shows a small one then
-  const onHome = !tabChannel(tabs.find((t) => t.id === active)?.path ?? HOME);
+  // the big moon is on screen on home, so no tab shows a small one then
+  const { pathname } = useLocation();
+  const onHome = !tabChannel(pathname);
   const onTonight = active === null;
+  // dragging a chat (or a tab) over the row: where it would land
+  const chatDrag = useChatDrag((s) => s.on);
+  const [dropAt, setDropAt] = useState<number | null>(null);
+  const indexAt = (x: number) => {
+    const items = Array.from(bar.current?.querySelectorAll<HTMLElement>('[data-tab]') ?? []);
+    const i = items.findIndex((el) => {
+      const r = el.getBoundingClientRect();
+      return x < r.left + r.width / 2;
+    });
+    return i < 0 ? items.length : i;
+  };
+  const dragKind = (e: React.DragEvent) => (e.dataTransfer.types.includes(CHAT_DRAG) ? 'chat' : e.dataTransfer.types.includes(TAB_DRAG) ? 'tab' : null);
+  const onDragOver = (e: React.DragEvent) => {
+    const kind = dragKind(e);
+    if (!kind) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = kind === 'chat' ? 'copy' : 'move';
+    const i = indexAt(e.clientX);
+    if (i !== dropAt) setDropAt(i);
+  };
+  const onDrop = (e: React.DragEvent, at?: number) => {
+    const kind = dragKind(e);
+    if (!kind) return;
+    e.preventDefault();
+    const i = at ?? indexAt(e.clientX);
+    setDropAt(null);
+    useChatDrag.setState({ on: false });
+    if (kind === 'chat') {
+      const path = e.dataTransfer.getData(CHAT_DRAG);
+      if (path.startsWith('/channels/')) go(dropChatTab(path, i));
+    } else {
+      const id = e.dataTransfer.getData(TAB_DRAG);
+      const from = tabs.findIndex((t) => t.id === id);
+      if (from >= 0) moveTab(id, i > from ? i - 1 : i);
+    }
+  };
+  useEffect(() => {
+    if (!chatDrag) setDropAt(null);
+  }, [chatDrag]);
 
   // tabs shrink before they scroll: a tab narrower than ~92px shows only its picture (name in the tooltip)
   useEffect(() => {
@@ -64,7 +106,15 @@ export function TabStrip() {
   };
 
   return (
-    <nav className="tab-strip min-w-0 flex" aria-label="Tabs">
+    <nav
+      className={cn('tab-strip min-w-0 flex', chatDrag && 'is-drop-ready')}
+      aria-label="Tabs"
+      onDragOver={onDragOver}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropAt(null);
+      }}
+      onDrop={(e) => onDrop(e)}
+    >
       <div className={cn('tab-item tab-tonight is-home shrink-0', onTonight && 'is-active', !onHome && 'has-moon')}>
         {onTonight ? <TabFeet /> : null}
         <button onClick={() => go(goTonight())} aria-label="Tonight, your home" aria-current={onTonight ? 'page' : undefined} title="Tonight" className="tab-main press">
@@ -81,9 +131,14 @@ export function TabStrip() {
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
         }}
       >
-        {tabs.map((t) => (
-          <Tab key={t.id} tab={t} active={t.id === active} onOpen={() => go(activateTab(t.id))} onClose={() => go(closeTab(t.id))} />
+        {tabs.map((t, i) => (
+          <Fragment key={t.id}>
+            {dropAt === i ? <span className="tab-drop-mark" aria-hidden /> : null}
+            <Tab tab={t} active={t.id === active} onOpen={() => go(activateTab(t.id))} onClose={() => go(closeTab(t.id))} />
+          </Fragment>
         ))}
+        {dropAt !== null && dropAt >= tabs.length ? <span className="tab-drop-mark" aria-hidden /> : null}
+        {chatDrag && !tabs.length && dropAt === null ? <span className="tab-drop-hint">Drop here for a new tab</span> : null}
       </div>
       {/* phones: only the open tab shows, and this count opens the rest, like a phone browser */}
       {tabs.length ? (
@@ -101,6 +156,16 @@ export function TabStrip() {
       <Tooltip label="New tab (Ctrl T)" side="bottom">
         <button
           onClick={() => go(openNewTab())}
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes(CHAT_DRAG)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setDropAt(tabs.length);
+          }}
+          onDrop={(e) => {
+            e.stopPropagation();
+            onDrop(e, tabs.length);
+          }}
           aria-label="New tab"
           className="tab-new press shrink-0 self-center ml-1 w-8 h-8 rounded-full text-dust hover:text-regolith hover:bg-white/[0.06] flex items-center justify-center"
         >
@@ -121,7 +186,15 @@ function Tab({ tab, active, onOpen, onClose }: { tab: TabT; active: boolean; onO
   return (
     <div
       data-tab={tab.id}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData(TAB_DRAG, tab.id);
+        e.dataTransfer.effectAllowed = 'move';
+      }}
       className={cn('tab-item group', active && 'is-active', lit && 'is-lit')}
+      onContextMenu={(e) => {
+        if (id) openChatBoard(e, id);
+      }}
       onAuxClick={(e) => {
         if (e.button === 1) {
           e.preventDefault();

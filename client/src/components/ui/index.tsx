@@ -727,7 +727,7 @@ export interface MenuItem {
  * back to what opened it. Opened by a key, the first item gets focus; opened by a pointer, the menu
  * takes focus quietly so the keys still work without a row lighting up.
  */
-export function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
+export function MenuList({ items, onClose, bare }: { items: MenuItem[]; onClose: () => void; /** inside a bigger card: no surface of its own */ bare?: boolean }) {
   const visible = items.filter((it, i) => !(it.separator && (i === 0 || items[i - 1]?.separator)));
   const popClose = useContext(PopoverCloseCtx);
   const ref = useRef<HTMLDivElement>(null);
@@ -770,7 +770,7 @@ export function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () =>
     }
   };
   return (
-    <div ref={ref} role="menu" aria-orientation="vertical" tabIndex={-1} onKeyDown={onKeyDown} className="min-w-[200px] max-w-[280px] rounded-[16px] glass p-1.5 outline-none">
+    <div ref={ref} role="menu" aria-orientation="vertical" tabIndex={-1} onKeyDown={onKeyDown} className={cn('outline-none', bare ? 'p-1.5' : 'min-w-[200px] max-w-[280px] rounded-[16px] glass p-1.5')}>
       {visible.map((it, i) =>
         it.separator ? (
           <div key={i} role="separator" className="h-px bg-white/6 my-1 mx-1" />

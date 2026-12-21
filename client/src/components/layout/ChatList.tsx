@@ -1,3 +1,5 @@
+import { chatDragProps } from '../../lib/tabs';
+import { openChatBoard } from '../chat/ChatBoard';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { loadLatest } from '../../lib/chat';
@@ -97,6 +99,8 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
         aria-current={active ? 'page' : undefined}
         aria-label={`${info.name}, ${kind}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`}
         className={cn('chat-row press group', quiet && 'is-quiet', active && 'is-active')}
+        {...chatDragProps(convoPath(info))}
+        onContextMenu={(e) => openChatBoard(e, id)}
       >
         <ConvoGlyph info={info} size={40} plain spaceBadge cutout={cutout} />
         <span className="min-w-0 flex-1">

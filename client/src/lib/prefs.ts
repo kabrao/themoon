@@ -96,8 +96,8 @@ const DEFAULTS: Prefs = {
   soundVolume: 0.6,
   liveSky: true,
   skyPicture: 'core',
-  transition: 'glide',
-  transitionSpeed: 'normal',
+  transition: 'lift',
+  transitionSpeed: 'quick',
   shareActivity: false,
   shareActivityUser: '',
   shareBrowserMedia: false,
@@ -121,6 +121,16 @@ function load(): Prefs {
       }
       delete (p as any).screenQuality;
       if (!SKY_PICTURES.includes(p.skyPicture)) p.skyPicture = DEFAULTS.skyPicture;
+      // Dec 2026: Lift at Quick became the default. Anyone still on the old default (Glide at
+      // Normal) moves over once; a style someone picked on purpose stays.
+      if (!localStorage.getItem('themoon:motion-v2')) {
+        localStorage.setItem('themoon:motion-v2', '1');
+        if (p.transition === 'glide' && p.transitionSpeed === 'normal') {
+          p.transition = 'lift';
+          p.transitionSpeed = 'quick';
+          localStorage.setItem(KEY, JSON.stringify(p));
+        }
+      }
       // the first dark theme was called "signal": it's Cinematic night now
       if (p.theme !== 'luxe' && p.theme !== 'simple') p.theme = 'night';
       return p;

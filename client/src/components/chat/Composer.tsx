@@ -246,7 +246,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
           insert: `:${e.name}: `,
           node: (
             <>
-              <img src={emojiUrl(e.id, e.animated)} alt="" className="w-6 h-6 object-contain" />
+              <img draggable={false} src={emojiUrl(e.id, e.animated)} alt="" className="w-6 h-6 object-contain" />
               <span>:{e.name}:</span>
             </>
           ),
@@ -363,6 +363,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
       e.preventDefault();
       void send();
     } else if (e.key === 'Escape' && replying) {
+      e.preventDefault();
       setReplying(channel.id, undefined);
     } else if (e.key === 'ArrowUp' && !text) {
       const s = getState();
@@ -391,7 +392,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
       files.map((f) => (
         <div key={f.id} className="relative w-[148px] shrink-0 rounded-lg bg-night-2 border border-white/5 p-2">
           <div className="h-[100px] rounded-md bg-night-0 flex items-center justify-center overflow-hidden">
-            {f.url ? <img src={f.url} alt="" className={cn('w-full h-full object-cover', f.spoiler && 'blur-lg')} /> : <FileText size={36} className="text-sky" />}
+            {f.url ? <img draggable={false} src={f.url} alt="" className={cn('w-full h-full object-cover', f.spoiler && 'blur-lg')} /> : <FileText size={36} className="text-sky" />}
           </div>
           <div className="text-xs mt-1.5 truncate">{f.file.name}</div>
           <div className="text-[11px] text-shade">{formatBytes(f.file.size)}</div>

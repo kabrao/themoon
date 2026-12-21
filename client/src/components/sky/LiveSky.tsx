@@ -6,23 +6,34 @@ import { useVoice } from '../../voice/voice';
 
 /**
  * Cinematic night's sky, behind the whole app (home and every chat), like a live wallpaper:
- * - the night sky picture (Milky Way, fine stars, moonlight; you pick which in settings) drifts and
- *   turns very slowly,
- * - the brighter stars twinkle, the Milky Way's core breathes, and now and then a shooting star,
- * - it leans a little toward your mouse (the stars more than the far sky, so it has depth),
+ * - the night sky picture (Milky Way, fine stars, moonlight; you pick which in settings) is shown
+ *   once at its own sharpness and never turned or zoomed (that would blur every tiny star),
+ * - the brighter stars scintillate like real ones through the air (drawn at the screen's own
+ *   resolution, so they stay pinpoint), the Milky Way's core breathes, now and then a shooting
+ *   star, and every minute or two a faint satellite drifts across,
+ * - it leans a little toward your mouse (the stars more than the far sky, so it has depth), always
+ *   landing on whole screen pixels so it's sharp when the mouse rests,
  * - it tilts down when you go into a chat and up when you come home, and takes part in the
  *   transitions (it leans in a little as you move; lib/skyRouter.tsx).
  *
- * All of the motion is CSS transforms and opacity, which the GPU does on its own, so it costs
- * almost no CPU. It holds still (still picture, nothing animating) when "Live sky" is off in
- * settings, while you share your screen (so the encoder isn't sent a moving sky), with reduced
- * motion, and when the window is hidden.
+ * Nearly all of the motion is CSS transforms and opacity, which the GPU does on its own; the
+ * stars are one small canvas at about 15 frames a second. It holds still (still picture,
+ * nothing animating) when "Live sky" is off in settings, while you share your screen (so the
+ * encoder isn't sent a moving sky), with reduced motion, and when the window is hidden.
  */
 export function LiveSky() {
   const theme = usePrefs((p) => p.theme);
   if (theme !== 'night') return null;
   return <Sky />;
 }
+
+/** Room around the picture for the lean toward the mouse (CSS px on every side). */
+const EDGE = 14;
+/** How far the sky tilts down inside a chat, as a share of the window's height. */
+const CHAT_TILT = 0.024;
+const dprNow = () => Math.min(3, window.devicePixelRatio || 1);
+/** Snap a CSS length to whole device pixels, so a layer moved by it isn't resampled (blurred). */
+const snap = (v: number, dpr: number) => Math.round(v * dpr) / dpr;
 
 function Sky() {
   const live = usePrefs((p) => p.liveSky);
@@ -35,7 +46,7 @@ function Sky() {
   const move = useSkyMove((s) => s.move);
 
   const root = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [size, setSize] = useState(() => ({ w: 0, h: 0, dpr: dprNow() }));
   const [ready, setReady] = useState('');
 
   // the twinkles and shooting stars are laid out for the window's size (a moment after it settles)
@@ -43,20 +54,25 @@ function Sky() {
     const el = root.current;
     if (!el) return;
     let timer = 0;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight, dpr: dprNow() });
     measure();
     const ro = new ResizeObserver(() => {
       window.clearTimeout(timer);
       timer = window.setTimeout(measure, 260);
     });
     ro.observe(el);
+    // browser zoom or moving to another screen changes the pixel ratio without always resizing
+    const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    mq.addEventListener('change', measure);
     return () => {
       window.clearTimeout(timer);
       ro.disconnect();
+      mq.removeEventListener('change', measure);
     };
-  }, []);
+  }, [size.dpr]);
 
-  // lean toward the mouse (not on touch screens, and not when still)
+  // lean toward the mouse (not on touch screens, and not when still). Offsets land on whole device
+  // pixels: the picture is then copied pixel for pixel, never smeared between two.
   useEffect(() => {
     const el = root.current;
     if (!el || still || !matchMedia('(pointer: fine)').matches) return;
@@ -69,10 +85,11 @@ function Sky() {
       if (!raf)
         raf = requestAnimationFrame(() => {
           raf = 0;
+          const d = dprNow();
           const far = el.querySelector<HTMLElement>('.ls-base');
           const near = el.querySelector<HTMLElement>('.ls-stars');
-          if (far) far.style.transform = `translate3d(${(px * -6).toFixed(1)}px, ${(py * -4).toFixed(1)}px, 0)`;
-          if (near) near.style.transform = `translate3d(${(px * -16).toFixed(1)}px, ${(py * -11).toFixed(1)}px, 0)`;
+          if (far) far.style.transform = `translate3d(${snap(px * -6, d)}px, ${snap(py * -4, d)}px, 0)`;
+          if (near) near.style.transform = `translate3d(${snap(px * -16, d)}px, ${snap(py * -11, d)}px, 0)`;
         });
     };
     window.addEventListener('pointermove', on, { passive: true });
@@ -83,38 +100,53 @@ function Sky() {
   }, [still]);
 
   const shots = useShootingStars(!still && size.w > 0, size.w, size.h);
+  const sat = useSatellite(!still && size.w > 0, size.w, size.h);
 
-  const style = { '--pan-y': place === 'home' ? '0%' : '-2.4%' } as CSSProperties;
+  const w = size.w || window.innerWidth;
+  const h = size.h || window.innerHeight;
+  const dpr = size.dpr;
+  const tilt = snap(h * CHAT_TILT, dpr);
+  // the picture covers the window plus a little room for the lean and the tilt; tell the browser
+  // how wide it will really be drawn (it's 16:9, so on most screens the height decides), so it
+  // fetches the size that is never stretched up
+  const drawn = Math.ceil(Math.max(w + EDGE * 2, (h + EDGE * 2 + tilt) * (16 / 9)));
+  const style = { '--pan-y': place === 'home' ? '0px' : `${-tilt}px`, '--tilt': `${tilt}px`, '--edge': `${EDGE}px` } as CSSProperties;
   return (
     <div ref={root} className="live-sky" data-still={still ? '' : undefined} data-zoom={move ? `z-${move.id % 2}` : undefined} style={style} aria-hidden>
       <div className="ls-pan">
         <div className="ls-zoom">
+          {/* the sky itself is a picture painted ahead of time (client/scripts/sky-bake), so it's
+              sharp at any size and costs nothing to show; the browser picks the size it needs */}
+          <img
+            key={picture}
+            className="ls-base"
+            data-pic={picture}
+            src={`/sky/${picture}-1920.avif`}
+            srcSet={`/sky/${picture}-1920.avif 1920w, /sky/${picture}-4096.avif 4096w`}
+            sizes={`${drawn}px`}
+            alt=""
+            decoding="async"
+            draggable={false}
+            data-ready={ready === picture ? '' : undefined}
+            onLoad={() => setReady(picture)}
+          />
+          {/* soft light that may drift and turn: it has no fine detail to lose */}
           <div className="ls-drift">
-            {/* the sky itself is a picture painted ahead of time (client/scripts/sky-bake), so it's
-                sharp at any size and costs nothing to show; the browser picks the size it needs */}
-            <img
-              key={picture}
-              className="ls-base"
-              data-pic={picture}
-              src={`/sky/${picture}-1920.avif`}
-              srcSet={`/sky/${picture}-1920.avif 1920w, /sky/${picture}-4096.avif 4096w`}
-              sizes="114vw"
-              alt=""
-              decoding="async"
-              draggable={false}
-              data-ready={ready === picture ? '' : undefined}
-              onLoad={() => setReady(picture)}
-            />
             <span className="ls-glow" />
             <span className="ls-glow ls-glow-2" />
-            <Twinkles w={size.w} h={size.h} still={still} />
           </div>
+          <Twinkles w={size.w} h={size.h} dpr={dpr} still={still} />
         </div>
       </div>
       <div className="ls-shoot">
         {shots.map((s) => (
           <i key={s.id} className="ls-meteor" style={s.style} />
         ))}
+        {sat && (
+          <i key={sat.id} className="ls-sat" data-dim={sat.dim ? '' : undefined} style={sat.style}>
+            <b />
+          </i>
+        )}
       </div>
       <span className="ls-horizon" />
     </div>
@@ -123,34 +155,62 @@ function Sky() {
 
 const STAR_COLORS = ['255 246 232', '222 232 255', '255 228 205', '236 242 255', '200 215 255', '255 236 214'];
 
+type Star = {
+  x: number;
+  y: number;
+  /** left/top corner of the sprite, whole device pixels */
+  ox: number;
+  oy: number;
+  n: number;
+  sprite: HTMLCanvasElement;
+  /** the brightest flash colour now and then, like Sirius low in the sky */
+  tints: HTMLCanvasElement[] | null;
+  base: number;
+  amp: number;
+  rate: number;
+  slow: number;
+  noise: Float32Array;
+};
+
 /**
- * The brighter stars that twinkle: a fixed scatter for this size, thicker along the Milky Way.
- * One canvas, about 15 times a second, and each frame only touches the little square around each
- * star (no clearing the whole screen), so it's a fraction of a millisecond of work. (170 separate
- * CSS animations cost the page far more: the browser restyles every one of them every frame.)
+ * The brighter stars, scintillating: a fixed scatter for this size, thicker along the Milky Way.
+ * Real stars flicker quickly and unevenly (the air bends their light), more the lower they are,
+ * and the brightest flash a little colour. Each star's brightness follows its own smooth noise.
+ * One canvas at the screen's real resolution, about 15 times a second, and each frame only touches
+ * the little square around each star (no clearing the whole screen), so it's a fraction of a
+ * millisecond of work. (170 separate CSS animations cost the page far more: the browser restyles
+ * every one of them every frame.) Stars sit on whole pixels and are never scaled, so they stay
+ * pinpoint.
  */
-function Twinkles({ w, h, still }: { w: number; h: number; still: boolean }) {
+function Twinkles({ w, h, dpr, still }: { w: number; h: number; dpr: number; still: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
     const c = cv?.getContext('2d');
     if (!cv || !c || !w || !h) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
     const stars = scatter(w, h, dpr);
     let raf = 0;
     let last = 0;
     const draw = (now: number) => {
+      const t = now / 1000;
+      // clear every star's square first, then draw them all, so neighbours never cut each other
+      for (const st of stars) c.clearRect(st.ox, st.oy, st.n, st.n);
       for (const st of stars) {
-        const k = still ? 0.6 : 0.5 + 0.5 * Math.sin(now / st.period + st.phase);
-        const a = st.lo + (1 - st.lo) * k;
-        const sc = 0.72 + 0.28 * k;
-        const half = st.half;
-        c.clearRect(st.x - half, st.y - half, half * 2, half * 2);
+        let k = 0;
+        let tint = 0;
+        if (!still) {
+          k = 0.7 * vnoise(st.noise, t * st.rate) + 0.3 * vnoise(st.noise, t * st.slow + 11);
+          if (st.tints) tint = vnoise(st.noise, t * st.rate * 0.6 + 23);
+        }
+        const a = Math.min(1, Math.max(0.04, st.base * (1 + st.amp * k)));
         c.globalAlpha = a;
-        const d = st.sprite.width * sc;
-        c.drawImage(st.sprite, st.x - d / 2, st.y - d / 2, d, d);
+        c.drawImage(st.sprite, st.ox, st.oy);
+        if (st.tints && Math.abs(tint) > 0.25) {
+          c.globalAlpha = a * Math.min(0.55, (Math.abs(tint) - 0.25) * 1.1);
+          c.drawImage(st.tints[tint > 0 ? 0 : 1], st.ox, st.oy);
+        }
       }
       c.globalAlpha = 1;
     };
@@ -165,7 +225,7 @@ function Twinkles({ w, h, still }: { w: number; h: number; still: boolean }) {
     draw(clock());
     if (!still) raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [w, h, still]);
+  }, [w, h, dpr, still]);
   return (
     <div className="ls-stars">
       <canvas ref={ref} className="ls-stars-cv" />
@@ -173,49 +233,65 @@ function Twinkles({ w, h, still }: { w: number; h: number; still: boolean }) {
   );
 }
 
+/** Smooth noise between -1 and 1 from a small table of random values (looped). */
+function vnoise(tab: Float32Array, x: number) {
+  const n = tab.length;
+  const i = Math.floor(x);
+  const f = x - i;
+  const u = f * f * (3 - 2 * f);
+  const a = tab[((i % n) + n) % n];
+  const b = tab[(((i + 1) % n) + n) % n];
+  return a + (b - a) * u;
+}
+
 const sprites = new Map<string, HTMLCanvasElement>();
-/** One star, drawn once: a soft glow, the bright point, and for the brightest the cross of a camera lens. */
+/**
+ * One star, drawn once at the screen's resolution: a faint halo and the bright point, and for the
+ * brightest a fine, faint cross like a telescope's. An odd number of pixels wide, so the point sits
+ * right on one pixel.
+ */
 function sprite(col: string, s: number, big: boolean, dpr: number) {
   const key = `${col}:${s.toFixed(1)}:${big}:${dpr}`;
   let cv = sprites.get(key);
   if (cv) return cv;
-  const size = Math.ceil((big ? s * 10 : s * 6) * dpr);
+  let size = Math.ceil((big ? s * 8 : s * 5) * dpr);
+  if (size % 2 === 0) size++;
   cv = document.createElement('canvas');
   cv.width = cv.height = size;
   const c = cv.getContext('2d')!;
   const m = size / 2;
   const rgb = col.replace(/ /g, ',');
-  const g = c.createRadialGradient(m, m, 0, m, m, s * 2.6 * dpr);
-  g.addColorStop(0, `rgba(${rgb},0.55)`);
+  const g = c.createRadialGradient(m, m, 0, m, m, s * (big ? 2.8 : 2.2) * dpr);
+  g.addColorStop(0, `rgba(${rgb},0.45)`);
+  g.addColorStop(0.35, `rgba(${rgb},0.14)`);
   g.addColorStop(1, `rgba(${rgb},0)`);
   c.fillStyle = g;
   c.fillRect(0, 0, size, size);
   if (big) {
-    for (const [dx, dy] of [
-      [1, 0],
-      [0, 1],
-    ]) {
-      const lg = c.createLinearGradient(m - dx * m, m - dy * m, m + dx * m, m + dy * m);
+    const line = Math.max(1, Math.round(dpr * 0.8));
+    const off = Math.floor(size / 2) - Math.floor((line - 1) / 2);
+    for (const horiz of [true, false]) {
+      const lg = horiz ? c.createLinearGradient(0, 0, size, 0) : c.createLinearGradient(0, 0, 0, size);
       lg.addColorStop(0, `rgba(${rgb},0)`);
-      lg.addColorStop(0.5, `rgba(${rgb},0.6)`);
+      lg.addColorStop(0.5, `rgba(${rgb},0.3)`);
       lg.addColorStop(1, `rgba(${rgb},0)`);
       c.fillStyle = lg;
-      if (dx) c.fillRect(0, m - 0.5 * dpr, size, dpr);
-      else c.fillRect(m - 0.5 * dpr, 0, dpr, size);
+      if (horiz) c.fillRect(0, off, size, line);
+      else c.fillRect(off, 0, line, size);
     }
   }
   c.fillStyle = `rgb(${rgb})`;
   c.beginPath();
-  c.arc(m, m, (s / 2) * dpr, 0, 7);
+  c.arc(m, m, Math.max(0.55, (s / 2) * dpr), 0, 7);
   c.fill();
   sprites.set(key, cv);
   return cv;
 }
 
-function scatter(w: number, h: number, dpr: number) {
+function scatter(w: number, h: number, dpr: number): Star[] {
   const R = rng(73);
-  const n = Math.round(Math.min(170, Math.max(60, (w * h) / 15000)));
-  const out: { x: number; y: number; half: number; lo: number; period: number; phase: number; sprite: HTMLCanvasElement }[] = [];
+  const n = Math.round(Math.min(190, Math.max(60, (w * h) / 13000)));
+  const out: Star[] = [];
   for (let i = 0; i < n; i++) {
     let x = R();
     let y = R();
@@ -228,24 +304,37 @@ function scatter(w: number, h: number, dpr: number) {
       if (x < 0 || x > 1 || y < 0 || y > 1) continue;
     }
     const q = R();
-    const big = q < 0.06;
-    const s = big ? 2.2 + R() * 1.1 : q < 0.3 ? 1.5 + R() * 0.6 : 1 + R() * 0.5;
-    const sp = sprite(STAR_COLORS[Math.floor(R() * STAR_COLORS.length)], s, big, dpr);
+    const big = q < 0.05;
+    const s = big ? 2 + R() * 1 : q < 0.3 ? 1.4 + R() * 0.6 : 1 + R() * 0.5;
+    const col = STAR_COLORS[Math.floor(R() * STAR_COLORS.length)];
+    const sp = sprite(col, s, big, dpr);
+    const bright = big || q < 0.14;
+    const px = Math.round(x * w * dpr);
+    const py = Math.round(y * h * dpr);
+    const half = (sp.width - 1) / 2;
+    const noise = new Float32Array(61);
+    for (let j = 0; j < noise.length; j++) noise[j] = R() * 2 - 1;
     out.push({
-      x: x * w * dpr,
-      y: y * h * dpr,
-      half: sp.width / 2 + 1,
-      lo: big ? 0.45 : 0.12 + R() * 0.3,
-      // a full twinkle every 5 to 16 seconds
-      period: (800 + R() * 1800) / 1,
-      phase: R() * Math.PI * 2,
+      x: px,
+      y: py,
+      ox: px - half,
+      oy: py - half,
+      n: sp.width,
       sprite: sp,
+      tints: big ? [sprite('205 222 255', s, true, dpr), sprite('255 214 186', s, true, dpr)] : null,
+      base: big ? 0.8 : bright ? 0.6 + R() * 0.2 : 0.32 + R() * 0.3,
+      // lower in the sky, more air in the way: more flicker
+      amp: (bright ? 0.32 : 0.22) * (0.65 + 0.7 * y),
+      // quick, uneven flicker (changes 1.5 to 4 times a second) over a slow swell (every 4 to 12 s)
+      rate: 1.5 + R() * 2.5,
+      slow: 0.08 + R() * 0.17,
+      noise,
     });
   }
   return out;
 }
 
-/** Now and then a shooting star crosses the upper sky. */
+/** Now and then a shooting star crosses the upper sky; most are faint and quick, a few are bright. */
 function useShootingStars(on: boolean, w: number, h: number) {
   const [shots, setShots] = useState<{ id: number; style: CSSProperties }[]>([]);
   useEffect(() => {
@@ -254,10 +343,11 @@ function useShootingStars(on: boolean, w: number, h: number) {
     let id = 0;
     const R = Math.random;
     const fire = () => {
-      const len = 160 + R() * 200;
+      const bright = R() < 0.3;
+      const len = bright ? 200 + R() * 180 : 110 + R() * 140;
       const angle = 18 + R() * 30; // degrees below the horizon, heading right or left
       const left = R() < 0.5;
-      const dur = 0.9 + R() * 0.7;
+      const dur = bright ? 1 + R() * 0.6 : 0.6 + R() * 0.5;
       const shot = {
         id: ++id,
         style: {
@@ -266,16 +356,68 @@ function useShootingStars(on: boolean, w: number, h: number) {
           '--len': `${len.toFixed(0)}px`,
           '--a': `${left ? 180 - angle : angle}deg`,
           '--dur': `${dur.toFixed(2)}s`,
+          '--o': bright ? '1' : (0.45 + R() * 0.3).toFixed(2),
         } as CSSProperties,
       };
       setShots((s) => [...s.slice(-2), shot]);
       window.setTimeout(() => setShots((s) => s.filter((x) => x.id !== shot.id)), dur * 1000 + 200);
-      timer = window.setTimeout(fire, 9000 + R() * 20000);
+      timer = window.setTimeout(fire, 6000 + R() * 13000);
     };
     timer = window.setTimeout(fire, 2500 + R() * 3000);
     return () => window.clearTimeout(timer);
   }, [on, w, h]);
   return on ? shots : [];
+}
+
+/**
+ * Every minute or two a satellite: a faint, steady point that drifts across in half a minute or so.
+ * Some slip into the Earth's shadow and fade out partway, like real ones do.
+ */
+function useSatellite(on: boolean, w: number, h: number) {
+  const [sat, setSat] = useState<{ id: number; dim: boolean; style: CSSProperties } | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let timer = 0;
+    let id = 0;
+    const R = Math.random;
+    const fire = () => {
+      // in from the left or right edge (or the top), across the upper sky, nearly level or gently sloping
+      const fromLeft = R() < 0.5;
+      const ang = ((R() * 2 - 1) * 28 * Math.PI) / 180;
+      const fromTop = R() < 0.25;
+      const x0 = fromTop ? (0.15 + R() * 0.7) * w : fromLeft ? -10 : w + 10;
+      const y0 = fromTop ? -10 : (0.05 + R() * 0.5) * h;
+      let dx = Math.cos(ang) * (fromLeft ? 1 : -1);
+      let dy = fromTop ? Math.abs(Math.cos(ang)) * 0.7 : Math.sin(ang);
+      if (fromTop) dx = Math.sin(ang) * 1.4;
+      const k = Math.hypot(dx, dy);
+      const dist = Math.hypot(w, h) * 0.9;
+      const speed = 32 + R() * 26; // px a second
+      const dur = dist / speed;
+      setSat({
+        id: ++id,
+        dim: R() < 0.35,
+        style: {
+          left: `${x0.toFixed(0)}px`,
+          top: `${y0.toFixed(0)}px`,
+          '--dx': `${((dx / k) * dist).toFixed(0)}px`,
+          '--dy': `${((dy / k) * dist).toFixed(0)}px`,
+          '--dur': `${dur.toFixed(1)}s`,
+          '--o': (0.5 + R() * 0.3).toFixed(2),
+        } as CSSProperties,
+      });
+      timer = window.setTimeout(() => {
+        setSat(null);
+        timer = window.setTimeout(fire, 50000 + R() * 80000);
+      }, dur * 1000 + 300);
+    };
+    timer = window.setTimeout(fire, 20000 + R() * 25000);
+    return () => {
+      window.clearTimeout(timer);
+      setSat(null);
+    };
+  }, [on, w, h]);
+  return on ? sat : null;
 }
 
 function useMedia(q: string) {

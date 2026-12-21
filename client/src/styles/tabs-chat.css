@@ -1,0 +1,165 @@
+/* Dec 21 2026: tabs you drag chats onto, the right-click board, the side panel next to a chat,
+   and an app that feels like an app (no stray text selecting, no dragging pictures around). */
+
+/* ------------------------------------------------------------------ selecting text
+   Only words you'd copy can be selected: messages, what you're typing, profiles' about text and
+   code. Everything else (buttons, names, lists, headings) acts like an app, not a web page. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable='true'],
+.selectable,
+.msg-text,
+.markdown,
+pre,
+code {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* pictures never come loose and follow the mouse */
+img,
+video,
+a {
+  -webkit-user-drag: none;
+}
+
+/* ------------------------------------------------------------------ dropping a chat on the tabs */
+.tab-drop-mark {
+  flex: none;
+  align-self: center;
+  width: 3px;
+  height: 26px;
+  margin: 0 4px;
+  border-radius: 2px;
+  background: var(--color-moon);
+  box-shadow: 0 0 10px rgb(228 231 238 / 0.55);
+  animation: tab-drop-in 0.16s var(--ease-glide);
+}
+@keyframes tab-drop-in {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0;
+  }
+}
+.tab-drop-hint {
+  align-self: center;
+  margin-left: 4px;
+  padding: 6px 12px;
+  border-radius: var(--radius-control);
+  border: 1px dashed rgb(228 231 238 / 0.35);
+  color: var(--color-dust);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: tab-drop-in 0.16s var(--ease-glide);
+}
+.tab-strip.is-drop-ready .tab-new {
+  color: var(--color-regolith);
+  box-shadow: inset 0 0 0 1px rgb(228 231 238 / 0.35);
+}
+.tab-item[draggable='true'] {
+  -webkit-user-drag: element;
+}
+
+/* ------------------------------------------------------------------ the right-click board */
+.chat-board,
+.chat-side-card {
+  --board-bg: var(--color-night-2);
+}
+.chat-board {
+  box-shadow: var(--shadow-sheet, 0 24px 60px rgb(1 4 18 / 0.6));
+}
+.board-face {
+  box-shadow: 0 0 0 5px var(--board-bg);
+}
+.board-quick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 56px;
+  border-radius: var(--radius-control);
+  background: rgb(255 255 255 / 0.045);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--color-dust);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background-color 0.16s var(--ease-glide),
+    color 0.16s var(--ease-glide);
+}
+.board-quick:hover {
+  background: rgb(255 255 255 / 0.085);
+  color: var(--color-regolith);
+}
+[data-theme='simple'] .board-quick {
+  background: rgb(0 0 0 / 0.035);
+}
+
+/* ------------------------------------------------------------------ beside an open chat */
+.chat-with-side {
+  max-width: 1500px;
+  gap: 12px;
+  padding: 0 20px 0 12px;
+}
+.chat-side {
+  flex: none;
+  width: 320px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 0 24px;
+}
+.chat-side-card {
+  border-radius: var(--radius-card);
+  background: var(--board-bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+.chat-side-card .side-actions {
+  margin: 4px 12px 0;
+}
+[data-theme='night'] .chat-side-card {
+  --board-bg: rgb(11 15 26 / 0.86);
+  backdrop-filter: blur(14px);
+}
+@media (min-width: 1800px) {
+  .chat-side {
+    width: 340px;
+  }
+}
+
+/* ------------------------------------------------------------------ home spacing
+   All chats sits a little further from the greeting, and Your spaces gets room to breathe under
+   its hairline (the circles were right up against it). */
+@media (min-width: 768px) {
+  .home-under {
+    margin-top: 76px;
+  }
+  .home-stage {
+    --hz: 160px;
+  }
+  .spaces-bar {
+    padding-top: 36px;
+  }
+}
+/* the space's row of topics lines up with the chat column, not the whole width */
+.space-row-sided {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding-right: calc(20px + 320px + 12px + 32px);
+}
+@media (min-width: 768px) {
+  .space-row-sided {
+    padding-left: calc(12px + 32px);
+  }
+}
+@media (min-width: 1800px) {
+  .space-row-sided {
+    padding-right: calc(20px + 340px + 12px + 32px);
+  }
+}

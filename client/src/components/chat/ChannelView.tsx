@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
+import { MessageSquare, PanelRight, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { setViewingChannel } from '../../lib/notify';
 import { guildPerms, Permissions } from '../../lib/perms';
@@ -15,7 +15,9 @@ import { CallArea } from '../voice/CallArea';
 import { VoiceChannelView } from '../voice/VoiceChannelView';
 import { Composer, addFilesToComposer } from './Composer';
 import { MessageList } from './MessageList';
-import { useIsPhone } from '../../lib/phone';
+import { useIsPhone, useIsWide } from '../../lib/phone';
+import { setPrefs, usePrefs } from '../../lib/prefs';
+import { ChatSide, hasSide } from './ChatBoard';
 import { PhoneTitleBar } from '../layout/PhoneHead';
 
 function useChannelPerms(channel: Channel) {
@@ -43,6 +45,9 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
+  const wide = useIsWide();
+  const side = usePrefs((p) => p.showMembers);
+  const sideToggle = wide && hasSide(channel);
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   const sub = useStore((s) => {
     if (channel.guildId) return channel.topic || '';
@@ -75,7 +80,7 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
       <div className="ml-auto flex items-center gap-1 shrink-0">
         <div className="flex items-center gap-0.5">
         {extra}
-        {isDm && !inCall ? (
+        {isDm && !inCall && !(sideToggle && side) ? (
           <>
             <IconButton label="Start voice call" onClick={() => void joinVoice(channel.id)} tooltipSide="bottom">
               <Phone size={20} />
@@ -107,12 +112,17 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
             <UserPlus size={20} />
           </IconButton>
         ) : null}
-        {channel.guildId ? (
+        {sideToggle ? (
+          <IconButton label={side ? 'Hide the side panel' : channel.type === 'dm' ? 'Show their profile' : 'Show who’s here'} active={side} onClick={() => setPrefs({ showMembers: !side })} tooltipSide="bottom">
+            <PanelRight size={20} />
+          </IconButton>
+        ) : null}
+        {channel.guildId && !sideToggle ? (
           <IconButton label="Everyone in this space" onClick={() => openSheet({ type: 'people', guildId: channel.guildId })} tooltipSide="bottom">
             <Users size={20} />
           </IconButton>
         ) : null}
-        {channel.type === 'group_dm' ? (
+        {channel.type === 'group_dm' && !sideToggle ? (
           <IconButton label="People in this group" onClick={() => openSheet({ type: 'people', guildId: null, channelId: channel.id })} tooltipSide="bottom">
             <Users size={20} />
           </IconButton>
@@ -162,6 +172,8 @@ export function ChatPane({ channel, perms }: { channel: Channel; perms: number }
 export function ChannelView({ channel }: { channel: Channel }) {
   const perms = useChannelPerms(channel);
   const voiceChatOpen = useUI((s) => s.voiceChatOpen);
+  const wide = useIsWide();
+  const showSide = usePrefs((p) => p.showMembers);
 
   useEffect(() => {
     setViewingChannel(channel.id);
@@ -198,12 +210,17 @@ export function ChannelView({ channel }: { channel: Channel }) {
     );
   }
 
-  // one focused column under the horizon, not a full-width wall of text
+  // one focused column under the horizon, not a full-width wall of text; on wide windows the
+  // chat's card (their profile, or who's in the group or space) stays beside it
+  const withSide = wide && showSide && hasSide(channel);
   return (
-    <div className="flex-1 flex flex-col min-h-0 w-full max-w-[1120px] mx-auto">
-      <ChannelHeader channel={channel} />
-      {channel.type === 'dm' || channel.type === 'group_dm' ? <CallArea channel={channel} /> : null}
-      <ChatPane channel={channel} perms={perms} />
+    <div className={cn('flex-1 flex min-h-0 w-full mx-auto', withSide ? 'chat-with-side' : 'max-w-[1120px]')}>
+      <div className="flex-1 min-w-0 flex flex-col min-h-0">
+        <ChannelHeader channel={channel} />
+        {channel.type === 'dm' || channel.type === 'group_dm' ? <CallArea channel={channel} /> : null}
+        <ChatPane channel={channel} perms={perms} />
+      </div>
+      {withSide ? <ChatSide channel={channel} /> : null}
     </div>
   );
 }

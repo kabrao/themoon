@@ -2917,12 +2917,14 @@ html[data-theme='night'] body {
   inset: 0;
   will-change: transform;
 }
-/* home looks up at the sky, a chat tilts down a little; Drift turns it sideways */
+/* home looks up at the sky, a chat tilts down a little (--pan-y is whole device pixels, set in
+   LiveSky.tsx, so the picture lands sharp); Drift turns it sideways */
 .ls-pan {
-  transform: translate3d(var(--pan-x, 0%), var(--pan-y, 0%), 0);
+  transform: translate3d(var(--pan-x, 0px), var(--pan-y, 0px), 0);
   transition: transform 1.3s var(--ease-glide);
 }
-/* the slow, never-ending turn of the night */
+/* the slow, never-ending turn of the night, for the soft glows only: turning or zooming the
+   picture itself makes the GPU resample it every frame, which smears the fine stars */
 .ls-drift {
   animation: ls-drift 150s ease-in-out infinite alternate;
 }
@@ -2934,11 +2936,14 @@ html[data-theme='night'] body {
     transform: scale(1.055) translate3d(1.1%, -0.7%, 0) rotate(0.8deg);
   }
 }
+/* the picture covers the window plus a little room (--edge) for the lean toward the mouse, and
+   at the bottom for the tilt in a chat; it's never scaled or turned after that */
 .ls-base {
   position: absolute;
-  inset: -7%;
-  width: 114%;
-  height: 114%;
+  top: calc(var(--edge, 14px) * -1);
+  left: calc(var(--edge, 14px) * -1);
+  width: calc(100% + var(--edge, 14px) * 2);
+  height: calc(100% + var(--edge, 14px) * 2 + var(--tilt, 2.4vh));
   max-width: none;
   object-fit: cover;
   user-select: none;
@@ -2950,8 +2955,6 @@ html[data-theme='night'] body {
 }
 /* a sky with land along the bottom keeps the land in view: the extra room is all at the top */
 .ls-base[data-pic='horizon'] {
-  inset: -9% -7% -2% -7%;
-  height: 111%;
   object-position: 50% 100%;
 }
 /* small grey words on home sit straight on the sky: give them a soft dark halo so a bright patch
@@ -3019,6 +3022,62 @@ html[data-theme='night'] body {
   width: 100%;
   height: 100%;
 }
+/* a satellite: a faint, steady point drifting across (LiveSky.tsx); some fade into the Earth's
+   shadow partway */
+.ls-sat {
+  position: absolute;
+  width: 0;
+  height: 0;
+  animation: ls-sat var(--dur) linear both;
+}
+.ls-sat b {
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: rgb(236 240 248);
+  box-shadow: 0 0 3px 0.5px rgb(214 224 245 / 0.45);
+  opacity: 0;
+  animation: ls-sat-fade var(--dur) linear both;
+}
+.ls-sat[data-dim] b {
+  animation-name: ls-sat-shadow;
+}
+@keyframes ls-sat {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(var(--dx), var(--dy), 0);
+  }
+}
+@keyframes ls-sat-fade {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  94% {
+    opacity: var(--o);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ls-sat-shadow {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  52% {
+    opacity: var(--o);
+  }
+  64%,
+  100% {
+    opacity: 0;
+  }
+}
 /* shooting stars */
 .ls-shoot {
   position: absolute;
@@ -3034,6 +3093,7 @@ html[data-theme='night'] body {
   background: linear-gradient(90deg, rgb(255 255 255 / 0), rgb(220 230 255 / 0.35) 70%, rgb(255 255 255 / 0.95));
   filter: drop-shadow(0 0 4px rgb(210 222 255 / 0.8));
   opacity: 0;
+  --o: 1;
   animation: ls-meteor var(--dur) cubic-bezier(0.3, 0.1, 0.4, 1) both;
 }
 @keyframes ls-meteor {
@@ -3042,10 +3102,10 @@ html[data-theme='night'] body {
     transform: translateX(0) scaleX(0.2);
   }
   15% {
-    opacity: 1;
+    opacity: var(--o);
   }
   70% {
-    opacity: 0.9;
+    opacity: calc(var(--o) * 0.9);
   }
   100% {
     opacity: 0;
