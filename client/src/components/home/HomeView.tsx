@@ -11,6 +11,7 @@ import { MeButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
 import { RoomDot, nightGreeting, timeGreeting, useFadeEdges } from '../layout/bits';
 import { hasSalt } from '../../lib/salt';
+import { isFeel } from '../../lib/feel';
 import { liveRooms, type LiveRoom } from '../layout/convo';
 import { ChatList, useChatCounts } from '../layout/ChatList';
 import { TabStrip } from '../layout/TabStrip';
@@ -82,6 +83,7 @@ export function HomeView() {
             <div className="min-w-0">
               <h1 className="home-greeting font-display">{greeting}</h1>
               <p className="home-sub">{sub}</p>
+              {isFeel('lamp') ? <LightsOn rooms={rooms} /> : null}
             </div>
           </section>
           <div className="home-under">
@@ -266,6 +268,34 @@ function subtitle({ meId, rooms, call, callName, friendsAround }: { meId?: strin
   const moon = moonLine(moonPhaseName(moonPhase()));
   if (friendsAround === 0) return `${moon} Nobody’s in a room yet, and nobody’s around.`;
   return `${moon} Nobody’s in a room yet, and ${friendsAround === 1 ? 'one friend is' : `${friendsAround} friends are`} online.`;
+}
+
+/**
+ * Lamp on: who's home but not in a room, said the way you'd say it about a house down the street.
+ * "Rania's light is on." / "Rania's and Sara's lights are on." / "Lights are on at Rania's, Sara's and 3 more."
+ */
+function LightsOn({ rooms }: { rooms: LiveRoom[] }) {
+  const inRooms = new Set(rooms.flatMap((r) => r.people));
+  const ids = useStore(
+    (s) =>
+      Object.values(s.relationships)
+        .filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline' && !inRooms.has(r.userId))
+        .map((r) => r.userId),
+    jsonEq,
+  );
+  const list = useStore((s) => ids.map((id) => displayName(s, id, null)), jsonEq);
+  if (!list.length) return null;
+  const pos = (n: string) => <b key={n} className="home-lights-name">{n}’s</b>;
+  let line: React.ReactNode;
+  if (list.length === 1) line = <>{pos(list[0])} light is on.</>;
+  else if (list.length === 2) line = <>{pos(list[0])} and {pos(list[1])} lights are on.</>;
+  else line = <>Lights are on at {pos(list[0])}, {pos(list[1])} and {list.length - 2} more.</>;
+  return (
+    <p className="home-lights">
+      <span className="home-lights-glow" aria-hidden />
+      <span>{line}</span>
+    </p>
+  );
 }
 
 /** "First quarter moon tonight.", said properly for every phase. */

@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { isFeel } from '../../lib/feel';
 import { useNavigate } from 'react-router';
 import { Plus } from 'lucide-react';
 import { cn } from '../../lib/format';
@@ -97,7 +98,7 @@ function SpaceItem({ sp }: { sp: SpaceInfo }) {
       aria-label={`${g.name}. ${line}${sp.mentions ? `, ${sp.mentions} for you` : ''}`}
     >
       <span className={cn('space-icon', sp.live && 'is-live')}>
-        <GuildIcon guild={g} size={56} />
+        <GuildIcon guild={g} size={isFeel('lamp') ? 64 : 56} />
         {badge ? <CountBadge count={badge} className="absolute -top-1 -right-1.5 ring-2 ring-[var(--home-cutout)]" /> : null}
       </span>
       <span className="space-name">{g.name}</span>
