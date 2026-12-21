@@ -251,3 +251,12 @@
   transform: rotate(0deg);
   box-shadow: var(--print-shadow-up);
 }
+
+/* Simple is light: the wall isn't dimmed there, or the paper turns grey */
+[data-theme='simple'] .wall-item {
+  filter: none;
+}
+[data-theme='simple'] .wall-photo > img,
+[data-theme='simple'] .wall-photo > canvas {
+  filter: saturate(0.92);
+}
