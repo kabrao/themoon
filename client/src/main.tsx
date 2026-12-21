@@ -4,6 +4,7 @@ import './styles/polish-home.css';
 import './styles/polish-chat.css';
 import './styles/polish-settings.css';
 import './styles/phone-head.css';
+import './styles/feel-lamp.css';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -13,6 +14,7 @@ import { SkyRouter } from './lib/skyRouter';
 import './lib/bossFx';
 import { usePrefs } from './lib/prefs';
 import { startSalt } from './lib/salt';
+import { startFeel } from './lib/feel';
 import { placeSignatures } from './lib/signature';
 import { useStore } from './lib/store';
 import { startTheme } from './lib/theme';
@@ -20,6 +22,7 @@ import { useVoice } from './voice/voice';
 
 startTheme();
 startSalt();
+startFeel();
 // spread name colors over everyone this device knows, so no two friends share one
 useStore.subscribe((st, prev) => {
   if (st.users !== prev.users) placeSignatures(Object.keys(st.users));
