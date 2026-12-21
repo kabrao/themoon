@@ -15,6 +15,8 @@ import { CallArea } from '../voice/CallArea';
 import { VoiceChannelView } from '../voice/VoiceChannelView';
 import { Composer, addFilesToComposer } from './Composer';
 import { MessageList } from './MessageList';
+import { useIsPhone } from '../../lib/phone';
+import { PhoneTitleBar } from '../layout/PhoneHead';
 
 function useChannelPerms(channel: Channel) {
   return useStore((s) =>
@@ -32,6 +34,12 @@ function useChannelPerms(channel: Channel) {
 }
 
 export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
+  // phones: one 48px title bar whose title opens the topics, rooms, search and pins
+  const phone = useIsPhone();
+  return phone ? <PhoneTitleBar channel={channel} extra={extra} /> : <WideHeader channel={channel} extra={extra} />;
+}
+
+function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
@@ -60,7 +68,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
         <h1 className="font-display text-[26px] max-sm:text-[21px] md:text-[30px] tracking-[-0.01em] truncate leading-none pr-1 shrink-0 max-w-full">{name}</h1>
         {sub ? (
           <Tooltip label={sub}>
-            <p className="max-sm:hidden text-[13.5px] text-shade truncate leading-tight max-w-[56ch] min-w-0">{sub}</p>
+            <p className="max-sm:hidden text-[13px] text-shade truncate leading-tight max-w-[56ch] min-w-0">{sub}</p>
           </Tooltip>
         ) : null}
       </div>
@@ -181,7 +189,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
-            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-14 max-sm:top-10 md:max-lg:top-[58px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
+            <div className={cn('slide-in-right w-[380px] max-lg:absolute max-lg:top-14 max-md:top-12 md:max-lg:top-[58px] max-lg:bottom-0 max-lg:right-0 max-lg:z-20 max-lg:w-full max-lg:max-w-md flex flex-col border-l border-white/[0.05] bg-night-2')}>
               <ChatPane channel={channel} perms={perms} />
             </div>
           ) : null}

@@ -10,6 +10,7 @@ import { openSheet } from '../../lib/ui';
 import { MoonMark } from '../Avatar';
 import { ContextMenuHost, Spinner } from '../ui';
 import { PersonMenuHost } from '../profile/personMenu';
+import { PersonSheetHost } from '../ui/ActionSheet';
 import { ChannelView } from '../chat/ChannelView';
 import { HomeView } from '../home/HomeView';
 import { ModalHost } from '../modals/ModalHost';
@@ -21,10 +22,11 @@ import { QuickSwitcherHost } from './QuickSwitcher';
 import { Horizon } from './Horizon';
 import { SheetHost } from './Sheets';
 import { SpaceRow } from './SpaceRow';
-import { HOME, activeTab, closeTab, cycleTab, newTab, pruneTabs, setActivePath } from '../../lib/tabs';
+import { HOME, activeTab, closeTab, cycleTab, openNewTab, pruneTabs, setActivePath } from '../../lib/tabs';
 import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
 import { LiveSky } from '../sky/LiveSky';
+import { useIsPhone } from '../../lib/phone';
 
 export { lastChannelKey };
 
@@ -68,6 +70,7 @@ export function AppShell() {
       <IncomingCallHost />
       <ContextMenuHost />
       <PersonMenuHost />
+      <PersonSheetHost />
       <QuickSwitcherHost />
       <SheetHost />
       <Toasts />
@@ -82,6 +85,8 @@ function Layout() {
   const guild = useStore((s) => (guildId ? s.guilds[guildId] : null));
   const channel = useStore((s) => (channelId ? s.channels[channelId] : null));
   const connected = useStore((s) => s.connected);
+  // phones: the chat's title opens the topics instead of a sideways row
+  const phone = useIsPhone();
   const firstChannel = useStore((s) => {
     if (!guildId) return null;
     const list = Object.values(s.channels).filter((c) => c.guildId === guildId && c.type === 'text');
@@ -129,7 +134,7 @@ function Layout() {
       ) : null}
       <UpdateBanner />
       {home ? (
-        <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative isolate">
+        <main className="flex-1 min-h-0 flex flex-col overflow-x-hidden overflow-y-auto scroll-thin relative isolate">
           <div key="@home" className="tune-in flex-1 min-h-0 flex flex-col">
             {main}
           </div>
@@ -137,7 +142,7 @@ function Layout() {
       ) : (
         <>
           <Horizon />
-          {guildId && channel ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
+          {guildId && channel && !phone ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
           <main className="sky flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative isolate">
             <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
               {main}
@@ -182,7 +187,7 @@ function TabSync() {
     const on = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === 't' && !e.shiftKey) go(newTab());
+      if (k === 't' && !e.shiftKey) go(openNewTab());
       else if (k === 'w' && !e.shiftKey) {
         const cur = activeTab();
         if (!cur) return;

@@ -21,7 +21,7 @@ export const THEMES: { id: ThemeId; name: string; description: string }[] = [
   {
     id: 'simple',
     name: 'Simple',
-    description: 'Light and plain. No sky, gentle motion, soft sounds.',
+    description: 'Light and plain. No sky, it stays still, soft sounds.',
   },
 ];
 

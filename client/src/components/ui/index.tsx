@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useId,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -84,6 +85,101 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', () => (lastInputWasKey = true), true);
   window.addEventListener('pointerdown', () => (lastInputWasKey = false), true);
 }
+/** True when the last thing the person did was press a key (not point or touch). */
+export function lastInputWasKeyboard() {
+  return lastInputWasKey;
+}
+
+// ------------------------------------------------------------------ Dialog focus
+// A dialog holds the keyboard: focus moves in when it opens, Tab and Shift+Tab go round inside it,
+// and when it closes focus goes back to the button that opened it.
+
+const TABBABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]';
+
+/** What Tab stops on inside `root`, in order. */
+export function tabbables(root: ParentNode): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(TABBABLE)).filter((el) => {
+    if (el.tabIndex < 0 || el.closest('[inert]') || !el.getClientRects().length) return false;
+    if (getComputedStyle(el).visibility === 'hidden') return false;
+    // of a group of radio buttons, Tab stops only on the picked one
+    if (el instanceof HTMLInputElement && el.type === 'radio' && el.name && !el.checked) {
+      const group = root.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(el.name)}"]`);
+      if (Array.from(group).some((r) => r.checked)) return false;
+    }
+    return true;
+  });
+}
+
+/** The dialog on top: the last open one in the page (one opened from inside another comes later). */
+function topDialog() {
+  const all = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
+  return all[all.length - 1] ?? null;
+}
+
+/** Popovers remember what opened them, so a dialog opened from a menu item returns focus to the
+ * menu's button (the item itself is gone by then). */
+const popoverTriggers = new WeakMap<Element, HTMLElement | null>();
+
+function returnTarget() {
+  const now = document.activeElement as HTMLElement | null;
+  const pop = now?.closest?.('[data-popover]');
+  return (pop && popoverTriggers.get(pop)) || now;
+}
+
+/**
+ * Keyboard focus for a modal dialog (`ref` is the element with role="dialog"). `initial` picks what
+ * gets focus when it opens; with nothing to pick (still loading, say), the dialog itself does.
+ */
+export function useDialogFocus(ref: { current: HTMLElement | null }, initial?: (root: HTMLElement) => HTMLElement | null | undefined) {
+  const pick = useRef(initial);
+  // read while rendering, before an autoFocus inside the dialog moves focus
+  const [opener] = useState(() => (typeof document !== 'undefined' ? returnTarget() : null));
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    pick.current?.(root)?.focus();
+    // nothing to pick, or it couldn't take focus (disabled, hidden): the dialog itself takes it
+    if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || topDialog() !== root) return;
+      const now = document.activeElement as HTMLElement | null;
+      // a menu or picker opened from inside the dialog looks after its own keys
+      if (now && !root.contains(now) && now.closest('[data-popover]')) return;
+      const list = tabbables(root);
+      const inside = !!now && root.contains(now);
+      if (!list.length) {
+        e.preventDefault();
+        root.focus({ preventScroll: true });
+      } else if (!inside) {
+        e.preventDefault();
+        (e.shiftKey ? list[list.length - 1] : list[0]).focus();
+      } else if (e.shiftKey && (now === list[0] || now === root)) {
+        e.preventDefault();
+        list[list.length - 1].focus();
+      } else if (!e.shiftKey && now === list[list.length - 1]) {
+        e.preventDefault();
+        list[0].focus();
+      }
+    };
+    // Focus that lands behind the dialog by the keyboard (a shortcut, a browser key) comes back in.
+    const onFocusIn = (e: FocusEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!lastInputWasKey || !t || topDialog() !== root || root.contains(t) || t.closest('[data-popover], [role="dialog"], [role="alertdialog"]')) return;
+      (tabbables(root)[0] ?? root).focus({ preventScroll: true });
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('focusin', onFocusIn);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('focusin', onFocusIn);
+      // focus goes back to the opener, unless something else (a new dialog, a field) already took it
+      const now = document.activeElement;
+      if (opener?.isConnected && (!now || now === document.body || root.contains(now))) opener.focus({ preventScroll: true });
+    };
+  }, [ref, opener]);
+}
 
 // ------------------------------------------------------------------ Button
 
@@ -106,9 +202,9 @@ export function Button({
     ghost: 'bg-transparent text-dust hover:text-regolith hover:bg-night-4',
     link: 'bg-transparent text-sky hover:underline px-0',
   };
-  // One shape for every button: a soft rectangle. The corner grows a little with the height, so a
+  // One shape for every button: a soft rectangle on the corner scale (8 small, 12 otherwise), so a
   // small button reads as the same shape as a big one instead of turning into a pill.
-  const sizes = { sm: 'h-8 px-3 text-[13px] rounded-[9px]', md: 'h-10 px-4 text-sm rounded-control', lg: 'h-12 px-6 text-[15px] rounded-control' };
+  const sizes = { sm: 'h-8 px-3 text-[13px] rounded-chip', md: 'h-10 px-4 text-sm rounded-control', lg: 'h-12 px-6 text-[15px] rounded-control' };
   return (
     <button
       {...rest}
@@ -142,7 +238,7 @@ export function IconButton({
         aria-pressed={active}
         {...rest}
         className={cn(
-          'press inline-flex items-center justify-center rounded-[10px] w-9 h-9',
+          'press inline-flex items-center justify-center rounded-control w-9 h-9',
           danger ? 'text-rose hover:bg-rose/15' : active ? 'text-moon bg-moon/[0.12]' : 'text-dust hover:text-regolith hover:bg-white/[0.07]',
           className,
         )}
@@ -258,11 +354,14 @@ export function Modal({
   title,
   wide,
   bare,
+  label,
 }: {
   onClose: () => void;
   children: ReactNode;
   className?: string;
   title?: ReactNode;
+  /** the dialog's name for screen readers when it has no title */
+  label?: string;
   wide?: boolean;
   bare?: boolean;
 }) {
@@ -283,10 +382,10 @@ export function Modal({
   };
   const requestRef = useRef(requestClose);
   requestRef.current = requestClose;
+  // focus moves in, Tab stays inside, and focus goes back to the opener on close
+  useDialogFocus(ref, (root) => root.querySelector<HTMLElement>('[autofocus], input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), button:not([data-close]):not([disabled])'));
+  const titleId = useId();
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    const el = ref.current?.querySelector<HTMLElement>('[autofocus], input, textarea, button:not([data-close])');
-    el?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !closingRef.current) {
         e.stopPropagation();
@@ -294,12 +393,7 @@ export function Modal({
       }
     };
     window.addEventListener('keydown', onKey, true);
-    return () => {
-      window.removeEventListener('keydown', onKey, true);
-      // focus goes back where it was, unless something else (a new modal, a field) already took it
-      const now = document.activeElement;
-      if (!now || now === document.body || ref.current?.contains(now)) prev?.focus?.();
-    };
+    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
   return createPortal(
     <div
@@ -317,7 +411,11 @@ export function Modal({
         ref={ref}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : label}
+        tabIndex={-1}
         className={cn(
+          'outline-none',
           closing ? 'modal-out' : 'pop-in',
           'relative max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-min(14vh,120px)-1rem)] overflow-y-auto scroll-thin',
           !bare && 'bg-night-2 rounded-sheet shadow-sheet w-full',
@@ -326,11 +424,11 @@ export function Modal({
         )}
       >
         {!bare ? (
-          <button data-close onClick={requestClose} aria-label="Close" className="press absolute right-5 top-[22px] text-shade hover:text-regolith p-1.5 rounded-[10px] hover:bg-white/[0.07]">
+          <button data-close onClick={requestClose} aria-label="Close" className="press absolute right-5 top-[22px] text-shade hover:text-regolith p-1.5 rounded-chip hover:bg-white/[0.07]">
             <X size={20} />
           </button>
         ) : null}
-        {title ? <h2 className="font-display text-[22px] leading-tight font-semibold px-6 pt-6 pb-1 pr-12">{title}</h2> : null}
+        {title ? <h2 id={titleId} className="font-display text-[22px] leading-tight font-semibold px-6 pt-6 pb-1 pr-12">{title}</h2> : null}
         {/* a modal opened from inside this one runs its own exit */}
         <LeavingCtx.Provider value={null}>{children}</LeavingCtx.Provider>
       </div>
@@ -461,7 +559,7 @@ function TooltipBubble({ rect, side, label, leaving }: { rect: DOMRect; side: Si
       ref={ref}
       role="tooltip"
       style={{ left: pos.left, top: pos.top }}
-      className={cn(leaving ? 'fade-out' : 'fade-in', 'fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-[10px] bg-night-0 border border-white/10 text-[12px] font-medium text-regolith shadow-pop max-w-xs')}
+      className={cn(leaving ? 'fade-out' : 'fade-in', 'fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-chip bg-night-0 border border-white/10 text-[12px] font-medium text-regolith shadow-pop max-w-xs')}
     >
       {withKeys(label)}
     </div>,
@@ -583,6 +681,9 @@ export function Popover({
 
   // Focus back to the trigger once it's gone (Escape, picking an item), unless focus already moved
   // somewhere real (a modal the item opened, a field).
+  useLayoutEffect(() => {
+    if (ref.current) popoverTriggers.set(ref.current, trigger);
+  }, [trigger]);
   useEffect(
     () => () => {
       if (!restoreFocus.current || !trigger?.isConnected) return;
@@ -595,6 +696,7 @@ export function Popover({
   return createPortal(
     <div
       ref={ref}
+      data-popover
       style={pos ? { left: pos.left, top: pos.top, transformOrigin: pos.origin } : { left: -9999, top: -9999 }}
       className={cn('fixed z-[60]', pos && (closing ? 'pop-out' : 'pop-from'), className)}
     >

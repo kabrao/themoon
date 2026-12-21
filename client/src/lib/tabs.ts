@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { requestFindFocus } from './ui';
 
 /**
  * The top left: a locked "Tonight" button that always takes you home, then your tabs, like a
@@ -121,6 +122,13 @@ export function newTab(): string | null {
   return tab.path;
 }
 
+/** "+" and Ctrl+T: a new tab, with the cursor waiting in Find anything. Returns its path. */
+export function openNewTab(): string | null {
+  const path = newTab();
+  if (path) requestFindFocus();
+  return path;
+}
+
 /** Makes a tab the open one. Returns where to go. */
 export function activateTab(id: string): string | null {
   const s = useTabs.getState();
@@ -162,6 +170,13 @@ export function closeTab(id: string): string | null {
   const next = tabs[Math.min(i, tabs.length - 1)];
   save({ tabs, active: next.id });
   return next.path;
+}
+
+/** Closes every tab but the open one (the phone's tab list). */
+export function closeOtherTabs() {
+  const s = useTabs.getState();
+  if (s.active === null) return;
+  save({ tabs: s.tabs.filter((t) => t.id === s.active), active: s.active });
 }
 
 /** Tabs on chats that are gone (you left the space, the chat was deleted) go back home. */

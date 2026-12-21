@@ -5,10 +5,10 @@ import { CornerDownLeft, Headphones, MessagesSquare, Search, Users, X } from 'lu
 import { cn } from '../../lib/format';
 import { dmName, displayName, getState, isUnread, useStore } from '../../lib/store';
 import { openSwitcher, useUI } from '../../lib/ui';
-import { joinVoice } from '../../voice/voice';
 import { Avatar, GuildIcon, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import { GroupIcon } from './bits';
+import { useDialogFocus } from '../ui';
 import { lastChannelKey } from './bits';
 
 interface Item {
@@ -53,11 +53,15 @@ export function QuickSwitcherHost() {
 
 function QuickSwitcher() {
   const navigate = useNavigate();
-  const [q, setQ] = useState('');
+  // typing in Find anything before the box opened: start with what was typed
+  const [q, setQ] = useState(() => useUI.getState().switcherSeed);
   const [index, setIndex] = useState(0);
   // a phone-width placeholder that fits next to the close button
   const narrow = useMemo(() => window.matchMedia('(max-width: 639px)').matches, []);
   const list = useRef<HTMLDivElement>(null);
+  // the search box takes focus (autoFocus); Tab stays inside, and focus goes back on close
+  const dialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog);
   const close = () => openSwitcher(false);
 
   const items = useMemo<Item[]>(() => {
@@ -84,10 +88,8 @@ function QuickSwitcher() {
           icon: c.type === 'voice' ? <Headphones size={18} className="text-dust" /> : <MessagesSquare size={18} className="text-dust" />,
           unread: c.type === 'text' && isUnread(s, c.id),
           recent: c.lastMessageId ?? '',
-          go: () => {
-            navigate(`/channels/${guildId}/${c.id}`);
-            if (c.type === 'voice') void joinVoice(c.id);
-          },
+          // a room opens its page; only the page's own Join joins
+          go: () => navigate(`/channels/${guildId}/${c.id}`),
         });
       }
     }
@@ -162,7 +164,16 @@ function QuickSwitcher() {
       className="fade-in fixed inset-0 z-[70] bg-black/60 backdrop-blur-[3px] flex items-start justify-center p-4 pt-[12vh]"
       onMouseDown={(e) => e.target === e.currentTarget && close()}
     >
-      <div role="dialog" aria-modal="true" aria-label="Jump to" className="pop-in w-full max-w-xl glass rounded-card shadow-[0_30px_100px_rgba(0,0,0,0.6)] overflow-hidden">
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label="Jump to" tabIndex={-1}
+        onKeyDown={(e) => {
+          // Escape closes from anywhere inside (Tab can reach the results now that it stays in here)
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation(); // don't also close Settings or a side panel underneath
+            close();
+          }
+        }}
+        className="outline-none pop-in w-full max-w-xl glass rounded-card shadow-[0_30px_100px_rgba(0,0,0,0.6)] overflow-hidden">
         <div className="flex items-center gap-3 px-4 h-14 border-b border-white/[0.06]">
           <Search size={19} className="text-moon shrink-0" />
           <input

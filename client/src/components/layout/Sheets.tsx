@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import { openSheet, useUI, type SheetSpec } from '../../lib/ui';
 import { MemberList, RecipientList } from '../chat/MemberList';
 import { FriendsView } from '../home/FriendsView';
+import { useFadeEdges } from './bits';
 
 /** Side panels that slide in from the right edge: friends, and the people in a space or group. */
 export function SheetHost() {
@@ -24,6 +25,9 @@ export function SheetHost() {
 function Sheet({ spec }: { spec: SheetSpec }) {
   const close = () => openSheet(null);
   const title = spec.type === 'friends' ? 'Friends' : 'People';
+  // the people list fades at the edge only while there's more to scroll that way (Friends does its own)
+  const body = useRef<HTMLDivElement>(null);
+  useFadeEdges(body, 'y', spec.type);
   return (
     <>
       <div className="fade-in fixed inset-0 z-30 bg-night-0/60 backdrop-blur-[4px]" onClick={close} aria-hidden />
@@ -40,7 +44,7 @@ function Sheet({ spec }: { spec: SheetSpec }) {
             </button>
           </header>
         ) : null}
-        <div className={spec.type === 'friends' ? 'flex-1 min-h-0 flex flex-col' : 'flex-1 min-h-0 overflow-y-auto scroll-thin px-5 pb-5'}>
+        <div ref={spec.type === 'friends' ? undefined : body} className={spec.type === 'friends' ? 'flex-1 min-h-0 flex flex-col' : 'flex-1 min-h-0 overflow-y-auto scroll-thin px-5 pb-5'}>
           {spec.type === 'friends' ? <FriendsView onClose={close} /> : <PeopleSheet guildId={spec.guildId} channelId={spec.channelId} />}
         </div>
       </section>

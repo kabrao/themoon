@@ -5,11 +5,20 @@ import { isUnread, type State } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 
 /** Marks a sideways scroller with data-fade="l", "r" or "lr" while there's more to scroll that way. */
-export function useFadeEdges(ref: RefObject<HTMLElement | null>) {
+export function useFadeEdges(ref: RefObject<HTMLElement | null>, axis: 'x' | 'y' = 'x', again?: unknown) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const update = () => {
+      if (axis === 'y') {
+        // up and down: data-vfade "t", "b" or "tb", so the fade at an end goes away once you reach it
+        const t = el.scrollTop > 2;
+        const b = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+        const v = (t ? 't' : '') + (b ? 'b' : '');
+        if (v) el.dataset.vfade = v;
+        else delete el.dataset.vfade;
+        return;
+      }
       const l = el.scrollLeft > 2;
       const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
       const v = (l ? 'l' : '') + (r ? 'r' : '');
@@ -27,7 +36,7 @@ export function useFadeEdges(ref: RefObject<HTMLElement | null>) {
       ro.disconnect();
       mo.disconnect();
     };
-  }, [ref]);
+  }, [ref, axis, again]);
 }
 
 export function lastChannelKey(guildId: string) {
@@ -67,7 +76,7 @@ export function CountBadge({ count, className }: { count: number; className?: st
   return (
     <span
       className={cn(
-        'pop-in min-w-[18px] h-[18px] px-1 rounded-full bg-badge text-badge-ink text-[10.5px] font-bold flex items-center justify-center tabular-nums',
+        'pop-in min-w-[18px] h-[18px] px-1 rounded-full bg-badge text-badge-ink text-[11px] font-bold flex items-center justify-center tabular-nums',
         className,
       )}
     >

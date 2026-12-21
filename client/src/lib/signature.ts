@@ -11,9 +11,14 @@ function hash(id: string): number {
   return h >>> 0;
 }
 
-/** Gold is kept for the one key action, so names never land on gold, amber or yellow. */
-const GOLD_FROM = 25;
-const GOLD_TO = 75;
+/**
+ * Gold is kept for the one key action, so names never land on gold, amber or yellow. The hues are
+ * OKLCH, the same as the names' color (styles.css, --sig-l/--sig-c): gold is 86 in Cinematic night,
+ * 85 in Quiet luxury and 63 in Simple, so every name stays at least 26° from the first two and 15°
+ * from Simple's darker amber, while leaving room for friends to sit ~22-24° apart.
+ */
+const GOLD_FROM = 48;
+const GOLD_TO = 112;
 
 /**
  * 0..359. Spread with the golden angle so friends with close ids still look different, then

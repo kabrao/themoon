@@ -1,76 +1,11 @@
 /* Polish round 2: settings area. See /mnt/project-files/polish/AUDIT.md */
 
-/* The settings sheet uses the sheet radius from DESIGN.md (was 26px) */
-.settings-sheet {
-  border-radius: var(--radius-sheet);
-}
-@media (max-width: 767px) {
-  .settings-sheet {
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  }
-}
+/* Polish round 5: the settings popup's layout (list down the left, list-then-page on phones)
+   lives with the rest of it in styles.css. */
 
-/* Tabs keep their width when they're selected: reserve the bold label's width, so tabs after it
-   don't shift a pixel each time you switch. */
-.settings-tab {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-.settings-tab::before {
-  content: attr(data-label);
-  font-weight: 600;
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  pointer-events: none;
-  user-select: none;
-}
-
-/* The floating "unsaved changes" bar sits above everything it scrolls over */
-.settings-savebar {
-  z-index: 2;
-}
-
-/* Polish round 3: one content column. Every row (fields, sliders, meters, selects, cards, toggles)
-   ends on the same right edge: the sheet's width minus its 32px padding on each side (916px in the
-   980px sheet). Before, the page stopped at 760px and left a dead gutter on the right. Text-entry
-   forms (username, password, nickname, two-step, delete) stay a fixed 448px wide on purpose. */
-.settings-page {
-  max-width: none;
-}
-/* long switch descriptions keep a readable line length in the wider column */
+/* long switch descriptions keep a readable line length */
 .settings-page .flex.items-start.py-3 > .flex-1 > .text-dust {
   max-width: 68ch;
-}
-
-/* Tab row: the same breathing room on both ends. The labels start 32px in (24px row padding + 8px
-   tab padding), lined up with the title and the page, and a 24px spacer after the last tab gives
-   it the same 32px at the right. A spacer instead of padding-right, because a scrolling flex row
-   can drop its end padding. Tabs are a little tighter (8px instead of 10px) so the full row of
-   your settings fits the sheet without scrolling. */
-.settings-tabs {
-  padding: 0 0 0 24px;
-}
-.settings-tabs::after {
-  content: '';
-  flex: 0 0 24px;
-}
-.settings-tab {
-  padding: 0 8px;
-}
-.settings-tab[aria-selected='true']::after {
-  left: 8px;
-  right: 8px;
-}
-@media (max-width: 767px) {
-  .settings-tabs {
-    padding: 0 0 0 12px;
-  }
-  .settings-tabs::after {
-    flex-basis: 12px;
-  }
 }
 
 /* Polish round 4: slimmer phone chrome. Four bars sat above the first message (tabs 52, live band
@@ -117,15 +52,27 @@
 }
 
 /* Topic row: a partly hidden topic fades out fully at the edge instead of showing a sharp,
-   readable sliver ("ht") next to the space chip. A short fully clear strip, then a longer ramp. */
+   readable sliver ("ht") next to the space chip. A short fully clear strip, then a longer ramp.
+   On phones the row is only ~195px wide, so the fade is shorter there, or it would hide the open
+   topic. SpaceRow reads --row-fade to keep the open topic clear of it. */
+.topic-scroller {
+  --row-fade: 64px;
+  --row-clear: 26px;
+}
+@media (max-width: 639.98px) {
+  .topic-scroller {
+    --row-fade: 22px;
+    --row-clear: 4px;
+  }
+}
 .topic-scroller[data-fade='l'] {
-  mask-image: linear-gradient(90deg, transparent 0, transparent 26px, #000 64px);
+  mask-image: linear-gradient(90deg, transparent 0, transparent var(--row-clear), #000 var(--row-fade));
 }
 .topic-scroller[data-fade='r'] {
-  mask-image: linear-gradient(90deg, #000 calc(100% - 64px), transparent calc(100% - 26px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - var(--row-fade)), transparent calc(100% - var(--row-clear)), transparent);
 }
 .topic-scroller[data-fade='lr'] {
-  mask-image: linear-gradient(90deg, transparent 0, transparent 26px, #000 64px, #000 calc(100% - 64px), transparent calc(100% - 26px), transparent);
+  mask-image: linear-gradient(90deg, transparent 0, transparent var(--row-clear), #000 var(--row-fade), #000 calc(100% - var(--row-fade)), transparent calc(100% - var(--row-clear)), transparent);
 }
 
 /* Polish round 4: sliders. One look for every <input type="range"> in all three themes: a thin
