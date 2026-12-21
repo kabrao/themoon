@@ -212,11 +212,11 @@ export function MotionSettings() {
   );
 }
 
-const SKY_CHOICES: { id: SkyPicture; name: string; description: string; photo?: { credit: string; url: string } }[] = [
+const SKY_CHOICES: { id: SkyPicture; name: string; description: string; photo: { credit: string; url: string } }[] = [
   { id: 'core', name: 'Galactic core', description: 'The whole Milky Way across a dark sky. A real photo.', photo: { credit: 'ESO/S. Brunier', url: 'https://www.eso.org/public/images/eso0932a/' } },
   { id: 'today-hd', name: 'Star clouds', description: 'Close up on the center: warm clouds and dark dust. A real photo.', photo: { credit: 'ESO/S. Guisard', url: 'https://www.eso.org/public/images/eso0934a/' } },
-  { id: 'deep', name: 'Deep space', description: 'The calmest: dark, quiet and far away, with a few faint galaxies.' },
-  { id: 'horizon', name: 'Over the hills', description: 'The Milky Way rising over dark hills on a clear night.' },
+  { id: 'deep', name: 'Deep space', description: 'The calmest: mostly dark, with two small galaxies next to ours. A real photo.', photo: { credit: 'ESO/S. Brunier', url: 'https://www.eso.org/public/images/eso0932a/' } },
+  { id: 'horizon', name: 'Over the hills', description: 'The Milky Way standing over desert hills in Chile. A real photo.', photo: { credit: 'ESO/P. Horálek', url: 'https://www.eso.org/public/images/potw2115a/' } },
 ];
 
 /** Which night sky sits behind everything (Cinematic night only). */
@@ -254,12 +254,12 @@ function SkyPictureChoice() {
       </div>
       <p className="mt-2.5 text-[12.5px] text-shade">
         Photos:{' '}
-        {SKY_CHOICES.filter((c) => c.photo).map((c, i) => (
+        {SKY_CHOICES.map((c, i) => (
           <span key={c.id}>
             {i ? ', ' : ''}
             {c.name} by{' '}
-            <a href={c.photo!.url} target="_blank" rel="noreferrer" className="text-sky hover:underline">
-              {c.photo!.credit}
+            <a href={c.photo.url} target="_blank" rel="noreferrer" className="text-sky hover:underline">
+              {c.photo.credit}
             </a>
           </span>
         ))}

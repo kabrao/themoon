@@ -16,7 +16,7 @@ export interface SkyScene {
 }
 
 /** How wide each picture's big file is (the photos stop where the original does: never stretched up). */
-export const SKY_BIG: Record<SkyScene['photo'], number> = { core: 2880, 'today-hd': 4096, deep: 4096, horizon: 4096 };
+export const SKY_BIG: Record<SkyScene['photo'], number> = { core: 2880, 'today-hd': 4096, deep: 2560, horizon: 4096 };
 
 const PHOTO_ASPECT = 16 / 9;
 const OUT_W = 1600;
@@ -25,8 +25,8 @@ const OUT_H = 640;
 export const SKY_SCENES: SkyScene[] = [
   { id: 'milky-way', name: 'Milky Way', photo: 'core', x: 0.36, y: 0.08, w: 0.64 },
   { id: 'galactic-core', name: 'Galactic core', photo: 'core', x: 0.42, y: 0.28, w: 0.4 },
-  { id: 'over-the-hills', name: 'Over the hills', photo: 'horizon', x: 0, y: 0.289, w: 1 },
-  { id: 'deep-space', name: 'Deep space', photo: 'deep', x: 0.3, y: 0.08, w: 0.7, lift: 1.25 },
+  { id: 'over-the-hills', name: 'Over the hills', photo: 'horizon', x: 0.2, y: 0.42, w: 0.8 },
+  { id: 'deep-space', name: 'Deep space', photo: 'deep', x: 0.4, y: 0.3, w: 0.6, lift: 1.25 },
   { id: 'dust-lane', name: 'Dust lane', photo: 'today-hd', x: 0.42, y: 0.34, w: 0.5 },
   { id: 'core-glow', name: 'Star clouds', photo: 'today-hd', x: 0.5, y: 0.02, w: 0.5 },
 ];

@@ -6,6 +6,7 @@ Pillow 11.3+ (for AVIF).
   mkdir /tmp/sky && cd /tmp/sky
   curl -O https://cdn.eso.org/images/original/eso0934a.tif
   curl -O https://cdn.eso.org/images/large/eso0932a.jpg
+  curl -O https://cdn.eso.org/images/large/potw2115a.jpg
   python3 grade.py /tmp/sky <repo>/client/public/sky
 """
 import sys
@@ -20,7 +21,7 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def grade(im, gain, gamma, left, tint, sat=1.0):
+def grade(im, gain, gamma, left, tint, sat=1.0, bottom=0.45):
     a = np.asarray(im, np.float32) / 255
     h, w, _ = a.shape
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -33,7 +34,7 @@ def grade(im, gain, gamma, left, tint, sat=1.0):
     a *= (curved / np.clip(lum, 1e-4, 1))[..., None]
     # the greeting and the chats sit on the left, the spaces along the bottom
     veil = left + (1 - left) * smooth(0.12, 0.62, x + 0.10 * (0.5 - y))
-    veil *= 1 - 0.45 * smooth(0.72, 1.0, y)
+    veil *= 1 - bottom * smooth(0.72, 1.0, y)
     a *= veil[..., None]
     a += np.array(tint, np.float32) * (1 - a)
     return Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
@@ -84,3 +85,15 @@ w, h = im.size
 ch = round(w * 9 / 16)
 im = im.crop((0, (h - ch) // 2, w, (h - ch) // 2 + ch))
 save(grade(im, 0.5, 1.6, 0.3, NIGHT, 1.05), "today-hd", 4096)
+
+# "Deep space", the calmest: mostly dark sky with the two Magellanic Clouds, the Milky Way passing
+# in the top right corner
+save(grade(look(pan, 2560, 1440, 125, 50, -32, -20), 1.1, 1.25, 0.5, NIGHT, 1.1), "deep", 2560)
+
+# "Over the hills": the Milky Way's arch over the desert, without the rocks in front
+Image.MAX_IMAGE_PIXELS = None
+im = Image.open(f"{src}/potw2115a.jpg").convert("RGB")
+w, h = im.size
+cw = round(w * 0.766)
+im = im.crop((0, 0, cw, round(cw * 9 / 16))).resize((4096, 2304), Image.LANCZOS)
+save(grade(im, 0.92, 1.12, 0.5, NIGHT, 1.05, bottom=0.1), "horizon", 4096)

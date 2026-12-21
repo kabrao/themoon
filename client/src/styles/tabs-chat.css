@@ -101,8 +101,8 @@ a {
 }
 
 /* ------------------------------------------------------------------ an open chat on wide windows
-   Three parts share the window: your chats, the open one, and what it's about. The outer two keep
-   their width and hug the edges, so extra space goes to the conversation, not to empty margins. */
+   Two parts share the window: the conversation, and one panel that floats beside it. The panel is
+   as tall as what's in it, so it reads as a card on the sky and not as a column. */
 .chat-col {
   max-width: 1640px;
 }
@@ -110,41 +110,28 @@ a {
 .chat-col .msg-text {
   max-width: 96ch;
 }
-.chats-rail {
-  flex: none;
-  width: 304px;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: rgb(4 6 12 / 0.42);
-  box-shadow: inset -1px 0 0 0 var(--line);
-}
-[data-theme='luxe'] .chats-rail {
-  background: rgb(0 0 0 / 0.16);
-}
-[data-theme='simple'] .chats-rail {
-  background: var(--color-night-1);
-}
-.chats-rail-list.chats-rail-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  margin: 0;
-  padding: 4px 24px 24px;
+.chat-stage {
+  --side-w: 336px;
 }
 .chat-side {
   flex: none;
-  width: 304px;
+  width: var(--side-w);
   min-height: 0;
-  overflow-y: auto;
-  padding: 12px 16px 24px 0;
+  padding: 12px 20px 20px 0;
+  display: flex;
+  flex-direction: column;
 }
 .chat-side-card {
-  border-radius: var(--radius-card);
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: 22px;
   background: var(--board-bg);
-  box-shadow: inset 0 0 0 1px var(--line);
-  overflow: hidden;
-  padding-bottom: 12px;
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 18px 50px -18px rgb(1 4 18 / 0.7);
+}
+.side-part + .side-part {
+  border-top: 1px solid var(--line);
 }
 .chat-side-card .side-actions {
   margin: 4px 12px 0;
@@ -153,22 +140,176 @@ a {
   --board-bg: rgb(11 15 26 / 0.86);
   backdrop-filter: blur(14px);
 }
+[data-theme='simple'] .chat-side-card {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 @media (min-width: 1700px) {
-  .chats-rail {
-    width: 348px;
-  }
-  .chat-side {
-    width: 356px;
+  .chat-stage {
+    --side-w: 384px;
   }
 }
 @media (min-width: 2300px) {
-  .chats-rail {
-    width: 420px;
+  .chat-stage {
+    --side-w: 440px;
   }
-  .chat-side {
-    width: 420px;
-    padding-right: 24px;
+}
+/* one soft dark strip behind the chat's top row and the panel, so there's no edge between them */
+@media (min-width: 768px) {
+  .chat-stage::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 auto;
+    height: 58px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, var(--tab-surf), transparent);
   }
+}
+/* A short chat uses the whole window: its cover sits in the middle, the box to write in goes all
+   the way across, and the panel lies over the empty sky at the top right. Messages and the top row
+   keep clear of it. */
+.chat-stage[data-panel='over'] .chat-side {
+  position: absolute;
+  z-index: 12;
+  top: 0;
+  right: 0;
+  max-height: calc(100% - 96px);
+}
+.chat-stage[data-panel='over'] :is(.chat-head, .space-row > .chat-col) {
+  padding-right: calc(var(--side-w) + 14px - max(0px, (100vw - 1640px) / 2));
+}
+.chat-stage[data-panel='over'] .msg-scroll > div {
+  padding-right: calc(var(--side-w) - max(0px, (100vw - 1640px) / 2));
+}
+.chat-stage[data-panel='over'] .chat-cover {
+  margin-right: calc(-1 * (var(--side-w) - max(0px, (100vw - 1640px) / 2)));
+  padding-inline: var(--side-w);
+}
+
+/* ------------------------------------------------------------------ the cover of a short chat
+   Fills whatever the messages leave, so a new chat opens on a face instead of an empty screen. */
+.chat-cover {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 24px 40px;
+}
+.chat-cover[data-size='middle'] {
+  padding-block: 12px 20px;
+}
+.chat-cover[data-size='middle'] .cover-face {
+  zoom: 0.7;
+}
+.chat-cover[data-size='middle'] .cover-name {
+  margin-top: 12px;
+  font-size: 42px;
+}
+.chat-cover[data-size='middle'] :is(.cover-buttons, .cover-facts, .cover-people) {
+  margin-top: 16px;
+}
+.chat-cover[data-size='middle'] .cover-about {
+  display: none;
+}
+/* little room left: the same things, small, so the cover is never cut off */
+.chat-cover[data-size='small'] {
+  padding-block: 16px 24px;
+}
+.chat-cover[data-size='small'] .cover-face {
+  zoom: 0.45;
+}
+.chat-cover[data-size='small'] .cover-name {
+  margin-top: 8px;
+  font-size: 30px;
+}
+.chat-cover[data-size='small'] .cover-line {
+  margin-top: 2px;
+  font-size: 14px;
+}
+.chat-cover[data-size='small'] .cover-buttons {
+  margin-top: 12px;
+}
+.chat-cover[data-size='small'] .cover-button {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13.5px;
+}
+.chat-cover[data-size='small'] :is(.cover-facts, .cover-about, .cover-people) {
+  display: none;
+}
+.cover-face {
+  display: inline-block;
+  border-radius: 9999px;
+}
+.cover-name {
+  margin-top: 18px;
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-size: clamp(38px, 3.4vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.cover-line {
+  margin-top: 8px;
+  max-width: 56ch;
+  font-size: 16px;
+  color: var(--color-dust);
+  text-wrap: pretty;
+}
+.cover-about {
+  margin-top: 12px;
+  max-width: 52ch;
+  font-size: 15px;
+  color: var(--color-dust);
+}
+.cover-buttons {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.cover-button {
+  height: 44px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--color-regolith);
+  font-size: 14.5px;
+  font-weight: 600;
+  transition: background-color 0.16s var(--ease-glide);
+}
+.cover-button:hover {
+  background: rgb(255 255 255 / 0.11);
+}
+[data-theme='simple'] .cover-button {
+  background: rgb(0 0 0 / 0.035);
+}
+.cover-people {
+  margin-top: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--color-dust);
+}
+.cover-facts {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 20px;
+  font-size: 13.5px;
+  color: var(--color-shade);
 }
 
 /* ------------------------------------------------------------------ home spacing

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { create } from 'zustand';
-import { AppWindow, AtSign, Ban, Check, ChevronDown, LogOut, MessageCircle, Phone, UserMinus, UserPlus, Users, UserRound, Video } from 'lucide-react';
+import { AppWindow, AtSign, Ban, Check, ChevronDown, LogOut, MessageCircle, Phone, SquarePen, UserMinus, UserPlus, Users, UserRound, Video } from 'lucide-react';
 import { del, get, post, put } from '../../lib/api';
 import { cn, formatDate } from '../../lib/format';
 import { guildPerms } from '../../lib/perms';
@@ -18,9 +18,10 @@ import { ActivityLine } from '../profile/ActivityBits';
 import { bannerFill } from '../profile/ProfilePopout';
 import { personProps } from '../profile/personMenu';
 import { channelMenu } from '../space/spaceMenu';
-import { MenuList, Popover, type MenuItem } from '../ui';
+import { IconButton, MenuList, Popover, type MenuItem } from '../ui';
 import { MessageContent } from './MessageContent';
-import { MemberList, RecipientList } from './MemberList';
+import { OtherChats } from '../layout/ChatList';
+import { useCover } from './Cover';
 
 /**
  * Right-click a chat (in All chats, the chats menu or a tab): a small board about it. For a
@@ -223,13 +224,15 @@ function GroupHead({ channel, info, variant }: { channel: Channel; info: ConvoIn
           </div>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1">
-        {people.slice(0, variant === 'side' ? 12 : 8).map((p) => (
-          <span key={p.id} {...personProps(p.id, null)}>
-            <Avatar userId={p.id} size={28} status={p.on ? 'online' : undefined} cutout="var(--board-bg)" className={cn(!p.on && 'opacity-60')} />
-          </span>
-        ))}
-      </div>
+      {variant === 'board' ? (
+        <div className="mt-3 flex flex-wrap gap-1">
+          {people.slice(0, 8).map((p) => (
+            <span key={p.id} {...personProps(p.id, null)}>
+              <Avatar userId={p.id} size={28} status={p.on ? 'online' : undefined} cutout="var(--board-bg)" className={cn(!p.on && 'opacity-60')} />
+            </span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -432,8 +435,8 @@ function SharedPictures({ channelId }: { channelId: string }) {
   }, jsonEq);
   if (!pics.length) return null;
   return (
-    <section className="mt-5">
-      <h3 className="px-1 pb-2 text-[12px] font-medium text-shade">Pictures shared here</h3>
+    <section className="side-part px-4 py-4">
+      <h3 className="pb-2 text-[12px] font-medium text-shade">Pictures shared here</h3>
       <div className="grid grid-cols-3 gap-1.5">
         {pics.map((a) => (
           <button key={a.id} type="button" onClick={() => openModal({ type: 'image', src: a.previewUrl ?? a.url, original: a.url, name: a.filename })} className="press aspect-square rounded-control overflow-hidden bg-night-3" aria-label={`Open ${a.filename}`}>
@@ -451,25 +454,75 @@ export function hasSide(channel: Channel) {
 }
 
 /**
- * Beside an open chat on wide windows: the same card you get on right-click, made to stay. A
- * friend's profile and what you can do; a group's people; a topic's space and everyone in it.
+ * Beside an open chat on wide windows: one floating panel, as tall as what's in it (never a full
+ * height column). First what the open chat is about, then the few chats you'd go to next. While
+ * the chat shows its cover, the cover already says the first part, so only the rest is here.
  */
 export function ChatSide({ channel }: { channel: Channel }) {
+  const navigate = useNavigate();
+  const cover = useCover(channel);
   return (
-    <aside className="chat-side slide-in-right scroll-thin" aria-label="About this chat">
-      <div className="chat-side-card">
-        <ChatAbout id={channel.id} variant="side" />
+    <aside className="chat-side slide-in-right" aria-label="About this chat">
+      <div className="chat-side-card scroll-thin">
+        {cover ? null : (
+          <div className="side-part">
+            <ChatAbout id={channel.id} variant="side" />
+            {channel.type === 'dm' ? null : <Around channel={channel} />}
+          </div>
+        )}
+        <SharedPictures channelId={channel.id} />
+        <section className="side-part px-4 pt-3.5 pb-2" aria-labelledby="side-chats">
+          <div className="flex items-center h-8">
+            <h2 id="side-chats" className="font-display text-[20px] leading-none">
+              Other chats
+            </h2>
+            <span className="ml-auto -mr-1.5">
+              <IconButton label="New chat" onClick={() => openModal({ type: 'newDm' })} tooltipSide="bottom">
+                <SquarePen size={17} />
+              </IconButton>
+            </span>
+          </div>
+          <OtherChats open={channel} />
+          <button type="button" onClick={() => navigate('/channels/@me')} className="press h-9 text-[13px] text-shade hover:text-regolith">
+            See all chats
+          </button>
+        </section>
       </div>
-      <SharedPictures channelId={channel.id} />
-      {channel.type === 'group_dm' ? (
-        <div className="mt-5">
-          <RecipientList channel={channel} />
-        </div>
-      ) : channel.guildId ? (
-        <div className="mt-5">
-          <MemberList guildId={channel.guildId} />
-        </div>
-      ) : null}
     </aside>
+  );
+}
+
+/** Who's around in a group or a space, as faces: the whole list is one click away. */
+function Around({ channel }: { channel: Channel }) {
+  const people = useStore((s) => {
+    const ids = channel.guildId ? Object.keys(s.members[channel.guildId] ?? {}) : (channel.recipientIds ?? []);
+    return ids
+      .filter((u) => u !== s.me?.id)
+      .map((u) => ({ id: u, name: displayName(s, u, channel.guildId), on: (s.presences[u] ?? 'offline') !== 'offline' }))
+      .sort((a, b) => Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
+  }, jsonEq);
+  if (!people.length) return null;
+  const shown = people.slice(0, 10);
+  return (
+    <div className="px-4 mt-4 pb-1">
+      <ul className="grid grid-cols-5 gap-x-1 gap-y-3">
+        {shown.map((p) => (
+          <li key={p.id} className="min-w-0">
+            <button
+              type="button"
+              className={cn('press w-full flex flex-col items-center gap-1.5', !p.on && 'opacity-55 hover:opacity-100')}
+              onClick={(e) => openProfile({ userId: p.id, guildId: channel.guildId ?? null, rect: e.currentTarget.getBoundingClientRect(), side: 'left' })}
+              {...personProps(p.id, channel.guildId ?? null)}
+            >
+              <Avatar userId={p.id} size={40} />
+              <span className="w-full text-center text-[12px] text-dust truncate">{p.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => openSheet({ type: 'people', guildId: channel.guildId ?? null, channelId: channel.id })} className="press mt-2 h-8 text-[13px] text-shade hover:text-regolith">
+        See everyone{people.length > shown.length ? ` (${people.length + 1})` : ''}
+      </button>
+    </div>
   );
 }

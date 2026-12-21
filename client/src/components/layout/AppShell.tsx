@@ -20,6 +20,7 @@ import { IncomingCallHost } from '../voice/IncomingCall';
 import { Toasts } from './Toasts';
 import { UpdateBanner } from './UpdateBanner';
 import { QuickSwitcherHost } from './QuickSwitcher';
+import { useCover } from '../chat/Cover';
 import { Horizon } from './Horizon';
 import { SheetHost } from './Sheets';
 import { SpaceRow } from './SpaceRow';
@@ -29,9 +30,8 @@ import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
 import { useVoice } from '../../voice/voice';
 import { LiveSky } from '../sky/LiveSky';
-import { useIsPhone, useIsWide, useRail } from '../../lib/phone';
+import { useIsPhone, useIsWide } from '../../lib/phone';
 import { usePrefs } from '../../lib/prefs';
-import { ChatsRail } from './ChatsRail';
 
 export { lastChannelKey };
 
@@ -93,12 +93,12 @@ function Layout() {
   const connected = useStore((s) => s.connected);
   // phones: the chat's title opens the topics instead of a sideways row
   const phone = useIsPhone();
-  const rail = useRail();
   const wide = useIsWide();
-  const showSide = usePrefs((p) => (channel?.guildId ? p.showSpacePanel : p.showMembers));
+  const showSide = usePrefs((p) => p.showMembers);
   // a room shows who's around until you're in it (then the stage gets the width) or open its chat
   const roomBusy = useUI((s) => s.voiceChatOpen);
   const inRoom = useVoice((s) => s.channelId === channelId && (s.status === 'connected' || s.status === 'reconnecting'));
+  const cover = useCover(channel);
   const side = !!channel && wide && showSide && hasSide(channel) && !(channel.type === 'voice' && (roomBusy || inRoom));
   const firstChannel = useStore((s) => {
     if (!guildId) return null;
@@ -155,9 +155,8 @@ function Layout() {
       ) : (
         <>
           <Horizon />
-          {/* wide windows: your chats, the open one, and what it's about, side by side */}
-          <div className="sky chat-stage flex-1 min-h-0 flex relative isolate">
-            {rail ? <ChatsRail activeId={channelId} /> : null}
+          {/* wide windows: the open chat, and one floating panel about it with your other chats */}
+          <div className="sky chat-stage flex-1 min-h-0 flex relative isolate" data-panel={side ? (cover ? 'over' : 'beside') : undefined}>
             <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative">
               {guildId && channel && !phone ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
               <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">

@@ -8,6 +8,7 @@ import { sigStyle } from '../../lib/signature';
 import { jsonEq, useStore } from '../../lib/store';
 import { ConvoGlyph } from './ConvoGlyph';
 import { CountBadge } from './bits';
+import type { Channel } from '../../lib/types';
 import { allChats, chatKind, convoInfo, convoPath, shortAgo, useNow } from './convo';
 
 const PREFETCH = 24;
@@ -75,6 +76,29 @@ export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', cl
       ) : null}
       {earlier.map((id) => (
         <ChatRow key={id} id={id} now={now} onPick={onPick} active={id === activeId} cutout={cutout} twins={twins} quiet />
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The few chats you'd go to next, beside an open one: anything new first, then the latest. A
+ * space's own topics are left out while you're in it: they're in the row above the chat already.
+ */
+export function OtherChats({ open, max = 6 }: { open: Channel; max?: number }) {
+  const { ids, fresh } = useStore((s) => {
+    const { waiting, earlier } = allChats(s);
+    const other = (id: string) => id !== open.id && (!open.guildId || s.channels[id]?.guildId !== open.guildId);
+    const first = waiting.filter(other);
+    return { ids: [...first, ...earlier.filter(other)].slice(0, max), fresh: first.length };
+  }, jsonEq);
+  const now = useNow();
+  usePreviews(ids);
+  if (!ids.length) return <p className="text-dust text-[14px] px-1 py-2">No other chats yet.</p>;
+  return (
+    <ul className="flex flex-col" aria-label="Other chats">
+      {ids.map((id, i) => (
+        <ChatRow key={id} id={id} now={now} cutout="var(--board-bg)" twins={[]} quiet={i >= fresh} />
       ))}
     </ul>
   );

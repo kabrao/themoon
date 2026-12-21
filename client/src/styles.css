@@ -2977,6 +2977,11 @@ html[data-theme='night'] body {
   }
   .ls-base[data-pic='horizon'] {
     object-position: 66% 100%;
+    filter: brightness(0.78);
+  }
+  .ls-base[data-pic='deep'] {
+    object-position: 56% 50%;
+    filter: brightness(0.8);
   }
 }
 .ls-base,
