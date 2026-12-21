@@ -1,0 +1,457 @@
+/* ------------------------------------------------------------------ The porch (home-feel concept)
+   localStorage `themoon:home-feel` = porch → <html data-feel="porch">. Your people are the heart of
+   home: friends sit together under the room they're in, big faces at slightly different sizes and
+   heights, a warm light where they sit, and the ones asleep a little back and dimmer.
+   Off, nothing here applies. */
+
+.home-stage[data-porch] {
+  /* firelight: a soft ember, warmer and lower than the moon-gold of the one key button */
+  --ember-rgb: 255 178 112;
+}
+[data-theme='simple'] .home-stage[data-porch] {
+  --ember-rgb: 236 160 90;
+}
+
+@media (min-width: 768px) {
+  .home-stage[data-porch] {
+    min-height: max(640px, calc(var(--top-h) + 40px + var(--porch-h, 0px) + 16px + var(--hz) * var(--z)));
+  }
+  .home-stage[data-porch] .home-rooms {
+    top: calc(var(--top-h) + 20px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+
+.porch {
+  --pk: 1;
+}
+.porch-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(22px * var(--pk));
+  padding: 8px 0 12px;
+}
+
+/* ---- a group: a room's name, then its people sitting together, then Join */
+.porch-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.porch-head {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.porch-title {
+  font-size: calc(30px * var(--pk));
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--color-regolith);
+  border-radius: var(--radius-chip);
+  padding: 2px 6px;
+  transition: color 0.16s var(--ease-glide);
+}
+button.porch-title:hover {
+  color: #fff;
+}
+.porch-group.is-key > .porch-head .porch-title {
+  font-size: calc(46px * var(--pk));
+}
+.porch-meta {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: max(12.5px, calc(13px * var(--pk)));
+  color: var(--color-dust);
+  white-space: nowrap;
+  text-shadow: 0 1px 10px rgb(1 4 18 / 0.95), 0 0 2px rgb(1 4 18 / 0.6);
+}
+.porch-group.is-key .porch-meta {
+  font-size: calc(14px * var(--pk));
+}
+.porch-live {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--color-mint);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-mint) 18%, transparent);
+}
+.porch-dot {
+  color: var(--color-shade);
+  opacity: 0.7;
+}
+
+/* the seats: people side by side, loosely */
+.porch-seats {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  margin-top: calc(26px * var(--pk));
+  padding: 0 6px;
+}
+.porch-group.is-key .porch-seats {
+  margin-top: calc(34px * var(--pk));
+}
+/* the warm light where they sit: a low ember glow, like a fire just out of frame */
+.porch-fire {
+  position: absolute;
+  z-index: 0;
+  left: -18%;
+  right: -18%;
+  top: 8%;
+  height: 120%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 45%,
+    rgb(var(--ember-rgb) / 0.16) 0,
+    rgb(var(--ember-rgb) / 0.12) 22%,
+    rgb(var(--ember-rgb) / 0.07) 42%,
+    rgb(var(--ember-rgb) / 0.03) 62%,
+    rgb(var(--ember-rgb) / 0.008) 80%,
+    transparent 100%
+  );
+}
+.porch-group.is-key .porch-fire {
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 45%,
+    rgb(var(--ember-rgb) / 0.22) 0,
+    rgb(var(--ember-rgb) / 0.16) 22%,
+    rgb(var(--ember-rgb) / 0.09) 42%,
+    rgb(var(--ember-rgb) / 0.04) 62%,
+    rgb(var(--ember-rgb) / 0.012) 80%,
+    transparent 100%
+  );
+}
+
+.porch-seat {
+  --f: 96px;
+  --lift: 0px;
+  position: relative;
+  width: calc(var(--f) + 34px);
+  margin: 0 calc(var(--f) * -0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateY(calc(var(--lift) * -1));
+}
+.porch-face {
+  position: relative;
+  display: block;
+  width: var(--f);
+  height: var(--f);
+  border-radius: 9999px;
+  transition: transform 0.2s var(--ease-glide), box-shadow 0.2s var(--ease-glide);
+}
+.porch-face > img,
+.porch-face > span:first-child {
+  border-radius: 9999px;
+}
+/* around: lit warm from below, a thin rim of firelight, a soft glow under the chin */
+.porch-seat.is-lit .porch-face {
+  box-shadow:
+    0 0 0 2px var(--color-night-1),
+    0 0 0 3.5px rgb(var(--ember-rgb) / 0.28),
+    0 18px 40px -14px rgb(var(--ember-rgb) / 0.42),
+    0 2px 6px rgb(1 4 18 / 0.5);
+}
+.porch-seat.is-lit .porch-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(ellipse 80% 55% at 50% 108%, rgb(var(--ember-rgb) / 0.3), rgb(var(--ember-rgb) / 0.08) 55%, transparent 75%);
+  mix-blend-mode: screen;
+}
+.porch-seat.is-dnd .porch-face {
+  box-shadow:
+    0 0 0 2px var(--color-night-1),
+    0 0 0 3.5px color-mix(in oklab, var(--color-rose) 45%, transparent),
+    0 18px 40px -16px rgb(var(--ember-rgb) / 0.3);
+}
+.porch-seat.is-talking .porch-face {
+  box-shadow:
+    0 0 0 2px var(--color-night-1),
+    0 0 0 4px var(--color-mint),
+    0 18px 40px -14px rgb(var(--ember-rgb) / 0.42);
+}
+.porch-face:hover {
+  transform: translateY(-3px) scale(1.03);
+}
+.porch-face .face-flag {
+  right: 4%;
+  bottom: 4%;
+  width: calc(22px * var(--pk));
+  height: calc(22px * var(--pk));
+}
+.porch-face .face-flag > svg {
+  width: calc(12px * var(--pk));
+  height: calc(12px * var(--pk));
+}
+
+.porch-cap {
+  position: relative;
+  z-index: 2;
+  margin-top: calc(10px * var(--pk));
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  /* neighbours overlap a little; their words never do */
+  padding: 0 calc(var(--f) * 0.12 + 2px);
+}
+.porch-name {
+  font-size: max(14px, calc(15px * var(--pk)));
+  font-weight: 550;
+  line-height: 1.2;
+  color: var(--color-regolith);
+  text-shadow: 0 0 12px rgb(1 4 18 / 0.95), 0 1px 3px rgb(1 4 18 / 0.85);
+}
+.porch-doing {
+  margin-top: 3px;
+  font-size: max(12px, calc(12.5px * var(--pk)));
+  line-height: 1.3;
+  color: var(--color-dust);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 12px rgb(1 4 18 / 0.95), 0 1px 3px rgb(1 4 18 / 0.85);
+}
+.porch-doing.is-said {
+  color: var(--color-dust);
+  font-style: italic;
+}
+.porch-time {
+  margin-top: 3px;
+  font-size: max(11.5px, calc(11.5px * var(--pk)));
+  font-variant-numeric: tabular-nums;
+  color: var(--color-shade);
+}
+
+.porch-seat.is-more {
+  justify-content: flex-start;
+}
+.porch-more {
+  width: var(--f);
+  height: var(--f);
+  margin-top: calc(var(--f) * 0.2);
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  font-size: calc(14px * var(--pk));
+  color: var(--color-dust);
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.porch-act {
+  position: relative;
+  z-index: 3;
+  margin-top: calc(14px * var(--pk));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  --tk: max(0.92, var(--pk));
+}
+.porch-act small {
+  font-size: calc(12.5px * var(--pk));
+  color: var(--color-shade);
+}
+
+/* the other rooms and the friends who are around, side by side under the main room */
+.porch-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  column-gap: calc(44px * var(--pk));
+  row-gap: calc(28px * var(--pk));
+  width: 100%;
+}
+
+/* ---- at the back: the ones asleep or away, smaller, dimmer, no light on them */
+.porch-top {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 22px;
+  margin-right: 2%;
+}
+.porch-clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-shade);
+  white-space: nowrap;
+}
+.porch-clock b {
+  font-weight: 500;
+  color: var(--color-dust);
+  font-variant-numeric: tabular-nums;
+}
+.porch-away {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.porch-away-faces {
+  display: flex;
+  align-items: center;
+}
+.porch-seat.is-compact {
+  width: auto;
+  margin: 0 0 0 calc(var(--f) * -0.22);
+  opacity: 0.55;
+  filter: grayscale(0.35) brightness(0.85);
+  transition: opacity 0.2s var(--ease-glide), filter 0.2s var(--ease-glide);
+}
+.porch-seat.is-compact:first-child {
+  margin-left: 0;
+}
+.porch-seat.is-compact:hover {
+  opacity: 1;
+  filter: none;
+}
+.porch-seat.is-compact .porch-face {
+  box-shadow: 0 0 0 2px var(--color-night-1);
+}
+.porch-away-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-shade);
+  white-space: nowrap;
+}
+.porch-away-line > svg {
+  color: var(--color-dust);
+  opacity: 0.8;
+}
+
+/* phones: the porch scrolls with the page, after your chats */
+@media (max-width: 767px) {
+  .porch-row {
+    column-gap: 24px;
+  }
+  .porch {
+    --pk: 0.86 !important;
+    margin: 20px 8px 8px;
+  }
+  .porch-top {
+    flex-wrap: wrap;
+  }
+}
+
+/* a little larger: All chats reads from across the room */
+@media (min-width: 768px) {
+  .home-stage[data-porch] .home-chats .chat-row {
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+  .home-stage[data-porch] .home-chats .chat-row [class*='text-[15px]'] {
+    font-size: 16px;
+  }
+  .home-stage[data-porch] .home-chats .chat-row [class*='text-[13px]'] {
+    font-size: 14px;
+  }
+}
+
+.porch-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.porch-join {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-regolith);
+  background: rgb(8 11 20 / 0.5);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: box-shadow 0.16s var(--ease-glide), background-color 0.16s var(--ease-glide);
+}
+.porch-join:hover {
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5);
+}
+
+/* ---- inside a topic: who's been here lately, as faces in the header */
+.topic-faces {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 10px;
+  padding: 3px 12px 3px 4px;
+  border-radius: 9999px;
+}
+.topic-faces-row {
+  display: flex;
+  align-items: center;
+}
+.topic-face {
+  position: relative;
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  margin-left: -8px;
+  box-shadow: 0 0 0 2px var(--color-night-1);
+  opacity: 0.7;
+  transition: transform 0.16s var(--ease-glide), opacity 0.16s var(--ease-glide);
+}
+.topic-face:first-child {
+  margin-left: 0;
+}
+.topic-face.is-lit {
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px var(--color-night-1),
+    0 0 0 3px rgb(255 178 112 / 0.3),
+    0 6px 14px -6px rgb(255 178 112 / 0.5);
+}
+.topic-face:hover {
+  transform: translateY(-2px);
+  opacity: 1;
+}
+.topic-faces-label {
+  font-size: 12.5px;
+  color: var(--color-shade);
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .topic-faces-label {
+    display: none;
+  }
+}
+
+/* Simple is light: no dark halos behind words, light pills */
+[data-theme='simple'] .home-stage[data-porch] :is(.porch-name, .porch-doing, .porch-meta) {
+  text-shadow: none;
+}
+[data-theme='simple'] .home-stage[data-porch] :is(.porch-join, .porch-act .halo-btn:not(.btn-moon)) {
+  background: var(--color-night-0);
+  backdrop-filter: none;
+}
+[data-theme='simple'] .home-stage[data-porch] .porch-name {
+  color: var(--color-regolith);
+}
