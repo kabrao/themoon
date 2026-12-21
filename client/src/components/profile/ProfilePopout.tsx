@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Check, MessageCircle, MoreHorizontal, Pencil, Plus, UserPlus, Volume2, X } from 'lucide-react';
+import { Check, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, UserPlus, Video, Volume2, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put } from '../../lib/api';
 import { colorHex, formatDate, rangeFill, timeoutEnds } from '../../lib/format';
 import { can, canModerate, guildPerms, Permissions } from '../../lib/perms';
@@ -10,18 +10,19 @@ import type { Channel, PublicUser, Role } from '../../lib/types';
 import { isTimedOut } from '../../lib/types';
 import { confirmDialog, openModal, openProfile, toastError, useUI } from '../../lib/ui';
 import { bannerUrl, idColor } from '../../lib/urls';
-import { setUserVolume, useVoice } from '../../voice/voice';
+import { joinVoice, setUserVolume, useVoice } from '../../voice/voice';
 import { Avatar, statusLabel } from '../Avatar';
 import { moderationItems } from './personMenu';
 import { MessageContent } from '../chat/MessageContent';
 import { ActivityCard } from './ActivityBits';
 import { Button, Input, MenuList, Modal, Popover, type MenuItem } from '../ui';
 
-export async function openDm(userId: string, navigate: (p: string) => void) {
+export async function openDm(userId: string, navigate: (p: string) => void, call?: 'voice' | 'video') {
   try {
     const ch = await post<Channel>('/users/@me/channels', { recipientIds: [userId] });
     openProfile(null);
     navigate(`/channels/@me/${ch.id}`);
+    if (call) void joinVoice(ch.id, call === 'video' ? { video: true } : undefined);
   } catch (err) {
     toastError(err);
   }
@@ -260,7 +261,16 @@ export function ProfileCard({ userId, guildId, preview, asFriend }: { userId: st
                   <Button variant="secondary" onClick={() => del(`/users/@me/blocks/${userId}`).catch(toastError)}>
                     Unblock
                   </Button>
-                ) : rel === 'friend' ? null : rel === 'outgoing' ? (
+                ) : rel === 'friend' ? (
+                  <>
+                    <Button variant="secondary" title="Call" aria-label="Call" onClick={() => void openDm(userId, navigate, 'voice')}>
+                      <Phone size={16} />
+                    </Button>
+                    <Button variant="secondary" title="Video call" aria-label="Video call" onClick={() => void openDm(userId, navigate, 'video')}>
+                      <Video size={16} />
+                    </Button>
+                  </>
+                ) : rel === 'outgoing' ? (
                   <Button variant="secondary" disabled>
                     Request sent
                   </Button>

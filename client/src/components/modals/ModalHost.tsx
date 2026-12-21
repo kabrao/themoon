@@ -62,13 +62,15 @@ function renderModal(modal: ModalSpec) {
 function ConfirmModal({ spec }: { spec: Extract<ModalSpec, { type: 'confirm' }> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Asked from Settings: go back there afterwards instead of closing everything.
+  const leave = () => (spec.back ? openModal(spec.back) : closeModal());
   return (
-    <Modal onClose={closeModal} title={spec.title}>
+    <Modal onClose={leave} title={spec.title}>
       <div className="px-6 pt-2 pb-6">
         <div className="text-dust text-[15px]">{spec.body}</div>
         {error ? <p className="text-sm text-rose mt-3">{error}</p> : null}
         <div className="flex justify-end gap-2 mt-6">
-          <Button variant="ghost" onClick={closeModal}>
+          <Button variant="ghost" onClick={leave}>
             Cancel
           </Button>
           <Button
@@ -78,7 +80,7 @@ function ConfirmModal({ spec }: { spec: Extract<ModalSpec, { type: 'confirm' }> 
               setBusy(true);
               try {
                 await spec.onConfirm();
-                closeModal();
+                leave();
               } catch (err) {
                 setError(errorMessage(err));
                 setBusy(false);

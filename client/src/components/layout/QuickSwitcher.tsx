@@ -100,7 +100,7 @@ function QuickSwitcher() {
         key: `g-${id}`,
         label: g.name,
         sub: 'Space',
-        icon: <GuildIcon guild={g} size={26} className="!rounded-lg" />,
+        icon: <GuildIcon guild={g} size={26} />,
         recent: '',
         go: () => {
           const last = localStorage.getItem(lastChannelKey(id));

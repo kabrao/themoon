@@ -475,7 +475,7 @@ export const PERMISSION_INFO: { key: PermissionName; label: string; description:
   { key: 'ADMINISTRATOR', label: 'Administrator', description: 'Every permission, and can do anything except delete the space. Give this carefully.' },
   { key: 'MANAGE_GUILD', label: 'Manage the space', description: 'Change the space name and icon, and see all invites.' },
   { key: 'MANAGE_ROLES', label: 'Manage roles', description: 'Create and edit roles below their highest role, and give them to people.' },
-  { key: 'MANAGE_CHANNELS', label: 'Manage topics and rooms', description: 'Create, edit, reorder and delete topics, rooms and groups of tabs.' },
+  { key: 'MANAGE_CHANNELS', label: 'Manage topics and rooms', description: 'Create, edit, reorder and delete topics, rooms and sections.' },
   { key: 'MANAGE_EMOJIS', label: 'Manage emojis', description: 'Upload, rename and delete custom emojis.' },
   { key: 'KICK_MEMBERS', label: 'Remove and time out people', description: 'Remove people from the space (they can come back with an invite), or time them out so they can only read and listen for a while (mods lose their powers too).' },
   { key: 'BAN_MEMBERS', label: 'Ban people', description: 'Remove people and stop them from coming back.' },

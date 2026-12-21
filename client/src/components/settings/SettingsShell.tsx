@@ -287,4 +287,17 @@ export function Card({ children, className, flush, title, sub }: { children: Rea
   );
 }
 
+/** One line: what it is, what it's set to, and the button that changes it. */
+export function SettingRow({ label, value, children }: { label: string; value: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-4">
+      <div className="flex-1 min-w-0">
+        <h3 className="text-base font-semibold text-regolith">{label}</h3>
+        <p className="text-[13px] text-dust mt-0.5">{value}</p>
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
 export const SWATCHES = [0xf1dca7, 0xef6474, 0xf2b45c, 0x5ed3a2, 0x5cc6f2, 0x8fb4ff, 0xb58cff, 0xe98fd0, 0x9fd35e, 0xa7aecb, 0x7d8cff, 0xff8a5c];

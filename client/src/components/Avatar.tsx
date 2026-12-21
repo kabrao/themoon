@@ -148,7 +148,7 @@ export function avatarGradient(id: string): string {
 export function MoonMark({ size = 40, glow = false, phase }: { size?: number | string; glow?: boolean; craters?: boolean; phase?: number }) {
   const p = phase ?? moonPhase();
   const illum = moonIllumination(p);
-  const px = typeof size === 'number' ? size : 160;
+  const px = typeof size === 'number' ? size : 280;
   const S = Math.round(Math.min(640, px * Math.min(2, window.devicePixelRatio || 1)));
   // the real moon from NASA's maps once they've loaded; the drawn one stands in for the first moment
   const [src, setSrc] = useState(() => moonPhotoNow(S, p) ?? moonImage(S, p));

@@ -67,6 +67,13 @@ Scale (px): 11 meta · 12 small · 13 secondary · 14 UI · 15 messages (user se
 
 Judge it with a nearly empty account (two friends, one space): that's the real site for a new group. Fill space with something useful that the app really knows, or use a layout that needs less of it. The review method is `.claude/skills/screen-review/SKILL.md`.
 
+Pages and popups follow the same idea:
+
+- **Sign-in, invite and reset** use the app's own sky. The moon and the card stand together as one group; on a phone the moon and name are one short row so the form comes first.
+- **Rare changes are one line** (`SettingRow`): what it is, what it's set to, and a "Change" or "Delete…" button that opens the form. No open password or delete form waiting on a page.
+- **Rows carry their everyday action in words** (Message, Copy, Reset link). Anything that removes, blocks or hands over power waits behind "…" and asks first, then returns to where you were (`back` on `confirmDialog`).
+- **Friends is one list**, online first. Requests show only when there are some.
+
 ## Elevation
 
 | Token | Use |

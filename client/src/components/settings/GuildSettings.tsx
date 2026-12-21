@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowDown, ArrowUp, Ban as BanIcon, Check, Crown, History as HistoryIcon, ImagePlus, Link2, Plus, Search, Settings2, Smile, Tags, Trash2, UserRound, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ban as BanIcon, Check, Copy, Crown, History as HistoryIcon, ImagePlus, Link2, Plus, Search, Settings2, Smile, Tags, Trash2, UserRound, Users, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put, upload } from '../../lib/api';
 import { cn, colorHex, formatDate, formatStamp, hexToInt, plural, timeoutEnds } from '../../lib/format';
+import { useQuery } from '../../lib/phone';
 import { can, canModerate, highestPosition, Permissions, useGuildPerms } from '../../lib/perms';
 import { displayName, getState, jsonEq, useStore } from '../../lib/store';
 import type { AuditEntry, Ban, CustomEmoji, Invite, PublicUser, Role } from '../../lib/types';
@@ -12,7 +13,7 @@ import { emojiUrl, inviteUrl } from '../../lib/urls';
 import { PictureFramer } from './PictureFramer';
 import { Avatar, GuildIcon } from '../Avatar';
 import { Button, Field, Input, MenuList, Popover, Switch, openContextMenu, type MenuItem } from '../ui';
-import { Card, SaveBar, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { Card, SaveBar, SectionTitle, SettingRow, SettingsShell, SWATCHES } from './SettingsShell';
 import { moderationItems } from '../profile/personMenu';
 
 export function GuildSettings({ guildId, section }: { guildId: string; section?: string }) {
@@ -145,7 +146,9 @@ function Roles({ guildId }: { guildId: string }) {
   const myPerms = useGuildPerms(guildId);
   const [sel, setSel] = useState<string | null>(null);
   const editable = (r: Role) => r.isDefault || r.position < myHighest;
-  const role = roles.find((r) => r.id === sel) ?? null;
+  // with room for both, the first role you can change is already open instead of an empty half
+  const wide = useQuery('(min-width: 768px)');
+  const role = roles.find((r) => r.id === sel) ?? (wide ? (roles.find(editable) ?? roles[0]) : undefined) ?? null;
 
   const create = async () => {
     try {
@@ -182,7 +185,7 @@ function Roles({ guildId }: { guildId: string }) {
               const nonDefault = roles.filter((x) => !x.isDefault);
               const idx = nonDefault.findIndex((x) => x.id === r.id);
               return (
-                <div key={r.id} className={cn('group flex items-center gap-2 h-9 px-2 rounded-md cursor-pointer', sel === r.id ? 'bg-night-4' : 'hover:bg-night-3')} onClick={() => setSel(r.id)}>
+                <div key={r.id} className={cn('group flex items-center gap-2 h-9 px-2 rounded-md cursor-pointer', role?.id === r.id ? 'bg-night-4' : 'hover:bg-night-3')} onClick={() => setSel(r.id)}>
                   <span className="w-3 h-3 rounded-full shrink-0" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />
                   <span className="flex-1 truncate text-sm">{r.isDefault ? 'Everyone' : r.name}</span>
                   {!r.isDefault ? <span className="text-xs text-shade tabular-nums">{counts[r.id] ?? 0}</span> : null}
@@ -238,6 +241,7 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
   };
   const remove = () =>
     confirmDialog({
+      back: { type: 'guildSettings', guildId, section: 'roles' },
       title: `Delete the ${role.name} role?`,
       body: 'People with it will lose its color and permissions.',
       confirmLabel: 'Delete role',
@@ -551,14 +555,36 @@ function Members({ guildId }: { guildId: string }) {
 
 function Invites({ guildId }: { guildId: string }) {
   const [list, setList] = useState<Invite[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const mayCreate = can(useGuildPerms(guildId), Permissions.CREATE_INVITE);
   const load = () => get<Invite[]>(`/guilds/${guildId}/invites`).then(setList).catch(toastError);
   useEffect(() => {
     void load();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const make = async () => {
+    setBusy(true);
+    try {
+      const i = await post<Invite>(`/guilds/${guildId}/invites`, { maxAgeSeconds: 604800, maxUses: 0 });
+      await load();
+      await copyText(inviteUrl(i.code), 'New invite link copied');
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
-      <SectionTitle sub="Links that still work. Revoke any you don’t want floating around.">Invites</SectionTitle>
-      {list?.length === 0 ? <p className="text-sm text-shade">No active invites.</p> : null}
+      <SectionTitle sub="Send a link to a friend. They can make an account and join in one step.">Invites</SectionTitle>
+      {mayCreate ? (
+        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button onClick={() => void make()} loading={busy}>
+            <Plus size={16} /> New invite link
+          </Button>
+          <span className="text-[13px] text-dust">Works for 7 days, for as many people as you like.</span>
+        </div>
+      ) : null}
+      {list?.length === 0 ? <p className="text-sm text-shade">No links work right now.</p> : null}
       {list?.length ? (
         <Card flush className="divide-y divide-[var(--line)]">
           {list.map((i) => (
@@ -575,16 +601,20 @@ function InviteRow({ i, guildId, onRevoke }: { i: Invite; guildId: string; onRev
   return (
     <div className="flex items-center gap-3 px-4 py-3">
       <div className="flex-1 min-w-0">
-        <button className="font-mono text-sm text-sky hover:underline" onClick={() => void copyText(inviteUrl(i.code), 'Invite link copied')}>
-          {i.code}
-        </button>
-        <div className="text-xs text-shade">
-          By {by}, used {i.uses}
-          {i.maxUses ? `/${i.maxUses}` : ''} times, {i.expiresAt ? `expires ${formatDate(i.expiresAt)}` : 'never expires'}
+        <div className="flex min-w-0 font-mono text-sm select-all">
+          <span className="truncate text-dust">{inviteUrl(i.code).slice(0, -i.code.length).replace(/^https?:\/\//, '')}</span>
+          <span className="shrink-0 text-regolith">{i.code}</span>
+        </div>
+        <div className="mt-0.5 text-xs text-shade">
+          By {by}, {i.uses === 0 ? 'not used yet' : `used ${i.uses === 1 ? 'once' : `${i.uses} times`}`}
+          {i.maxUses ? ` (${i.maxUses} at most)` : ''}, {i.expiresAt ? `expires ${formatDate(i.expiresAt)}` : 'never expires'}
         </div>
       </div>
-      <Button size="sm" variant="ghost" className="text-rose hover:text-rose" onClick={onRevoke}>
+      <Button size="sm" variant="ghost" onClick={onRevoke}>
         Revoke
+      </Button>
+      <Button size="sm" variant="secondary" onClick={() => void copyText(inviteUrl(i.code), 'Invite link copied')}>
+        <Copy size={14} /> Copy
       </Button>
     </div>
   );
@@ -664,8 +694,20 @@ function MyServerProfile({ guildId }: { guildId: string }) {
 function DeleteGuild({ guildId }: { guildId: string }) {
   const navigate = useNavigate();
   const guild = useStore((s) => s.guilds[guildId])!;
+  const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <Card className="mt-10">
+        <SettingRow label="Delete this space" value="Removes it for everyone, for good.">
+          <Button variant="ghost" className="text-rose hover:text-rose" onClick={() => setOpen(true)}>
+            Delete…
+          </Button>
+        </SettingRow>
+      </Card>
+    );
+  }
   return (
     <section className="mt-10" aria-label="Delete this space">
       <Card
@@ -679,28 +721,32 @@ function DeleteGuild({ guildId }: { guildId: string }) {
       >
         <div className="max-w-md">
           <Field label="Type the space name to confirm">
-            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="" />
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="" autoFocus />
           </Field>
         </div>
-        <Button
-          variant="danger"
-          className="mt-4"
-          disabled={typed !== guild.name}
-          loading={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await del(`/guilds/${guildId}`);
-              closeModal();
-              navigate('/channels/@me');
-            } catch (err) {
-              toastError(err);
-              setBusy(false);
-            }
-          }}
-        >
-          Delete space forever
-        </Button>
+        <div className="mt-4 flex gap-2">
+          <Button variant="ghost" onClick={() => (setOpen(false), setTyped(''))}>
+            Keep it
+          </Button>
+          <Button
+            variant="danger"
+            disabled={typed !== guild.name}
+            loading={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await del(`/guilds/${guildId}`);
+                closeModal();
+                navigate('/channels/@me');
+              } catch (err) {
+                toastError(err);
+                setBusy(false);
+              }
+            }}
+          >
+            Delete space forever
+          </Button>
+        </div>
       </Card>
     </section>
   );

@@ -16,7 +16,7 @@ export function useIsPhone(): boolean {
   return phone;
 }
 
-function useQuery(q: string): boolean {
+export function useQuery(q: string): boolean {
   const [on, setOn] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
   useEffect(() => {
     const mq = matchMedia(q);

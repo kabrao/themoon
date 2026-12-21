@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Ban, Bell, Copy, KeyRound, Mic, Monitor, MonitorSmartphone, Music, Palette, Shield, Smartphone, SmilePlus, UserRound } from 'lucide-react';
+import { Ban, Bell, Copy, KeyRound, Mic, Monitor, MoreHorizontal, MonitorSmartphone, Music, Palette, Shield, Smartphone, SmilePlus, UserRound } from 'lucide-react';
 import { del, errorMessage, get, patch, post } from '../../lib/api';
 import { cn, formatBytes, formatStamp, rangeFill } from '../../lib/format';
 import { activitySupport, setSharing, useMyActivity } from '../../lib/activity';
@@ -9,14 +9,14 @@ import { loggedOut, logout } from '../../lib/session';
 import { jsonEq, useStore } from '../../lib/store';
 import type { PublicUser, SelfUser, SessionInfo } from '../../lib/types';
 import { Limits } from '../../lib/types';
-import { closeModal, copyText, toast, toastError } from '../../lib/ui';
+import { closeModal, confirmDialog, copyText, toast, toastError } from '../../lib/ui';
 import { canSendH264, normalizeScreen, restartMic, SCREEN_FPS, SCREEN_SIZES, switchDevice, type ScreenFps, type ScreenSize } from '../../voice/voice';
 import { screenNeeds } from '../voice/ScreenShareMenu';
 import { Avatar } from '../Avatar';
 import { ActivityCard } from '../profile/ActivityBits';
 import { ProfileStudio } from './ProfileStudio';
-import { Button, Field, Input, Select, SwitchRow } from '../ui';
-import { Card, RangeField, SectionTitle, SettingsShell, SubTitle } from './SettingsShell';
+import { Button, Field, IconButton, Input, Select, SwitchRow, openContextMenu, type MenuItem } from '../ui';
+import { Card, RangeField, SectionTitle, SettingRow, SettingsShell, SubTitle } from './SettingsShell';
 import { MotionSettings, SoundSettings, ThemePicker } from './LookAndSound';
 import { AppUpdates } from './AppUpdates';
 import { MicFinder, MicTest } from './MicTools';
@@ -88,6 +88,15 @@ function Account({ me, onPicture }: { me: SelfUser; onPicture: () => void }) {
   const [confirm, setConfirm] = useState('');
   const [pMsg, setPMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [busy, setBusy] = useState<'u' | 'p' | null>(null);
+  // one form at a time, and only once you ask for it
+  const [form, setForm] = useState<'u' | 'p' | null>(null);
+  const openForm = (f: 'u' | 'p' | null) => {
+    setForm(f);
+    setUMsg(null);
+    setPMsg(null);
+    setUsername(me.username);
+    for (const clear of [setPw1, setCur, setNext, setConfirm]) clear('');
+  };
 
   const saveUsername = async (e: FormEvent) => {
     e.preventDefault();
@@ -95,8 +104,9 @@ function Account({ me, onPicture }: { me: SelfUser; onPicture: () => void }) {
     setUMsg(null);
     try {
       await patch('/users/@me/account', { username, password: pw1 });
-      setUMsg({ ok: true, t: 'Username changed.' });
-      setPw1('');
+      openForm(null);
+      setUsername(username);
+      toast('Username changed', 'success');
     } catch (err) {
       setUMsg({ ok: false, t: errorMessage(err) });
     } finally {
@@ -113,10 +123,8 @@ function Account({ me, onPicture }: { me: SelfUser; onPicture: () => void }) {
     setPMsg(null);
     try {
       await post('/users/@me/password', { currentPassword: cur, newPassword: next });
-      setPMsg({ ok: true, t: 'Password changed. Other devices were logged out.' });
-      setCur('');
-      setNext('');
-      setConfirm('');
+      openForm(null);
+      toast('Password changed. Your other devices were logged out.', 'success');
     } catch (err) {
       setPMsg({ ok: false, t: errorMessage(err) });
     } finally {
@@ -142,48 +150,74 @@ function Account({ me, onPicture }: { me: SelfUser; onPicture: () => void }) {
       </Card>
       <StorageMeter />
 
-      <Card title="Username" sub="Friends find you and log in with it." className="mt-6">
-        <form onSubmit={saveUsername} className="space-y-3 max-w-md">
-          <Field label="New username" hint="Lowercase letters, numbers, _ and . only.">
-            <Input value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ''))} maxLength={Limits.USERNAME_MAX} autoCapitalize="none" />
-          </Field>
-          <Field label="Your password">
-            <Input type="password" value={pw1} onChange={(e) => setPw1(e.target.value)} autoComplete="current-password" />
-          </Field>
-          {uMsg ? <p className={cn('text-sm', uMsg.ok ? 'text-mint' : 'text-rose')}>{uMsg.t}</p> : null}
-          <Button type="submit" variant="secondary" loading={busy === 'u'} disabled={username === me.username || !pw1}>
-            Change username
-          </Button>
-        </form>
+      <Card className="mt-6">
+        <SettingRow label="Username" value={<>@{me.username}. Friends find you with it, and you log in with it.</>}>
+          {form !== 'u' ? (
+            <Button variant="secondary" onClick={() => openForm('u')} aria-label="Change username">
+              Change
+            </Button>
+          ) : null}
+        </SettingRow>
+        {form === 'u' ? (
+          <form onSubmit={saveUsername} className="mt-4 space-y-3 max-w-md">
+            <Field label="New username" hint="Lowercase letters, numbers, _ and . only.">
+              <Input value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ''))} maxLength={Limits.USERNAME_MAX} autoCapitalize="none" autoFocus />
+            </Field>
+            <Field label="Your password">
+              <Input type="password" value={pw1} onChange={(e) => setPw1(e.target.value)} autoComplete="current-password" />
+            </Field>
+            {uMsg ? <p className={cn('text-sm', uMsg.ok ? 'text-mint' : 'text-rose')}>{uMsg.t}</p> : null}
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={() => openForm(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={busy === 'u'} disabled={username === me.username || !pw1}>
+                Change username
+              </Button>
+            </div>
+          </form>
+        ) : null}
       </Card>
 
-      <Card title="Password" sub="Changing it logs you out on your other devices." className="mt-3">
-        <form onSubmit={savePassword} className="space-y-3 max-w-md">
-          <Field label="Current password">
-            <Input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />
-          </Field>
-          <Field label="New password" hint={`At least ${Limits.PASSWORD_MIN} characters.`}>
-            <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={Limits.PASSWORD_MIN} />
-          </Field>
-          <Field label="New password again">
-            <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-          </Field>
-          {pMsg ? <p className={cn('text-sm', pMsg.ok ? 'text-mint' : 'text-rose')}>{pMsg.t}</p> : null}
-          <Button type="submit" variant="secondary" loading={busy === 'p'} disabled={!cur || !next}>
-            Change password
-          </Button>
-        </form>
+      <Card className="mt-3">
+        <SettingRow label="Password" value="Changing it logs you out on your other devices.">
+          {form !== 'p' ? (
+            <Button variant="secondary" onClick={() => openForm('p')} aria-label="Change password">
+              Change
+            </Button>
+          ) : null}
+        </SettingRow>
+        {form === 'p' ? (
+          <form onSubmit={savePassword} className="mt-4 space-y-3 max-w-md">
+            <Field label="Current password">
+              <Input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" autoFocus />
+            </Field>
+            <Field label="New password" hint={`At least ${Limits.PASSWORD_MIN} characters.`}>
+              <Input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={Limits.PASSWORD_MIN} />
+            </Field>
+            <Field label="New password again">
+              <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
+            </Field>
+            {pMsg ? <p className={cn('text-sm', pMsg.ok ? 'text-mint' : 'text-rose')}>{pMsg.t}</p> : null}
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={() => openForm(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={busy === 'p'} disabled={!cur || !next}>
+                Change password
+              </Button>
+            </div>
+          </form>
+        ) : null}
       </Card>
 
       {/* at the bottom of My account, far from Close (it used to sit 4px from it on phones) */}
-      <Card className="mt-3 flex flex-col sm:flex-row sm:items-center gap-4">
-        <div className="flex-1 min-w-0">
-          <h3 className="text-base font-semibold">Log out</h3>
-          <p className="text-[13px] text-dust mt-0.5">Sign out of TheMoon on this device. You stay logged in on your other devices.</p>
-        </div>
-        <Button variant="secondary" className="self-start sm:self-auto" onClick={() => void logout().then(closeModal)}>
-          Log out
-        </Button>
+      <Card className="mt-3">
+        <SettingRow label="Log out" value="Only on this device.">
+          <Button variant="secondary" onClick={() => void logout().then(closeModal)}>
+            Log out
+          </Button>
+        </SettingRow>
       </Card>
 
       <DeleteAccount me={me} />
@@ -212,37 +246,39 @@ function DeleteAccount({ me }: { me: SelfUser }) {
       setBusy(false);
     }
   };
-  return (
+  return !open ? (
+    <Card className="mt-10">
+      <SettingRow label="Delete my account" value="Removes your account, messages and files, for good.">
+        <Button variant="ghost" className="text-rose hover:text-rose" onClick={() => setOpen(true)}>
+          Delete…
+        </Button>
+      </SettingRow>
+    </Card>
+  ) : (
     <Card
       className="mt-10 border-rose/25"
       title="Delete my account"
       sub="This removes your account, your messages and your files for good, and takes you out of every space and group. It can’t be undone. If you own a space, give it to someone else or delete it first."
     >
-      {!open ? (
-        <Button variant="danger" onClick={() => setOpen(true)}>
-          Delete my account
-        </Button>
-      ) : (
-        <form onSubmit={submit} className="space-y-3 max-w-md">
-          <Field label="Your password">
-            <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus />
+      <form onSubmit={submit} className="space-y-3 max-w-md">
+        <Field label="Your password">
+          <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus />
+        </Field>
+        {me.mfaEnabled ? (
+          <Field label="Code from your authenticator app">
+            <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" />
           </Field>
-          {me.mfaEnabled ? (
-            <Field label="Code from your authenticator app">
-              <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" />
-            </Field>
-          ) : null}
-          {err ? <p className="text-sm text-rose">{err}</p> : null}
-          <div className="flex gap-2">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-              Keep my account
-            </Button>
-            <Button type="submit" variant="danger" loading={busy} disabled={!pw || (me.mfaEnabled && !code)}>
-              Delete forever
-            </Button>
-          </div>
-        </form>
-      )}
+        ) : null}
+        {err ? <p className="text-sm text-rose">{err}</p> : null}
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            Keep my account
+          </Button>
+          <Button type="submit" variant="danger" loading={busy} disabled={!pw || (me.mfaEnabled && !code)}>
+            Delete forever
+          </Button>
+        </div>
+      </form>
     </Card>
   );
 }
@@ -812,11 +848,64 @@ function Admin() {
   const me = useStore((s) => s.me);
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
-  const [mfaOff, setMfaOff] = useState<string | null>(null);
   const load = () => get<AdminUser[]>('/admin/users').then(setUsers).catch(toastError);
   useEffect(() => {
     void load();
   }, []);
+  const change = (u: AdminUser, body: Record<string, boolean>, done?: string) =>
+    patch(`/admin/users/${u.id}`, body).then(() => {
+      if (done) toast(done, 'success');
+      return load();
+    });
+  // the question takes the place of Settings, so come back here after it
+  const ask = (q: Parameters<typeof confirmDialog>[0]) => confirmDialog({ ...q, back: { type: 'userSettings', section: 'admin' } });
+  const moreFor = (u: AdminUser): MenuItem[] => {
+    const name = u.displayName || u.username;
+    return [
+      u.isAdmin
+        ? { label: 'Remove admin', onClick: () => void change(u, { isAdmin: false }).catch(toastError) }
+        : {
+            label: 'Make admin',
+            onClick: () =>
+              ask({
+                title: `Make ${name} an admin?`,
+                body: 'Admins can reset passwords, turn accounts off and make other admins.',
+                confirmLabel: 'Make admin',
+                onConfirm: () => change(u, { isAdmin: true }),
+              }),
+          },
+      ...(u.mfaEnabled
+        ? [
+            {
+              label: 'Turn off two-step login',
+              onClick: () =>
+                ask({
+                  title: `Turn off two-step login for ${name}?`,
+                  body: 'Only for someone who lost their phone and their backup codes.',
+                  confirmLabel: 'Turn it off',
+                  danger: true,
+                  onConfirm: () => change(u, { disableMfa: true }, 'Two-step login turned off for them'),
+                }),
+            },
+          ]
+        : []),
+      { separator: true },
+      u.disabled
+        ? { label: 'Turn the account back on', onClick: () => void change(u, { disabled: false }).catch(toastError) }
+        : {
+            label: 'Disable account',
+            danger: true,
+            onClick: () =>
+              ask({
+                title: `Disable ${name}’s account?`,
+                body: 'They’re logged out and can’t log in until you turn it back on. Nothing is deleted.',
+                confirmLabel: 'Disable account',
+                danger: true,
+                onConfirm: () => change(u, { disabled: true }),
+              }),
+          },
+    ];
+  };
   const resetLink = async (u: AdminUser) => {
     try {
       const r = await post<{ url: string }>(`/admin/users/${u.id}/reset-link`);
@@ -849,40 +938,24 @@ function Admin() {
                 </div>
               </div>
               <div className="flex gap-1.5 flex-wrap justify-end">
-                {u.mfaEnabled && u.id !== me?.id ? (
-                  <Button
-                    size="sm"
-                    variant={mfaOff === u.id ? 'danger' : 'ghost'}
-                    title="Only for someone who lost their phone and their backup codes"
-                    onClick={() => {
-                      if (mfaOff !== u.id) {
-                        setMfaOff(u.id);
-                        return;
-                      }
-                      setMfaOff(null);
-                      patch(`/admin/users/${u.id}`, { disableMfa: true })
-                        .then(() => toast('Two-step login turned off for them', 'success'))
-                        .then(load)
-                        .catch(toastError);
-                    }}
-                    onBlur={() => setMfaOff((x) => (x === u.id ? null : x))}
-                  >
-                    {mfaOff === u.id ? 'Sure? Click again' : 'Turn off two-step'}
-                  </Button>
-                ) : null}
-                {u.id !== me?.id ? (
-                  <>
-                    <Button size="sm" variant="ghost" onClick={() => patch(`/admin/users/${u.id}`, { isAdmin: !u.isAdmin }).then(load).catch(toastError)}>
-                      {u.isAdmin ? 'Remove admin' : 'Make admin'}
-                    </Button>
-                    <Button size="sm" variant="ghost" className={u.disabled ? '' : 'text-rose hover:text-rose'} onClick={() => patch(`/admin/users/${u.id}`, { disabled: !u.disabled }).then(load).catch(toastError)}>
-                      {u.disabled ? 'Enable' : 'Disable'}
-                    </Button>
-                  </>
-                ) : null}
                 <Button size="sm" variant="secondary" onClick={() => void resetLink(u)}>
                   Reset link
                 </Button>
+                {/* the ones that take something away or hand over the keys wait behind "More" */}
+                {u.id !== me?.id ? (
+                  <IconButton
+                    label={`More for ${u.displayName || u.username}`}
+                    className="w-8 h-8"
+                    onClick={(e) => {
+                      const b = e.currentTarget.getBoundingClientRect();
+                      openContextMenu({ clientX: b.left, clientY: b.bottom + 4, preventDefault: () => {} }, moreFor(u));
+                    }}
+                  >
+                    <MoreHorizontal size={17} />
+                  </IconButton>
+                ) : (
+                  <span className="w-8" aria-hidden />
+                )}
               </div>
             </div>
             {link?.id === u.id ? (
