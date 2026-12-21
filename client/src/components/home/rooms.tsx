@@ -79,6 +79,11 @@ export function useFriendsAround(max = 6) {
   );
 }
 
+/** Your friends, whoever is on or not. */
+export function useFriends(max = 6) {
+  return useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'friend').map((r) => r.userId).slice(0, max), jsonEq);
+}
+
 export interface RoomRef {
   id: string;
   guildId: string;
@@ -97,6 +102,21 @@ export function yourRooms(s: State, max = 3): RoomRef[] {
     if (out.length >= max) break;
   }
   return out;
+}
+
+/** Every room in your spaces, in your order (each space's first room before the second ones). */
+export function useAllRooms(max = 6) {
+  return useStore((s) => {
+    const first = yourRooms(s, max);
+    const rest: RoomRef[] = [];
+    for (const gid of s.guildOrder) {
+      const g = s.guilds[gid];
+      if (!g) continue;
+      const own = sortChannels(Object.values(s.channels).filter((c) => c.guildId === gid && c.type === 'voice'));
+      rest.push(...own.slice(1).map((c) => ({ id: c.id, guildId: gid, name: c.name, where: g.name })));
+    }
+    return [...first, ...rest].slice(0, max);
+  }, jsonEq);
 }
 
 export function useYourRooms(max = 3) {

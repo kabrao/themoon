@@ -5,6 +5,7 @@ import { jsonEq, useStore } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 import { joinVoice, useVoice, watchVoiceRoom } from '../../voice/voice';
 import { cn } from '../../lib/format';
+import { useIsPhone } from '../../lib/phone';
 import { MoonMark } from '../Avatar';
 import { Spinner } from '../ui';
 import { VoiceAvatar } from './VoiceAvatar';
@@ -23,6 +24,8 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
   const n = Math.min(people.length, 8);
   const rows = n === 4 ? 'max-w-[160px] sm:max-w-none' : n >= 5 && n <= 6 ? 'max-w-[244px] sm:max-w-none' : n >= 7 ? 'max-w-[330px] sm:max-w-[384px]' : 'max-w-xl';
 
+  const big = !useIsPhone() && n <= 5;
+
   if (status === 'connected' || status === 'reconnecting') return <VoiceStage guildId={channel.guildId} />;
 
   return (
@@ -32,9 +35,9 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
           <Headphones size={26} />
         </span>
       ) : (
-        <MoonMark size={64} />
+        <MoonMark size={112} glow />
       )}
-      <h2 className="font-display text-[34px] leading-tight font-semibold mt-5">{channel.name}</h2>
+      <h2 className="font-display text-[34px] md:text-[46px] leading-tight font-semibold mt-5">{channel.name}</h2>
       {people.length ? (
         <>
           <p className="text-mint text-sm font-medium mt-1">{people.length === 1 ? '1 person is hanging out' : `${people.length} people are hanging out`}</p>
@@ -45,9 +48,9 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
           ) : null}
           <div className={cn('flex flex-wrap justify-center gap-x-3 gap-y-5 sm:gap-5 mt-8 stagger', rows)}>
             {people.slice(0, 8).map((id) => (
-              <div key={id} className="flex flex-col items-center gap-2 w-[72px] sm:w-20">
+              <div key={id} className="flex flex-col items-center gap-2 w-[72px] sm:w-24">
                 <span className="relative">
-                  <VoiceAvatar userId={id} size={64} className="ring-4 ring-night-2" />
+                  <VoiceAvatar userId={id} size={big ? 88 : 64} className="ring-4 ring-night-2" />
                   {sharing.includes(id) ? (
                     <span className="absolute -left-0.5 -bottom-0.5 w-6 h-6 rounded-full bg-night-0 text-mint flex items-center justify-center" title="Sharing their screen" aria-label="Sharing their screen">
                       <Monitor size={14} />

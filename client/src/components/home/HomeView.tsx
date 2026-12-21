@@ -199,19 +199,19 @@ function AllChats() {
 /** Under a short list: friends who are around right now (one click to talk), or a way to start. */
 function ChatNudge() {
   const navigate = useNavigate();
-  const around = useStore(
-    (s) =>
-      Object.values(s.relationships)
-        .filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline')
-        .map((r) => r.userId)
-        .slice(0, 6),
-    jsonEq,
-  );
+  // friends who are on right now, else the ones you haven't written to yet
+  const { list: around, on } = useStore((s) => {
+    const friends = Object.values(s.relationships).filter((r) => r.type === 'friend').map((r) => r.userId);
+    const online = friends.filter((id) => (s.presences[id] ?? 'offline') !== 'offline');
+    if (online.length) return { list: online.slice(0, 6), on: true };
+    const known = new Set(Object.values(s.channels).filter((c) => c.type === 'dm' && c.lastMessageId).flatMap((c) => c.recipientIds ?? []));
+    return { list: friends.filter((id) => !known.has(id)).slice(0, 6), on: false };
+  }, jsonEq);
   return (
     <div className="mt-4 pt-4 border-t border-[var(--line)]">
       {around.length ? (
         <>
-          <p className="text-[13px] text-dust mb-2">Friends around now</p>
+          <p className="text-[13px] text-dust mb-2">{on ? 'Friends around now' : 'Say hi to'}</p>
           <div className="flex flex-wrap gap-2">
             {around.map((id) => (
               <FriendChip key={id} id={id} onClick={() => void openDm(id, navigate)} />
@@ -262,8 +262,12 @@ function subtitle({ meId, rooms, call, callName, friendsAround }: { meId?: strin
     return `${names(r.people)} ${r.people.length === 1 ? 'is' : 'are'} in ${r.guildId ? r.name : 'a call'}. ${more}`;
   }
   const moon = moonLine(moonPhaseName(moonPhase()));
-  if (friendsAround === 0) return `${moon} Nobody’s in a room yet, and nobody’s around.`;
-  return `${moon} Nobody’s in a room yet, and ${friendsAround === 1 ? 'one friend is' : `${friendsAround} friends are`} online.`;
+  // the rooms side of the page already says nobody's in one, so this line doesn't repeat it
+  if (friendsAround === 0) {
+    const full = Math.round(daysUntilFull(moonPhase()));
+    return full > 1 && full < 28 ? `${moon} It’s full in ${full} days.` : moon;
+  }
+  return `${moon} ${friendsAround === 1 ? 'One friend is' : `${word(friendsAround)} friends are`} online.`;
 }
 
 /** "First quarter moon tonight.", said properly for every phase. */

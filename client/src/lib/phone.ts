@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePrefs } from './prefs';
 
 /** Phones (and very narrow windows): under 768px wide, the same line the phone's bars switch at (Tailwind's md). */
 const PHONE = '(max-width: 767.98px)';
@@ -15,16 +16,30 @@ export function useIsPhone(): boolean {
   return phone;
 }
 
-/** Wide enough for a chat with its side panel beside it. */
-export function useIsWide(): boolean {
-  const q = '(min-width: 1180px)';
-  const [wide, setWide] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
+function useQuery(q: string): boolean {
+  const [on, setOn] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
   useEffect(() => {
     const mq = matchMedia(q);
-    const on = () => setWide(mq.matches);
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return wide;
+    const update = () => setOn(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [q]);
+  return on;
+}
+
+/** Your chats stay on the left beside an open chat: wide enough, and not hidden by you. */
+export function useRailFits(): boolean {
+  return useQuery('(min-width: 1100px)');
+}
+export function useRail(): boolean {
+  const fits = useRailFits();
+  return usePrefs((p) => p.showChats) && fits;
+}
+
+/** Wide enough for the panel about a chat beside it, counting the list of chats if it's showing. */
+export function useIsWide(): boolean {
+  const alone = useQuery('(min-width: 1180px)');
+  const withRail = useQuery('(min-width: 1400px)');
+  return useRail() ? withRail : alone;
 }

@@ -1,13 +1,13 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { create } from 'zustand';
-import { AppWindow, AtSign, Ban, Check, LogOut, MessageCircle, Phone, UserMinus, UserPlus, Users, UserRound, Video } from 'lucide-react';
+import { AppWindow, AtSign, Ban, Check, ChevronDown, LogOut, MessageCircle, Phone, UserMinus, UserPlus, Users, UserRound, Video } from 'lucide-react';
 import { del, get, post, put } from '../../lib/api';
 import { cn, formatDate } from '../../lib/format';
 import { guildPerms } from '../../lib/perms';
 import { displayName, getState, jsonEq, upsertUser, useStore } from '../../lib/store';
 import { dropChatTab } from '../../lib/tabs';
-import type { Channel, PublicUser } from '../../lib/types';
+import type { Attachment, Channel, PublicUser } from '../../lib/types';
 import { confirmDialog, copyText, openModal, openProfile, openSheet, toastError } from '../../lib/ui';
 import { bannerUrl } from '../../lib/urls';
 import { joinVoice } from '../../voice/voice';
@@ -84,8 +84,29 @@ export function ChatAbout({ id, variant, onDone }: { id: string; variant: Varian
           <MenuList bare items={items} onClose={() => onDone?.()} />
         </div>
       ) : (
-        <ActionRows items={items} />
+        <SideActions items={items} />
       )}
+    </>
+  );
+}
+
+/**
+ * Everyday actions stay in view. Leaving, removing and blocking wait behind "More": they were always
+ * on screen in red, louder than Call.
+ */
+function SideActions({ items }: { items: MenuItem[] }) {
+  const [more, setMore] = useState(false);
+  const risky = items.some((it) => it.danger);
+  const shown = risky && !more ? items.filter((it) => !it.danger) : items;
+  return (
+    <>
+      {shown.some((it) => !it.separator) ? <ActionRows items={shown} /> : null}
+      {risky ? (
+        <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="press mx-4 mt-2 h-8 flex items-center gap-1 text-[12px] text-shade hover:text-regolith">
+          {more ? 'Less' : 'More'}
+          <ChevronDown size={13} className={cn('transition-transform', more && 'rotate-180')} />
+        </button>
+      ) : null}
     </>
   );
 }
@@ -401,9 +422,32 @@ function chatItems(channel: Channel, info: ConvoInfo, go: (p: string | null) => 
   return items;
 }
 
+/** The newest pictures from this chat (out of the messages already loaded), one click from full size. */
+function SharedPictures({ channelId }: { channelId: string }) {
+  const pics = useStore((s) => {
+    const out: Attachment[] = [];
+    const items = s.messages[channelId]?.items ?? [];
+    for (let i = items.length - 1; i >= 0 && out.length < 6; i--) for (const a of items[i].attachments) if (a.contentType.startsWith('image/') && !a.spoiler && out.length < 6) out.push(a);
+    return out;
+  }, jsonEq);
+  if (!pics.length) return null;
+  return (
+    <section className="mt-5">
+      <h3 className="px-1 pb-2 text-[12px] font-medium text-shade">Pictures shared here</h3>
+      <div className="grid grid-cols-3 gap-1.5">
+        {pics.map((a) => (
+          <button key={a.id} type="button" onClick={() => openModal({ type: 'image', src: a.previewUrl ?? a.url, original: a.url, name: a.filename })} className="press aspect-square rounded-control overflow-hidden bg-night-3" aria-label={`Open ${a.filename}`}>
+            <img src={a.previewUrl ?? a.url} alt="" loading="lazy" className="w-full h-full object-cover" />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Whether a chat gets a side panel (and the people icon in its header toggles it). */
 export function hasSide(channel: Channel) {
-  return channel.type !== 'voice' && (channel.type === 'dm' || channel.type === 'group_dm' || !!channel.guildId);
+  return channel.type === 'dm' || channel.type === 'group_dm' || !!channel.guildId;
 }
 
 /**
@@ -416,6 +460,7 @@ export function ChatSide({ channel }: { channel: Channel }) {
       <div className="chat-side-card">
         <ChatAbout id={channel.id} variant="side" />
       </div>
+      <SharedPictures channelId={channel.id} />
       {channel.type === 'group_dm' ? (
         <div className="mt-5">
           <RecipientList channel={channel} />

@@ -10,7 +10,7 @@ import { openSheet } from '../../lib/ui';
 import { MoonMark } from '../Avatar';
 import { ContextMenuHost, Spinner } from '../ui';
 import { PersonMenuHost } from '../profile/personMenu';
-import { ChatBoardHost } from '../chat/ChatBoard';
+import { ChatBoardHost, ChatSide, hasSide } from '../chat/ChatBoard';
 import { PersonSheetHost } from '../ui/ActionSheet';
 import { ChannelView } from '../chat/ChannelView';
 import { HomeView } from '../home/HomeView';
@@ -27,8 +27,11 @@ import { HOME, activeTab, closeTab, cycleTab, goTonight, openNewTab, pruneTabs, 
 import { useUI } from '../../lib/ui';
 import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
+import { useVoice } from '../../voice/voice';
 import { LiveSky } from '../sky/LiveSky';
-import { useIsPhone } from '../../lib/phone';
+import { useIsPhone, useIsWide, useRail } from '../../lib/phone';
+import { usePrefs } from '../../lib/prefs';
+import { ChatsRail } from './ChatsRail';
 
 export { lastChannelKey };
 
@@ -90,6 +93,13 @@ function Layout() {
   const connected = useStore((s) => s.connected);
   // phones: the chat's title opens the topics instead of a sideways row
   const phone = useIsPhone();
+  const rail = useRail();
+  const wide = useIsWide();
+  const showSide = usePrefs((p) => p.showMembers);
+  // a room shows who's around until you're in it (then the stage gets the width) or open its chat
+  const roomBusy = useUI((s) => s.voiceChatOpen);
+  const inRoom = useVoice((s) => s.channelId === channelId && (s.status === 'connected' || s.status === 'reconnecting'));
+  const side = !!channel && wide && showSide && hasSide(channel) && !(channel.type === 'voice' && (roomBusy || inRoom));
   const firstChannel = useStore((s) => {
     if (!guildId) return null;
     const list = Object.values(s.channels).filter((c) => c.guildId === guildId && c.type === 'text');
@@ -145,12 +155,17 @@ function Layout() {
       ) : (
         <>
           <Horizon />
-          {guildId && channel && !phone ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
-          <main className="sky flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative isolate">
-            <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
-              {main}
-            </div>
-          </main>
+          {/* wide windows: your chats, the open one, and what it's about, side by side */}
+          <div className="sky chat-stage flex-1 min-h-0 flex relative isolate">
+            {rail ? <ChatsRail activeId={channelId} /> : null}
+            <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative">
+              {guildId && channel && !phone ? <SpaceRow guildId={guildId} activeId={channelId} /> : null}
+              <div key={channelId ?? guildId ?? '@home'} className="tune-in flex-1 min-h-0 flex flex-col">
+                {main}
+              </div>
+            </main>
+            {channel && side ? <ChatSide key={channel.id} channel={channel} /> : null}
+          </div>
         </>
       )}
     </div>

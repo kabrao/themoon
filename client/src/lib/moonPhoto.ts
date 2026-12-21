@@ -91,13 +91,14 @@ export async function moonPhoto(S: number, phase: number, tint?: [number, number
   return moonPhotoNow(S, phase, tint);
 }
 
-function render(M: Maps, S: number, step: number, tint: [number, number, number]): string | null {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = S;
-  const c = cv.getContext('2d');
-  if (!c) return null;
-  const img = c.createImageData(S, S);
-  const d = img.data;
+/**
+ * Small moons are painted several times bigger and averaged down. One sample per pixel lands on
+ * single crater walls, which left black specks and a jagged edge on a normal (1x) monitor.
+ */
+function render(M: Maps, out: number, step: number, tint: [number, number, number]): string | null {
+  const n = Math.max(1, Math.min(6, Math.ceil(900 / out)));
+  const S = out * n;
+  const d = new Float32Array(S * S * 4);
   // the sun: 0 new, 0.25 first quarter (lit on the right, as seen from the north), 0.5 full
   const ph = ((180 - step * 360) * Math.PI) / 180;
   const Lx = Math.sin(ph);
@@ -159,6 +160,33 @@ function render(M: Maps, S: number, step: number, tint: [number, number, number]
       d[o + 1] = Math.min(255, tint[1] * b + es * 165);
       d[o + 2] = Math.min(255, tint[2] * b + es * 200);
       d[o + 3] = 255 * edge * (lit + (1 - lit) * 0.55);
+    }
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = out;
+  const c = cv.getContext('2d');
+  if (!c) return null;
+  const img = c.createImageData(out, out);
+  for (let j = 0; j < out; j++)
+    for (let i = 0; i < out; i++) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++) {
+          const o = ((j * n + y) * S + i * n + x) * 4;
+          const w = d[o + 3];
+          r += d[o] * w;
+          g += d[o + 1] * w;
+          b += d[o + 2] * w;
+          a += w;
+        }
+      const o = (j * out + i) * 4;
+      if (!a) continue;
+      img.data[o] = r / a;
+      img.data[o + 1] = g / a;
+      img.data[o + 2] = b / a;
+      img.data[o + 3] = a / (n * n);
     }
   c.putImageData(img, 0, 0);
   return cv.toDataURL('image/png');

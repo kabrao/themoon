@@ -1,6 +1,4 @@
 import { chatDragProps } from '../../lib/tabs';
-import { useIsWide } from '../../lib/phone';
-import { usePrefs } from '../../lib/prefs';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ChevronDown, Headphones } from 'lucide-react';
@@ -9,6 +7,7 @@ import { useGuildPerms } from '../../lib/perms';
 import { jsonEq, useStore } from '../../lib/store';
 import { useVoice } from '../../voice/voice';
 import { Avatar, GuildIcon } from '../Avatar';
+import { HeaderActions, ShowChats, VoiceChatToggle } from '../chat/ChannelView';
 import { channelMenu, useSpaceMenu } from '../space/spaceMenu';
 import { MenuList, Popover, openContextMenu } from '../ui';
 import { CountBadge, spaceBadge, spacePath, useFadeEdges } from './bits';
@@ -16,11 +15,12 @@ import { convoIds, convoInfo, convoPath } from './convo';
 
 /**
  * Inside a space: a slim row under the tabs with the space (click it for its menu) and all of
- * its topics and rooms, so moving around the space is one click.
+ * its topics and rooms, so moving around the space is one click. The open one is the page's title,
+ * and its search, pins and side panel sit at the right end, so there's no second bar under it.
  */
 export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: string | null }) {
   const ids = useStore((s) => convoIds(s, guildId, activeId), jsonEq);
-  const activeType = useStore((s) => (activeId ? s.channels[activeId]?.type : null));
+  const channel = useStore((s) => (activeId ? s.channels[activeId] : null));
   const row = useRef<HTMLDivElement>(null);
   useFadeEdges(row);
   useEffect(() => {
@@ -45,12 +45,10 @@ export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: str
     if (to >= max - 2) to = max;
     box.scrollLeft = Math.max(0, Math.min(max, to));
   }, [activeId]);
-  // lines up with the chat under it, which makes room for its side panel on wide windows
-  const wide = useIsWide();
-  const sided = usePrefs((p) => p.showMembers) && wide && activeType !== 'voice';
   return (
     <div className="space-row shrink-0 relative z-10">
-      <div className={cn('w-full flex items-center pl-4 pr-3 md:pl-8 md:pr-8 h-[42px] max-sm:h-[34px]', sided ? 'space-row-sided' : 'max-w-[1120px] mx-auto')}>
+      <div className={cn('w-full mx-auto flex items-center pl-4 pr-3 md:pl-8 md:pr-6 h-[54px]', channel?.type !== 'voice' && 'chat-col')}>
+        <ShowChats />
         <SpaceChip guildId={guildId} />
         <span className="w-px h-5 bg-[var(--line)] mx-2 shrink-0" aria-hidden />
         <div
@@ -65,6 +63,11 @@ export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: str
             <TopicTab key={id} id={id} active={id === activeId} />
           ))}
         </div>
+        {channel ? (
+          <div className="shrink-0 pl-3">
+            <HeaderActions channel={channel} extra={channel.type === 'voice' ? <VoiceChatToggle /> : null} />
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -1,12 +1,14 @@
 import { useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { Plus } from 'lucide-react';
+import { Headphones, Plus } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { isUnread, jsonEq, useStore } from '../../lib/store';
+import { useIsPhone } from '../../lib/phone';
 import { openModal } from '../../lib/ui';
 import { GuildIcon } from '../Avatar';
 import { useSpaceMenu } from '../space/spaceMenu';
 import { CountBadge, spacePath, useFadeEdges } from '../layout/bits';
+import { convoIds } from '../layout/convo';
 import { openContextMenu } from '../ui';
 
 interface SpaceInfo {
@@ -20,7 +22,7 @@ interface SpaceInfo {
 /**
  * Your spaces, in a row along the bottom of home under a hairline. Each one says what's going on
  * there in a few words: a live room, how many topics have something new, who's online, or that
- * it's quiet tonight.
+ * it's quiet tonight. On wide windows its topics and rooms are right there too, one click each.
  */
 export function SpacesBar() {
   const spaces = useStore(
@@ -45,8 +47,6 @@ export function SpacesBar() {
         }),
     jsonEq,
   );
-  // friends online, counted once
-  const friendsOnline = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline').length);
   const row = useRef<HTMLDivElement>(null);
   useFadeEdges(row);
   return (
@@ -57,7 +57,6 @@ export function SpacesBar() {
         </h2>
         <span className="text-[12px] text-shade whitespace-nowrap">
           {spaces.length === 1 ? '1 space' : `${spaces.length} spaces`}
-          {friendsOnline ? `, ${friendsOnline} ${friendsOnline === 1 ? 'friend' : 'friends'} online` : ''}
         </span>
       </div>
       <div
@@ -70,7 +69,7 @@ export function SpacesBar() {
         {spaces.map((sp) => (
           <SpaceItem key={sp.id} sp={sp} />
         ))}
-        <button onClick={() => openModal({ type: 'createGuild' })} className="space-item press group">
+        <button onClick={() => openModal({ type: 'createGuild' })} className="space-item is-new press group">
           <span className="space-icon is-add">
             <Plus size={22} strokeWidth={1.6} />
           </span>
@@ -86,22 +85,58 @@ function SpaceItem({ sp }: { sp: SpaceInfo }) {
   const navigate = useNavigate();
   const g = useStore((s) => s.guilds[sp.id]);
   const menu = useSpaceMenu(sp.id);
+  const phone = useIsPhone();
   if (!g) return null;
   const line = sp.live ? `${sp.live} is live` : sp.newTopics ? `${sp.newTopics} new` : sp.online ? `${sp.online} online` : 'Quiet tonight';
   const badge = sp.mentions || sp.newTopics;
   return (
-    <button
-      onClick={() => navigate(spacePath(sp.id))}
-      onContextMenu={(e) => menu.length && openContextMenu(e, menu)}
-      className="space-item press group"
-      aria-label={`${g.name}. ${line}${sp.mentions ? `, ${sp.mentions} for you` : ''}`}
-    >
-      <span className={cn('space-icon', sp.live && 'is-live')}>
-        <GuildIcon guild={g} size={56} />
-        {badge ? <CountBadge count={badge} className="absolute -top-1 -right-1.5 ring-2 ring-[var(--home-cutout)]" /> : null}
-      </span>
-      <span className="space-name">{g.name}</span>
-      <span className={cn('space-line', sp.live ? 'text-mint' : 'text-shade')}>{line}</span>
-    </button>
+    <div className="space-item group">
+      <button
+        onClick={() => navigate(spacePath(sp.id))}
+        onContextMenu={(e) => menu.length && openContextMenu(e, menu)}
+        className="space-main press"
+        aria-label={`${g.name}. ${line}${sp.mentions ? `, ${sp.mentions} for you` : ''}`}
+      >
+        <span className={cn('space-icon', sp.live && 'is-live')}>
+          <GuildIcon guild={g} size={56} />
+          {badge ? <CountBadge count={badge} className="absolute -top-1 -right-1.5 ring-2 ring-[var(--home-cutout)]" /> : null}
+        </span>
+        <span className="space-words">
+          <span className="space-name">{g.name}</span>
+          <span className={cn('space-line', sp.live ? 'text-mint' : 'text-shade')}>{line}</span>
+        </span>
+      </button>
+      {phone ? null : <SpaceDoors guildId={sp.id} />}
+    </div>
+  );
+}
+
+/** Straight into a topic or room from home: the live rooms and what's new first, then the rest in order. */
+function SpaceDoors({ guildId }: { guildId: string }) {
+  const navigate = useNavigate();
+  const doors = useStore((s) => {
+    const all = convoIds(s, guildId, null).map((id) => {
+      const c = s.channels[id];
+      const here = c.type === 'voice' ? Object.values(s.voice).filter((v) => v.channelId === id).length : 0;
+      return { id, name: c.name, room: c.type === 'voice', here, lit: c.type === 'text' && isUnread(s, id) };
+    });
+    return all.map((d, i) => ({ ...d, i })).sort((a, b) => b.here - a.here || Number(b.lit) - Number(a.lit) || a.i - b.i);
+  }, jsonEq);
+  const shown = doors.slice(0, 4);
+  return (
+    <div className="space-doors">
+      {shown.map((d) => (
+        <button key={d.id} type="button" onClick={() => navigate(`/channels/${guildId}/${d.id}`)} className={cn('space-door press', d.here > 0 && 'is-live', d.lit && 'is-lit')} aria-label={`${d.name}${d.room ? `, room, ${d.here} here` : d.lit ? ', new messages' : ''}`}>
+          {d.room ? <Headphones size={13} /> : null}
+          <span className="truncate">{d.name}</span>
+          {d.here ? <b>{d.here}</b> : null}
+        </button>
+      ))}
+      {doors.length > shown.length ? (
+        <button type="button" onClick={() => navigate(spacePath(guildId))} className="space-door press text-shade" aria-label="See everything in this space">
+          +{doors.length - shown.length}
+        </button>
+      ) : null}
+    </div>
   );
 }

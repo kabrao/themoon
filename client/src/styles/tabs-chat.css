@@ -100,18 +100,40 @@ a {
   background: rgb(0 0 0 / 0.035);
 }
 
-/* ------------------------------------------------------------------ beside an open chat */
-.chat-with-side {
-  max-width: 1500px;
-  gap: 12px;
-  padding: 0 20px 0 12px;
+/* ------------------------------------------------------------------ an open chat on wide windows
+   Three parts share the window: your chats, the open one, and what it's about. The outer two keep
+   their width and hug the edges, so extra space goes to the conversation, not to empty margins. */
+.chat-col {
+  max-width: 1360px;
+}
+.chats-rail {
+  flex: none;
+  width: 304px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: rgb(4 6 12 / 0.42);
+  box-shadow: inset -1px 0 0 0 var(--line);
+}
+[data-theme='luxe'] .chats-rail {
+  background: rgb(0 0 0 / 0.16);
+}
+[data-theme='simple'] .chats-rail {
+  background: var(--color-night-1);
+}
+.chats-rail-list.chats-rail-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 24px 24px;
 }
 .chat-side {
   flex: none;
-  width: 320px;
+  width: 304px;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 0 24px;
+  padding: 12px 16px 24px 0;
 }
 .chat-side-card {
   border-radius: var(--radius-card);
@@ -127,9 +149,21 @@ a {
   --board-bg: rgb(11 15 26 / 0.86);
   backdrop-filter: blur(14px);
 }
-@media (min-width: 1800px) {
+@media (min-width: 1700px) {
+  .chats-rail {
+    width: 348px;
+  }
   .chat-side {
-    width: 340px;
+    width: 356px;
+  }
+}
+@media (min-width: 2300px) {
+  .chats-rail {
+    width: 420px;
+  }
+  .chat-side {
+    width: 420px;
+    padding-right: 24px;
   }
 }
 
@@ -147,19 +181,138 @@ a {
     padding-top: 36px;
   }
 }
-/* the space's row of topics lines up with the chat column, not the whole width */
-.space-row-sided {
-  max-width: 1500px;
-  margin: 0 auto;
-  padding-right: calc(20px + 320px + 12px + 32px);
+
+/* ------------------------------------------------------------------ your spaces on home
+   Wide windows: each space is a wide plate with its topics and rooms on it, so home opens a topic in
+   one click and the bottom of the page isn't two small circles in a long empty strip. */
+.space-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+.space-words {
+  display: contents;
 }
 @media (min-width: 768px) {
-  .space-row-sided {
-    padding-left: calc(12px + 32px);
+  .spaces-bar {
+    padding-top: 26px;
+  }
+  .spaces-label {
+    width: var(--list-in);
+    min-width: 116px;
+    padding-top: 12px;
+  }
+  .spaces-label .home-h2 {
+    white-space: normal;
+  }
+  .spaces-row {
+    gap: 12px;
+    padding-left: 0;
+  }
+  .space-item:not(.is-new) {
+    width: auto;
+    min-width: 300px;
+    max-width: 460px;
+    align-items: stretch;
+    text-align: left;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-card);
+    background: rgb(var(--plate-rgb, 11 15 26) / 0.62);
+    box-shadow: inset 0 0 0 1px var(--line);
+    transition: background-color 0.16s var(--ease-glide);
+  }
+  .space-item:not(.is-new):hover {
+    background: rgb(var(--plate-rgb, 11 15 26) / 0.82);
+  }
+  .space-main {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .space-item:not(.is-new) .space-icon,
+  .space-item:not(.is-new) .space-icon > :first-child {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .space-words {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+  }
+  .space-words .space-name {
+    margin-top: 0;
+    font-size: 14px;
+  }
+  .space-item.is-new {
+    padding-top: 12px;
   }
 }
-@media (min-width: 1800px) {
-  .space-row-sided {
-    padding-right: calc(20px + 340px + 12px + 32px);
-  }
+[data-theme='luxe'] .space-item {
+  --plate-rgb: 36 32 28;
+}
+[data-theme='simple'] .space-item {
+  --plate-rgb: 255 255 255;
+}
+.space-doors {
+  display: flex;
+  gap: 6px;
+}
+.space-door {
+  height: 28px;
+  min-width: 0;
+  max-width: 130px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--radius-chip);
+  background: rgb(255 255 255 / 0.05);
+  color: var(--color-dust);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+[data-theme='simple'] .space-door {
+  background: rgb(0 0 0 / 0.045);
+}
+.space-door:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--color-regolith);
+}
+.space-door.is-lit {
+  color: var(--color-regolith);
+  font-weight: 600;
+}
+.space-door.is-live {
+  color: var(--color-mint);
+  background: color-mix(in oklab, var(--color-mint) 9%, transparent);
+}
+.halo-doors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 420px;
+  margin-top: 12px;
+}
+.halo-face.is-asleep .halo-ring img,
+.halo-face.is-asleep .halo-ring > span:first-child {
+  filter: saturate(0.45) brightness(0.62);
+}
+/* the line under home's gold button sits on the brightest part of the sky: the same soft dark plate
+   the halo captions have, a little stronger */
+[data-theme='night'] .halo-under small {
+  position: relative;
+  z-index: 0;
+  color: var(--color-regolith);
+}
+[data-theme='night'] .halo-under small::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -9px -26px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(3 5 10 / 0.78), rgb(3 5 10 / 0.62) 50%, rgb(3 5 10 / 0.24) 80%, rgb(3 5 10 / 0));
 }

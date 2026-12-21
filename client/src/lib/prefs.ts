@@ -36,6 +36,8 @@ export interface Prefs {
   guildNotify: Record<string, 'all' | 'mentions' | 'none'>;
   collapsedCategories: Record<string, boolean>;
   showMembers: boolean;
+  /** wide windows: your chats stay in a list beside the open one */
+  showChats: boolean;
   compact: boolean;
   chatFontSize: number;
   recentEmoji: string[];
@@ -86,6 +88,7 @@ const DEFAULTS: Prefs = {
   guildNotify: {},
   collapsedCategories: {},
   showMembers: true,
+  showChats: true,
   compact: false,
   chatFontSize: 15,
   recentEmoji: [],

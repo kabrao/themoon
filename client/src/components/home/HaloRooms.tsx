@@ -7,7 +7,7 @@ import { openModal } from '../../lib/ui';
 import { Avatar } from '../Avatar';
 import type { LiveRoom } from '../layout/convo';
 import { openDm } from '../profile/ProfilePopout';
-import { FaceFlag, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStatus, useNames, usePeopleOrder, useRoomLine, useSpeaking, useYourRooms } from './rooms';
+import { FaceFlag, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStatus, useNames, usePeopleOrder, useRoomLine, useSpeaking, useAllRooms, useFriends } from './rooms';
 import { personProps } from '../profile/personMenu';
 
 /**
@@ -338,9 +338,13 @@ const QUIET_AT = [62, 118, 336, 196, 20, 160];
 function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
   const navigate = useNavigate();
   const join = useJoin();
-  const around = useFriendsAround(QUIET_AT.length);
+  const online = useFriendsAround(QUIET_AT.length);
+  // everyone's asleep: your friends still have their place in the sky, dimmed
+  const everyone = useFriends(QUIET_AT.length);
+  const around = online.length ? online : everyone;
   const names = useNames(around);
-  const [target] = useYourRooms(1);
+  const rooms = useAllRooms(6);
+  const [target] = rooms;
   const K = phone ? Math.max(0.62, Math.min(1, w / 560)) : Math.max(0.72, Math.min(1.7, w / 736, h / 640));
   const rx = Math.min(14.5 * U * K, w * (phone ? 0.42 : 0.4));
   const ry = rx * 0.36;
@@ -348,7 +352,7 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
   const cx = w / 2;
   const cy = phone ? ry + face + 40 : h * 0.42;
   const [titleRef, titleBox] = useTitleBox([rx, K]);
-  const sub = around.length ? `${around.length === 1 ? `${names[0]} is` : `${around.length} friends are`} online` : 'Nobody’s around yet';
+  const sub = online.length ? `${online.length === 1 ? `${names[0]} is` : `${online.length} friends are`} online` : everyone.length ? 'Your friends are offline right now' : 'Add a friend to see them here';
   return (
     <section className="halo-room is-quiet" style={{ left: cx, top: cy }} aria-label="Rooms">
       <span className="halo-light" style={{ width: rx * 2.5, height: rx * 1.6 }} aria-hidden />
@@ -359,8 +363,8 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
         const y = Math.sin(a) * ry;
         const back = y < -1;
         return (
-          <span key={id} className={cn('halo-face', back && 'is-back')} style={{ left: x, top: y }} {...personProps(id, null)}>
-            <button type="button" className="halo-ring is-online press" onClick={() => void openDm(id, navigate)} aria-label={`Message ${names[i]}`}>
+          <span key={id} className={cn('halo-face', back && 'is-back', !online.length && 'is-asleep')} style={{ left: x, top: y }} {...personProps(id, null)}>
+            <button type="button" className={cn('halo-ring press', online.length > 0 && 'is-online')} onClick={() => void openDm(id, navigate)} aria-label={`Message ${names[i]}`}>
               <Avatar userId={id} size={Math.round(back ? face * 0.86 : face)} />
             </button>
             <span className="halo-tag">{names[i]}</span>
@@ -375,17 +379,31 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
       </div>
       <div className="halo-under" style={{ top: `calc(${ry + face * 0.5}px + 34px * var(--tk))` }}>
         {target ? (
-          <button type="button" className="btn-moon halo-btn press" onClick={() => join(target, false)}>
-            <Mic size={15} strokeWidth={2.2} />
-            Start a room
-          </button>
+          <>
+            <button type="button" className="btn-moon halo-btn press" onClick={() => join(target, false)}>
+              <Mic size={15} strokeWidth={2.2} />
+              Start {target.name}
+            </button>
+            <small>{online.length ? 'Friends online will see you there' : `Opens the room in ${target.where}`}</small>
+            {rooms.length > 1 && !phone ? (
+              <div className="halo-doors">
+                {rooms.slice(1).map((r) => (
+                  <button key={r.id} type="button" className="halo-btn press" onClick={() => navigate(roomPath(r))}>
+                    {r.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </>
         ) : (
-          <button type="button" className="btn-moon halo-btn press" onClick={() => openModal({ type: 'createGuild' })}>
-            <Plus size={15} strokeWidth={2.4} />
-            Start a space
-          </button>
+          <>
+            <button type="button" className="btn-moon halo-btn press" onClick={() => openModal({ type: 'createGuild' })}>
+              <Plus size={15} strokeWidth={2.4} />
+              Start a space
+            </button>
+            <small>A space is where your topics and rooms live</small>
+          </>
         )}
-        <small>{target ? (around.length ? `Opens ${target.name}. Friends online will see you there.` : `Opens ${target.name} in ${target.where}`) : 'A space is where your topics and rooms live'}</small>
       </div>
     </section>
   );
