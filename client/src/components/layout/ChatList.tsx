@@ -1,14 +1,13 @@
-import { chatDragProps } from '../../lib/tabs';
+import { chatDragProps, tabChannel, useTabs } from '../../lib/tabs';
 import { openChatBoard } from '../chat/ChatBoard';
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { loadLatest } from '../../lib/chat';
 import { cn } from '../../lib/format';
 import { sigStyle } from '../../lib/signature';
 import { jsonEq, useStore } from '../../lib/store';
 import { ConvoGlyph } from './ConvoGlyph';
 import { CountBadge } from './bits';
-import type { Channel } from '../../lib/types';
 import { allChats, chatKind, convoInfo, convoPath, shortAgo, useNow } from './convo';
 
 const PREFETCH = 24;
@@ -18,7 +17,7 @@ const asked = new Set<string>();
  * Loads the newest messages of the chats at the top of the list (a few at a time), so each row
  * can show its last line. Each chat is asked for once per visit; open chats are already loaded.
  */
-function usePreviews(ids: string[]) {
+export function usePreviews(ids: string[]) {
   const key = ids.join(',');
   useEffect(() => {
     let stop = false;
@@ -82,29 +81,55 @@ export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', cl
 }
 
 /**
- * The few chats you'd go to next, beside an open one: anything new first, then the latest. A
- * space's own topics are left out while you're in it: they're in the row above the chat already.
+ * The chats you'd go to next, by face and name, in the free part of the top row: one click from any
+ * chat to another. As many as fit; the ones that already have a tab are left out.
  */
-export function OtherChats({ open, max = 6 }: { open: Channel; max?: number }) {
-  const { ids, fresh } = useStore((s) => {
+export function NextChats() {
+  const { pathname } = useLocation();
+  const open = tabChannel(pathname);
+  const tabs = useTabs((s) => s.tabs);
+  const ids = useStore((s) => {
     const { waiting, earlier } = allChats(s);
-    const other = (id: string) => id !== open.id && (!open.guildId || s.channels[id]?.guildId !== open.guildId);
-    const first = waiting.filter(other);
-    return { ids: [...first, ...earlier.filter(other)].slice(0, max), fresh: first.length };
+    const space = open ? s.channels[open]?.guildId : null;
+    const tabbed = tabs.map((t) => tabChannel(t.path));
+    // the open space's topics are in the row right below
+    return [...waiting, ...earlier].filter((id) => id !== open && !tabbed.includes(id) && (!space || s.channels[id]?.guildId !== space)).slice(0, 6);
   }, jsonEq);
-  const now = useNow();
-  usePreviews(ids);
-  if (!ids.length) return <p className="text-dust text-[14px] px-1 py-2">No other chats yet.</p>;
+  if (!ids.length) return null;
   return (
-    <ul className="flex flex-col" aria-label="Other chats">
-      {ids.map((id, i) => (
-        <ChatRow key={id} id={id} now={now} cutout="var(--board-bg)" twins={[]} quiet={i >= fresh} />
+    <ul className="next-chats" aria-label="Other chats">
+      {ids.map((id) => (
+        <NextChat key={id} id={id} />
       ))}
     </ul>
   );
 }
 
-function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string; now: number; quiet?: boolean; onPick?: () => void; active?: boolean; cutout: string; twins: string[] }) {
+function NextChat({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const info = useStore((s) => convoInfo(s, id), jsonEq);
+  if (!info) return null;
+  const kind = info.guild ? `, ${info.guild.name}` : '';
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => navigate(convoPath(info))}
+        onContextMenu={(e) => openChatBoard(e, id)}
+        title={`${info.name}${kind}`}
+        aria-label={`${info.name}${kind}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`}
+        className={cn('next-chat press', (info.unread || info.mentions > 0) && 'is-new')}
+        {...chatDragProps(convoPath(info))}
+      >
+        <ConvoGlyph info={info} size={26} plain cutout="var(--color-night-1)" />
+        <span className="truncate">{info.name}</span>
+        {info.mentions ? <CountBadge count={info.mentions} /> : info.unread ? <span className="unread-dot w-2 h-2 rounded-full shrink-0" aria-hidden /> : null}
+      </button>
+    </li>
+  );
+}
+
+export function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string; now: number; quiet?: boolean; onPick?: () => void; active?: boolean; cutout: string; twins: string[] }) {
   const navigate = useNavigate();
   const info = useStore((s) => convoInfo(s, id), jsonEq);
   if (!info) return null;

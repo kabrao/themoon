@@ -35,8 +35,6 @@ export interface Prefs {
   /** per-guild: 'all' | 'mentions' | 'none' */
   guildNotify: Record<string, 'all' | 'mentions' | 'none'>;
   collapsedCategories: Record<string, boolean>;
-  /** wide windows: the one panel beside an open chat (what it's about, then your other chats) */
-  showMembers: boolean;
   compact: boolean;
   chatFontSize: number;
   recentEmoji: string[];
@@ -86,9 +84,8 @@ const DEFAULTS: Prefs = {
   sounds: true,
   guildNotify: {},
   collapsedCategories: {},
-  showMembers: true,
   compact: false,
-  chatFontSize: 15,
+  chatFontSize: 17,
   recentEmoji: [],
   skinTone: 0,
   animateAlways: false,
@@ -129,6 +126,14 @@ function load(): Prefs {
         if (p.transition === 'glide' && p.transitionSpeed === 'normal') {
           p.transition = 'lift';
           p.transitionSpeed = 'quick';
+          localStorage.setItem(KEY, JSON.stringify(p));
+        }
+      }
+      // Dec 2026: chat text grew from 15 to 17. Anyone still on the old default moves over once.
+      if (!localStorage.getItem('themoon:text-v2')) {
+        localStorage.setItem('themoon:text-v2', '1');
+        if (p.chatFontSize === 15) {
+          p.chatFontSize = 17;
           localStorage.setItem(KEY, JSON.stringify(p));
         }
       }

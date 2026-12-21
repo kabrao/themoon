@@ -9,6 +9,7 @@ import { Tooltip } from '../ui';
 import { CallPill, MeButton, SettingsButton } from './Controls';
 import { CountBadge, RoomDot } from './bits';
 import { liveRooms, type LiveRoom } from './convo';
+import { NextChats } from './ChatList';
 import { TabStrip } from './TabStrip';
 
 /**
@@ -21,6 +22,7 @@ export function Horizon() {
       <div className="horizon-row flex items-stretch gap-2 pl-1 md:pl-3 h-[52px] max-sm:h-[46px]">
         <div className="min-w-0 flex-1 flex">
           <TabStrip />
+          <NextChats />
         </div>
         <div className="shrink-0 self-center flex items-center gap-1">
           <BandRoom />

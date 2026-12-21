@@ -434,6 +434,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       onTouchMove={onTouchMove}
       onTouchEnd={endHold}
       onTouchCancel={endHold}
+      data-own={mine ? '' : undefined}
       className={cn(
         'msg-row group/msg relative flex gap-3.5 px-4 sm:px-6 md:px-8',
         grouped ? 'py-[2px]' : 'pt-2 pb-[2px] mt-2',
@@ -443,7 +444,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         fresh && mine && 'is-mine',
       )}
     >
-      <div className="w-[38px] shrink-0">
+      <div className="msg-side w-[38px] shrink-0">
         {grouped ? (
           <Tooltip label={formatFull(m.createdAt)}>
             <span className="block text-right pr-0.5 pt-[3px] text-[11px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
@@ -461,10 +462,10 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
           </button>
         )}
       </div>
-      <div className={cn('relative min-w-0 flex-1 flex flex-col items-start')}>
+      <div className="msg-body relative min-w-0 flex-1 flex flex-col items-start">
         {m.replyToId ? <ReplyLine m={m} guildId={guildId} onJump={onJump} mine={mine} /> : null}
         {!grouped ? (
-          <div className="flex items-baseline gap-2 leading-5 mb-0.5">
+          <div className="msg-by flex items-baseline gap-2 leading-5 mb-0.5">
             <NameButton userId={m.authorId} guildId={guildId} className="text-[14.5px] font-semibold" />
             <Tooltip label={formatFull(m.createdAt)}>
               <span className="text-[12px] text-shade select-none tabular-nums">{/* the day line above already says "Last night", so the words flavor shows only the time */}
@@ -477,7 +478,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
             <EditBox m={m} channel={channel} />
           </div>
         ) : m.content ? (
-          <div id={`msg-${m.id}-text`} className={cn('max-w-[760px] w-full text-regolith', local && 'opacity-60')}>
+          <div id={`msg-${m.id}-text`} className={cn('msg-bubble max-w-[760px] w-full text-regolith', local && 'opacity-60')}>
             <MessageContent content={m.content} guildId={guildId} edited={m.editedAt} className={cn(m.failed && 'text-rose')} />
           </div>
         ) : null}
@@ -493,7 +494,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
             </div>
           </div>
         ) : null}
-        <div className="flex flex-col items-start max-w-full">
+        <div className="msg-extra flex flex-col items-start max-w-full">
           <Attachments items={m.attachments} />
           <Embeds m={m} compact={compact} />
         </div>

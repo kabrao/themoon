@@ -45,6 +45,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const size = useRef(''); // the list's height and its content's, when it was last put in place
   const anchor = useRef<{ height: number; top: number } | null>(null);
   const restored = useRef(false);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -77,7 +78,10 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     const el = content.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      if (stick.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
+      const box = scroller.current;
+      if (!box) return;
+      if (stick.current) box.scrollTop = box.scrollHeight;
+      size.current = `${box.clientHeight}/${box.scrollHeight}`;
     });
     ro.observe(el);
     // and when the list itself gets shorter (a reply bar or a banner pushes in from below)
@@ -123,6 +127,10 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
+    // the layout moved under you, you didn't scroll: stay at the newest message
+    const now = `${el.clientHeight}/${el.scrollHeight}`;
+    if (stick.current && now !== size.current) el.scrollTop = el.scrollHeight;
+    size.current = now;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
     rememberScroll(channel.id, el.scrollTop, dist < 60);
     const c = getState().messages[channel.id];

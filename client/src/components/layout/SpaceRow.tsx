@@ -47,7 +47,7 @@ export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: str
   }, [activeId]);
   return (
     <div className="space-row shrink-0 relative z-10">
-      <div className="chat-col w-full mx-auto flex items-center pl-4 pr-3 md:pl-8 md:pr-6 h-[54px]">
+      <div className="chat-bar w-full mx-auto flex items-center pl-4 pr-3 md:pl-8 md:pr-6 h-[54px]">
         <SpaceChip guildId={guildId} />
         <span className="w-px h-5 bg-[var(--line)] mx-2 shrink-0" aria-hidden />
         <div
@@ -63,7 +63,7 @@ export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: str
           ))}
         </div>
         {channel ? (
-          <div className="shrink-0 pl-3">
+          <div className="shrink-0 pl-3 flex items-center gap-3">
             <HeaderActions channel={channel} extra={channel.type === 'voice' ? <VoiceChatToggle /> : null} />
           </div>
         ) : null}
