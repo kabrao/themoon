@@ -1,12 +1,10 @@
 import { displayName, type State } from './store';
 
 /**
- * The porch (home-feel concept): what each friend is up to, and what time it is where they are.
+ * The porch (home): what each friend is up to, and what time it is where they are.
  * Everything here reads data the client already has: presences, activities, custom statuses,
  * voice states and the messages loaded for the chat list's previews.
  */
-
-const TZ_KEY = 'themoon:tz';
 
 /** This device's own time zone. */
 export const myTimeZone = () => {
@@ -17,27 +15,25 @@ export const myTimeZone = () => {
   }
 };
 
-let tzMap: Record<string, string> | null = null;
-function savedZones(): Record<string, string> {
-  if (tzMap) return tzMap;
-  try {
-    tzMap = JSON.parse(localStorage.getItem(TZ_KEY) || '{}') as Record<string, string>;
-  } catch {
-    tzMap = {};
-  }
-  return tzMap;
-}
-
 /**
- * Someone's time zone. The server doesn't keep one yet: a user's `timezone` (once it exists, sent
- * by their own browser from Intl) wins, else a device-saved map `themoon:tz` ({ username or id: zone }).
- * Unknown = null, and the porch simply doesn't show their time.
+ * Someone's time zone, as their own browser sent it to the server. The server only shares it with
+ * friends and people in a space with them, and only if they allow it (Settings → Privacy and
+ * blocking). Unknown = null, and home simply doesn't show their time.
  */
 export function timeZoneOf(s: State, id: string): string | null {
-  const u = s.users[id] as (State['users'][string] & { timezone?: string | null }) | undefined;
-  if (u?.timezone) return u.timezone;
-  const m = savedZones();
-  return m[id] ?? (u ? m[u.username] : undefined) ?? null;
+  return s.users[id]?.timezone ?? null;
+}
+
+let sentZone = '';
+/** After login: tell the server this device's time zone, once, and only when it changed. */
+export function syncTimeZone(me: { timezone: string | null } | null, send: (tz: string) => Promise<unknown>) {
+  if (!me) return;
+  const tz = myTimeZone();
+  if (!tz || tz === me.timezone || tz === sentZone) return;
+  sentZone = tz;
+  send(tz).catch(() => {
+    sentZone = '';
+  });
 }
 
 const fmt = new Map<string, Intl.DateTimeFormat>();

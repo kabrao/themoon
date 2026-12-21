@@ -33,8 +33,23 @@ export function toPublicUser(r: any): PublicUser {
   };
 }
 
+/**
+ * A user as seen by someone close to them (a friend, or someone who shares a space): the public
+ * profile plus their time zone, if they share their local time. Only use it for those people.
+ */
+export function toNearUser(r: any): PublicUser {
+  return { ...toPublicUser(r), timezone: r.show_local_time === false ? null : (r.timezone ?? null) };
+}
+
 export function toSelfUser(r: any): SelfUser {
-  return { ...toPublicUser(r), status: r.status, isAdmin: !!r.is_admin, mfaEnabled: !!r.totp_secret };
+  return {
+    ...toPublicUser(r),
+    status: r.status,
+    isAdmin: !!r.is_admin,
+    mfaEnabled: !!r.totp_secret,
+    timezone: r.timezone ?? null,
+    showLocalTime: r.show_local_time !== false,
+  };
 }
 
 export function toGuild(r: any): Guild {

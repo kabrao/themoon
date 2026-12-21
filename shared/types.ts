@@ -19,6 +19,12 @@ export interface PublicUser {
   bio: string;
   customStatus: string;
   createdAt: string;
+  /**
+   * Their time zone (IANA, like "Africa/Casablanca"), so home can show their local time. Only sent
+   * to friends and people who share a space with them, and only while they allow it
+   * (`showLocalTime`). Missing = not shared with you, null = unknown or hidden.
+   */
+  timezone?: string | null;
 }
 
 /**
@@ -40,6 +46,10 @@ export interface SelfUser extends PublicUser {
   isAdmin: boolean;
   /** two-step login with an authenticator app is on */
   mfaEnabled: boolean;
+  /** your own time zone, as your browser last sent it (null until it has) */
+  timezone: string | null;
+  /** friends and people in your spaces can see your local time */
+  showLocalTime: boolean;
 }
 
 /** POST /auth/login (and /auth/reset): either logged in, or a code is needed next. */
@@ -536,6 +546,7 @@ export const Limits = {
   PASSWORD_MAX: 256,
   BIO_MAX: 190,
   CUSTOM_STATUS_MAX: 128,
+  TIMEZONE_MAX: 64,
   ACTIVITY_TEXT_MAX: 128,
   ACTIVITY_SOURCE_MAX: 32,
   MESSAGE_MAX: 4000,

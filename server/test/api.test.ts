@@ -575,6 +575,31 @@ describe('friends and DMs', () => {
     await A.waitFor('relationship:update', (e) => e.relationship.type === 'friend');
   });
 
+  it('shares a real time zone with friends, ignores junk, and hides it when asked', async () => {
+    const bId = (await B.get('/api/users/@me')).body.id;
+    const me = await B.patch('/api/users/@me', { timezone: 'Africa/Casablanca' });
+    expect(me.body.timezone).toBe('Africa/Casablanca');
+    expect(me.body.showLocalTime).toBe(true);
+    // a friend (and space member) gets it with the profile update
+    expect((await A.waitFor('user:update', (u) => u.id === bId && u.timezone === 'Africa/Casablanca')).timezone).toBe('Africa/Casablanca');
+    // junk is ignored, never stored
+    for (const junk of ['not a zone; drop table users', 'Mars/Olympus_Mons', 'x'.repeat(200), 42, '../../etc/passwd']) {
+      const r = await B.patch('/api/users/@me', { timezone: junk });
+      expect(r.status).toBe(200);
+      expect(r.body.timezone).toBe('Africa/Casablanca');
+    }
+    // turned off: friends get null, and so does a fresh connection
+    await B.patch('/api/users/@me', { showLocalTime: false });
+    await A.waitFor('user:update', (u) => u.id === bId && u.timezone === null);
+    const late = new Client('alice-tz');
+    late.cookie = A.cookie;
+    const ready = await late.connect();
+    expect(ready.users.find((u: any) => u.id === bId)?.timezone).toBeNull();
+    late.close();
+    const back = await B.patch('/api/users/@me', { showLocalTime: true });
+    expect(back.body.timezone).toBe('Africa/Casablanca');
+  });
+
   let dm: any;
   it('DMs', async () => {
     const bId = (await B.get('/api/users/@me')).body.id;

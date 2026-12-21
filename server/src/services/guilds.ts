@@ -20,7 +20,7 @@ import {
 } from '../realtime';
 import { forgetChannelAccess } from '../access';
 import { buildGuildBundle } from '../ready';
-import { loadMessage, toMember, toPublicUser } from '../serialize';
+import { loadMessage, toMember, toNearUser } from '../serialize';
 import { removeChannelFiles, removeDir, removeKeyFiles } from '../storage';
 
 /** An invite row that can still be used, or null. */
@@ -128,7 +128,7 @@ export async function joinGuild(guildId: string, userId: string, inviteCode?: st
   const userRow = await one('select * from users where id = $1', [userId]);
   emitToGuild(guildId, 'member:add', {
     member: toMember(result.member, []),
-    user: toPublicUser(userRow),
+    user: toNearUser(userRow), // they share this space with everyone it goes to
     presence: presenceOf(userId),
   });
   await sendGuildToUser(guildId, userId);

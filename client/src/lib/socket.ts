@@ -1,5 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
-import { get } from './api';
+import { get, patch } from './api';
+import { syncTimeZone } from './porch';
 import { avatarUrl } from './urls';
 import { checkForNewVersion, setLoadedVersion } from './freshness';
 import { syncPush, startPush } from './push';
@@ -246,6 +247,7 @@ export function connectSocket(onUnauthorized: () => void) {
     voiceHooks.onReady?.();
     for (const fn of readyListeners) fn();
     void syncPush();
+    syncTimeZone(S.getState().me, (timezone) => patch('/users/@me', { timezone }));
     // A new connection starts out "active" on the server: tell it again if we're idle or hidden.
     if (idle) s.emit('presence:idle', true);
     if (document.visibilityState === 'hidden') s.emit('presence:hidden', true);

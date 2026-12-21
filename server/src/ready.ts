@@ -1,8 +1,8 @@
 import type { GuildBundle, PublicUser, ReadyPayload } from '../../shared/types';
 import { q, type Db, pool } from './db';
-import { blockedIds } from './blocks';
+import { blockedEitherWay, blockedIds } from './blocks';
 import { activitiesFor, callsFor, presencesFor, voiceStatesFor } from './realtime';
-import { toChannel, toEmoji, toGuild, toMember, toPublicUser, toRole, toSelfUser } from './serialize';
+import { toChannel, toEmoji, toGuild, toMember, toNearUser, toPublicUser, toRole, toSelfUser } from './serialize';
 
 /** Everything about one guild that a member needs. */
 export async function buildGuildBundle(guildId: string, db: Db = pool): Promise<{ bundle: GuildBundle; users: PublicUser[] }> {
@@ -29,7 +29,8 @@ export async function buildGuildBundle(guildId: string, db: Db = pool): Promise<
       channels: channels.map((c) => toChannel(c)),
       emojis: emojis.map(toEmoji),
     },
-    users: users.map(toPublicUser),
+    // you just joined: everyone here shares a space with you now
+    users: users.map(toNearUser),
   };
 }
 
@@ -75,6 +76,10 @@ export async function buildReady(userId: string): Promise<ReadyPayload> {
   for (const r of rels) userIds.add(r.other_id);
   for (const id of blocked) userIds.add(id);
   const users = await q('select * from users where id = any($1::bigint[])', [[...userIds]]);
+  // friends and people who share a space with you also get their local time (if they share it)
+  const near = new Set<string>(members.map((m) => String(m.user_id)));
+  for (const r of rels) if (r.type === 'friend') near.add(String(r.other_id));
+  for (const id of await blockedEitherWay(userId)) near.delete(id);
 
   const memberRolesBy = new Map<string, string[]>();
   for (const mr of memberRoles) {
@@ -98,7 +103,7 @@ export async function buildReady(userId: string): Promise<ReadyPayload> {
     user: toSelfUser(userRow),
     guilds,
     privateChannels: dmRows.map((c) => toChannel(c, recipientsBy.get(c.id) ?? [], c.hidden)),
-    users: users.map(toPublicUser),
+    users: users.map((u) => (near.has(String(u.id)) ? toNearUser(u) : toPublicUser(u))),
     presences: presencesFor(userIds),
     activities: await activitiesFor(userId, userIds),
     voiceStates: voiceStatesFor(new Set(guildIds), new Set(dmIds)),

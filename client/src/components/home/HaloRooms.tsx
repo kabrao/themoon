@@ -1,5 +1,4 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { isFeel } from '../../lib/feel';
 import { useNavigate } from 'react-router';
 import { Mic, Plus } from 'lucide-react';
 import { cn } from '../../lib/format';
@@ -63,15 +62,10 @@ function useMedia(query: string) {
   return on;
 }
 
-/** Lamp on: faces and their names sit a size larger, so the rooms fill the sky */
-const LAMP = isFeel('lamp');
-const LAMP_FACE = LAMP ? 1.2 : 1;
-
 /** Names, buttons and small lines grow a little with a big sky, so they stay readable at 1440p and up. */
 function textScale(w: number, h: number, phone: boolean) {
   if (phone || !w) return 1;
-  const lo = LAMP ? 1.14 : 1;
-  return Math.max(lo, Math.min(1.4, Math.min(w / 736, h / 640) * 0.82 * (LAMP ? 1.1 : 1))).toFixed(3);
+  return Math.max(1, Math.min(1.4, Math.min(w / 736, h / 640) * 0.82)).toFixed(3);
 }
 
 interface Placed {
@@ -122,7 +116,7 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
       placed = shown.map((room, i) => {
         const key = i === 0;
         const n = room.people.length;
-        const want = (key ? (n >= 5 || shown.length === 1 ? 12.5 : 10.5) : 7.4 + 0.3 * smallN) * U * K * (LAMP ? 1.12 : 1);
+        const want = (key ? (n >= 5 || shown.length === 1 ? 12.5 : 10.5) : 7.4 + 0.3 * smallN) * U * K;
         const rx = Math.min(want, size.w * (key ? 0.3 : SMALL_MAX[shown.length - 1]), size.h * (key ? 0.62 : 0.5));
         const scale = rx / want;
         return {
@@ -131,7 +125,7 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
           x: slots[i][0] * size.w,
           y: slots[i][1] * size.h,
           rx,
-          face: (key ? 3.1 : 2.7) * U * K * Math.max(0.82, scale) * LAMP_FACE,
+          face: (key ? 3.1 : 2.7) * U * K * Math.max(0.82, scale),
           title: (key ? 2.2 : 1.7) * K * Math.max(0.85, scale),
         };
       });
