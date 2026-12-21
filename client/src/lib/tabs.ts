@@ -1,17 +1,19 @@
+import type { DragEvent } from 'react';
 import { create } from 'zustand';
 import { requestFindFocus } from './ui';
 
 /**
  * The top left: a locked "Tonight" button that always takes you home, then your tabs, like a
  * browser's. By default no tab is open (active is null: you're on Tonight). Each tab remembers
- * where it is (home, or a chat, topic or room). Going somewhere moves the open tab there; going
- * to a chat from Tonight opens it in a new tab. "+" opens a new tab on home. Kept per device in
- * localStorage.
+ * where it is (home, or a chat, topic or room). Going somewhere moves the open tab there. Going
+ * to a chat from Tonight stays on Tonight (no tab is made for it, and Tonight keeps its name):
+ * only "+" or dropping a chat on the tab row makes a tab. Kept per device in localStorage.
  */
 export const HOME = '/channels/@me';
-const KEY = 'themoon:tabs:v3';
-const V2_KEY = 'themoon:tabs:v2';
-const OLD_KEY = 'themoon:tabs';
+const KEY = 'themoon:tabs:v4';
+// Before 1.11.23 every chat opened from Tonight made a tab by itself. Those piled up, so the tabs
+// start fresh once; the old lists are left alone in storage.
+
 const MAX = 24;
 
 export interface Tab {
@@ -45,16 +47,6 @@ function load(): TabsState {
       const tabs = validTabs(v.tabs);
       return { tabs, active: tabs.some((t) => t.id === v.active) ? v.active : null };
     }
-    // 1.11.9 had no Tonight button and always one tab open. Keep the chat tabs, start on Tonight.
-    const v2 = JSON.parse(localStorage.getItem(V2_KEY) ?? 'null');
-    if (v2 && Array.isArray(v2.tabs)) return { tabs: validTabs(v2.tabs).filter((t) => tabChannel(t.path)), active: null };
-    // 1.11.8 kept a list of chat ids.
-    const old = JSON.parse(localStorage.getItem(OLD_KEY) ?? '[]');
-    if (Array.isArray(old) && old.length) {
-      // the paths of topics get fixed (with their space) the first time each tab is opened
-      const tabs = old.filter((x): x is string => typeof x === 'string').slice(0, MAX).map((id) => ({ id: newId(), path: `/channels/@me/${id}` }));
-      return { tabs, active: null };
-    }
   } catch {
     /* fall through */
   }
@@ -79,26 +71,13 @@ export const activeTab = (): Tab | null => {
 };
 
 /**
- * The address changed (you went somewhere): the open tab is there now. On Tonight, going to a
- * chat opens it in a new tab (at the end); going home stays on Tonight.
+ * The address changed (you went somewhere): the open tab is there now. On Tonight nothing changes:
+ * you stay on Tonight, wherever you go, and no tab is made.
  */
 export function setActivePath(path: string) {
   const s = useTabs.getState();
   const cur = s.tabs.find((t) => t.id === s.active);
-  if (!cur) {
-    const id = tabChannel(path);
-    if (path === HOME || !id) return;
-    // already open in a tab: go to that tab instead of opening it twice
-    const open = s.tabs.find((t) => tabChannel(t.path) === id);
-    if (open) {
-      save({ tabs: s.tabs.map((t) => (t.id === open.id ? { ...t, path } : t)), active: open.id });
-      return;
-    }
-    if (s.tabs.length >= MAX) return;
-    const tab = { id: newId(), path };
-    save({ tabs: [...s.tabs, tab], active: tab.id });
-    return;
-  }
+  if (!cur) return;
   if (cur.path === path) return;
   save({ ...s, tabs: s.tabs.map((t) => (t.id === cur.id ? { ...t, path } : t)) });
 }
@@ -118,6 +97,28 @@ export function newTab(): string | null {
   const i = s.tabs.findIndex((t) => t.id === s.active);
   const tabs = [...s.tabs];
   tabs.splice(i < 0 ? tabs.length : i + 1, 0, tab);
+  save({ tabs, active: tab.id });
+  return tab.path;
+}
+
+/**
+ * A chat dropped on the tab row: a new tab for it at that spot (or its own tab, if it already has
+ * one), and it becomes the open tab. Returns where to go.
+ */
+export function dropChatTab(path: string, at?: number): string | null {
+  const s = useTabs.getState();
+  const id = tabChannel(path);
+  const open = id ? s.tabs.find((t) => tabChannel(t.path) === id) : null;
+  if (open) {
+    const tabs = s.tabs.filter((t) => t.id !== open.id);
+    tabs.splice(Math.max(0, Math.min(at ?? tabs.length, tabs.length)), 0, open);
+    save({ tabs, active: open.id });
+    return open.path;
+  }
+  if (s.tabs.length >= MAX) return null;
+  const tab = { id: newId(), path };
+  const tabs = [...s.tabs];
+  tabs.splice(Math.max(0, Math.min(at ?? tabs.length, tabs.length)), 0, tab);
   save({ tabs, active: tab.id });
   return tab.path;
 }
@@ -210,4 +211,26 @@ export function rememberScroll(channelId: string, top: number, atBottom: boolean
 }
 export function recallScroll(channelId: string): number | null {
   return scrolls.get(`${useTabs.getState().active ?? 'tonight'}:${channelId}`) ?? null;
+}
+
+// ------------------------------------------------------------------ dragging a chat to the tab row
+
+/** The kind of data a dragged chat carries (its address), so only the tab row takes it. */
+export const CHAT_DRAG = 'application/x-themoon-chat';
+export const TAB_DRAG = 'application/x-themoon-tab';
+/** True while a chat is being dragged, so the tab row can show where it would go. */
+export const useChatDrag = create<{ on: boolean }>(() => ({ on: false }));
+
+/** Spread on a chat row, topic or room to let it be dragged onto the tab row. */
+export function chatDragProps(path: string | null) {
+  if (!path) return {};
+  return {
+    draggable: true,
+    onDragStart: (e: DragEvent) => {
+      e.dataTransfer.setData(CHAT_DRAG, path);
+      e.dataTransfer.effectAllowed = 'copyMove';
+      useChatDrag.setState({ on: true });
+    },
+    onDragEnd: () => useChatDrag.setState({ on: false }),
+  };
 }

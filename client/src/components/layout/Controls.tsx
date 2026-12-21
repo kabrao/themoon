@@ -228,6 +228,17 @@ function CapsuleButton({
   );
 }
 
+/** Settings, one click away, right beside your picture. */
+export function SettingsButton() {
+  return (
+    <Tooltip label="Settings" side="bottom">
+      <button onClick={() => openModal({ type: 'userSettings' })} aria-label="Settings" className="max-sm:hidden press w-9 h-9 rounded-full text-dust hover:text-regolith hover:bg-white/[0.06] flex items-center justify-center">
+        <Settings size={18} />
+      </button>
+    </Tooltip>
+  );
+}
+
 export function MeButton({ size = 34 }: { size?: number }) {
   const me = useStore((s) => s.me);
   const presence = useStore((s) => (s.me ? (s.presences[s.me.id] ?? 'online') : 'offline'));
@@ -236,15 +247,14 @@ export function MeButton({ size = 34 }: { size?: number }) {
   if (!me) return null;
   return (
     <>
-      <Tooltip label="You">
-        <button
-          aria-label="You: status and settings"
-          onClick={(e) => setAnchor(anchor ? null : e.currentTarget.getBoundingClientRect())}
-          className={cn('press w-11 h-11 rounded-card flex items-center justify-center shrink-0 hover:bg-white/[0.06]', anchor && 'bg-white/[0.08]')}
-        >
-          <Avatar user={me} size={size} status={presence} cutout="var(--color-night-1)" speaking={speaking} />
-        </button>
-      </Tooltip>
+      {/* no tooltip: it's your own face, it doesn't need a label popping up over it */}
+      <button
+        aria-label="You: status and settings"
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget.getBoundingClientRect())}
+        className={cn('press w-11 h-11 rounded-card flex items-center justify-center shrink-0 hover:bg-white/[0.06]', anchor && 'bg-white/[0.08]')}
+      >
+        <Avatar user={me} size={size} status={presence} cutout="var(--color-night-1)" speaking={speaking} />
+      </button>
       {anchor ? <MeMenu anchor={anchor} onClose={() => setAnchor(null)} /> : null}
     </>
   );

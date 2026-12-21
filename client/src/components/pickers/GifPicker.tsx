@@ -145,7 +145,7 @@ export function GifPicker({ onPick }: { onPick: (g: GifResult) => void }) {
                 style={{ aspectRatio: `${g.width} / ${g.height}` }}
                 title={g.title}
               >
-                <img src={g.preview} alt={g.title || 'GIF'} loading="lazy" className="w-full h-full object-cover" />
+                <img draggable={false} src={g.preview} alt={g.title || 'GIF'} loading="lazy" className="w-full h-full object-cover" />
                 <button
                   aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
                   onClick={(e) => void toggleFav(g, e)}

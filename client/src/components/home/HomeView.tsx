@@ -7,7 +7,7 @@ import { openModal, openSheet, openSwitcher, useUI } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
-import { MeButton, VoiceCapsule } from '../layout/Controls';
+import { MeButton, SettingsButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
 import { RoomDot, nightGreeting, timeGreeting, useFadeEdges } from '../layout/bits';
 import { hasSalt } from '../../lib/salt';
@@ -70,6 +70,7 @@ export function HomeView() {
             <kbd className="max-lg:hidden ml-auto keycap">Ctrl K</kbd>
           </button>
           <FriendsButton />
+          <SettingsButton />
           <MeButton size={34} />
         </div>
       </header>
@@ -222,10 +223,7 @@ function ChatNudge() {
           <span className="w-10 h-10 shrink-0 rounded-full bg-night-3 text-dust flex items-center justify-center">
             <MessageCircleHeart size={19} />
           </span>
-          <p className="min-w-0 flex-1 text-[13px] text-dust leading-snug">Your friends are one message away. Say hi, or invite someone new.</p>
-          <button onClick={() => openModal({ type: 'newDm' })} className="ghost-pill press shrink-0">
-            New chat
-          </button>
+          <p className="min-w-0 flex-1 text-[13px] text-dust leading-snug">Your friends are one message away. Say hi with New chat, or invite someone new.</p>
         </div>
       )}
     </div>

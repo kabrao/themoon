@@ -94,7 +94,7 @@ export function EmojiPicker({ onPick, guildId }: { onPick: (emoji: string) => vo
           aria-label={it.label}
           className="w-10 h-10 rounded-md flex items-center justify-center hover:bg-night-4 text-[26px] leading-none"
         >
-          {it.img ? <img src={it.img} alt="" className="w-7 h-7 object-contain" loading="lazy" /> : it.value}
+          {it.img ? <img draggable={false} src={it.img} alt="" className="w-7 h-7 object-contain" loading="lazy" /> : it.value}
         </button>
       ))}
     </div>
@@ -191,7 +191,7 @@ export function EmojiPicker({ onPick, guildId }: { onPick: (emoji: string) => vo
       <div className="h-11 shrink-0 border-t border-white/5 px-3 flex items-center gap-2 text-sm text-dust">
         {hover ? (
           <>
-            {hover.img ? <img src={hover.img} alt="" className="w-6 h-6 object-contain" /> : <span className="text-xl">{hover.value}</span>}
+            {hover.img ? <img draggable={false} src={hover.img} alt="" className="w-6 h-6 object-contain" /> : <span className="text-xl">{hover.value}</span>}
             <span className={cn('truncate', !hover.img && hover.label === hover.value && 'hidden')}>{hover.label}</span>
           </>
         ) : (

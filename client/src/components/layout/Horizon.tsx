@@ -6,7 +6,7 @@ import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar } from '../Avatar';
 import { roomPath } from '../home/rooms';
 import { Tooltip } from '../ui';
-import { CallPill, MeButton } from './Controls';
+import { CallPill, MeButton, SettingsButton } from './Controls';
 import { CountBadge, RoomDot } from './bits';
 import { liveRooms, type LiveRoom } from './convo';
 import { TabStrip } from './TabStrip';
@@ -30,6 +30,7 @@ export function Horizon() {
             </button>
           </Tooltip>
           <FriendsButton />
+          <SettingsButton />
           <MeButton size={34} />
         </div>
       </div>

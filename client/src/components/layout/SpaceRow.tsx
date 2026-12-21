@@ -1,3 +1,6 @@
+import { chatDragProps } from '../../lib/tabs';
+import { useIsWide } from '../../lib/phone';
+import { usePrefs } from '../../lib/prefs';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ChevronDown, Headphones } from 'lucide-react';
@@ -17,6 +20,7 @@ import { convoIds, convoInfo, convoPath } from './convo';
  */
 export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: string | null }) {
   const ids = useStore((s) => convoIds(s, guildId, activeId), jsonEq);
+  const activeType = useStore((s) => (activeId ? s.channels[activeId]?.type : null));
   const row = useRef<HTMLDivElement>(null);
   useFadeEdges(row);
   useEffect(() => {
@@ -41,9 +45,12 @@ export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: str
     if (to >= max - 2) to = max;
     box.scrollLeft = Math.max(0, Math.min(max, to));
   }, [activeId]);
+  // lines up with the chat under it, which makes room for its side panel on wide windows
+  const wide = useIsWide();
+  const sided = usePrefs((p) => p.showMembers) && wide && activeType !== 'voice';
   return (
     <div className="space-row shrink-0 relative z-10">
-      <div className="w-full max-w-[1120px] mx-auto flex items-center pl-4 pr-3 md:pl-8 md:pr-8 h-[42px] max-sm:h-[34px]">
+      <div className={cn('w-full flex items-center pl-4 pr-3 md:pl-8 md:pr-8 h-[42px] max-sm:h-[34px]', sided ? 'space-row-sided' : 'max-w-[1120px] mx-auto')}>
         <SpaceChip guildId={guildId} />
         <span className="w-px h-5 bg-[var(--line)] mx-2 shrink-0" aria-hidden />
         <div
@@ -140,6 +147,7 @@ function TopicTab({ id, active }: { id: string; active: boolean }) {
       aria-current={active ? 'page' : undefined}
       aria-label={`${info.name}${isRoom ? `, room, ${info.voice.length} here` : ''}${info.mentions ? `, ${info.mentions} for you` : lit ? ', new messages' : ''}`}
       className={cn('topic-tab press', active && 'is-active', lit && 'is-lit')}
+      {...chatDragProps(convoPath(info))}
     >
       {isRoom && info.voice.length ? (
         <span className={cn('flex items-center gap-1.5 h-[26px] pl-1 pr-2.5 rounded-full bg-mint/[0.08] ring-1 ring-inset', inThis ? 'ring-mint/60' : 'ring-mint/25')}>

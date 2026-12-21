@@ -304,7 +304,7 @@ function CreateGuildModal() {
                 className="w-20 h-20 rounded-full border-2 border-dashed border-night-6 flex flex-col items-center justify-center text-dust hover:border-moon hover:text-moon overflow-hidden"
                 aria-label="Upload a picture for the space"
               >
-                {iconUrl ? <img src={iconUrl} alt="" className="w-full h-full object-cover" /> : <ImagePlus size={26} />}
+                {iconUrl ? <img draggable={false} src={iconUrl} alt="" className="w-full h-full object-cover" /> : <ImagePlus size={26} />}
               </button>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={(e) => setIcon(e.target.files?.[0] ?? null)} />
             </div>
@@ -731,7 +731,7 @@ function ImageViewer({ spec }: { spec: Extract<ModalSpec, { type: 'image' }> }) 
   return (
     <Modal onClose={closeModal} bare label={spec.name ? `Picture: ${spec.name}` : 'Picture'}>
       <div className="flex flex-col items-center gap-3" onClick={closeModal}>
-        <img src={spec.src} alt={spec.name ?? ''} className="max-w-[92vw] max-h-[82vh] object-contain rounded-lg" onClick={(e) => e.stopPropagation()} />
+        <img draggable={false} src={spec.src} alt={spec.name ?? ''} className="max-w-[92vw] max-h-[82vh] object-contain rounded-lg" onClick={(e) => e.stopPropagation()} />
         {/* padding so the round focus rings aren't cut off by the viewer's edge */}
         <div className="flex gap-2 text-sm p-1" onClick={(e) => e.stopPropagation()}>
           <a href={spec.original ?? spec.src} target="_blank" rel="noopener noreferrer" className="press h-9 px-3.5 rounded-full text-dust hover:text-regolith hover:bg-white/[0.07] inline-flex items-center gap-1.5">

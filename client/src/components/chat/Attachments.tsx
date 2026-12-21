@@ -37,7 +37,7 @@ function ImageAttachment({ a, maxW }: { a: Attachment; maxW: number }) {
   return (
     <div className="relative rounded-lg overflow-hidden bg-night-3" style={fluid(size)}>
       {hidden ? <SpoilerCover onReveal={() => setHidden(false)} /> : null}
-      <img
+      <img draggable={false}
         src={a.previewUrl ?? a.url}
         alt={a.filename}
         width={size.width}
@@ -56,7 +56,7 @@ function VideoAttachment({ a, maxW }: { a: Attachment; maxW: number }) {
   return (
     <div className="relative rounded-lg overflow-hidden bg-black" style={a.width ? fluid(size) : { width: maxW, maxWidth: '100%' }}>
       {hidden ? <SpoilerCover onReveal={() => setHidden(false)} /> : null}
-      <video src={a.url} controls preload="metadata" playsInline className="w-full h-full" />
+      <video draggable={false} src={a.url} controls preload="metadata" playsInline className="w-full h-full" />
     </div>
   );
 }
@@ -124,9 +124,9 @@ export function GifEmbedView({ gif, compact }: { gif: GifEmbed; compact?: boolea
   return (
     <div className="group/gif relative mt-1 rounded-lg overflow-hidden bg-night-3" style={fluid(size)}>
       {gif.mp4 ? (
-        <video src={gif.mp4} autoPlay loop muted playsInline className="w-full h-full object-cover" aria-label={gif.title || 'GIF'} />
+        <video draggable={false} src={gif.mp4} autoPlay loop muted playsInline className="w-full h-full object-cover" aria-label={gif.title || 'GIF'} />
       ) : (
-        <img src={gif.gif} alt={gif.title || 'GIF'} className="w-full h-full object-cover" loading="lazy" />
+        <img draggable={false} src={gif.gif} alt={gif.title || 'GIF'} className="w-full h-full object-cover" loading="lazy" />
       )}
       <button
         onClick={fav}
@@ -173,7 +173,7 @@ export function YouTubeEmbed({ id, compact }: { id: string; compact?: boolean })
         />
       ) : (
         <button onClick={() => setPlay(true)} className="relative w-full h-full group" aria-label="Play YouTube video">
-          <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" className="w-full h-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
+          <img draggable={false} src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" className="w-full h-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
           <span className="absolute inset-0 flex items-center justify-center">
             <span className="w-14 h-14 rounded-full bg-night-0/80 group-hover:bg-rose flex items-center justify-center transition-colors">
               <Play size={26} className="text-snow translate-x-0.5" fill="currentColor" />

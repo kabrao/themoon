@@ -10,6 +10,7 @@ import { openSheet } from '../../lib/ui';
 import { MoonMark } from '../Avatar';
 import { ContextMenuHost, Spinner } from '../ui';
 import { PersonMenuHost } from '../profile/personMenu';
+import { ChatBoardHost } from '../chat/ChatBoard';
 import { PersonSheetHost } from '../ui/ActionSheet';
 import { ChannelView } from '../chat/ChannelView';
 import { HomeView } from '../home/HomeView';
@@ -22,7 +23,8 @@ import { QuickSwitcherHost } from './QuickSwitcher';
 import { Horizon } from './Horizon';
 import { SheetHost } from './Sheets';
 import { SpaceRow } from './SpaceRow';
-import { HOME, activeTab, closeTab, cycleTab, openNewTab, pruneTabs, setActivePath } from '../../lib/tabs';
+import { HOME, activeTab, closeTab, cycleTab, goTonight, openNewTab, pruneTabs, setActivePath } from '../../lib/tabs';
+import { useUI } from '../../lib/ui';
 import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
 import { LiveSky } from '../sky/LiveSky';
@@ -70,6 +72,7 @@ export function AppShell() {
       <IncomingCallHost />
       <ContextMenuHost />
       <PersonMenuHost />
+      <ChatBoardHost />
       <PersonSheetHost />
       <QuickSwitcherHost />
       <SheetHost />
@@ -159,6 +162,8 @@ function Layout() {
  * starts on plain home (the desktop app always does), it opens where the open tab was. Also the
  * browser keys: Ctrl+T new tab, Ctrl+W close it, Ctrl+Tab and Ctrl+Shift+Tab (or Ctrl+PageDown and
  * Ctrl+PageUp) to move between tabs. Browsers keep some of these for themselves; the desktop app gets them all.
+ * Escape takes you back home to Tonight, once nothing else wants it (a dialog, a menu, a panel, a
+ * reply, or text you're writing).
  */
 function TabSync() {
   const navigate = useNavigate();
@@ -199,6 +204,29 @@ function TabSync() {
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
+  }, [navigate]);
+
+  useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (location.pathname.replace(/\/$/, '') === HOME) return;
+      // anything open on top gets Escape first (they close themselves)
+      if (useUI.getState().sheet || document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return;
+      // replying to someone: Escape only lets go of the reply
+      const cid = location.pathname.split('/')[3];
+      if (cid && useUI.getState().replying[cid]) {
+        e.preventDefault();
+        useUI.setState((u) => ({ replying: { ...u.replying, [cid]: undefined } }));
+        return;
+      }
+      // text you're writing stays where it is
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.isContentEditable || ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && (el as HTMLInputElement).value.trim()))) return;
+      e.preventDefault();
+      navigate(goTonight());
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
   }, [navigate]);
   return null;
 }
