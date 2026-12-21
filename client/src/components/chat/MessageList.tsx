@@ -1,3 +1,5 @@
+import { useIsWide } from '../../lib/phone';
+import { usePrefs } from '../../lib/prefs';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, Headphones, MessagesSquare } from 'lucide-react';
 import { ack, loadLatest, loadNewer, loadOlder, loadUntil } from '../../lib/chat';
@@ -20,11 +22,15 @@ function isNormal(m: ChatMessage) {
 }
 
 function Intro({ channel }: { channel: Channel }) {
+  const wide = useIsWide();
+  const profileOpen = usePrefs((p) => p.showMembers) && wide;
   const name = useStore((s) => dmName(s, channel));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
   const username = useStore((s) => (other ? s.users[other]?.username : null));
   // A compact intro: picture beside the name (34px serif), one 15px line, then the plain sentence.
   if (channel.type === 'dm') {
+    // their profile is open right beside this: one line here is enough
+    if (profileOpen) return <p className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6 text-[14px] text-dust">This is the start of your conversation with {name}.</p>;
     return (
       <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
         <div className="flex items-center gap-4">

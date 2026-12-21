@@ -35,7 +35,10 @@ export interface Prefs {
   /** per-guild: 'all' | 'mentions' | 'none' */
   guildNotify: Record<string, 'all' | 'mentions' | 'none'>;
   collapsedCategories: Record<string, boolean>;
+  /** the panel beside a private chat (their profile, the group's people) */
   showMembers: boolean;
+  /** the same panel in a space (everyone in it): closed until you ask, so a space isn't three columns */
+  showSpacePanel: boolean;
   /** wide windows: your chats stay in a list beside the open one */
   showChats: boolean;
   compact: boolean;
@@ -88,6 +91,7 @@ const DEFAULTS: Prefs = {
   guildNotify: {},
   collapsedCategories: {},
   showMembers: true,
+  showSpacePanel: false,
   showChats: true,
   compact: false,
   chatFontSize: 15,

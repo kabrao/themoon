@@ -104,7 +104,11 @@ a {
    Three parts share the window: your chats, the open one, and what it's about. The outer two keep
    their width and hug the edges, so extra space goes to the conversation, not to empty margins. */
 .chat-col {
-  max-width: 1360px;
+  max-width: 1640px;
+}
+/* the chat can be wide, a line of text shouldn't be: past this it's hard to find the next line */
+.chat-col .msg-text {
+  max-width: 96ch;
 }
 .chats-rail {
   flex: none;

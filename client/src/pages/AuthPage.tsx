@@ -39,8 +39,8 @@ export function MoonFrame({ children }: { children: ReactNode }) {
             </div>
             <div className="lg:text-center">
               <h1 className="view-in font-display lg:mt-8 text-[30px] sm:text-[36px] lg:text-[72px] leading-none font-bold text-regolith">{appName}</h1>
-              <p className="mt-4 text-dust text-[17px] max-lg:hidden">Chat, call and hang out with your friends.</p>
-              <p className="mt-1.5 lg:mt-2 text-dust text-[13px]">
+              <p className="mt-1.5 lg:mt-4 text-dust text-[13px] sm:text-[15px] lg:text-[17px]">Chat, call and hang out with your friends.</p>
+              <p className="mt-2 text-dust text-[13px] max-lg:hidden">
                 Tonight: {moonPhaseName(p).toLowerCase()}, {Math.round(moonIllumination(p) * 100)}% lit
               </p>
             </div>

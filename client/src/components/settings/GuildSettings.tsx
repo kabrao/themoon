@@ -581,7 +581,7 @@ function Invites({ guildId }: { guildId: string }) {
           <Button onClick={() => void make()} loading={busy}>
             <Plus size={16} /> New invite link
           </Button>
-          <span className="text-[13px] text-dust">Works for 7 days, for as many people as you like.</span>
+          <span className="text-[13px] text-dust">A new link works for 7 days, for as many people as you like.</span>
         </div>
       ) : null}
       {list?.length === 0 ? <p className="text-sm text-shade">No links work right now.</p> : null}

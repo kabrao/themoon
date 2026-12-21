@@ -95,7 +95,7 @@ function Layout() {
   const phone = useIsPhone();
   const rail = useRail();
   const wide = useIsWide();
-  const showSide = usePrefs((p) => p.showMembers);
+  const showSide = usePrefs((p) => (channel?.guildId ? p.showSpacePanel : p.showMembers));
   // a room shows who's around until you're in it (then the stage gets the width) or open its chat
   const roomBusy = useUI((s) => s.voiceChatOpen);
   const inRoom = useVoice((s) => s.channelId === channelId && (s.status === 'connected' || s.status === 'reconnecting'));

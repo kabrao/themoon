@@ -97,7 +97,7 @@ export function HeaderActions({ channel, extra }: { channel: Channel; extra?: Re
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const wide = useIsWide();
-  const side = usePrefs((p) => p.showMembers);
+  const side = usePrefs((p) => (channel.guildId ? p.showSpacePanel : p.showMembers));
   // a room's chat takes the side panel's place while it's open
   const roomChat = useUI((s) => channel.type === 'voice' && s.voiceChatOpen);
   const sideToggle = wide && hasSide(channel) && !roomChat;
@@ -139,7 +139,7 @@ export function HeaderActions({ channel, extra }: { channel: Channel; extra?: Re
           </IconButton>
         ) : null}
         {sideToggle ? (
-          <IconButton label={side ? 'Hide the side panel' : channel.type === 'dm' ? 'Show their profile' : 'Show who’s here'} active={side} onClick={() => setPrefs({ showMembers: !side })} tooltipSide="bottom">
+          <IconButton label={side ? 'Hide the side panel' : channel.type === 'dm' ? 'Show their profile' : 'Show who’s here'} active={side} onClick={() => setPrefs(channel.guildId ? { showSpacePanel: !side } : { showMembers: !side })} tooltipSide="bottom">
             <PanelRight size={20} />
           </IconButton>
         ) : null}

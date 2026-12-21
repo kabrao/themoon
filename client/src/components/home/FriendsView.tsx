@@ -166,7 +166,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
                               >
                                 <MoreHorizontal size={18} />
                               </IconButton>
-                              <Button size="sm" variant="secondary" onClick={open}>
+                              <Button size="sm" variant="ghost" onClick={open}>
                                 <MessageCircle size={15} aria-hidden /> Message
                               </Button>
                             </>
