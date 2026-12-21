@@ -22,6 +22,7 @@ import { RoomCards } from './RoomCards';
 import { roomPath } from './rooms';
 import { hasFeel } from '../../lib/feel';
 import { Wall } from './Wall';
+import { Porch } from './Porch';
 
 /**
  * Home. Your open chats are tabs along the top, tonight's real moon sits by the greeting, all your
@@ -45,9 +46,10 @@ export function HomeView() {
   const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
   const halos = usePrefs((p) => p.theme === 'night');
   const find = useFindFocus();
+  const porch = hasFeel('porch');
 
   return (
-    <div className="home-stage">
+    <div className="home-stage" data-porch={porch || undefined}>
       {/* Cinematic night's sky is the live one behind the whole app (sky/LiveSky.tsx) */}
       {halos ? null : <span className="home-light" aria-hidden />}
       <span className="home-scrim" aria-hidden />
@@ -109,7 +111,9 @@ export function HomeView() {
         {/* phones: the wall sits between your chats and the rooms (wider, it's beside your spaces) */}
         {hasFeel('fridge') ? <Wall phone className="md:hidden" /> : null}
 
-        {halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
+        {porch ? (
+          <Porch rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />
+        ) : halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
 
         {/* on phones it scrolls with the page, after the rooms; wider, it sits along the bottom */}
         <SpacesBar />
