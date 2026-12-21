@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { isFeel } from '../../lib/feel';
+import { homeFeel } from '../../lib/feel';
 import {
   ArrowRight,
   Copy,
@@ -458,7 +458,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
             onClick={(e) => m.authorId && openProfile({ userId: m.authorId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
             {...personProps(m.authorId, guildId)}
           >
-            <Avatar user={author} userId={m.authorId} size={isFeel('lamp') ? 42 : 38} />
+            <Avatar user={author} userId={m.authorId} size={homeFeel() ? 42 : 38} />
           </button>
         )}
       </div>

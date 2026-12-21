@@ -1,47 +1,40 @@
-/* ------------------------------------------------------------------ Home feel: "the wall"
-   localStorage themoon:home-feel = fridge (lib/feel.ts, <html data-feel>). Home gets a little bigger
-   and keeps a loose wall of what friends shared lately beside Your spaces (home/Wall.tsx): photos
-   and GIFs as small prints on warm paper, a loved line as a note, someone's music as a ticket. Lit
-   by the moon from the upper left, a touch dimmer than the chat, so it never outshines it. */
+/* ------------------------------------------------------------------ Home feel: the wall
+   On by default (<html data-feel="home">, lib/feel.ts), and only while Settings → Look and motion →
+   "Home shows friends' photos" is on (.home-stage[data-wall]). A loose wall of photos friends posted
+   lately sits beside Your spaces (home/Wall.tsx), as small prints on warm, slightly aged paper, lit by
+   the moon from the upper left and a touch dimmer than the chat, so it never outshines it.
+   Pictures in chats are prints too (.msg-pic, at the end). */
 
-/* Larger: everything on home a step bigger, and a taller band at the bottom for the wall
-   (Cinematic night only: the glass cards of Quiet luxury and Simple need their height, so there
-   the band grows a little and the wall stays inside it) */
-[data-feel='fridge'] .home-stage {
-  --hz: 152px;
+/* The band at the bottom grows to hold the wall (only while it shows: Settings → Look and motion).
+   Cinematic night lets the wall rise a little over the hairline, into the sky; Quiet luxury and Simple
+   keep it inside the band (their cards need the height). Sizes come from the lamp (feel-lamp.css). */
+[data-feel='home'] .home-stage[data-wall] {
+  --hz: 164px;
   --wall-rise: 0px;
 }
-[data-feel='fridge']:is([data-theme='night'], :not([data-theme])) .home-stage {
-  --hz: 196px;
-  --wall-rise: 36px;
+[data-feel='home']:is([data-theme='night'], :not([data-theme])) .home-stage[data-wall] {
+  --hz: 180px;
+  --wall-rise: 30px;
 }
-@media (min-width: 1280px) {
-  [data-feel='fridge']:is([data-theme='night'], :not([data-theme])) .home-stage {
-    --z: 1.08;
-  }
-}
-@media (min-width: 1800px) {
-  [data-feel='fridge']:is([data-theme='night'], :not([data-theme])) .home-stage {
-    --z: 1.26;
-  }
-}
-@media (min-width: 2300px) {
-  [data-feel='fridge']:is([data-theme='night'], :not([data-theme])) .home-stage {
-    --z: 1.42;
+@media (min-width: 768px) and (max-height: 860px) {
+  [data-feel='home']:is([data-theme='night'], :not([data-theme])) .home-stage[data-wall] {
+    --hz: 168px;
+    --wall-rise: 26px;
   }
 }
 
 /* the paper the prints and notes are on: warm, never pure white, a little darker away from the moon */
-[data-feel='fridge'] {
-  --paper: linear-gradient(152deg, #e4dfd3 0%, #d3cdc0 48%, #bdb7a9 100%);
-  --paper-note: linear-gradient(152deg, #ddd5c3 0%, #cec5b2 55%, #b9b09c 100%);
+[data-feel='home'] {
+  /* toned down: warm, a little aged, so the prints never outshine the chat list */
+  --paper: linear-gradient(152deg, #cdc6b8 0%, #bcb5a6 48%, #a59e8f 100%);
+  --paper-note: linear-gradient(152deg, #c9bfab 0%, #b9ae99 55%, #a39883 100%);
   --print-shadow: 0 1px 1px rgb(1 4 18 / 0.55), 0 3px 8px rgb(1 4 18 / 0.45), 0 16px 30px -10px rgb(1 4 18 / 0.8);
   --print-shadow-up: 0 2px 2px rgb(1 4 18 / 0.5), 0 8px 16px rgb(1 4 18 / 0.45), 0 28px 44px -12px rgb(1 4 18 / 0.85);
 }
 
 /* ---- desktop: the wall fills the bottom band, to the right of your spaces */
 @media (min-width: 768px) {
-  [data-feel='fridge'] .spaces-row {
+  [data-feel='home'] .spaces-row {
     flex: none;
   }
 }
@@ -88,7 +81,7 @@
   border-radius: 2px;
   box-shadow: var(--print-shadow);
   transition: box-shadow 0.26s var(--ease-glide), filter 0.26s var(--ease-glide);
-  filter: brightness(0.94);
+  filter: brightness(0.88);
 }
 .wall-slot:hover .wall-item,
 .wall-slot:focus-within .wall-item {
@@ -126,7 +119,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: brightness(0.86) saturate(0.88);
+  filter: brightness(0.82) saturate(0.84);
 }
 .wall-still {
   opacity: 0;
@@ -206,46 +199,6 @@
   text-overflow: ellipsis;
 }
 
-/* the ticket: what a friend is listening to right now, on a small dark card */
-.wall-ticket {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: linear-gradient(152deg, color-mix(in oklab, var(--color-night-4) 92%, white), var(--color-night-3));
-  box-shadow: inset 0 0 0 1px var(--line-strong), var(--print-shadow);
-  filter: none;
-}
-.wall-ticket-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--color-shade);
-  white-space: nowrap;
-}
-.wall-ticket-head svg {
-  color: var(--color-mint);
-  flex-shrink: 0;
-}
-.wall-ticket-title {
-  font-size: 21px;
-  line-height: 1.05;
-  color: var(--color-regolith);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.wall-ticket-by {
-  font-size: 12px;
-  color: var(--color-dust);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* ---- phones: one loose row between your chats and the rooms, scrolled sideways */
 .wall.is-phone {
   order: 3;
@@ -267,7 +220,10 @@
 }
 
 /* themes without the night sky: the same wall, a little less shadow */
-[data-theme='simple'][data-feel='fridge'] {
+[data-theme='simple'][data-feel='home'] {
+  /* on a light page the paper stays clean and bright, or it reads as dirty */
+  --paper: linear-gradient(152deg, #faf8f3 0%, #f1ede4 55%, #e6e1d6 100%);
+  --paper-note: linear-gradient(152deg, #f6f0e2 0%, #ede5d3 55%, #e1d8c4 100%);
   --print-shadow: 0 1px 2px rgb(20 24 40 / 0.18), 0 10px 22px -10px rgb(20 24 40 / 0.35);
   --print-shadow-up: 0 2px 4px rgb(20 24 40 / 0.18), 0 18px 32px -12px rgb(20 24 40 / 0.4);
 }
@@ -279,7 +235,7 @@
 }
 
 /* ---- in chats: pictures people send are prints too (thin warm paper, a small steady tilt) */
-[data-feel='fridge'] .msg-pic {
+[data-feel='home'] .msg-pic {
   padding: 6px;
   border-radius: 3px;
   background: var(--paper);
@@ -287,11 +243,11 @@
   transform: rotate(var(--tilt, 0deg));
   transition: transform 0.26s var(--ease-glide), box-shadow 0.26s var(--ease-glide);
 }
-[data-feel='fridge'] .msg-pic > img {
+[data-feel='home'] .msg-pic > img {
   border-radius: 1px;
   filter: brightness(0.94);
 }
-[data-feel='fridge'] .msg-pic:hover {
+[data-feel='home'] .msg-pic:hover {
   transform: rotate(0deg);
   box-shadow: var(--print-shadow-up);
 }

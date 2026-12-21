@@ -11,7 +11,7 @@ import { personProps } from '../profile/personMenu';
 import { FaceFlag, nameList, peopleCount, useJoin, useJoinStatus, usePeopleOrder, useRoomLine, useSpeaking, useYourRooms } from './rooms';
 
 /**
- * The porch (home-feel concept `porch`): your people are the heart of home. Friends sit together
+ * The porch (home's right side, lib/feel.ts): your people are the heart of home. Friends sit together
  * under the name of the room they're in, big faces at slightly different sizes and heights, like
  * people on a porch. Each one says what they're up to (what they play, their own words, the last
  * thing they said) and what time it is where they are. The ones who are around sit in a warm light;
@@ -85,15 +85,28 @@ export function Porch({ rooms, inRoom, className }: { rooms: LiveRoom[]; inRoom:
   const ordered = [...rooms].sort((a, b) => (a.id === inRoom ? -1 : b.id === inRoom ? 1 : 0));
   const inRooms = new Set(rooms.flatMap((r) => r.people));
   const { around, away } = useStore((s) => folks(s, inRooms), jsonEq);
-  // one scale for the whole porch: faces grow with the space they sit in
-  // (from the window's height, not the porch's: the porch's own height follows its people)
-  const k = size.w ? Math.max(0.66, Math.min(1.3, size.w / 720, (window.innerHeight - 200) / 790)) : 1;
+  // one scale for the whole porch: faces grow with the space they sit in, then shrink a little
+  // if the people on it need more height than the room has (a laptop at 1280x800), never below 0.6
+  const [fit, setFit] = useState(1);
+  const base = size.w ? Math.max(0.66, Math.min(1.3, size.w / 720, (window.innerHeight - 200) / 790)) : 1;
+  const k = Math.max(0.6, base * fit);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el || !size.h) return;
+    const ratio = size.h / Math.max(1, el.offsetHeight);
+    // sizes scale almost linearly with k; leave a band of slack so it settles instead of flickering
+    if (ratio < 0.99 || (ratio > 1.04 && fit < 1)) setFit((f) => Math.max(0.5, Math.min(1, f * ratio * 0.985)));
+  }, [size.h, size.w, k, fit]);
 
-  // the porch is as tall as the people on it: home grows (and scrolls) rather than crowd them
+  // past the smallest scale, home grows (and scrolls) rather than crowd them
   useLayoutEffect(() => {
     const stage = field.current?.closest<HTMLElement>('.home-stage');
     const el = inner.current;
     if (!stage || !el) return;
+    if (k > 0.601) {
+      stage.style.removeProperty('--porch-h');
+      return;
+    }
     const update = () => stage.style.setProperty('--porch-h', `${Math.ceil(el.offsetHeight)}px`);
     update();
     const ro = new ResizeObserver(update);
@@ -102,7 +115,7 @@ export function Porch({ rooms, inRoom, className }: { rooms: LiveRoom[]; inRoom:
       ro.disconnect();
       stage.style.removeProperty('--porch-h');
     };
-  }, [field]);
+  }, [field, k]);
 
   const now = useNow();
   const zone = useStore((s) => commonZone(s, [...inRooms, ...around, ...away], now));
@@ -355,7 +368,7 @@ function Seat({ id, guildId, size, index, count, lit, compact }: { id: string; g
 }
 
 /**
- * Inside a topic (porch only): the people who've been talking here lately, as a few faces in the
+ * Inside a topic (with the home feel on): the people who've been talking here lately, as a few faces in the
  * header, so a topic feels like a room with people in it. A face opens their profile.
  */
 export function TopicFaces({ channelId }: { channelId: string }) {

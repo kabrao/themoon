@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { hasFeel } from '../../lib/feel';
+import { homeFeel } from '../../lib/feel';
 import { TopicFaces } from '../home/Porch';
 import { MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
@@ -46,7 +46,7 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
-  const porch = hasFeel('porch');
+  const porch = homeFeel();
   const sub = useStore((s) => {
     if (channel.guildId) return channel.topic || '';
     if (channel.type === 'dm') {

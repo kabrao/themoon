@@ -23,7 +23,7 @@ import { MicFinder, MicTest } from './MicTools';
 import { TwoStepSettings } from './TwoStepSettings';
 
 /** Old section names that links may still use. */
-const SECTION_ALIASES: Record<string, string> = { sound: 'notifications', updates: 'appearance' };
+const SECTION_ALIASES: Record<string, string> = { sound: 'notifications', updates: 'appearance', privacy: 'blocked' };
 
 export function UserSettings({ section }: { section?: string }) {
   const me = useStore((s) => s.me);
@@ -39,7 +39,7 @@ export function UserSettings({ section }: { section?: string }) {
         { key: 'profile', label: 'Profile', icon: i(SmilePlus) },
         { key: 'security', label: 'Two-step login', icon: i(KeyRound) },
         { key: 'devices', label: 'Devices', icon: i(MonitorSmartphone) },
-        { key: 'blocked', label: 'Blocked people', icon: i(Ban) },
+        { key: 'blocked', label: 'Privacy and blocking', icon: i(Ban) },
       ],
     },
     {
@@ -251,11 +251,21 @@ function DeleteAccount({ me }: { me: SelfUser }) {
 
 function BlockedPeople() {
   const people = useStore((s) => Object.keys(s.blocked).map((id) => s.users[id]).filter(Boolean) as PublicUser[], jsonEq);
+  const showTime = useStore((s) => s.me?.showLocalTime ?? true);
   return (
     <>
-      <SectionTitle sub="People you block can’t message you, call you or send you friend requests, and their messages are hidden for you. They aren’t told. Block someone from their profile.">
-        Blocked people
-      </SectionTitle>
+      <SectionTitle>Privacy and blocking</SectionTitle>
+      <SubTitle>Your local time</SubTitle>
+      <div className="divide-y divide-white/5 mb-8">
+        <SwitchRow
+          title="Show my local time to friends"
+          description="Friends and people in your spaces can see what time it is where you are, like “3:10 AM there”. It comes from this device’s time zone."
+          checked={showTime}
+          onChange={(v) => patch('/users/@me', { showLocalTime: v }).catch(toastError)}
+        />
+      </div>
+      <SubTitle>Blocked people</SubTitle>
+      <p className="text-sm text-dust mb-4">People you block can’t message you, call you or send you friend requests, and their messages are hidden for you. They aren’t told. Block someone from their profile.</p>
       {people.length ? (
         <Card flush className="divide-y divide-[var(--line)]">
           {people.map((u) => (
@@ -791,6 +801,12 @@ function Appearance() {
         </RangeField>
         <div className="divide-y divide-white/5 mt-4">
           <SwitchRow title="Always animate avatars" description="Otherwise animated avatars only move when you hover them." checked={prefs.animateAlways} onChange={(v) => setPrefs({ animateAlways: v })} />
+        </div>
+      </div>
+      <div className="mt-8">
+        <SubTitle>Home</SubTitle>
+        <div className="divide-y divide-white/5">
+          <SwitchRow title="Home shows friends’ photos" description="Photos and GIFs friends posted lately hang beside Your spaces. Only from chats you can read." checked={prefs.homePhotos} onChange={(v) => setPrefs({ homePhotos: v })} />
         </div>
       </div>
     </>

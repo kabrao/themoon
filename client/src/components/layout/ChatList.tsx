@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { isFeel } from '../../lib/feel';
+import { homeFeel } from '../../lib/feel';
 import { useNavigate } from 'react-router';
 import { loadLatest } from '../../lib/chat';
 import { cn } from '../../lib/format';
@@ -99,7 +99,7 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
         aria-label={`${info.name}, ${kind}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`}
         className={cn('chat-row press group', quiet && 'is-quiet', active && 'is-active')}
       >
-        <ConvoGlyph info={info} size={isFeel('lamp') ? 48 : 40} plain spaceBadge cutout={cutout} />
+        <ConvoGlyph info={info} size={homeFeel() ? 46 : 40} plain spaceBadge cutout={cutout} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-1.5 min-w-0">
             <span className={cn('chat-name truncate text-[15px] leading-[1.35] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>

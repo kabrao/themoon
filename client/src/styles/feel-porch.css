@@ -1,8 +1,8 @@
-/* ------------------------------------------------------------------ The porch (home-feel concept)
-   localStorage `themoon:home-feel` = porch → <html data-feel="porch">. Your people are the heart of
-   home: friends sit together under the room they're in, big faces at slightly different sizes and
-   heights, a warm light where they sit, and the ones asleep a little back and dimmer.
-   Off, nothing here applies. */
+/* ------------------------------------------------------------------ Home feel: the porch
+   On by default (<html data-feel="home">, lib/feel.ts → .home-stage[data-porch]). Your people are the
+   heart of home: friends sit together under the room they're in, big faces at slightly different
+   sizes and heights, a warm light where they sit, and the ones asleep a little back and dimmer.
+   It replaces the halos (Cinematic night) and the room cards (Quiet luxury, Simple). */
 
 .home-stage[data-porch] {
   /* firelight: a soft ember, warmer and lower than the moon-gold of the one key button */
@@ -14,10 +14,13 @@
 
 @media (min-width: 768px) {
   .home-stage[data-porch] {
+    /* the porch fits itself to the room (Porch.tsx); only a very short window makes home scroll */
     min-height: max(640px, calc(var(--top-h) + 40px + var(--porch-h, 0px) + 16px + var(--hz) * var(--z)));
   }
   .home-stage[data-porch] .home-rooms {
     top: calc(var(--top-h) + 20px);
+    /* the wall rises a little over the hairline: the porch ends above it */
+    bottom: calc(var(--hz) * var(--z) + var(--wall-rise, 0px) * var(--z) + 14px);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -78,7 +81,7 @@ button.porch-title:hover {
   text-shadow: 0 1px 10px rgb(1 4 18 / 0.95), 0 0 2px rgb(1 4 18 / 0.6);
 }
 .porch-group.is-key .porch-meta {
-  font-size: calc(14px * var(--pk));
+  font-size: max(12.5px, calc(14px * var(--pk)));
 }
 .porch-live {
   width: 7px;
@@ -224,7 +227,8 @@ button.porch-title:hover {
   margin-top: 3px;
   font-size: max(12px, calc(12.5px * var(--pk)));
   line-height: 1.3;
-  color: var(--color-dust);
+  /* a touch lighter than dust: these sit over the bright core of the Milky Way */
+  color: color-mix(in oklab, var(--color-dust) 82%, white);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -233,14 +237,16 @@ button.porch-title:hover {
   text-shadow: 0 0 12px rgb(1 4 18 / 0.95), 0 1px 3px rgb(1 4 18 / 0.85);
 }
 .porch-doing.is-said {
-  color: var(--color-dust);
+  color: color-mix(in oklab, var(--color-dust) 82%, white);
   font-style: italic;
 }
 .porch-time {
   margin-top: 3px;
   font-size: max(11.5px, calc(11.5px * var(--pk)));
   font-variant-numeric: tabular-nums;
-  color: var(--color-shade);
+  white-space: nowrap;
+  color: var(--color-dust);
+  text-shadow: 0 0 12px rgb(1 4 18 / 0.95), 0 1px 3px rgb(1 4 18 / 0.85);
 }
 
 .porch-seat.is-more {
@@ -298,7 +304,7 @@ button.porch-title:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: max(13px, calc(13.5px * var(--pk)));
   color: var(--color-shade);
   white-space: nowrap;
 }
@@ -337,7 +343,7 @@ button.porch-title:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: max(13px, calc(13.5px * var(--pk)));
   color: var(--color-shade);
   white-space: nowrap;
 }
@@ -357,20 +363,6 @@ button.porch-title:hover {
   }
   .porch-top {
     flex-wrap: wrap;
-  }
-}
-
-/* a little larger: All chats reads from across the room */
-@media (min-width: 768px) {
-  .home-stage[data-porch] .home-chats .chat-row {
-    padding-top: 11px;
-    padding-bottom: 11px;
-  }
-  .home-stage[data-porch] .home-chats .chat-row [class*='text-[15px]'] {
-    font-size: 16px;
-  }
-  .home-stage[data-porch] .home-chats .chat-row [class*='text-[13px]'] {
-    font-size: 14px;
   }
 }
 
@@ -445,7 +437,7 @@ button.porch-title:hover {
 }
 
 /* Simple is light: no dark halos behind words, light pills */
-[data-theme='simple'] .home-stage[data-porch] :is(.porch-name, .porch-doing, .porch-meta) {
+[data-theme='simple'] .home-stage[data-porch] :is(.porch-name, .porch-doing, .porch-meta, .porch-time) {
   text-shadow: none;
 }
 [data-theme='simple'] .home-stage[data-porch] :is(.porch-join, .porch-act .halo-btn:not(.btn-moon)) {

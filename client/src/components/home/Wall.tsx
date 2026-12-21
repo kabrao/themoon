@@ -1,29 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { AudioLines } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, jsonEq, useStore, type State } from '../../lib/store';
 import type { Message } from '../../lib/types';
-import { openDm } from '../profile/ProfilePopout';
 
 /**
- * The wall (home feel "fridge"): a loose handful of what friends shared lately, like the photos and
- * notes on a fridge door at night. Photos and GIFs posted in your chats become small prints, a line
- * someone pinned or everyone reacted to becomes a little note, and a friend's music shows as a
- * ticket. Everything comes from chats already loaded for All chats (no extra requests), so you only
- * ever see what you can read. Six to ten things, never more. Tilts come from the message id, so the
- * wall looks the same every time you come home. Click anything to open it in its chat.
+ * The wall: a loose handful of photos friends shared lately, beside Your spaces, like the prints on
+ * a fridge door at night (Settings → Look and motion → Home shows friends' photos). Photos and GIFs
+ * posted in your chats become small prints, and one line someone pinned or everyone reacted to
+ * becomes a note. Everything comes from chats already loaded for All chats (no extra requests), so
+ * you only ever see what you can read. Three to seven things, never more. Tilts come from the
+ * message id, so the wall looks the same every time you come home. Click one to open it in its chat.
  */
 
-const MAX_ITEMS = 9;
+const MAX_ITEMS = 7;
 const MAX_PRINTS = 6;
-const MAX_NOTES = 2;
+const MAX_NOTES = 1;
 const RECENT_MS = 14 * 24 * 3600_000;
 
 type Print = { kind: 'print'; key: string; id: string; channelId: string; guildId: string | null; src: string; full: string; ratio: number; gif: boolean; by: string; where: string; text: string };
 type Note = { kind: 'note'; key: string; id: string; channelId: string; guildId: string | null; text: string; by: string; where: string; pinned: boolean };
-type Ticket = { kind: 'ticket'; key: string; userId: string; name: string; title: string; artist: string };
-type Item = Print | Note | Ticket;
+type Item = Print | Note;
 
 /** A stable number in [0, 1) from a string (FNV-1a), so a message always gets the same tilt. */
 function seed(s: string, salt = 0) {
@@ -91,27 +88,15 @@ function wallItems(s: State): Item[] {
   prints.sort((a, b) => (newer(a.id, b.id) ? -1 : 1));
   notes.sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : newer(a.id, b.id) ? -1 : 1));
 
-  const tickets: Ticket[] = [];
-  for (const [userId, a] of Object.entries(s.activities)) {
-    if (userId === meId || a.kind !== 'listening' || !a.title) continue;
-    if (s.relationships[userId]?.type !== 'friend') continue;
-    tickets.push({ kind: 'ticket', key: `t${userId}`, userId, name: displayName(s, userId, null), title: a.title, artist: a.by });
-    break;
-  }
-
   const p = prints.slice(0, MAX_PRINTS);
   const n = notes.slice(0, MAX_NOTES);
-  // newest print first, a note after the second and the fifth, the music in the middle
+  // newest print first, the one note after the second. (What friends play is on the porch, not here.)
   const out: Item[] = [];
   p.forEach((it, i) => {
     out.push(it);
     if (i === 1 && n[0]) out.push(n[0]);
-    if (i === 3 && tickets[0]) out.push(tickets[0]);
-    if (i === 4 && n[1]) out.push(n[1]);
   });
   if (p.length <= 1 && n[0]) out.push(n[0]);
-  if (p.length <= 3 && tickets[0]) out.push(tickets[0]);
-  if (p.length <= 4 && n[1]) out.push(n[1]);
   return out.slice(0, MAX_ITEMS);
 }
 
@@ -125,8 +110,7 @@ function sizeOf(it: Item, h: number) {
   }
   // words keep their size on a short wall, so they stay readable
   const t = Math.max(h, 90);
-  if (it.kind === 'note') return { w: Math.round(t * 1.5), h: Math.round(t * 0.86) };
-  return { w: Math.round(t * 1.56), h: Math.round(t * 0.8) };
+  return { w: Math.round(t * 1.5), h: Math.round(t * 0.86) };
 }
 
 interface Placed {
@@ -211,7 +195,7 @@ export function Wall({ className, phone }: { className?: string; phone?: boolean
                 } as React.CSSProperties
               }
             >
-              {it.kind === 'print' ? <PrintItem it={it} /> : it.kind === 'note' ? <NoteItem it={it} /> : <TicketItem it={it} />}
+              {it.kind === 'print' ? <PrintItem it={it} /> : <NoteItem it={it} />}
             </li>
           );
         })}
@@ -286,20 +270,6 @@ function NoteItem({ it }: { it: Note }) {
       <span className="wall-by">
         {it.by}, in {it.where}
       </span>
-    </button>
-  );
-}
-
-function TicketItem({ it }: { it: Ticket }) {
-  const navigate = useNavigate();
-  return (
-    <button onClick={() => void openDm(it.userId, navigate)} className="wall-item wall-ticket press" aria-label={`${it.name} is listening to ${it.title}${it.artist ? ` by ${it.artist}` : ''}. Message ${it.name}`}>
-      <span className="wall-ticket-head">
-        <AudioLines size={13} aria-hidden />
-        {it.name} is listening to
-      </span>
-      <span className="wall-ticket-title font-display">{it.title}</span>
-      {it.artist ? <span className="wall-ticket-by">{it.artist}</span> : null}
     </button>
   );
 }
