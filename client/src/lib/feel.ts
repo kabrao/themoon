@@ -1,9 +1,4 @@
-/**
- * "Feels like home" concepts (Dec 2026), tried side by side before one becomes the default.
- * A device picks one with localStorage `themoon:home-feel` (`lamp`, `fridge` or `porch`), read once
- * at start and put on <html data-feel="…"> so CSS can use [data-feel='lamp']. Nothing saved = today's app.
- *  - lamp: same layout, but warm inside: a low lamplight pool, warmer neutrals, bigger everything
- */
+/** temp merge version, rewritten below */
 export type Feel = 'lamp' | 'fridge' | 'porch';
 const KEY = 'themoon:home-feel';
 const ALL: Feel[] = ['lamp', 'fridge', 'porch'];
@@ -21,6 +16,7 @@ const current = read();
 
 export const feel = () => current;
 export const isFeel = (f: Feel) => current === f;
+export const hasFeel = isFeel;
 
 export function startFeel() {
   if (current) document.documentElement.dataset.feel = current;

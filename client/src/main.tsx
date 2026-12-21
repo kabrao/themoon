@@ -5,6 +5,7 @@ import './styles/polish-chat.css';
 import './styles/polish-settings.css';
 import './styles/phone-head.css';
 import './styles/feel-lamp.css';
+import './styles/feel-fridge.css';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
