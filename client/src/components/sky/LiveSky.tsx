@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { rng } from '../../lib/sky';
+import { SKY_BIG } from '../../lib/skyScenes';
 import { usePrefs } from '../../lib/prefs';
 import { useSkyMove } from '../../lib/skyRouter';
 import { useVoice } from '../../voice/voice';
@@ -115,14 +116,14 @@ function Sky() {
     <div ref={root} className="live-sky" data-still={still ? '' : undefined} data-zoom={move ? `z-${move.id % 2}` : undefined} style={style} aria-hidden>
       <div className="ls-pan">
         <div className="ls-zoom">
-          {/* the sky itself is a picture painted ahead of time (client/scripts/sky-bake), so it's
-              sharp at any size and costs nothing to show; the browser picks the size it needs */}
+          {/* the sky itself is a still picture (real photos: client/public/sky/CREDITS.md), so it
+              costs nothing to show; the browser picks the size it needs */}
           <img
             key={picture}
             className="ls-base"
             data-pic={picture}
             src={`/sky/${picture}-1920.avif`}
-            srcSet={`/sky/${picture}-1920.avif 1920w, /sky/${picture}-4096.avif 4096w`}
+            srcSet={`/sky/${picture}-1920.avif 1920w, /sky/${picture}-${SKY_BIG[picture]}.avif ${SKY_BIG[picture]}w`}
             sizes={`${drawn}px`}
             alt=""
             decoding="async"

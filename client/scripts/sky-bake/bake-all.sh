@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Bakes every night sky picture the app uses into client/public/sky/ (needs Node and ffmpeg).
-#   ./client/scripts/sky-bake/bake-all.sh            # all of them
-#   ./client/scripts/sky-bake/bake-all.sh core deep  # just these
+# Bakes the painted night sky pictures into client/public/sky/ (needs Node and ffmpeg).
+#   ./client/scripts/sky-bake/bake-all.sh            # both
+#   ./client/scripts/sky-bake/bake-all.sh deep       # just this one
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$here/../../public/sky"
 mkdir -p "$out"
 names=("$@")
-[ ${#names[@]} -eq 0 ] && names=(today-hd core deep horizon)
+[ ${#names[@]} -eq 0 ] && names=(deep horizon) # core and today-hd are real photos: see ../sky-photo
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 for n in "${names[@]}"; do

@@ -2964,7 +2964,7 @@ html[data-theme='night'] body {
    of Milky Way behind them (Galactic core) never washes them out */
 [data-theme='night'] .halo-under small,
 [data-theme='night'] .halo-center span {
-  color: var(--color-dust);
+  color: color-mix(in oklab, var(--color-regolith) 78%, var(--color-dust));
   text-shadow:
     0 0 6px rgb(3 5 10 / 0.95),
     0 0 16px rgb(3 5 10 / 0.8),
