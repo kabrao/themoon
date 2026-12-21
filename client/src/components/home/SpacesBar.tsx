@@ -8,6 +8,8 @@ import { GuildIcon } from '../Avatar';
 import { useSpaceMenu } from '../space/spaceMenu';
 import { CountBadge, spacePath, useFadeEdges } from '../layout/bits';
 import { openContextMenu } from '../ui';
+import { hasFeel } from '../../lib/feel';
+import { Wall } from './Wall';
 
 interface SpaceInfo {
   id: string;
@@ -78,6 +80,8 @@ export function SpacesBar() {
           <span className="space-line">&nbsp;</span>
         </button>
       </div>
+      {/* the wall (home feel "fridge"): what friends shared lately, beside your spaces */}
+      {hasFeel('fridge') ? <Wall className="max-md:hidden" /> : null}
     </section>
   );
 }

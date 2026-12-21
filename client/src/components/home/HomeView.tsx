@@ -19,6 +19,8 @@ import { SpacesBar } from './SpacesBar';
 import { HaloRooms } from './HaloRooms';
 import { RoomCards } from './RoomCards';
 import { roomPath } from './rooms';
+import { hasFeel } from '../../lib/feel';
+import { Wall } from './Wall';
 
 /**
  * Home. Your open chats are tabs along the top, tonight's real moon sits by the greeting, all your
@@ -101,6 +103,9 @@ export function HomeView() {
             <AllChats />
           </div>
         </div>
+
+        {/* phones: the wall sits between your chats and the rooms (wider, it's beside your spaces) */}
+        {hasFeel('fridge') ? <Wall phone className="md:hidden" /> : null}
 
         {halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
 

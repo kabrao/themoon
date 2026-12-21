@@ -1,0 +1,297 @@
+/* ------------------------------------------------------------------ Home feel: "the wall"
+   localStorage themoon:home-feel = fridge (lib/feel.ts, <html data-feel>). Home gets a little bigger
+   and keeps a loose wall of what friends shared lately beside Your spaces (home/Wall.tsx): photos
+   and GIFs as small prints on warm paper, a loved line as a note, someone's music as a ticket. Lit
+   by the moon from the upper left, a touch dimmer than the chat, so it never outshines it. */
+
+/* Larger: everything on home a step bigger, and a taller band at the bottom for the wall
+   (Cinematic night only: the glass cards of Quiet luxury and Simple need their height, so there
+   the band grows a little and the wall stays inside it) */
+[data-feel='fridge'] .home-stage {
+  --hz: 152px;
+  --wall-rise: 0px;
+}
+[data-feel='fridge']:is([data-theme='night'], :not([data-theme])) .home-stage {
+  --hz: 196px;
+  --wall-rise: 36px;
+}
+@media (min-width: 1280px) {
+  [data-feel='fridge']:is([data-theme='night'], :not([data-theme])) .home-stage {
+    --z: 1.08;
+  }
+}
+@media (min-width: 1800px) {
+  [data-feel='fridge']:is([data-theme='night'], :not([data-theme])) .home-stage {
+    --z: 1.26;
+  }
+}
+@media (min-width: 2300px) {
+  [data-feel='fridge']:is([data-theme='night'], :not([data-theme])) .home-stage {
+    --z: 1.42;
+  }
+}
+
+/* the paper the prints and notes are on: warm, never pure white, a little darker away from the moon */
+[data-feel='fridge'] {
+  --paper: linear-gradient(152deg, #e4dfd3 0%, #d3cdc0 48%, #bdb7a9 100%);
+  --paper-note: linear-gradient(152deg, #ddd5c3 0%, #cec5b2 55%, #b9b09c 100%);
+  --print-shadow: 0 1px 1px rgb(1 4 18 / 0.55), 0 3px 8px rgb(1 4 18 / 0.45), 0 16px 30px -10px rgb(1 4 18 / 0.8);
+  --print-shadow-up: 0 2px 2px rgb(1 4 18 / 0.5), 0 8px 16px rgb(1 4 18 / 0.45), 0 28px 44px -12px rgb(1 4 18 / 0.85);
+}
+
+/* ---- desktop: the wall fills the bottom band, to the right of your spaces */
+@media (min-width: 768px) {
+  [data-feel='fridge'] .spaces-row {
+    flex: none;
+  }
+}
+.wall {
+  position: relative;
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .wall {
+    flex: 1 1 0;
+    align-self: stretch;
+    /* it starts a little above the line, so the wall and the shelf overlap like a real one */
+    margin: calc(-1 * var(--wall-rise, 30px)) 0 0 clamp(16px, 3vw, 48px);
+    /* the band's own top padding is 20px: the wall ends at the window's bottom, less a little air */
+    height: calc(var(--hz) - 20px + var(--wall-rise, 30px));
+    padding: 0 0 10px;
+  }
+}
+.wall-row {
+  position: relative;
+  height: 100%;
+}
+.wall.is-phone .wall-row {
+  display: flex;
+  align-items: center;
+}
+.wall-slot {
+  position: relative;
+  flex: none;
+  transform: translateY(var(--dy, 0)) rotate(var(--tilt, 0deg));
+  transition: transform 0.26s var(--ease-glide);
+}
+.wall-slot:hover,
+.wall-slot:focus-within {
+  z-index: 30 !important;
+  transform: translateY(calc(var(--dy, 0px) - 8px)) rotate(0deg) scale(1.06);
+}
+.wall-item {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  border-radius: 2px;
+  box-shadow: var(--print-shadow);
+  transition: box-shadow 0.26s var(--ease-glide), filter 0.26s var(--ease-glide);
+  filter: brightness(0.94);
+}
+.wall-slot:hover .wall-item,
+.wall-slot:focus-within .wall-item {
+  box-shadow: var(--print-shadow-up);
+  filter: none;
+}
+/* a soft sheen of moonlight from the upper left over everything on the wall */
+.wall-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02) 38%, transparent 55%, rgb(1 4 18 / 0.14));
+}
+
+/* prints: the real picture on a thin border of warm paper */
+.wall-print {
+  padding: 5px;
+  background: var(--paper);
+}
+.wall-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-night-3);
+  box-shadow: inset 0 0 0 1px rgb(20 16 10 / 0.25);
+}
+.wall-photo > img,
+.wall-photo > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.86) saturate(0.88);
+}
+.wall-still {
+  opacity: 0;
+}
+.wall-still.is-ready {
+  opacity: 1;
+}
+.wall-slot:hover .wall-still,
+.wall-slot:focus-within .wall-still {
+  opacity: 0;
+}
+.wall-gif {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgb(230 232 238 / 0.92);
+  background: rgb(4 6 12 / 0.6);
+}
+/* who and where, over the print while you point at it */
+.wall-cap {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translate(-50%, 4px);
+  padding: 5px 10px;
+  border-radius: var(--radius-chip);
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--color-dust);
+  background: var(--glass-bg);
+  box-shadow: var(--shadow-pop);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s var(--ease-glide), transform 0.22s var(--ease-glide);
+}
+.wall-cap b {
+  font-weight: 600;
+  color: var(--color-regolith);
+}
+.wall-slot:hover .wall-cap,
+.wall-slot:focus-within .wall-cap {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* notes: a line someone pinned or everyone loved, set in the display serif */
+.wall-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 10px;
+  background: var(--paper-note);
+  color: #25211a;
+}
+.wall-quote {
+  font-size: 16px;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-wrap: balance;
+}
+.wall-by {
+  margin-top: auto;
+  font-size: 11px;
+  font-weight: 500;
+  color: #5d574b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the ticket: what a friend is listening to right now, on a small dark card */
+.wall-ticket {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: linear-gradient(152deg, color-mix(in oklab, var(--color-night-4) 92%, white), var(--color-night-3));
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--print-shadow);
+  filter: none;
+}
+.wall-ticket-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-shade);
+  white-space: nowrap;
+}
+.wall-ticket-head svg {
+  color: var(--color-mint);
+  flex-shrink: 0;
+}
+.wall-ticket-title {
+  font-size: 21px;
+  line-height: 1.05;
+  color: var(--color-regolith);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wall-ticket-by {
+  font-size: 12px;
+  color: var(--color-dust);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- phones: one loose row between your chats and the rooms, scrolled sideways */
+.wall.is-phone {
+  order: 3;
+  flex-shrink: 0;
+  margin: 4px 0 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wall.is-phone::-webkit-scrollbar {
+  display: none;
+}
+.wall.is-phone .wall-row {
+  justify-content: flex-start;
+  width: max-content;
+  padding: 22px 22px 26px;
+}
+.wall.is-phone .wall-slot + .wall-slot {
+  margin-left: -8px;
+}
+
+/* themes without the night sky: the same wall, a little less shadow */
+[data-theme='simple'][data-feel='fridge'] {
+  --print-shadow: 0 1px 2px rgb(20 24 40 / 0.18), 0 10px 22px -10px rgb(20 24 40 / 0.35);
+  --print-shadow-up: 0 2px 4px rgb(20 24 40 / 0.18), 0 18px 32px -12px rgb(20 24 40 / 0.4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall-slot,
+  .wall-cap {
+    transition: none;
+  }
+}
+
+/* ---- in chats: pictures people send are prints too (thin warm paper, a small steady tilt) */
+[data-feel='fridge'] .msg-pic {
+  padding: 6px;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: var(--print-shadow);
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.26s var(--ease-glide), box-shadow 0.26s var(--ease-glide);
+}
+[data-feel='fridge'] .msg-pic > img {
+  border-radius: 1px;
+  filter: brightness(0.94);
+}
+[data-feel='fridge'] .msg-pic:hover {
+  transform: rotate(0deg);
+  box-shadow: var(--print-shadow-up);
+}
