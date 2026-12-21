@@ -20,7 +20,7 @@ import { SpacesBar } from './SpacesBar';
 import { HaloRooms } from './HaloRooms';
 import { RoomCards } from './RoomCards';
 import { roomPath } from './rooms';
-import { Wall } from './Wall';
+import { Wall, wallItems } from './Wall';
 import { Porch } from './Porch';
 
 /**
@@ -46,7 +46,9 @@ export function HomeView() {
   const halos = usePrefs((p) => p.theme === 'night');
   const find = useFindFocus();
   const porch = homeFeel();
-  const wall = usePrefs((p) => p.homePhotos) && porch;
+  // the band only grows for the wall when there's something to hang (3 or more)
+  const photos = useStore((s) => wallItems(s).length >= 3);
+  const wall = usePrefs((p) => p.homePhotos) && porch && photos;
 
   return (
     <div className="home-stage" data-porch={porch || undefined} data-wall={wall || undefined}>

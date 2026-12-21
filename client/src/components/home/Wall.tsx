@@ -42,7 +42,7 @@ function whereOf(s: State, channelId: string) {
   return c.name;
 }
 
-function wallItems(s: State): Item[] {
+export function wallItems(s: State): Item[] {
   const meId = s.me?.id;
   const since = Date.now() - RECENT_MS;
   const prints: Print[] = [];
