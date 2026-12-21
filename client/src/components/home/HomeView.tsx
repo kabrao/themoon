@@ -11,6 +11,7 @@ import { MeButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
 import { RoomDot, nightGreeting, timeGreeting, useFadeEdges } from '../layout/bits';
 import { hasSalt } from '../../lib/salt';
+import { homeFeel } from '../../lib/feel';
 import { liveRooms, type LiveRoom } from '../layout/convo';
 import { ChatList, useChatCounts } from '../layout/ChatList';
 import { TabStrip } from '../layout/TabStrip';
@@ -19,6 +20,8 @@ import { SpacesBar } from './SpacesBar';
 import { HaloRooms } from './HaloRooms';
 import { RoomCards } from './RoomCards';
 import { roomPath } from './rooms';
+import { Wall, wallItems } from './Wall';
+import { Porch } from './Porch';
 
 /**
  * Home. Your open chats are tabs along the top, tonight's real moon sits by the greeting, all your
@@ -42,9 +45,13 @@ export function HomeView() {
   const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
   const halos = usePrefs((p) => p.theme === 'night');
   const find = useFindFocus();
+  const porch = homeFeel();
+  // the band only grows for the wall when there's something to hang (3 or more)
+  const photos = useStore((s) => wallItems(s).length >= 3);
+  const wall = usePrefs((p) => p.homePhotos) && porch && photos;
 
   return (
-    <div className="home-stage">
+    <div className="home-stage" data-porch={porch || undefined} data-wall={wall || undefined}>
       {/* Cinematic night's sky is the live one behind the whole app (sky/LiveSky.tsx) */}
       {halos ? null : <span className="home-light" aria-hidden />}
       <span className="home-scrim" aria-hidden />
@@ -102,7 +109,12 @@ export function HomeView() {
           </div>
         </div>
 
-        {halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
+        {/* phones: the wall sits between your chats and the rooms (wider, it's beside your spaces) */}
+        {wall ? <Wall phone className="md:hidden" /> : null}
+
+        {porch ? (
+          <Porch rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />
+        ) : halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
 
         {/* on phones it scrolls with the page, after the rooms; wider, it sits along the bottom */}
         <SpacesBar />

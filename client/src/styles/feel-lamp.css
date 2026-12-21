@@ -1,0 +1,240 @@
+/* ------------------------------------------------------------------ Home feel: the lamp (lib/feel.ts)
+   On by default (<html data-feel="home">). The night outside stays cool and blue, inside is a low,
+   warm light: neutrals a touch creamier, the surfaces you sit at (the list, the box where you write)
+   lean from blue-black toward warm ink, and everything on home sits a size larger.
+   Gold still means "this needs you": the lamp is always lower and less saturated than the gold button.
+   Colors are Cinematic night only (Quiet luxury is already warm, Simple is light); sizes apply to all. */
+
+html[data-feel='home'][data-theme='night'] {
+  /* text: a touch of cream, so it reads like paper under a lamp, not moonlit silver */
+  --color-regolith: #ede8df;
+  --color-dust: #b4ada2;
+  --color-shade: #958e83;
+  --color-moon: #ebe6dc;
+  /* surfaces you sit at: warm ink. The page (night-0..2) stays the night's blue-black */
+  --color-night-3: #17151a;
+  --color-night-4: #201d21;
+  --color-night-5: #2d282b;
+  /* the light that lands on edges (moonlight rims, sheens, hover) is warm, low */
+  --accent-rgb: 240 226 204;
+  --line: rgb(236 222 200 / 0.09);
+  --line-strong: rgb(236 222 200 / 0.16);
+  --glass-bg: rgb(20 18 22 / 0.97);
+  /* faces: a warm rim, like they're sitting near the lamp */
+  --face-ring: rgb(240 206 160 / 0.3);
+  --orbit-front: rgb(246 222 186 / 0.42);
+  --orbit-mid: rgb(240 220 190 / 0.18);
+  --av-filter: saturate(0.92) brightness(0.99) sepia(0.06);
+  /* the lamp itself: candle amber, used only at low strength */
+  --lamp-rgb: 255 184 116;
+  --lamp-deep-rgb: 236 140 72;
+  --home-cutout: #0b0a0e;
+}
+
+/* ---- the lamplight on home: a low pool from the lower left, under the list, fading into the sky.
+   Eased (many stops on a smooth curve, two overlapping ellipses), so there's never a ring or band.
+   It sits over the sky and under everything you read. */
+html[data-feel='home'][data-theme='night'] .home-stage::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: var(--top-h) 0 0 0;
+  pointer-events: none;
+  background:
+    /* the bright heart of the pool, left, behind the list: where you sit */
+    radial-gradient(
+      ellipse 38vw 50vh at 20% 64%,
+      rgb(var(--lamp-rgb) / 0.120) 0%,
+      rgb(var(--lamp-rgb) / 0.106) 12%,
+      rgb(var(--lamp-rgb) / 0.083) 25%,
+      rgb(var(--lamp-rgb) / 0.058) 38%,
+      rgb(var(--lamp-rgb) / 0.035) 52%,
+      rgb(var(--lamp-rgb) / 0.017) 66%,
+      rgb(var(--lamp-rgb) / 0.006) 80%,
+      transparent 100%
+    ),
+    /* the wide, faint spill that warms the whole left side of the room */
+    radial-gradient(
+      ellipse 64vw 84vh at 14% 70%,
+      rgb(var(--lamp-deep-rgb) / 0.048) 0%,
+      rgb(var(--lamp-deep-rgb) / 0.040) 18%,
+      rgb(var(--lamp-deep-rgb) / 0.029) 34%,
+      rgb(var(--lamp-deep-rgb) / 0.018) 50%,
+      rgb(var(--lamp-deep-rgb) / 0.008) 66%,
+      rgb(var(--lamp-deep-rgb) / 0.002) 82%,
+      transparent 100%
+    );
+  mix-blend-mode: screen;
+}
+/* the scrim behind the list is warm ink, not blue-black, so the list reads as "inside" */
+html[data-feel='home'][data-theme='night'] .home-scrim {
+  background:
+    linear-gradient(90deg, rgb(10 8 10 / 0.6) 0, rgb(10 8 10 / 0.55) 16vw, rgb(9 8 11 / 0.45) 30vw, rgb(8 8 12 / 0.34) 40vw, rgb(6 7 12 / 0.21) 47vw, rgb(5 6 12 / 0.1) 52vw, rgb(4 6 12 / 0.03) 56vw, transparent 59vw),
+    linear-gradient(0deg, rgb(4 6 12 / 0.8) 0, rgb(4 6 11 / 0.68) calc(var(--hz) * var(--z) * 0.4), rgb(3 5 10 / 0.42) calc(var(--hz) * var(--z) * 0.8), rgb(3 5 10 / 0.23) calc(var(--hz) * var(--z) * 1.05), rgb(3 5 10 / 0.09) calc(var(--hz) * var(--z) * 1.3), rgb(3 5 10 / 0.02) calc(var(--hz) * var(--z) * 1.5), transparent calc(var(--hz) * var(--z) * 1.6));
+}
+/* the moon keeps its silver; only its glow is a little softer next to the lamp */
+html[data-feel='home'][data-theme='night'] .moon-mark.is-glowing {
+  filter: drop-shadow(0 0 26px rgb(240 236 220 / 0.2));
+}
+/* the greeting catches the lamp from below, not the moon from the side */
+html[data-feel='home'][data-theme='night'] .home-greeting {
+  text-shadow: 0 18px 60px rgb(var(--lamp-rgb) / 0.12);
+}
+
+/* ---- larger: home fills the house. Sizes at 1280–1799; --z still grows it past 1800. */
+@media (min-width: 768px) {
+  html[data-feel='home'] .home-stage {
+    --hz: 156px;
+  }
+  html[data-feel='home'] .home-greeting {
+    font-size: 66px;
+  }
+  html[data-feel='home'] .home-sub {
+    margin-top: 12px;
+    font-size: 17px;
+  }
+  html[data-feel='home'] .moon-emblem {
+    width: 104px;
+    height: 104px;
+  }
+  html[data-feel='home'] .home-under {
+    margin-top: 44px;
+  }
+  html[data-feel='home'] .home-h2 {
+    font-size: 30px;
+  }
+}
+@media (min-width: 1280px) {
+  html[data-feel='home'] .home-stage {
+    --list-in: 132px; /* the moon (104) + its gap (28) */
+    --list-w: clamp(430px, 34vw, 560px);
+  }
+}
+@media (min-width: 1800px) {
+  html[data-feel='home'] .home-stage {
+    --list-w: 540px;
+  }
+}
+
+/* All chats: taller rows, 48px faces, 16px names */
+html[data-feel='home'] .home-chats .chat-row {
+  gap: 15px;
+  padding: 12px 14px;
+  margin: 0 -14px;
+  width: calc(100% + 28px);
+  border-radius: 16px;
+}
+html[data-feel='home'] .home-chats .chat-name {
+  font-size: 16px;
+}
+html[data-feel='home'] .home-chats .chat-where,
+html[data-feel='home'] .home-chats .chat-when {
+  font-size: 12.5px;
+}
+html[data-feel='home'] .home-chats .chat-preview {
+  font-size: 14px;
+  margin-top: 2px;
+}
+html[data-feel='home'] .home-chats-scroll {
+  margin-top: 14px;
+}
+/* pointing at a row: warm ink under it, lit from the lamp's side (the left) */
+html[data-feel='home'][data-theme='night'] .chat-row:is(:hover, .is-active) {
+  background: linear-gradient(90deg, rgb(var(--lamp-rgb) / 0.075), rgb(var(--lamp-rgb) / 0.035) 45%, rgb(255 236 210 / 0.02) 80%, rgb(255 236 210 / 0.015));
+  box-shadow: inset 0 1px 0 rgb(255 230 196 / 0.05);
+}
+
+/* a shorter window (1280x800, a laptop): the greeting gives a little back so the list keeps its rows */
+@media (min-width: 768px) and (max-height: 860px) {
+  html[data-feel='home'] .home-greeting {
+    font-size: 56px;
+  }
+  html[data-feel='home'] .home-sub {
+    margin-top: 6px;
+    font-size: 16px;
+  }
+  html[data-feel='home'] .moon-emblem {
+    width: 92px;
+    height: 92px;
+  }
+  html[data-feel='home'] .home-under {
+    margin-top: 24px;
+  }
+  html[data-feel='home'] .home-chats .chat-row {
+    padding-block: 8px;
+  }
+  html[data-feel='home'] .home-chats-scroll {
+    margin-top: 10px;
+  }
+}
+
+/* Your spaces: bigger circles, bigger names */
+@media (min-width: 768px) {
+  html[data-feel='home'] .space-item {
+    width: 120px;
+  }
+  html[data-feel='home'] .space-icon {
+    width: 64px;
+    height: 64px;
+  }
+  html[data-feel='home'] .space-name {
+    margin-top: 11px;
+    font-size: 14px;
+  }
+  html[data-feel='home'] .space-line {
+    font-size: 13px;
+  }
+  html[data-feel='home'] .spaces-row {
+    gap: 26px;
+  }
+}
+
+/* ---- inside a chat: a quieter lamp under the box where you write, warm ink under the text */
+html[data-feel='home'][data-theme='night'] main.sky {
+  background:
+    radial-gradient(ellipse 58% 40% at 50% 106%, rgb(var(--lamp-rgb) / 0.11) 0%, rgb(var(--lamp-rgb) / 0.09) 16%, rgb(var(--lamp-rgb) / 0.064) 32%, rgb(var(--lamp-rgb) / 0.038) 50%, rgb(var(--lamp-rgb) / 0.016) 68%, rgb(var(--lamp-rgb) / 0.004) 84%, transparent 100%),
+    linear-gradient(90deg, rgb(8 9 15 / 0.6), rgb(9 9 14 / 0.82) 20%, rgb(9 9 14 / 0.82) 80%, rgb(8 9 15 / 0.6));
+}
+@media (max-width: 767px) {
+  html[data-feel='home'][data-theme='night'] main.sky {
+    background:
+      radial-gradient(ellipse 90% 30% at 50% 104%, rgb(var(--lamp-rgb) / 0.07) 0%, rgb(var(--lamp-rgb) / 0.045) 30%, rgb(var(--lamp-rgb) / 0.018) 60%, transparent 100%),
+      rgb(9 9 14 / 0.84);
+  }
+}
+/* 16px messages (one step over your setting), 42px faces, names to match */
+html[data-feel='home'] .msg-text {
+  font-size: calc(var(--chat-font-size) + 1px);
+  line-height: 1.55;
+}
+html[data-feel='home'] .msg-face-col,
+html[data-feel='home'] .msg-face {
+  width: 42px;
+}
+html[data-feel='home'] .msg-face {
+  height: 42px;
+}
+html[data-feel='home'] .msg-name {
+  font-size: 15.5px;
+}
+/* the box where you write: roomier, and lit from below by the lamp */
+html[data-feel='home'] .composer-box > .flex.items-end {
+  padding: 8px 10px;
+}
+html[data-feel='home'] .composer-box textarea {
+  padding-block: 12px;
+}
+html[data-feel='home'][data-theme='night'] .composer-box {
+  box-shadow:
+    0 1px 0 0 rgb(255 236 210 / 0.05) inset,
+    0 1px 2px rgb(6 4 6 / 0.5),
+    0 14px 30px -14px rgb(6 4 8 / 0.7),
+    0 18px 60px -20px rgb(var(--lamp-rgb) / 0.12);
+}
+
+/* a short, wide window: the smaller moon, so the list still starts on the greeting's line */
+@media (min-width: 1280px) and (max-height: 860px) {
+  html[data-feel='home'] .home-stage {
+    --list-in: 120px;
+  }
+}

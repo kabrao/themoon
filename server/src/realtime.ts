@@ -21,7 +21,7 @@ import { removeFromVoiceRoom, updateVoicePermissions } from './livekit';
 import { isSnowflake, snowflake } from './lib/snowflake';
 import { buildReady } from './ready';
 import { pushToUsers } from './push';
-import { loadMessage } from './serialize';
+import { loadMessage, toNearUser, toPublicUser } from './serialize';
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, { userId: string; sessionHash: string }>;
 type Sock = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, { userId: string; sessionHash: string }>;
@@ -84,6 +84,38 @@ export async function audienceRooms(userId: string): Promise<string[]> {
 
 export async function emitToAudience<E extends EventName>(userId: string, event: E, ...args: Args<E>) {
   emitToRooms(await audienceRooms(userId), event, ...args);
+}
+
+/**
+ * The people who may see someone's local time: friends and everyone who shares a space with them,
+ * minus anyone blocked either way. Includes the person themselves.
+ */
+export async function nearUsers(userId: string): Promise<Set<string>> {
+  const [rows, hidden] = await Promise.all([
+    q<{ id: string }>(
+      `select m2.user_id as id from guild_members m1 join guild_members m2 on m2.guild_id = m1.guild_id where m1.user_id = $1
+       union select other_id from relationships where user_id = $1 and type = 'friend'`,
+      [userId],
+    ),
+    blockedEitherWay(userId),
+  ]);
+  const out = new Set(rows.map((r) => String(r.id)));
+  for (const id of hidden) out.delete(id);
+  out.add(userId);
+  return out;
+}
+
+/**
+ * A profile change, to everyone who can see this person. Friends and people who share a space get
+ * it with their time zone (toNearUser); everyone else (say, someone in a group chat) without it.
+ */
+export async function emitUserUpdate(row: any) {
+  if (!io) return;
+  const [rooms, near] = await Promise.all([audienceRooms(String(row.id)), nearUsers(String(row.id))]);
+  const sockets = await io.in(rooms).fetchSockets();
+  const close = toNearUser(row);
+  const plain = toPublicUser(row);
+  for (const s of sockets) s.emit('user:update', near.has(String(s.data.userId)) ? close : plain);
 }
 
 export function joinGuildRoom(userId: string, guildId: string) {

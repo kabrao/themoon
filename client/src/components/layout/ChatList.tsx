@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { homeFeel } from '../../lib/feel';
 import { useNavigate } from 'react-router';
 import { loadLatest } from '../../lib/chat';
 import { cn } from '../../lib/format';
@@ -98,13 +99,13 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
         aria-label={`${info.name}, ${kind}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`}
         className={cn('chat-row press group', quiet && 'is-quiet', active && 'is-active')}
       >
-        <ConvoGlyph info={info} size={40} plain spaceBadge cutout={cutout} />
+        <ConvoGlyph info={info} size={homeFeel() ? 46 : 40} plain spaceBadge cutout={cutout} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-1.5 min-w-0">
-            <span className={cn('truncate text-[15px] leading-[1.35] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>
-            {where ? <span className={cn('text-[12px] text-shade truncate shrink-0', twin ? 'max-w-[70%]' : 'max-w-[50%]')}>· {where}</span> : null}
+            <span className={cn('chat-name truncate text-[15px] leading-[1.35] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>
+            {where ? <span className={cn('chat-where text-[12px] text-shade truncate shrink-0', twin ? 'max-w-[70%]' : 'max-w-[50%]')}>· {where}</span> : null}
           </span>
-          <span className={cn('block text-[13px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
+          <span className={cn('chat-preview block text-[13px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
             {typing ? (
               <span className="sig-text" style={sigStyle(info.typing[0].id)}>
                 {typing}
@@ -122,7 +123,7 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
           </span>
         </span>
         <span className="shrink-0 self-start flex flex-col items-end gap-1.5 pt-0.5">
-          {info.lastAt ? <span className={cn('text-[12px] tabular-nums', quiet ? 'text-shade' : 'chat-time-new')}>{shortAgo(info.lastAt, now)}</span> : null}
+          {info.lastAt ? <span className={cn('chat-when text-[12px] tabular-nums', quiet ? 'text-shade' : 'chat-time-new')}>{shortAgo(info.lastAt, now)}</span> : null}
           {info.mentions ? (
             <CountBadge count={info.mentions} />
           ) : info.unread ? (

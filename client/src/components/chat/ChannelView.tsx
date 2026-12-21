@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { homeFeel } from '../../lib/feel';
+import { TopicFaces } from '../home/Porch';
 import { MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { setViewingChannel } from '../../lib/notify';
@@ -44,6 +46,7 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
+  const porch = homeFeel();
   const sub = useStore((s) => {
     if (channel.guildId) return channel.topic || '';
     if (channel.type === 'dm') {
@@ -73,6 +76,7 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
         ) : null}
       </div>
       <div className="ml-auto flex items-center gap-1 shrink-0">
+        {porch && channel.type === 'text' ? <TopicFaces channelId={channel.id} /> : null}
         <div className="flex items-center gap-0.5">
         {extra}
         {isDm && !inCall ? (

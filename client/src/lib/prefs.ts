@@ -61,6 +61,8 @@ export interface Prefs {
   shareActivityUser: string;
   /** ...and media playing in a browser (YouTube, any site) */
   shareBrowserMedia: boolean;
+  /** home keeps a loose wall of photos friends posted lately, beside Your spaces */
+  homePhotos: boolean;
 }
 
 const DEFAULTS: Prefs = {
@@ -101,6 +103,7 @@ const DEFAULTS: Prefs = {
   shareActivity: false,
   shareActivityUser: '',
   shareBrowserMedia: false,
+  homePhotos: true,
 };
 
 const KEY = 'themoon:prefs';

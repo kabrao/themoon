@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { homeFeel } from '../../lib/feel';
 import {
   ArrowRight,
   Copy,
@@ -443,7 +444,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         fresh && mine && 'is-mine',
       )}
     >
-      <div className="w-[38px] shrink-0">
+      <div className="msg-face-col w-[38px] shrink-0">
         {grouped ? (
           <Tooltip label={formatFull(m.createdAt)}>
             <span className="block text-right pr-0.5 pt-[3px] text-[11px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
@@ -452,12 +453,12 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
           </Tooltip>
         ) : (
           <button
-            className="press mt-0.5 w-[38px] h-[38px] rounded-full"
+            className="msg-face press mt-0.5 w-[38px] h-[38px] rounded-full"
             aria-label="Open profile"
             onClick={(e) => m.authorId && openProfile({ userId: m.authorId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
             {...personProps(m.authorId, guildId)}
           >
-            <Avatar user={author} userId={m.authorId} size={38} />
+            <Avatar user={author} userId={m.authorId} size={homeFeel() ? 42 : 38} />
           </button>
         )}
       </div>
@@ -465,7 +466,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         {m.replyToId ? <ReplyLine m={m} guildId={guildId} onJump={onJump} mine={mine} /> : null}
         {!grouped ? (
           <div className="flex items-baseline gap-2 leading-5 mb-0.5">
-            <NameButton userId={m.authorId} guildId={guildId} className="text-[14.5px] font-semibold" />
+            <NameButton userId={m.authorId} guildId={guildId} className="msg-name text-[14.5px] font-semibold" />
             <Tooltip label={formatFull(m.createdAt)}>
               <span className="text-[12px] text-shade select-none tabular-nums">{/* the day line above already says "Last night", so the words flavor shows only the time */}
                 {sameDayAsToday(m.createdAt) || hasSalt('words') ? time : formatStamp(m.createdAt)}</span>

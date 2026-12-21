@@ -1,4 +1,6 @@
 import { useRef } from 'react';
+import { homeFeel } from '../../lib/feel';
+import { usePrefs } from '../../lib/prefs';
 import { useNavigate } from 'react-router';
 import { Plus } from 'lucide-react';
 import { cn } from '../../lib/format';
@@ -8,6 +10,7 @@ import { GuildIcon } from '../Avatar';
 import { useSpaceMenu } from '../space/spaceMenu';
 import { CountBadge, spacePath, useFadeEdges } from '../layout/bits';
 import { openContextMenu } from '../ui';
+import { Wall } from './Wall';
 
 interface SpaceInfo {
   id: string;
@@ -49,6 +52,7 @@ export function SpacesBar() {
   const friendsOnline = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline').length);
   const row = useRef<HTMLDivElement>(null);
   useFadeEdges(row);
+  const wall = usePrefs((p) => p.homePhotos) && homeFeel();
   return (
     <section className="spaces-bar" aria-labelledby="your-spaces">
       <div className="spaces-label">
@@ -78,6 +82,8 @@ export function SpacesBar() {
           <span className="space-line">&nbsp;</span>
         </button>
       </div>
+      {/* the wall: photos friends shared lately, beside your spaces (Settings → Look and motion) */}
+      {wall ? <Wall className="max-md:hidden" /> : null}
     </section>
   );
 }
@@ -97,7 +103,7 @@ function SpaceItem({ sp }: { sp: SpaceInfo }) {
       aria-label={`${g.name}. ${line}${sp.mentions ? `, ${sp.mentions} for you` : ''}`}
     >
       <span className={cn('space-icon', sp.live && 'is-live')}>
-        <GuildIcon guild={g} size={56} />
+        <GuildIcon guild={g} size={homeFeel() ? 64 : 56} />
         {badge ? <CountBadge count={badge} className="absolute -top-1 -right-1.5 ring-2 ring-[var(--home-cutout)]" /> : null}
       </span>
       <span className="space-name">{g.name}</span>

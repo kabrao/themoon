@@ -13,11 +13,11 @@ import { isSnowflake, snowflake } from '../lib/snowflake';
 import {
   disconnectSession,
   disconnectUserExcept,
-  emitToAudience,
   emitToUsers,
+  emitUserUpdate,
   setStatusSetting,
 } from '../realtime';
-import { toChannel, toPublicUser, toSelfUser } from '../serialize';
+import { toChannel, toNearUser, toPublicUser, toSelfUser } from '../serialize';
 import { cleanupTmp, parseCrop, processProfileImage, randomKey, removeKeyFiles } from '../storage';
 import { downloadGif } from '../gifs';
 import fs from 'node:fs/promises';
@@ -39,7 +39,23 @@ async function selfRow(userId: string) {
 /** Tell my other tabs + everyone who can see me about a profile change. */
 async function broadcastUser(row: any) {
   emitToUsers([row.id], 'self:update', toSelfUser(row));
-  await emitToAudience(row.id, 'user:update', toPublicUser(row));
+  await emitUserUpdate(row);
+}
+
+/**
+ * A time zone as a browser reports it (Intl), checked: IANA-shaped ("Africa/Casablanca", "UTC",
+ * "America/Argentina/Buenos_Aires"), not too long, and one this server's Intl knows. Anything
+ * else is ignored (null), never stored.
+ */
+export function cleanTimeZone(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const tz = v.trim();
+  if (!tz || tz.length > Limits.TIMEZONE_MAX || !/^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/.test(tz)) return null;
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: tz }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
 }
 
 usersRouter.get('/users/@me', async (req, res) => {
@@ -52,6 +68,9 @@ const profileSchema = z.object({
   accentColor: z.number().int().min(0).max(0xffffff).nullable().optional(),
   customStatus: z.string().trim().max(Limits.CUSTOM_STATUS_MAX).optional(),
   status: z.enum(['online', 'idle', 'dnd', 'invisible']).optional(),
+  /** sent by the browser after login; junk is ignored, not an error */
+  timezone: z.unknown().optional(),
+  showLocalTime: z.boolean().optional(),
 });
 
 usersRouter.patch('/users/@me', async (req, res) => {
@@ -68,6 +87,11 @@ usersRouter.patch('/users/@me', async (req, res) => {
   if (b.accentColor !== undefined) add('accent_color', b.accentColor);
   if (b.customStatus !== undefined) add('custom_status', b.customStatus);
   if (b.status !== undefined) add('status', b.status);
+  if (b.timezone !== undefined) {
+    const tz = cleanTimeZone(b.timezone);
+    if (tz) add('timezone', tz);
+  }
+  if (b.showLocalTime !== undefined) add('show_local_time', b.showLocalTime);
   if (!sets.length) return res.json(toSelfUser(await selfRow(userId)));
   const row = await one(`update users set ${sets.join(', ')} where id = $1 returning *`, vals);
   if (b.status !== undefined) setStatusSetting(userId, b.status);
@@ -343,8 +367,10 @@ usersRouter.get('/users/:id/profile', async (req, res) => {
       where r1.user_id = $1 and r2.user_id = $2 and r1.type = 'friend' and r2.type = 'friend'`,
     [viewer, id],
   );
+  // their local time only for friends and people who share a space (and never across a block)
+  const near = (mutual.length > 0 || !!(await one(`select 1 from relationships where user_id = $1 and other_id = $2 and type = 'friend'`, [viewer, id]))) && !(await blockedEither(viewer, id));
   res.json({
-    user: toPublicUser(row),
+    user: near ? toNearUser(row) : toPublicUser(row),
     mutualGuildIds: mutual.map((r) => r.guild_id),
     mutualFriendIds: mutualFriends.map((r) => r.other_id),
   });
@@ -361,7 +387,7 @@ async function setRelationship(userId: string, otherId: string, type: Relationsh
   const other = await one('select * from users where id = $1', [otherId]);
   emitToUsers([userId], 'relationship:update', {
     relationship: { userId: otherId, type, since: row.created_at.toISOString() },
-    user: toPublicUser(other),
+    user: type === 'friend' ? toNearUser(other) : toPublicUser(other),
   });
 }
 

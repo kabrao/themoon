@@ -17,6 +17,13 @@ export function fit(w: number | null, h: number | null, maxW: number, maxH: numb
   return { width: Math.max(16, Math.round(w * scale)), height: Math.max(16, Math.round(h * scale)) };
 }
 
+/** A small, steady tilt from the picture's id (-1.5 to 1.5 degrees), used by the "fridge" home feel's prints. */
+function printTilt(id: string) {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return (((h >>> 0) % 1000) / 1000 * 3 - 1.5).toFixed(2);
+}
+
 function SpoilerCover({ onReveal }: { onReveal: () => void }) {
   return (
     <button
@@ -35,7 +42,7 @@ function ImageAttachment({ a, maxW }: { a: Attachment; maxW: number }) {
   const [hidden, setHidden] = useState(a.spoiler);
   const size = fit(a.width, a.height, maxW, 350);
   return (
-    <div className="relative rounded-lg overflow-hidden bg-night-3" style={fluid(size)}>
+    <div className="msg-pic relative rounded-lg overflow-hidden bg-night-3" style={{ ...fluid(size), '--tilt': `${printTilt(a.id)}deg` } as React.CSSProperties}>
       {hidden ? <SpoilerCover onReveal={() => setHidden(false)} /> : null}
       <img
         src={a.previewUrl ?? a.url}
