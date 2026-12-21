@@ -379,6 +379,11 @@ describe('profiles', () => {
     const meta = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r3.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()), { animated: true }).metadata();
     expect(meta.pages).toBe(3);
     expect(meta.width).toBe(384);
+    // moving pictures can't be turned
+    const fdTurn = new FormData();
+    fdTurn.append('file', new Blob([new Uint8Array(gif)], { type: 'image/gif' }), 'a.gif');
+    fdTurn.append('crop', JSON.stringify({ x: 0, y: 0, w: 40, h: 40, r: 90 }));
+    expect((await A.post('/api/users/@me/avatar', fdTurn)).status).toBe(400);
 
     // nonsense crops are refused
     const fd4 = new FormData();
@@ -403,10 +408,31 @@ describe('profiles', () => {
     expect(px[2]).toBeLessThan(60);
   });
 
+  it('turns a still picture a quarter before cutting it', async () => {
+    // left red, right blue; turned clockwise it's red on top
+    const raw = Buffer.alloc(200 * 100 * 3);
+    for (let i = 0; i < 200 * 100; i++) raw[i * 3 + ((i % 200) < 100 ? 0 : 2)] = 255;
+    const png = await sharp(raw, { raw: { width: 200, height: 100, channels: 3 } }).png().toBuffer();
+    const fd = new FormData();
+    fd.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'p.png');
+    fd.append('crop', JSON.stringify({ x: 0, y: 0, w: 100, h: 100, r: 90 }));
+    const r = await A.post('/api/users/@me/avatar', fd);
+    expect(r.status).toBe(200);
+    const px = await sharp(Buffer.from(await (await fetch(`${BASE}/files/${r.body.avatar}.webp`, { headers: { cookie: A.cookie } })).arrayBuffer()))
+      .removeAlpha().resize(4, 4).raw().toBuffer();
+    expect(px[0]).toBeGreaterThan(200);
+    expect(px[2]).toBeLessThan(60);
+    const bad = new FormData();
+    bad.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'p.png');
+    bad.append('crop', JSON.stringify({ x: 0, y: 0, w: 100, h: 100, r: 45 }));
+    expect((await A.post('/api/users/@me/avatar', bad)).status).toBe(400);
+  });
+
   it('only takes GIF-search pictures from the GIF services', async () => {
     for (const url of ['https://example.com/a.gif', 'http://static.klipy.com/a.gif', 'https://127.0.0.1/a.gif', 'file:///etc/passwd']) {
       const r = await A.post('/api/users/@me/avatar/gif', { url });
       expect(r.status, url).toBe(400);
+      expect((await A.post(`/api/guilds/${general.guildId}/icon/gif`, { url })).status, url).toBe(400);
     }
   });
 
@@ -416,9 +442,80 @@ describe('profiles', () => {
     expect((await A.post('/api/users/@me/avatar', fd)).status).toBe(400);
   });
 
+  it('keeps recent pictures so you can switch back', async () => {
+    const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#336699' } }).png().toBuffer();
+    const upload = async () => {
+      const fd = new FormData();
+      fd.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'p.png');
+      const r = await C.post('/api/users/@me/avatar', fd);
+      expect(r.status).toBe(200);
+      return r.body.avatar as string;
+    };
+    const fileStatus = async (key: string) => (await fetch(`${BASE}/files/${key}.webp`, { headers: { cookie: C.cookie } })).status;
+    const recent = async () => ((await C.get('/api/users/@me/avatar/recent')).body as any[]).map((p) => p.key);
+
+    // changing it keeps the old one, files and all
+    const p1 = await upload();
+    expect(await recent()).toEqual([]);
+    const p2 = await upload();
+    const list = (await C.get('/api/users/@me/avatar/recent')).body;
+    expect(list).toEqual([{ key: p1, animated: false, createdAt: expect.any(String) }]);
+    expect(await fileStatus(p1)).toBe(200);
+
+    // switching back swaps the two
+    const r = await C.post('/api/users/@me/avatar/restore', { key: p1 });
+    expect(r.status).toBe(200);
+    expect(r.body.avatar).toBe(p1);
+    expect(await recent()).toEqual([p2]);
+    expect((await A.waitFor('user:update', (u) => u.username === 'carol' && u.avatar === p1)).avatar).toBe(p1);
+
+    // removing it keeps it too
+    expect((await C.del('/api/users/@me/avatar')).body.avatar).toBeNull();
+    expect(await recent()).toEqual([p1, p2]);
+    expect((await C.get('/api/users/@me/banner/recent')).body).toEqual([]);
+
+    // only your own recent pictures can come back
+    expect((await B.post('/api/users/@me/avatar/restore', { key: p1 })).status).toBe(404);
+    expect((await C.post('/api/users/@me/avatar/restore', { key: 'avatars/1/nope' })).status).toBe(404);
+    expect((await C.post('/api/users/@me/banner/restore', { key: p1 })).status).toBe(404);
+
+    // forgetting one removes its files
+    expect((await C.del(`/api/users/@me/avatar/recent/${encodeURIComponent(p2)}`)).status).toBe(204);
+    expect(await recent()).toEqual([p1]);
+    expect(await fileStatus(p2)).toBe(404);
+  });
+
+  it('keeps only the last 5 recent pictures', async () => {
+    const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#996633' } }).png().toBuffer();
+    const fileStatus = async (key: string) => (await fetch(`${BASE}/files/${key}.webp`, { headers: { cookie: C.cookie } })).status;
+    const [p1] = ((await C.get('/api/users/@me/avatar/recent')).body as any[]).map((p) => p.key);
+    const keys: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const fd = new FormData();
+      fd.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'p.png');
+      keys.push((await C.post('/api/users/@me/avatar', fd)).body.avatar);
+    }
+    // current is keys[6]; the list was p1, keys[0..5], so p1 and keys[0] fell off the end
+    const recent = ((await C.get('/api/users/@me/avatar/recent')).body as any[]).map((p) => p.key);
+    expect(recent).toEqual([keys[5], keys[4], keys[3], keys[2], keys[1]]);
+    expect(await fileStatus(p1)).toBe(404);
+    expect(await fileStatus(keys[0])).toBe(404);
+    expect(await fileStatus(keys[1])).toBe(200);
+
+    // forget them all; the current one stays
+    expect((await C.del('/api/users/@me/avatar/recent')).status).toBe(204);
+    expect((await C.get('/api/users/@me/avatar/recent')).body).toEqual([]);
+    expect(await fileStatus(keys[5])).toBe(404);
+    expect(await fileStatus(keys[6])).toBe(200);
+  });
+
   it('updates profile + status', async () => {
-    const r = await B.patch('/api/users/@me', { bio: 'hello moon', pronouns: 'he/him', accentColor: 0x123456, status: 'dnd' });
+    const r = await B.patch('/api/users/@me', { bio: 'hello moon', accentColor: 0x123456, status: 'dnd' });
     expect(r.body.bio).toBe('hello moon');
+    // pronouns were taken off profiles: old pages that still send them are ignored, and nothing shows them
+    const old = await B.patch('/api/users/@me', { pronouns: 'he/him' });
+    expect(old.status).toBe(200);
+    expect(old.body.pronouns).toBeUndefined();
     const p = await A.waitFor('presence', (e) => e.status === 'dnd');
     expect(p.status).toBe('dnd');
   });

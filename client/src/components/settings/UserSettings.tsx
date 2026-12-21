@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Ban, Bell, Check, Copy, ImagePlus, KeyRound, Mic, Monitor, MonitorSmartphone, Music, Palette, Plus, Search, Shield, Smartphone, SmilePlus, UserRound } from 'lucide-react';
-import { del, errorMessage, get, patch, post, upload } from '../../lib/api';
-import { cn, colorHex, formatBytes, formatStamp, hexToInt, rangeFill } from '../../lib/format';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Ban, Bell, Copy, KeyRound, Mic, Monitor, MonitorSmartphone, Music, Palette, Shield, Smartphone, SmilePlus, UserRound } from 'lucide-react';
+import { del, errorMessage, get, patch, post } from '../../lib/api';
+import { cn, formatBytes, formatStamp, rangeFill } from '../../lib/format';
 import { activitySupport, setSharing, useMyActivity } from '../../lib/activity';
 import { requestNotificationPermission } from '../../lib/notify';
 import { setPrefs, usePrefs } from '../../lib/prefs';
@@ -14,10 +14,9 @@ import { canSendH264, normalizeScreen, restartMic, SCREEN_FPS, SCREEN_SIZES, swi
 import { screenNeeds } from '../voice/ScreenShareMenu';
 import { Avatar } from '../Avatar';
 import { ActivityCard } from '../profile/ActivityBits';
-import { PictureFramer } from './PictureFramer';
-import { ProfileCard } from '../profile/ProfilePopout';
-import { Button, Field, Input, Select, SwitchRow, Textarea } from '../ui';
-import { Card, RangeField, SaveBar, SectionTitle, SettingsShell, SubTitle, SWATCHES } from './SettingsShell';
+import { ProfileStudio } from './ProfileStudio';
+import { Button, Field, Input, Select, SwitchRow } from '../ui';
+import { Card, RangeField, SectionTitle, SettingsShell, SubTitle } from './SettingsShell';
 import { MotionSettings, SoundSettings, ThemePicker } from './LookAndSound';
 import { AppUpdates } from './AppUpdates';
 import { MicFinder, MicTest } from './MicTools';
@@ -29,6 +28,7 @@ const SECTION_ALIASES: Record<string, string> = { sound: 'notifications', update
 export function UserSettings({ section }: { section?: string }) {
   const me = useStore((s) => s.me);
   const [active, setActive] = useState(SECTION_ALIASES[section ?? ''] ?? section ?? 'account');
+  const [frameOnOpen, setFrameOnOpen] = useState(false);
   if (!me) return null;
   const i = (Icon: typeof UserRound) => <Icon size={17} />;
   const groups = [
@@ -55,8 +55,16 @@ export function UserSettings({ section }: { section?: string }) {
   ];
   return (
     <SettingsShell groups={groups} active={active} onSelect={setActive} onClose={closeModal} startOnList={!section} footer={<AppUpdates />}>
-      {active === 'account' ? <Account me={me} /> : null}
-      {active === 'profile' ? <ProfileEditor me={me} /> : null}
+      {active === 'account' ? (
+        <Account
+          me={me}
+          onPicture={() => {
+            setFrameOnOpen(true);
+            setActive('profile');
+          }}
+        />
+      ) : null}
+      {active === 'profile' ? <ProfileStudio me={me} frameOnOpen={frameOnOpen} onFramed={() => setFrameOnOpen(false)} /> : null}
       {active === 'security' ? <TwoStepSettings /> : null}
       {active === 'devices' ? <Devices /> : null}
       {active === 'blocked' ? <BlockedPeople /> : null}
@@ -71,7 +79,7 @@ export function UserSettings({ section }: { section?: string }) {
 
 // ------------------------------------------------------------------ account
 
-function Account({ me }: { me: SelfUser }) {
+function Account({ me, onPicture }: { me: SelfUser; onPicture: () => void }) {
   const [username, setUsername] = useState(me.username);
   const [pw1, setPw1] = useState('');
   const [uMsg, setUMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -120,7 +128,12 @@ function Account({ me }: { me: SelfUser }) {
     <>
       <SectionTitle>My account</SectionTitle>
       <Card className="flex items-center gap-4">
-        <Avatar user={me} size={72} animate />
+        <button className="edit-spot relative rounded-full" onClick={onPicture} aria-label="Change your picture">
+          <Avatar user={me} size={72} animate />
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="edit-pill">Change</span>
+          </span>
+        </button>
         <div className="min-w-0">
           <div className="text-xl font-semibold truncate">{me.displayName || me.username}</div>
           <div className="text-dust">@{me.username}</div>
@@ -303,143 +316,6 @@ function StorageMeter() {
 }
 
 // ------------------------------------------------------------------ profile
-
-function ImagePicker({ label, hint, current, onOpen, onRemove, gif }: { label: string; hint: string; current: string | null; onOpen: (start?: 'gif') => void; onRemove: () => void; gif?: boolean }) {
-  return (
-    <div>
-      <div className="text-[13px] font-medium text-dust mb-1.5">{label}</div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-1.5">
-          <Button variant="secondary" size="sm" onClick={() => onOpen()}>
-            <ImagePlus size={15} /> {current ? 'Change' : 'Upload'}
-          </Button>
-          {gif ? (
-            <Button variant="secondary" size="sm" onClick={() => onOpen('gif')}>
-              <Search size={15} /> Find a GIF
-            </Button>
-          ) : null}
-          {current ? (
-            <Button variant="secondary" size="sm" onClick={onRemove}>
-              Remove
-            </Button>
-          ) : null}
-        </div>
-        <span className="text-xs text-shade">{hint}</span>
-      </div>
-    </div>
-  );
-}
-
-function ProfileEditor({ me }: { me: SelfUser }) {
-  const [displayName, setDisplayName] = useState(me.displayName ?? '');
-  const [pronouns, setPronouns] = useState(me.pronouns);
-  const [bio, setBio] = useState(me.bio);
-  const [accent, setAccent] = useState<number | null>(me.accentColor);
-  const [custom, setCustom] = useState(me.customStatus);
-  const [busy, setBusy] = useState(false);
-  const [framing, setFraming] = useState<{ kind: 'avatar' | 'banner'; start?: 'gif' } | null>(null);
-  const gifs = useStore((s) => !!s.config?.gifProvider);
-
-  const dirty =
-    (displayName || null) !== (me.displayName || null) || pronouns !== me.pronouns || bio !== me.bio || accent !== me.accentColor || custom !== me.customStatus;
-
-  const preview: PublicUser = useMemo(
-    () => ({ ...me, displayName: displayName || null, pronouns, bio, accentColor: accent, customStatus: custom }),
-    [me, displayName, pronouns, bio, accent, custom],
-  );
-
-  const save = async () => {
-    setBusy(true);
-    try {
-      await patch('/users/@me', { displayName: displayName.trim() || null, pronouns, bio, accentColor: accent, customStatus: custom });
-      toast('Profile saved', 'success');
-    } catch (err) {
-      toastError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const reset = () => {
-    setDisplayName(me.displayName ?? '');
-    setPronouns(me.pronouns);
-    setBio(me.bio);
-    setAccent(me.accentColor);
-    setCustom(me.customStatus);
-  };
-
-  return (
-    <>
-      <SectionTitle sub="Moving GIFs work for both your picture and banner.">Profile</SectionTitle>
-      <div className="flex flex-col lg:flex-row gap-8">
-        <div className="flex-1 space-y-5 min-w-0">
-          <Field label="Display name">
-            <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={Limits.DISPLAY_NAME_MAX} placeholder={me.username} />
-          </Field>
-          <Field label="Pronouns">
-            <Input value={pronouns} onChange={(e) => setPronouns(e.target.value)} maxLength={Limits.PRONOUNS_MAX} placeholder="Add your pronouns" />
-          </Field>
-          <ImagePicker label="Picture" hint="You can move and zoom it before it’s saved." current={me.avatar} gif={gifs} onOpen={(start) => setFraming({ kind: 'avatar', start })} onRemove={() => del('/users/@me/avatar').catch(toastError)} />
-          <ImagePicker label="Banner" hint="Wide pictures look best." current={me.banner} gif={gifs} onOpen={(start) => setFraming({ kind: 'banner', start })} onRemove={() => del('/users/@me/banner').catch(toastError)} />
-          {framing ? (
-            <PictureFramer
-              kind={framing.kind}
-              start={framing.start}
-              endpoint={`/users/@me/${framing.kind}`}
-              gifEndpoint={`/users/@me/${framing.kind}/gif`}
-              name={me.displayName || me.username}
-              ownerId={me.id}
-              onClose={() => setFraming(null)}
-            />
-          ) : null}
-          <div>
-            <div className="text-[13px] font-medium text-dust mb-1.5">Profile color</div>
-            <div className="flex flex-wrap gap-2 items-center">
-              <button
-                onClick={() => setAccent(null)}
-                className={cn('w-8 h-8 rounded-md border-2 text-[11px] text-dust', accent === null ? 'border-regolith' : 'border-night-5')}
-                aria-label="Default color"
-              >
-                Auto
-              </button>
-              {SWATCHES.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setAccent(c)}
-                  className={cn('w-8 h-8 rounded-md border-2 flex items-center justify-center', accent === c ? 'border-regolith' : 'border-transparent')}
-                  style={{ background: colorHex(c) }}
-                  aria-label={`Color ${colorHex(c)}`}
-                >
-                  {accent === c ? <Check size={14} className="text-ink" /> : null}
-                </button>
-              ))}
-              <label
-                className="w-8 h-8 rounded-md border-2 border-dashed border-night-6 overflow-hidden cursor-pointer relative flex items-center justify-center"
-                style={accent !== null && !SWATCHES.includes(accent) ? { background: colorHex(accent) ?? undefined, borderStyle: 'solid', borderColor: 'var(--color-regolith)' } : undefined}
-                title="Custom color"
-              >
-                {accent !== null && !SWATCHES.includes(accent) ? <Check size={14} className="text-ink" /> : <Plus size={14} className="text-shade" />}
-                <input type="color" value={colorHex(accent) ?? '#f3ecd2'} onChange={(e) => setAccent(hexToInt(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Custom color" />
-              </label>
-            </div>
-            <p className="text-xs text-shade mt-1.5">Shows behind your profile when you don’t have a banner.</p>
-          </div>
-          <Field label="Custom status">
-            <Input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={Limits.CUSTOM_STATUS_MAX} placeholder="What’s happening?" />
-          </Field>
-          <Field label="About me" hint={`${bio.length}/${Limits.BIO_MAX}. Markdown and emoji work here.`}>
-            <Textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={Limits.BIO_MAX} rows={4} />
-          </Field>
-        </div>
-        <div className="shrink-0 lg:sticky lg:top-6 self-start">
-          <div className="text-[13px] font-medium text-dust mb-1.5">Preview</div>
-          <ProfileCard userId={me.id} guildId={null} preview={preview} />
-        </div>
-      </div>
-      <SaveBar show={dirty} onSave={() => void save()} onReset={reset} busy={busy} />
-    </>
-  );
-}
 
 // ------------------------------------------------------------------ devices
 

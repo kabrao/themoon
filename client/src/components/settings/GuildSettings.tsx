@@ -99,7 +99,7 @@ function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
             ) : null}
           </div>
           {framing ? (
-            <PictureFramer kind="icon" endpoint={`/guilds/${guildId}/icon`} name={guild.name} ownerId={guild.id} onClose={() => setFraming(false)} />
+            <PictureFramer kind="icon" endpoint={`/guilds/${guildId}/icon`} gifEndpoint={`/guilds/${guildId}/icon/gif`} name={guild.name} ownerId={guild.id} onClose={() => setFraming(false)} />
           ) : null}
         </div>
         <div className="flex-1 min-w-0 max-w-md">

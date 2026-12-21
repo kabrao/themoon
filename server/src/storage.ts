@@ -99,6 +99,8 @@ export interface CropBox {
   y: number;
   w: number;
   h: number;
+  /** quarter turns clockwise applied before the cut (still pictures only): 0, 90, 180 or 270 */
+  r?: number;
 }
 
 /** Read and check a crop sent as JSON text from the browser. Returns null when none was sent. */
@@ -116,7 +118,9 @@ export function parseCrop(raw: unknown): CropBox | null {
   if (nums.some((n) => !Number.isFinite(n) || Math.abs(n) > 100_000)) throw badRequest('That crop didn\u2019t make sense. Try framing the picture again.');
   const [x, y, w, h] = nums.map((n) => Math.round(n)) as [number, number, number, number];
   if (w < 8 || h < 8) throw badRequest('That crop is too small. Zoom out a little.');
-  return { x, y, w, h };
+  const r = Number(v?.r ?? 0);
+  if (![0, 90, 180, 270].includes(r)) throw badRequest('Pictures can only be turned a quarter at a time.');
+  return { x, y, w, h, r };
 }
 
 const MAX_ANIMATED_PIXELS = 80_000_000; // total pixels across all frames
@@ -198,6 +202,7 @@ export async function processProfileImage(tmpFile: string, kind: ImageKind, owne
     await ensureDir(out);
     try {
       if (info.animated) {
+        if (crop?.r) throw badRequest('Moving pictures can’t be turned. Save it without turning it.');
         if (info.width * info.height * info.pages > MAX_ANIMATED_PIXELS) {
           throw badRequest('That animated image is too big. Try a smaller or shorter GIF.');
         }
@@ -212,9 +217,15 @@ export async function processProfileImage(tmpFile: string, kind: ImageKind, owne
         const { w, h } = SIZES[kind];
         // turn phone photos upright first (in the same chain, before the cut), so the crop lands
         // where the browser showed it; autoOrient is the upright size
-        const upW = info.meta.autoOrient?.width ?? info.width;
-        const upH = info.meta.autoOrient?.height ?? info.height;
-        await framed(sharp(tmpFile, { limitInputPixels: 50_000_000 }).rotate(), crop, upW, upH, w, h)
+        let upW = info.meta.autoOrient?.width ?? info.width;
+        let upH = info.meta.autoOrient?.height ?? info.height;
+        let img = sharp(tmpFile, { limitInputPixels: 50_000_000 }).autoOrient();
+        // a quarter turn the person chose in the editor; the crop box is measured on the turned picture
+        if (crop?.r) {
+          img = img.rotate(crop.r);
+          if (crop.r % 180) [upW, upH] = [upH, upW];
+        }
+        await framed(img, crop, upW, upH, w, h)
           .webp({ quality: 88 })
           .toFile(out);
       }

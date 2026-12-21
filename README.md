@@ -14,7 +14,7 @@ A chat app for you and your friends that you host yourself: servers with text an
 
 **DMs.** One-on-one and group DMs (up to 10 people), with voice and video calls that ring.
 
-**You.** Profiles with animated GIF avatars and banners, a bio, pronouns, an accent color and a custom status. Online, idle, do not disturb or invisible. Friends list and friend requests.
+**You.** Profiles with animated GIF avatars and banners, a bio, an accent color and a custom status. Online, idle, do not disturb or invisible. Friends list and friend requests.
 
 **Everywhere.** Works in any modern browser, including phones. There's also a desktop app for Windows and Linux with a tray icon, unread badges and a screen picker that can share your computer's sound on Windows.
 

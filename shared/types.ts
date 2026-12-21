@@ -17,7 +17,6 @@ export interface PublicUser {
   bannerAnimated: boolean;
   accentColor: number | null;
   bio: string;
-  pronouns: string;
   customStatus: string;
   createdAt: string;
 }
@@ -339,6 +338,8 @@ export interface GifResult {
   preview: string;
   width: number;
   height: number;
+  /** A bigger copy of the GIF, used when it becomes a profile picture or banner (missing = use gif) */
+  hd?: string | null;
 }
 
 export interface GifPage {
@@ -534,7 +535,6 @@ export const Limits = {
   PASSWORD_MIN: 8,
   PASSWORD_MAX: 256,
   BIO_MAX: 190,
-  PRONOUNS_MAX: 40,
   CUSTOM_STATUS_MAX: 128,
   ACTIVITY_TEXT_MAX: 128,
   ACTIVITY_SOURCE_MAX: 32,
@@ -553,3 +553,10 @@ export const Limits = {
 
 export const USERNAME_REGEX = /^[a-z0-9_.]+$/;
 export const EMOJI_NAME_REGEX = /^[A-Za-z0-9_]+$/;
+
+/** A picture or banner someone used before, kept for a while so they can switch back. */
+export interface RecentPicture {
+  key: string;
+  animated: boolean;
+  createdAt: string;
+}

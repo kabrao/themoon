@@ -58,7 +58,15 @@ function RoleChip({ role, onRemove }: { role: Role; onRemove?: () => void }) {
   );
 }
 
-export function ProfileCard({ userId, guildId, preview }: { userId: string; guildId: string | null; preview?: PublicUser }) {
+/** The banner when there's no banner picture: the person's color settling into the night, never a flat block. */
+export function bannerFill(user: Pick<PublicUser, 'id' | 'accentColor'>) {
+  const c = colorHex(user.accentColor) ?? idColor(user.id);
+  return user.accentColor != null
+    ? `radial-gradient(120% 140% at 85% 0%, color-mix(in oklab, ${c} 92%, white) 0%, ${c} 38%, color-mix(in oklab, ${c} 55%, var(--color-night-1)) 100%)`
+    : `linear-gradient(135deg, ${c}99, ${c}33 60%, var(--color-night-3))`;
+}
+
+export function ProfileCard({ userId, guildId, preview, asFriend }: { userId: string; guildId: string | null; preview?: PublicUser; /** in Settings: show your unsaved card the way friends get it, buttons and all (they do nothing here) */ asFriend?: boolean }) {
   const navigate = useNavigate();
   const stored = useStore((s) => s.users[userId]);
   const user = preview ?? stored;
@@ -94,6 +102,9 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
         .catch(() => {});
     }
   }, [userId, stored, preview]);
+
+  // "as a friend sees it": everything a friend gets, with your presence, but nothing to click
+  const live = !preview || asFriend;
 
   if (!user) {
     return <div className="w-[320px] h-40 rounded-card bg-night-1 border border-white/8" />;
@@ -142,11 +153,11 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
   }
 
   return (
-    <div className="w-[320px] max-w-[calc(100vw-16px)] rounded-card bg-night-1 border border-white/8 shadow-[0_20px_60px_rgba(0,0,0,0.55)] overflow-hidden">
-      <div
-        className="h-[110px] relative"
-        style={{ background: banner ? undefined : user.accentColor != null ? accent : `linear-gradient(135deg, ${accent}99, ${accent}33 60%, var(--color-night-3))` }}
-      >
+    <div
+      className="w-[320px] max-w-[calc(100vw-16px)] rounded-card bg-night-1 border shadow-[0_20px_60px_rgba(0,0,0,0.55)] overflow-hidden"
+      style={{ borderColor: user.accentColor != null ? `color-mix(in oklab, ${accent} 34%, transparent)` : 'rgb(255 255 255 / 0.08)' }}
+    >
+      <div className="h-[110px] relative" style={{ background: banner ? undefined : bannerFill(user) }}>
         {banner ? <img src={banner} alt="" className="w-full h-full object-cover" /> : null}
         {!preview && modItems.length ? (
           <button
@@ -161,17 +172,14 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
       <div className="px-4 pb-4">
         <div className="-mt-12 mb-2 flex items-end justify-between">
           <span className="relative rounded-full ring-[6px] ring-night-1 inline-block">
-            <Avatar user={user} size={88} status={preview ? undefined : presence} cutout="var(--color-night-1)" animate />
+            <Avatar user={user} size={88} status={live ? presence : undefined} cutout="var(--color-night-1)" animate />
           </span>
         </div>
         <div className="font-display text-[22px] font-semibold leading-tight break-words">{name}</div>
-        <div className="text-sm text-dust">
-          @{user.username}
-          {user.pronouns ? <span className="text-shade"> ({user.pronouns})</span> : null}
-        </div>
-        {user.customStatus ? <div className="mt-2 text-sm text-regolith">{user.customStatus}</div> : null}
-        {!preview ? <div className="text-xs text-shade mt-1">{statusLabel(presence)}</div> : null}
-        {!preview && activity ? <ActivityCard a={activity} /> : null}
+        <div className="text-sm text-dust [overflow-wrap:anywhere]">@{user.username}</div>
+        {user.customStatus ? <div className="mt-2 text-sm text-regolith [overflow-wrap:anywhere]">{user.customStatus}</div> : null}
+        {live ? <div className="text-xs text-shade mt-1">{statusLabel(presence)}</div> : null}
+        {live && activity ? <ActivityCard a={activity} /> : null}
 
         {user.bio ? (
           <div className="mt-3 rounded-lg bg-night-0/60 p-3">
@@ -221,7 +229,16 @@ export function ProfileCard({ userId, guildId, preview }: { userId: string; guil
           </div>
         ) : null}
 
-        {!preview ? (
+        {asFriend ? (
+          <div className="mt-4 flex gap-2 pointer-events-none select-none" aria-hidden="true" inert>
+            <Button className="flex-1" tabIndex={-1}>
+              <MessageCircle size={16} /> Message
+            </Button>
+            <Button variant="secondary" tabIndex={-1} aria-label="Add friend">
+              <UserPlus size={16} />
+            </Button>
+          </div>
+        ) : !preview ? (
           <div className="mt-4 flex gap-2">
             {isMe ? (
               <Button

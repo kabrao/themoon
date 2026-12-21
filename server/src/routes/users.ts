@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Limits, type Relationship, type SessionInfo } from '../../../shared/types';
+import { Limits, type RecentPicture, type Relationship, type SessionInfo } from '../../../shared/types';
 import { areConnected } from '../access';
 import { blockedEither, hasBlocked } from '../blocks';
 import { deleteAccount } from '../services/account';
@@ -49,7 +49,6 @@ usersRouter.get('/users/@me', async (req, res) => {
 const profileSchema = z.object({
   displayName: z.string().trim().max(Limits.DISPLAY_NAME_MAX).nullable().optional(),
   bio: z.string().max(Limits.BIO_MAX).optional(),
-  pronouns: z.string().trim().max(Limits.PRONOUNS_MAX).optional(),
   accentColor: z.number().int().min(0).max(0xffffff).nullable().optional(),
   customStatus: z.string().trim().max(Limits.CUSTOM_STATUS_MAX).optional(),
   status: z.enum(['online', 'idle', 'dnd', 'invisible']).optional(),
@@ -66,7 +65,6 @@ usersRouter.patch('/users/@me', async (req, res) => {
   };
   if (b.displayName !== undefined) add('display_name', b.displayName ? b.displayName : null);
   if (b.bio !== undefined) add('bio', b.bio);
-  if (b.pronouns !== undefined) add('pronouns', b.pronouns);
   if (b.accentColor !== undefined) add('accent_color', b.accentColor);
   if (b.customStatus !== undefined) add('custom_status', b.customStatus);
   if (b.status !== undefined) add('status', b.status);
@@ -170,12 +168,49 @@ usersRouter.post('/users/@me/mfa/backup-codes', limit({ bucket: 'mfa-change', ma
 
 // ---- avatar / banner ----
 
-async function setProfileImage(userId: string, kind: 'avatar' | 'banner', key: string, animated: boolean) {
-  const old = await one(`select ${kind} as key from users where id = $1`, [userId]);
-  const row = await one(`update users set ${kind} = $2, ${kind}_animated = $3 where id = $1 returning *`, [userId, key, animated]);
-  await removeKeyFiles(old?.key);
+/** How many old pictures (and banners) we keep per person, so they can switch back. */
+const RECENT_MAX = 5;
+
+/**
+ * Swap someone's picture or banner (next = null removes it). The one it replaces goes into their
+ * recent list instead of being deleted, and only the files that fall off the end of the list
+ * (more than RECENT_MAX) are removed. With fromRecent, next must be in this person's recent list.
+ */
+async function swapProfileImage(userId: string, kind: 'avatar' | 'banner', next: { key: string; animated: boolean } | null, fromRecent = false) {
+  const { row, dropped } = await tx(async (c) => {
+    const old = await one(`select ${kind} as key, ${kind}_animated as animated from users where id = $1 for update`, [userId], c);
+    if (fromRecent && next) {
+      const h = await one<{ animated: boolean }>('select animated from profile_image_history where user_id = $1 and kind = $2 and key = $3', [userId, kind, next.key], c);
+      if (!h) throw notFound("That picture isn't in your recent ones anymore.");
+      next = { key: next.key, animated: h.animated };
+    }
+    const row = await one(`update users set ${kind} = $2, ${kind}_animated = $3 where id = $1 returning *`, [userId, next?.key ?? null, next?.animated ?? false], c);
+    // what's current is never in the list
+    if (next) await q('delete from profile_image_history where user_id = $1 and kind = $2 and key = $3', [userId, kind, next.key], c);
+    if (old?.key && old.key !== next?.key) {
+      await q(
+        `insert into profile_image_history (user_id, kind, key, animated) values ($1, $2, $3, $4)
+         on conflict (user_id, kind, key) do update set animated = excluded.animated, created_at = now()`,
+        [userId, kind, old.key, !!old.animated],
+        c,
+      );
+    }
+    const dropped = await q<{ key: string }>(
+      `delete from profile_image_history where user_id = $1 and kind = $2 and key not in (
+         select key from profile_image_history where user_id = $1 and kind = $2 order by created_at desc, key desc limit ${RECENT_MAX})
+       returning key`,
+      [userId, kind],
+      c,
+    );
+    return { row, dropped };
+  });
+  for (const d of dropped) await removeKeyFiles(d.key);
   await broadcastUser(row);
   return toSelfUser(row);
+}
+
+async function setProfileImage(userId: string, kind: 'avatar' | 'banner', key: string, animated: boolean) {
+  return swapProfileImage(userId, kind, { key, animated });
 }
 
 for (const kind of ['avatar', 'banner'] as const) {
@@ -207,13 +242,50 @@ for (const kind of ['avatar', 'banner'] as const) {
   });
 
   usersRouter.delete(`/users/@me/${kind}`, async (req, res) => {
-    const userId = me(req);
-    const old = await one(`select ${kind} as key from users where id = $1`, [userId]);
-    const row = await one(`update users set ${kind} = null, ${kind}_animated = false where id = $1 returning *`, [userId]);
-    await removeKeyFiles(old?.key);
-    await broadcastUser(row);
-    res.json(toSelfUser(row));
+    res.json(await swapProfileImage(me(req), kind, null));
   });
+
+  // Recent pictures: the last few this person used, newest first, so they can switch back.
+  usersRouter.get(`/users/@me/${kind}/recent`, async (req, res) => {
+    const rows = await q<{ key: string; animated: boolean; created_at: Date }>(
+      `select key, animated, created_at from profile_image_history where user_id = $1 and kind = $2 order by created_at desc, key desc limit ${RECENT_MAX}`,
+      [me(req), kind],
+    );
+    const out: RecentPicture[] = rows.map((r) => ({ key: r.key, animated: r.animated, createdAt: r.created_at.toISOString() }));
+    res.json(out);
+  });
+
+  usersRouter.post(`/users/@me/${kind}/restore`, limit({ bucket: 'profile-img', max: 20, windowMs: 600_000 }), async (req, res) => {
+    const b = parse(z.object({ key: z.string().min(1).max(200) }), req.body);
+    res.json(await swapProfileImage(me(req), kind, { key: b.key, animated: false }, true));
+  });
+
+  // Forget one recent picture (the key has slashes in it, so the app sends it URL-encoded), or all of them.
+  usersRouter.delete(`/users/@me/${kind}/recent/:key`, async (req, res) => {
+    const userId = me(req);
+    await forget(userId, kind, 'and key = $3', [String(req.params.key)]);
+    res.status(204).end();
+  });
+
+  usersRouter.delete(`/users/@me/${kind}/recent`, async (req, res) => {
+    const userId = me(req);
+    await forget(userId, kind, '', []);
+    res.status(204).end();
+  });
+}
+
+/**
+ * Forget recent pictures and remove their files, but never the one in use. The user row is locked
+ * first, like swapProfileImage, so a restore in another tab can't bring back a picture whose files
+ * are being deleted. Files go only after the change is committed.
+ */
+async function forget(userId: string, kind: 'avatar' | 'banner', where: string, params: string[]) {
+  const gone = await tx(async (c) => {
+    const cur = await one(`select ${kind} as key from users where id = $1 for update`, [userId], c);
+    const rows = await q<{ key: string }>(`delete from profile_image_history where user_id = $1 and kind = $2 ${where} returning key`, [userId, kind, ...params], c);
+    return rows.filter((r) => r.key !== cur?.key);
+  });
+  for (const r of gone) await removeKeyFiles(r.key);
 }
 
 // ---- sessions (devices) ----
