@@ -6,7 +6,7 @@ import { joinVoice, useVoice } from '../../voice/voice';
 import { sortChannels } from '../layout/bits';
 import type { LiveRoom } from '../layout/convo';
 
-// Live rooms and friends, for home (Now.tsx).
+// Shared by both ways of drawing live rooms on home: halos (Cinematic night) and cards (Quiet luxury, Simple).
 
 export const roomPath = (r: { id: string; guildId: string | null }) => (r.guildId ? `/channels/${r.guildId}/${r.id}` : `/channels/@me/${r.id}`);
 

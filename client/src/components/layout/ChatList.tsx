@@ -1,23 +1,25 @@
-import { chatDragProps, tabChannel, useTabs } from '../../lib/tabs';
+import { chatDragProps } from '../../lib/tabs';
 import { openChatBoard } from '../chat/ChatBoard';
 import { useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { loadLatest } from '../../lib/chat';
 import { cn } from '../../lib/format';
 import { sigStyle } from '../../lib/signature';
-import { jsonEq, useStore } from '../../lib/store';
+import { displayName, isBlocked, jsonEq, useStore } from '../../lib/store';
+import { plainPreview } from '../chat/MessageContent';
 import { ConvoGlyph } from './ConvoGlyph';
 import { CountBadge } from './bits';
 import { allChats, chatKind, convoInfo, convoPath, shortAgo, useNow } from './convo';
 
 const PREFETCH = 24;
+const ROW_FACE = 48;
 const asked = new Set<string>();
 
 /**
  * Loads the newest messages of the chats at the top of the list (a few at a time), so each row
  * can show its last line. Each chat is asked for once per visit; open chats are already loaded.
  */
-export function usePreviews(ids: string[]) {
+function usePreviews(ids: string[]) {
   const key = ids.join(',');
   useEffect(() => {
     let stop = false;
@@ -45,7 +47,7 @@ export function useChatCounts() {
  * Every chat in one list: the ones with something new first, then an "Earlier" line and the rest,
  * newest first. Used on home ("All chats") and in the chats menu at the top of a chat.
  */
-export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', className }: { onPick?: () => void; activeId?: string | null; cutout?: string; className?: string }) {
+export function ChatList({ onPick, activeId, roomy, cutout = 'var(--color-night-0)', className }: { roomy?: boolean; onPick?: () => void; activeId?: string | null; cutout?: string; className?: string }) {
   const { waiting, earlier } = useStore((s) => allChats(s), jsonEq);
   // topic names that show up more than once (two "general"s): on those rows the space's name never
   // gets cut off, so they're easy to tell apart
@@ -61,6 +63,15 @@ export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', cl
   usePreviews([...waiting, ...earlier].slice(0, PREFETCH));
   if (!waiting.length && !earlier.length) {
     return <p className="text-dust text-[14px] px-1 py-3">No chats yet.</p>;
+  }
+  if (roomy && waiting.length + earlier.length <= CALM) {
+    return (
+      <ul className={cn('flex flex-col', className)} aria-label="All chats">
+        {[...waiting, ...earlier].map((id, i) => (
+          <CalmRow key={id} id={id} now={now} cutout={cutout} quiet={i >= waiting.length} />
+        ))}
+      </ul>
+    );
   }
   return (
     <ul className={cn('flex flex-col', className)} aria-label="All chats">
@@ -80,56 +91,57 @@ export function ChatList({ onPick, activeId, cutout = 'var(--color-night-0)', cl
   );
 }
 
-/**
- * The chats you'd go to next, by face and name, in the free part of the top row: one click from any
- * chat to another. As many as fit; the ones that already have a tab are left out.
- */
-export function NextChats() {
-  const { pathname } = useLocation();
-  const open = tabChannel(pathname);
-  const tabs = useTabs((s) => s.tabs);
-  const ids = useStore((s) => {
-    const { waiting, earlier } = allChats(s);
-    const space = open ? s.channels[open]?.guildId : null;
-    const tabbed = tabs.map((t) => tabChannel(t.path));
-    // the open space's topics are in the row right below
-    return [...waiting, ...earlier].filter((id) => id !== open && !tabbed.includes(id) && (!space || s.channels[id]?.guildId !== space)).slice(0, 6);
-  }, jsonEq);
-  if (!ids.length) return null;
-  return (
-    <ul className="next-chats" aria-label="Other chats">
-      {ids.map((id) => (
-        <NextChat key={id} id={id} />
-      ))}
-    </ul>
-  );
-}
+const CALM = 3; // this few chats: each one gets room for its last few messages
+const CALM_LINES = 3;
 
-function NextChat({ id }: { id: string }) {
+/** A chat in a short list: bigger, with the last few things said in it, so a quiet home still has something to read. */
+function CalmRow({ id, now, quiet, cutout }: { id: string; now: number; quiet?: boolean; cutout: string }) {
   const navigate = useNavigate();
   const info = useStore((s) => convoInfo(s, id), jsonEq);
+  const lines = useStore((s) => {
+    const guildId = s.channels[id]?.guildId ?? null;
+    return (s.messages[id]?.items ?? [])
+      .filter((m) => (m.type === 'default' || m.type === 'reply') && !m.failed && !isBlocked(m.authorId))
+      .slice(-CALM_LINES)
+      .map((m) => ({
+        id: m.id,
+        who: m.authorId === s.me?.id ? 'You' : displayName(s, m.authorId ?? '', guildId),
+        text: m.content ? plainPreview(m.content, guildId) : m.attachments.length || m.localFiles?.length ? 'sent a file' : 'sent a GIF',
+      }));
+  }, jsonEq);
   if (!info) return null;
-  const kind = info.guild ? `, ${info.guild.name}` : '';
+  const where = info.type !== 'dm' && info.type !== 'group_dm' ? chatKind(info) : '';
+  const typing = info.typing[0]?.name;
   return (
     <li>
       <button
-        type="button"
         onClick={() => navigate(convoPath(info))}
-        onContextMenu={(e) => openChatBoard(e, id)}
-        title={`${info.name}${kind}`}
-        aria-label={`${info.name}${kind}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`}
-        className={cn('next-chat press', (info.unread || info.mentions > 0) && 'is-new')}
+        aria-label={`${info.name}, ${chatKind(info)}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`}
+        className="chat-row is-calm press group"
         {...chatDragProps(convoPath(info))}
+        onContextMenu={(e) => openChatBoard(e, id)}
       >
-        <ConvoGlyph info={info} size={26} plain cutout="var(--color-night-1)" />
-        <span className="truncate">{info.name}</span>
-        {info.mentions ? <CountBadge count={info.mentions} /> : info.unread ? <span className="unread-dot w-2 h-2 rounded-full shrink-0" aria-hidden /> : null}
+        <ConvoGlyph info={info} size={60} plain spaceBadge cutout={cutout} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2 min-w-0">
+            <span className="calm-name truncate">{info.name}</span>
+            {where ? <span className="text-[14px] text-dust truncate shrink-0 max-w-[50%]">{where}</span> : null}
+            <span className="ml-auto pl-2 shrink-0 text-[13px] text-shade tabular-nums">{info.lastAt ? shortAgo(info.lastAt, now) : ''}</span>
+            {info.mentions ? <CountBadge count={info.mentions} className="self-center" /> : info.unread ? <span className="unread-dot self-center w-2.5 h-2.5 rounded-full shrink-0" aria-hidden /> : null}
+          </span>
+          {lines.map((l) => (
+            <span key={l.id} className={cn('calm-line truncate', !quiet && 'is-new')}>
+              <b>{l.who}</b> {l.text}
+            </span>
+          ))}
+          {typing ? <span className="calm-line text-mint">{typing} is typing…</span> : null}
+        </span>
       </button>
     </li>
   );
 }
 
-export function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string; now: number; quiet?: boolean; onPick?: () => void; active?: boolean; cutout: string; twins: string[] }) {
+function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string; now: number; quiet?: boolean; onPick?: () => void; active?: boolean; cutout: string; twins: string[] }) {
   const navigate = useNavigate();
   const info = useStore((s) => convoInfo(s, id), jsonEq);
   if (!info) return null;
@@ -151,13 +163,13 @@ export function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id:
         {...chatDragProps(convoPath(info))}
         onContextMenu={(e) => openChatBoard(e, id)}
       >
-        <ConvoGlyph info={info} size={40} plain spaceBadge cutout={cutout} />
+        <ConvoGlyph info={info} size={ROW_FACE} plain spaceBadge cutout={cutout} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-1.5 min-w-0">
-            <span className={cn('truncate text-[15px] leading-[1.35] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>
-            {where ? <span className={cn('text-[12px] text-shade truncate shrink-0', twin ? 'max-w-[70%]' : 'max-w-[50%]')}>· {where}</span> : null}
+            <span className={cn('truncate text-[17px] leading-[1.35] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>
+            {where ? <span className={cn('text-[13px] text-shade truncate shrink-0', twin ? 'max-w-[70%]' : 'max-w-[50%]')}>· {where}</span> : null}
           </span>
-          <span className={cn('block text-[13px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
+          <span className={cn('block text-[14.5px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
             {typing ? (
               <span className="sig-text" style={sigStyle(info.typing[0].id)}>
                 {typing}

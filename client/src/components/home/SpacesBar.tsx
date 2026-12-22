@@ -5,7 +5,7 @@ import { cn } from '../../lib/format';
 import { isUnread, jsonEq, useStore } from '../../lib/store';
 import { useIsPhone } from '../../lib/phone';
 import { openModal } from '../../lib/ui';
-import { GuildIcon } from '../Avatar';
+import { Avatar, GuildIcon } from '../Avatar';
 import { useSpaceMenu } from '../space/spaceMenu';
 import { CountBadge, spacePath, useFadeEdges } from '../layout/bits';
 import { convoIds } from '../layout/convo';
@@ -17,6 +17,7 @@ interface SpaceInfo {
   newTopics: number;
   mentions: number;
   online: number;
+  faces: string[]; // a few of its people, whoever is on first
 }
 
 /**
@@ -42,6 +43,10 @@ export function SpacesBar() {
             live: live?.name ?? null,
             newTopics: chans.filter((c) => c.type === 'text' && isUnread(s, c.id)).length,
             mentions: chans.reduce((n, c) => n + (s.readStates[c.id]?.mentionCount ?? 0), 0),
+            faces: Object.keys(s.members[gid] ?? {})
+              .filter((u) => u !== s.me?.id)
+              .sort((a, b) => Number((s.presences[b] ?? 'offline') !== 'offline') - Number((s.presences[a] ?? 'offline') !== 'offline'))
+              .slice(0, 5),
             online: Object.keys(s.members[gid] ?? {}).filter((u) => u !== s.me?.id && (s.presences[u] ?? 'offline') !== 'offline').length,
           };
         }),
@@ -62,6 +67,7 @@ export function SpacesBar() {
       <div
         ref={row}
         className="spaces-row scroll-none"
+        data-n={spaces.length}
         onWheel={(e) => {
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
         }}
@@ -105,6 +111,13 @@ function SpaceItem({ sp }: { sp: SpaceInfo }) {
           <span className="space-name">{g.name}</span>
           <span className={cn('space-line', sp.live ? 'text-mint' : 'text-shade')}>{line}</span>
         </span>
+        {phone ? null : (
+          <span className="space-faces" aria-hidden>
+            {sp.faces.map((id) => (
+              <Avatar key={id} userId={id} size={30} />
+            ))}
+          </span>
+        )}
       </button>
       {phone ? null : <SpaceDoors guildId={sp.id} />}
     </div>

@@ -36,6 +36,8 @@ export interface Prefs {
   guildNotify: Record<string, 'all' | 'mentions' | 'none'>;
   collapsedCategories: Record<string, boolean>;
   compact: boolean;
+  /** wide windows: the chat's people in the sky beside it */
+  showMembers: boolean;
   chatFontSize: number;
   recentEmoji: string[];
   skinTone: number; // 0 = default, 1..5
@@ -85,6 +87,7 @@ const DEFAULTS: Prefs = {
   guildNotify: {},
   collapsedCategories: {},
   compact: false,
+  showMembers: true,
   chatFontSize: 17,
   recentEmoji: [],
   skinTone: 0,

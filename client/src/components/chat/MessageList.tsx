@@ -9,6 +9,8 @@ import type { Channel } from '../../lib/types';
 import { toast } from '../../lib/ui';
 import { recallScroll, rememberScroll } from '../../lib/tabs';
 import { Spinner } from '../ui';
+import { useIsPhone } from '../../lib/phone';
+import { ChatHero } from './ChatSky';
 import { Cover, useCover } from './Cover';
 import { MessageItem } from './MessageItem';
 
@@ -25,9 +27,10 @@ function isNormal(m: ChatMessage) {
 function Intro({ channel }: { channel: Channel }) {
   const cover = useCover(channel);
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
-  if (cover) return <Cover channel={channel} />;
+  const phone = useIsPhone();
+  if (cover) return phone ? <Cover channel={channel} /> : <ChatHero channel={channel} />;
   return (
-    <p className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6 text-[14px] text-dust">
+    <p className="msg-in view-in px-4 sm:px-6 md:px-8 pt-10 pb-6 text-[14px] text-dust">
       {channel.type === 'dm' ? `This is the start of your conversation with ${name}.` : `This is the start of ${name}.`}
     </p>
   );
@@ -271,7 +274,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     const newDay = !prev || !isSameDay(prev.createdAt, m.createdAt);
     if (newDay) {
       rows.push(
-        <div key={`d-${m.id}`} className="flex items-center gap-4 mx-4 sm:mx-6 md:mx-8 mt-8 mb-1 select-none" role="separator">
+        <div key={`d-${m.id}`} className="msg-day flex items-center gap-4 mx-4 sm:mx-6 md:mx-8 mt-8 mb-1 select-none" role="separator">
           <span className="font-display text-[18px] text-dust" title={formatDate(m.createdAt)}>
             {hasSalt('words') ? nightDay(m.createdAt) : formatDate(m.createdAt)}
           </span>
@@ -366,7 +369,7 @@ function MessageShapes() {
   return (
     <div className="msg-shapes" role="status" aria-label="Loading messages">
       {SHAPES.map(([name, lines], i) => (
-        <div key={i} className="msg-shape flex gap-3.5 px-4 sm:px-6 md:px-8 pt-4">
+        <div key={i} className="msg-shape msg-in flex gap-3.5 px-4 sm:px-6 md:px-8 pt-4">
           <span className="msg-shape-bar w-[38px] h-[38px] rounded-full shrink-0" />
           <span className="min-w-0 flex-1 flex flex-col gap-2 pt-1">
             <span className="msg-shape-bar h-3 rounded-full" style={{ width: name }} />

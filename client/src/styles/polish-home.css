@@ -2,9 +2,20 @@
 
 /* 3. All chats: the row's hover light pokes out 12px on both sides, so the scroller makes room on the
    left too (it clipped the left edge before). Net layout doesn't move. */
+@media (min-width: 768px) {
+  .home-chats-scroll {
+    margin-left: -12px;
+    padding-left: 12px;
+  }
+}
 
 /* 4. Live rooms (cards themes): the heading sits on the same line as "All chats".
    The chats column starts at the hero (88) + its 56px gap. */
+@media (min-width: 768px) {
+  .room-cards {
+    top: calc(var(--top-h) + 36px + (144px * var(--z)));
+  }
+}
 
 /* 27. Simple: unread is rose (badge), not gold. Gold is only for the one key action. */
 [data-theme='simple'] .chat-time-new {
@@ -15,6 +26,14 @@
 }
 
 /* 32. Snap off-scale sizes to the type scale (12 / 13). */
+.halo-center span {
+  font-size: calc(12px * var(--tk));
+}
+.halo-btn {
+  font-size: calc(13px * var(--tk));
+}
+.halo-more,
+.room-cards-head small,
 .card-face b {
   font-size: 12px;
 }
@@ -113,6 +132,9 @@ svg.lucide:is([width='9'], [width='10'], [width='11'], [width='12'], [width='13'
 }
 
 /* quiet halo Joins get soft corners; only the gold key action stays a round pill */
+.halo-btn:not(.btn-moon) {
+  border-radius: var(--radius-control);
+}
 
 /* Phone strip: Join is the only thing that joins, so give it a fingertip-sized hit area (about 34x70px) without changing how it looks. */
 .band-join-touch::after {
@@ -125,12 +147,66 @@ svg.lucide:is([width='9'], [width='10'], [width='11'], [width='12'], [width='13'
    The live rooms are on the first screen (a slim plate under the greeting), "Your spaces" scrolls
    with the page instead of holding a fifth of the screen, and the chat list sits on a soft dark
    veil so it reads over the brightest part of the sky. */
+.phone-live {
+  --live-plate: var(--color-night-2);
+  display: none;
+  flex-direction: column;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--color-night-2) 72%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.phone-live-row {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+}
+.phone-live-row + .phone-live-row {
+  box-shadow: inset 0 1px 0 var(--line);
+}
+[data-theme='simple'] .phone-live {
+  background: var(--color-night-2);
+  box-shadow: inset 0 0 0 1px var(--line), var(--shadow-rise);
+}
 @media (max-width: 767px) {
+  .phone-live {
+    display: flex;
+  }
   .spaces-bar {
     order: 4;
     margin-top: 8px;
   }
   /* on a phone the sky's darkening follows the list (it scrolls), not a fixed band on the left */
+  [data-theme='night'] .home-scrim,
+  :root:not([data-theme]) .home-scrim {
+    display: none;
+  }
+  [data-theme='night'] .home-under,
+  :root:not([data-theme]) .home-under {
+    position: relative;
+  }
+  [data-theme='night'] .home-under::before,
+  :root:not([data-theme]) .home-under::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -24px 0 -48px;
+    pointer-events: none;
+    /* eased: many stops, so the veil melts into the sky with no edge */
+    background: linear-gradient(
+      180deg,
+      rgb(4 6 12 / 0) 0,
+      rgb(4 6 12 / 0.2) 24px,
+      rgb(4 6 12 / 0.42) 56px,
+      rgb(4 6 12 / 0.5) 96px,
+      rgb(4 6 12 / 0.52) calc(100% - 120px),
+      rgb(4 6 12 / 0.46) calc(100% - 80px),
+      rgb(4 6 12 / 0.22) calc(100% - 40px),
+      rgb(4 6 12 / 0.06) calc(100% - 14px),
+      rgb(4 6 12 / 0) 100%
+    );
+  }
   /* Galactic core: on a tall screen the bright core sat right behind the chat list. Show the
      quieter arm of the Milky Way instead (top right), and keep the core off the phone. */
   .ls-base[data-pic='core'] {
@@ -140,6 +216,24 @@ svg.lucide:is([width='9'], [width='10'], [width='11'], [width='12'], [width='13'
 
 /* All chats fades out at the bottom only while there's more below, and at the top once you've
    scrolled, so at the end the last row sits in full light (it used to sit 36px inside the fade). */
+@media (min-width: 768px) {
+  .home-chats-scroll {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .home-chats-scroll[data-vfade='b'] {
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent);
+    mask-image: linear-gradient(180deg, #000 calc(100% - 64px), transparent);
+  }
+  .home-chats-scroll[data-vfade='t'] {
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 28px);
+    mask-image: linear-gradient(180deg, transparent, #000 28px);
+  }
+  .home-chats-scroll[data-vfade='tb'] {
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 28px, #000 calc(100% - 64px), transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 28px, #000 calc(100% - 64px), transparent);
+  }
+}
 
 /* Quiet chat rows are dimmed as a whole, which pushed their small grey times and space names under
    4.5:1 in Simple and Quiet luxury. Their meta text steps up one grey to make up for it. */
@@ -179,3 +273,18 @@ svg.lucide:is([width='9'], [width='10'], [width='11'], [width='12'], [width='13'
 /* Halo captions ("Late night crew / 4 people") sit on the brightest part of the sky on wide screens
    and measured 3.0 to 4.4:1. A soft dark plate (a blurred ellipse, no edge) sits behind just those
    two small lines, so they pass 4.5:1 wherever the Milky Way drifts. */
+[data-theme='night'] .halo-center span,
+:root:not([data-theme]) .halo-center span {
+  position: relative;
+  z-index: 0;
+}
+[data-theme='night'] .halo-center span::before,
+:root:not([data-theme]) .halo-center span::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -8px -22px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(3 5 10 / 0.62), rgb(3 5 10 / 0.5) 45%, rgb(3 5 10 / 0.22) 78%, rgb(3 5 10 / 0));
+}

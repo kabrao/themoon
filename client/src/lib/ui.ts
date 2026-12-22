@@ -67,6 +67,7 @@ interface UIState {
   findFocus: number;
   /** side panels: friends, people */
   sheet: SheetSpec | null;
+  showMembers: boolean;
   voiceChatOpen: boolean;
   /** channel to jump to + highlight */
   jumpTo: { channelId: string; messageId: string } | null;
@@ -83,6 +84,7 @@ export const useUI = create<UIState>(() => ({
   switcherSeed: '',
   findFocus: 0,
   sheet: null,
+  showMembers: true,
   voiceChatOpen: false,
   jumpTo: null,
 }));

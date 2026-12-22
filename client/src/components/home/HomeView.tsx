@@ -1,24 +1,33 @@
 import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router';
 import { Search, SquarePen, UserPlus } from 'lucide-react';
 import { daysUntilFull, daysUntilNew, moonIllumination, moonPhase, moonPhaseName } from '../../lib/moon';
 import { displayName, jsonEq, useStore } from '../../lib/store';
+import { can, guildPerms } from '../../lib/perms';
+import { Permissions } from '../../lib/types';
 import { openModal, openSheet, openSwitcher, useUI } from '../../lib/ui';
-import { useVoice } from '../../voice/voice';
-import { MoonMark } from '../Avatar';
+import { joinVoice, useVoice } from '../../voice/voice';
+import { Avatar, MoonMark } from '../Avatar';
+import { openDm } from '../profile/ProfilePopout';
 import { MeButton, SettingsButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
-import { nightGreeting, timeGreeting } from '../layout/bits';
+import { RoomDot, nightGreeting, timeGreeting, useFadeEdges } from '../layout/bits';
 import { hasSalt } from '../../lib/salt';
 import { liveRooms, type LiveRoom } from '../layout/convo';
+import { ChatList, useChatCounts } from '../layout/ChatList';
 import { TabStrip } from '../layout/TabStrip';
+import { usePrefs } from '../../lib/prefs';
 import { SpacesBar } from './SpacesBar';
-import { ChatCards } from './ChatCards';
-import { Now } from './Now';
+import { HaloRooms } from './HaloRooms';
+import { RoomCards } from './RoomCards';
+import { roomPath } from './rooms';
 
 /**
- * Home is one page, read from the top: tonight and who's here, then your latest conversations open
- * and big enough to read, then the rest of your chats and your spaces. Few things get more room
- * and many get less, so it's full with two friends and calm with twenty.
+ * Home. Your open chats are tabs along the top, tonight's real moon sits by the greeting, all your
+ * chats wait in a list on the left, live rooms fill the right, and your spaces run along the
+ * bottom. The theme decides how it feels: Cinematic night paints a real night sky and shows rooms
+ * as halos of light; Quiet luxury is warm charcoal with one gold light and rooms on glass cards;
+ * Simple is light and plain, with cards.
  */
 export function HomeView() {
   const me = useStore((s) => s.me);
@@ -33,11 +42,15 @@ export function HomeView() {
   const myName = me?.displayName || me?.username || '';
   const greeting = hasSalt('words') ? nightGreeting(myName) : `${timeGreeting()}, ${myName}`;
   const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
+  const halos = usePrefs((p) => p.theme === 'night');
   const find = useFindFocus();
 
   return (
     <div className="home-stage">
-      <span className="home-light" aria-hidden />
+      {/* Cinematic night's sky is the live one behind the whole app (sky/LiveSky.tsx) */}
+      {halos ? null : <span className="home-light" aria-hidden />}
+      <span className="home-scrim" aria-hidden />
+
       <header className="home-top" aria-label="Your chats">
         <div className="min-w-0 flex-1 flex">
           <TabStrip />
@@ -64,36 +77,37 @@ export function HomeView() {
         </div>
       </header>
 
-      <div className="hp">
-        <div className="hp-head">
+      <div className="home-scroll scroll-thin">
+        <div className="home-col">
           {/* tonight's moon and the greeting, as one emblem */}
-          <section className="hp-hero view-in" aria-label="Tonight">
+          <section className="home-hero view-in" aria-label="Tonight">
             <MoonEmblem />
             <div className="min-w-0">
               <h1 className="home-greeting font-display">{greeting}</h1>
               <p className="home-sub">{sub}</p>
-              <div className="flex flex-wrap gap-2 mt-4">
-                <button onClick={() => openModal({ type: 'newDm' })} className="cover-button press !h-10">
-                  <SquarePen size={16} /> New chat
-                </button>
-                {pending ? (
-                  <button onClick={() => openSheet({ type: 'friends' })} className="cover-button press !h-10">
-                    <UserPlus size={16} className="text-lilac" />
-                    {pending === 1 ? 'Someone wants to be your friend' : `${pending} people want to be your friend`}
-                  </button>
-                ) : null}
-              </div>
             </div>
           </section>
-          <Now rooms={rooms} inRoom={call?.id ?? null} />
-        </div>
-        {/* your call controls, while you're in one */}
-        {call ? (
-          <div className="home-call rounded-card bg-night-1/85 backdrop-blur-md shadow-pop">
-            <VoiceCapsule />
+          <div className="home-under">
+            {pending ? (
+              <button onClick={() => openSheet({ type: 'friends' })} className="press self-start h-9 px-3.5 rounded-full bg-lilac/15 ring-1 ring-inset ring-lilac/30 text-[13px] text-regolith inline-flex items-center gap-2 hover:bg-lilac/20">
+                <UserPlus size={15} className="text-lilac" />
+                {pending === 1 ? 'Someone wants to be your friend' : `${pending} people want to be your friend`}
+              </button>
+            ) : null}
+            {/* your call controls float here while you're in one */}
+            {call ? (
+              <div className="home-call rounded-card bg-night-1/85 backdrop-blur-md shadow-pop">
+                <VoiceCapsule />
+              </div>
+            ) : null}
+            <PhoneLive rooms={rooms} inRoom={call?.id ?? null} />
+            <AllChats quiet={!rooms.length} />
           </div>
-        ) : null}
-        <ChatCards />
+        </div>
+
+        {halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
+
+        {/* on phones it scrolls with the page, after the rooms; wider, it sits along the bottom */}
         <SpacesBar />
       </div>
     </div>
@@ -110,6 +124,131 @@ function useFindFocus() {
     if (Date.now() - asked < 3000) ref.current?.focus();
   }, [asked]);
   return ref;
+}
+
+/**
+ * Phones: the live rooms on the first screen, right under the greeting, so the line that says who's
+ * in Late night has a Join beside it. One slim row per room (its light, name, where and how many, a
+ * few faces, a quiet Join). The row opens the room; only Join joins. Join stays quiet (mint on a
+ * hairline): the big halo or card further down keeps the screen's one gold button.
+ */
+function PhoneLive({ rooms, inRoom }: { rooms: LiveRoom[]; inRoom: string | null }) {
+  const navigate = useNavigate();
+  const list = rooms.filter((r) => r.id !== inRoom).slice(0, 3);
+  if (!list.length) return null;
+  return (
+    <ul className="phone-live md:hidden" aria-label="Live now">
+      {list.map((room) => (
+        <li key={room.id} className="phone-live-row">
+          <button onClick={() => navigate(roomPath(room))} aria-label={`Open ${room.name}, ${room.people.length} here`} className="press min-w-0 flex-1 self-stretch flex items-center gap-3 pl-3 pr-2 text-left">
+            <RoomDot size={30} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-medium leading-tight text-regolith truncate">{room.name}</span>
+              <span className="block text-[12px] leading-tight text-dust truncate mt-0.5">
+                {room.guildId ? `${room.where} · ` : ''}
+                {room.people.length} here
+              </span>
+            </span>
+            <span className="flex -space-x-1.5 shrink-0">
+              {room.people.slice(0, 3).map((id) => (
+                <Avatar key={id} userId={id} size={22} className="ring-2 ring-[var(--live-plate)]" />
+              ))}
+            </span>
+          </button>
+          <button
+            onClick={() => {
+              navigate(roomPath(room));
+              void joinVoice(room.id);
+            }}
+            aria-label={`Join ${room.name}`}
+            className="band-join band-join-touch press relative shrink-0 h-8 px-4 mr-2.5 rounded-full text-[13px] font-medium flex items-center"
+          >
+            Join
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Every chat, the ones waiting for you first. It scrolls on its own. */
+function AllChats({ quiet }: { quiet: boolean }) {
+  const counts = useChatCounts();
+  const list = useRef<HTMLDivElement>(null);
+  useFadeEdges(list, 'y');
+  return (
+    <section className="home-chats" aria-labelledby="all-chats">
+      <div className="flex items-baseline gap-2.5">
+        <h2 id="all-chats" className="home-h2 font-display">
+          All chats
+        </h2>
+        <span className="text-[12px] text-shade">
+          {counts.unread ? `${counts.unread} unread, ` : ''}
+          {counts.all} in all
+        </span>
+        <button onClick={() => openModal({ type: 'newDm' })} className="ghost-pill press ml-auto self-center">
+          <SquarePen size={14} /> New chat
+        </button>
+      </div>
+      <div ref={list} className="home-chats-scroll scroll-thin">
+        <ChatList roomy cutout="var(--home-cutout)" />
+        {counts.all < 8 ? <ChatNudge quiet={quiet} /> : null}
+      </div>
+    </section>
+  );
+}
+
+const SMALL_CIRCLE = 5; // with fewer friends than this, home offers to bring more over
+
+/**
+ * Under a short list of chats. A small circle gets a way to grow it. Otherwise: friends who are on
+ * right now, one click from a chat (when no room is live they're already in the sky, so not twice).
+ */
+function ChatNudge({ quiet }: { quiet: boolean }) {
+  const navigate = useNavigate();
+  const { friends, around, space } = useStore((s) => {
+    const ids = Object.values(s.relationships).filter((r) => r.type === 'friend').map((r) => r.userId);
+    return {
+      friends: ids.length,
+      around: ids.filter((id) => (s.presences[id] ?? 'offline') !== 'offline').slice(0, 6),
+      space: s.guildOrder.find((g) => can(guildPerms(s, g), Permissions.CREATE_INVITE)) ?? null,
+    };
+  }, jsonEq);
+  if (friends < SMALL_CIRCLE)
+    return (
+      <div className="home-nudge">
+        <button onClick={() => (space ? openModal({ type: 'invite', guildId: space }) : openSheet({ type: 'friends' }))} className="chat-row press group">
+          <span className="home-nudge-face">
+            <UserPlus size={22} />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[17px] font-medium text-regolith">Bring more friends over</span>
+            <span className="block text-[14.5px] text-dust">{space ? 'Send them an invite link' : 'Add them by username'}</span>
+          </span>
+        </button>
+      </div>
+    );
+  if (quiet || !around.length) return null;
+  return (
+    <div className="home-nudge">
+      <p className="text-[15px] text-dust mb-3">Friends around now</p>
+      <div className="flex flex-wrap gap-2">
+        {around.map((id) => (
+          <FriendChip key={id} id={id} onClick={() => void openDm(id, navigate)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FriendChip({ id, onClick }: { id: string; onClick: () => void }) {
+  const name = useStore((s) => displayName(s, id, null));
+  return (
+    <button onClick={onClick} className="press h-11 pl-1 pr-4 rounded-full bg-white/[0.05] ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.09] flex items-center gap-2.5 text-[15px] text-regolith" aria-label={`Message ${name}`}>
+      <Avatar userId={id} size={36} />
+      <span className="truncate max-w-[120px]">{name}</span>
+    </button>
+  );
 }
 
 /** The line under the greeting. It reads your call first, so it never says nobody's around while you're talking. */

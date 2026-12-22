@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Headphones, Phone, UserPlus } from 'lucide-react';
+import { create } from 'zustand';
+import { Headphones, Phone, UserPlus, UserRound, Video } from 'lucide-react';
 import { formatDate } from '../../lib/format';
 import { can, guildPerms } from '../../lib/perms';
 import { dmName, jsonEq, useStore, type State } from '../../lib/store';
 import { Permissions, type Channel } from '../../lib/types';
-import { openModal, openSheet } from '../../lib/ui';
+import { openModal, openProfile, openSheet } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar, GuildIcon, statusLabel } from '../Avatar';
 import { GroupIcon } from '../layout/bits';
@@ -38,54 +39,43 @@ function peopleOf(s: State, channel: Channel) {
     .sort((a, b) => Number(b.on) - Number(a.on));
 }
 
+/** The chat whose cover is up at a good size, so the top row can leave the name to it. */
+const useFull = create<{ id: string | null }>(() => ({ id: null }));
+export const useFullCover = (id: string) => useFull((s) => s.id === id);
+
+/** How much room each size needs. The small one is only the face, name and buttons, under the name in the top row. */
+const FULL = 460;
+const MIDDLE = 330;
+
 /**
- * How a short chat opens: who or what it is, in the middle of the space the few messages leave
- * free. It steps aside as soon as there isn't room for all of it.
+ * The first page of a chat: who or what it is, big, in the middle of the space the messages
+ * haven't filled yet. It gets smaller as they come, and past a dozen the side panel takes over.
  */
 export function Cover({ channel }: { channel: Channel }) {
   const box = useRef<HTMLDivElement>(null);
   const id = channel.id;
   useLayoutEffect(() => {
     const el = box.current;
-    const inner = el?.firstElementChild as HTMLElement | null;
     const content = el?.parentElement;
     const scroller = content?.parentElement;
-    if (!el || !inner || !content || !scroller) return;
-    let tall = 0; // how tall this is when it shows
+    if (!el || !content || !scroller) return;
     const fit = () => {
-      if (!el.hidden) {
-        const st = getComputedStyle(el);
-        tall = inner.offsetHeight + parseFloat(st.paddingTop) + parseFloat(st.paddingBottom);
-      }
-      const need = Array.from(content.children).reduce((n, c) => {
-        if (c === el) return n + tall;
-        const st = getComputedStyle(c);
-        return n + (c as HTMLElement).offsetHeight + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
-      }, 48);
-      const hide = scroller.clientHeight < need;
-      if (el.hidden !== hide) el.hidden = hide;
+      const room = scroller.clientHeight - (content.offsetHeight - el.offsetHeight);
+      el.dataset.size = room >= FULL ? 'full' : room >= MIDDLE ? 'middle' : 'small';
+      useFull.setState({ id: room >= MIDDLE ? id : null });
     };
     fit();
     const ro = new ResizeObserver(fit);
-    const watch = () => {
-      for (const c of Array.from(content.children)) ro.observe(c);
-    };
     ro.observe(scroller);
     ro.observe(content);
-    watch();
-    const mo = new MutationObserver(() => {
-      watch();
-      fit();
-    });
-    mo.observe(content, { childList: true });
     return () => {
       ro.disconnect();
-      mo.disconnect();
+      if (useFull.getState().id === id) useFull.setState({ id: null });
     };
   }, [id]);
   return (
     <div ref={box} className="chat-cover view-in">
-      <div className="cover-in">{channel.type === 'dm' ? <PersonCover channel={channel} /> : <PlaceCover channel={channel} />}</div>
+      {channel.type === 'dm' ? <PersonCover channel={channel} /> : <PlaceCover channel={channel} />}
     </div>
   );
 }
@@ -116,7 +106,7 @@ function PersonCover({ channel }: { channel: Channel }) {
   return (
     <>
       <span {...personProps(other, null)} className="cover-face">
-        <Avatar user={user} size={window.innerHeight < 900 ? 96 : 136} animate />
+        <Avatar user={user} size={148} animate />
       </span>
       <h2 className="cover-name">{name}</h2>
       <p className="cover-line">
@@ -130,6 +120,23 @@ function PersonCover({ channel }: { channel: Channel }) {
           <MessageContent content={user.bio} guildId={null} className="!text-dust" />
         </div>
       ) : null}
+      <div className="cover-buttons">
+        <CoverButton main icon={<Phone size={17} />} onClick={() => void joinVoice(channel.id)}>
+          Call
+        </CoverButton>
+        <CoverButton icon={<Video size={18} />} onClick={() => void joinVoice(channel.id, { video: true })}>
+          Video
+        </CoverButton>
+        <CoverButton
+          icon={<UserRound size={17} />}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            openProfile({ userId: other, guildId: null, rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, side: 'right' });
+          }}
+        >
+          Profile
+        </CoverButton>
+      </div>
       <p className="cover-facts">
         {shared.length ? (
           <span className="flex items-center gap-2">
@@ -143,11 +150,6 @@ function PersonCover({ channel }: { channel: Channel }) {
         ) : null}
         <span>On TheMoon since {formatDate(user.createdAt)}</span>
       </p>
-      <div className="cover-buttons">
-        <CoverButton main icon={<Phone size={17} />} onClick={() => void joinVoice(channel.id)}>
-          Call {name}
-        </CoverButton>
-      </div>
     </>
   );
 }
@@ -161,7 +163,7 @@ function PlaceCover({ channel }: { channel: Channel }) {
   const seeAll = () => openSheet({ type: 'people', guildId: channel.guildId ?? null, channelId: channel.id });
   return (
     <>
-      <span className="cover-face">{guild ? <GuildIcon guild={guild} size={88} /> : <GroupIcon size={88} />}</span>
+      <span className="cover-face">{guild ? <GuildIcon guild={guild} size={112} /> : <GroupIcon size={112} />}</span>
       <h2 className="cover-name">{name}</h2>
       <p className="cover-line">{channel.topic || (guild ? `A topic in ${guild.name}` : 'A group chat')}</p>
       {people.length ? (

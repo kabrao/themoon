@@ -14,9 +14,11 @@ import { IconButton, Tooltip } from '../ui';
 import { CallArea } from '../voice/CallArea';
 import { VoiceChannelView } from '../voice/VoiceChannelView';
 import { Composer, addFilesToComposer } from './Composer';
+import { useHeroSeen } from './ChatSky';
 import { MessageList } from './MessageList';
-import { useIsPhone } from '../../lib/phone';
-import { openChatBoard } from './ChatBoard';
+import { useIsPhone, useIsWide } from '../../lib/phone';
+import { setPrefs, usePrefs } from '../../lib/prefs';
+import { hasSide, openChatBoard } from './ChatBoard';
 import { PhoneTitleBar } from '../layout/PhoneHead';
 
 function useChannelPerms(channel: Channel) {
@@ -40,12 +42,6 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
   return phone ? <PhoneTitleBar channel={channel} extra={extra} /> : <WideHeader channel={channel} extra={extra} />;
 }
 
-/** Opens the board under the name you clicked, wherever on it you clicked. */
-function below(e: React.MouseEvent<HTMLElement>) {
-  const r = e.currentTarget.getBoundingClientRect();
-  return { clientX: r.left, clientY: r.bottom, preventDefault: () => e.preventDefault() };
-}
-
 /** The name at the top of a chat with a friend or a group. Inside a space the topics row does this job. */
 function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
@@ -58,11 +54,17 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
     }
     return `${channel.recipientIds?.length ?? 0} people`;
   });
+  // a short chat opens on who it is, much bigger, right below
+  const cover = useHeroSeen(channel.id);
   if (channel.guildId) return <h1 className="sr-only">{name}</h1>;
   return (
     <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 max-sm:h-10 max-sm:gap-2 md:h-[58px] chat-head max-md:bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
+      {cover ? (
+        <h1 className="sr-only">{name}</h1>
+      ) : (
+        <>
       {channel.type === 'dm' ? (
-        <span className="orbit still rounded-full ml-1 shrink-0" style={sigStyle(other)}>
+        <span className="orbit still rounded-full ml-1" style={sigStyle(other)}>
           <Avatar userId={other} size={32} status cutout="var(--color-night-1)" />
         </span>
       ) : channel.type === 'group_dm' ? (
@@ -83,21 +85,34 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
           </Tooltip>
         ) : null}
       </div>
+        </>
+      )}
       <HeaderActions channel={channel} extra={extra} />
     </header>
   );
 }
 
-/** Call, search, pins and the side panel for the open chat. */
+/** Opens the board under the name you clicked, wherever on it you clicked. */
+function below(e: React.MouseEvent<HTMLElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  return { clientX: r.left, clientY: r.bottom, preventDefault: () => e.preventDefault() };
+}
+
+/** Call, search, pins and who's here for the open chat. */
 export function HeaderActions({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
+  const wide = useIsWide();
+  const side = usePrefs((p) => p.showMembers);
+  // a room's chat takes the side panel's place while it's open
+  const roomChat = useUI((s) => channel.type === 'voice' && s.voiceChatOpen);
+  const sideToggle = wide && hasSide(channel) && !roomChat;
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   return (
       <div className="ml-auto flex items-center gap-1 shrink-0">
         <div className="flex items-center gap-0.5">
         {extra}
-        {isDm && !inCall ? (
+        {isDm && !inCall && !(sideToggle && side) ? (
           <>
             <IconButton label="Start voice call" onClick={() => void joinVoice(channel.id)} tooltipSide="bottom">
               <Phone size={20} />
@@ -129,12 +144,17 @@ export function HeaderActions({ channel, extra }: { channel: Channel; extra?: Re
             <UserPlus size={20} />
           </IconButton>
         ) : null}
-        {channel.guildId ? (
+        {sideToggle ? (
+          <IconButton label={side ? 'Hide who’s here' : 'Show who’s here'} active={side} onClick={() => setPrefs({ showMembers: !side })} tooltipSide="bottom">
+            <Users size={20} />
+          </IconButton>
+        ) : null}
+        {channel.guildId && !sideToggle ? (
           <IconButton label="Everyone in this space" onClick={() => openSheet({ type: 'people', guildId: channel.guildId })} tooltipSide="bottom">
             <Users size={20} />
           </IconButton>
         ) : null}
-        {channel.type === 'group_dm' ? (
+        {channel.type === 'group_dm' && !sideToggle ? (
           <IconButton label="People in this group" onClick={() => openSheet({ type: 'people', guildId: null, channelId: channel.id })} tooltipSide="bottom">
             <Users size={20} />
           </IconButton>
@@ -159,8 +179,7 @@ export function ChatPane({ channel, perms }: { channel: Channel; perms: number }
   return (
     <div className="flex-1 flex min-h-0">
       <div
-        data-bubbles
-        className="chat-pane flex-1 flex flex-col min-w-0 relative"
+        className="flex-1 flex flex-col min-w-0 relative"
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('Files')) {
             e.preventDefault();
@@ -215,14 +234,12 @@ export function ChannelView({ channel }: { channel: Channel }) {
     );
   }
 
-  // one column you can read, in the middle of the window, and nothing beside it
+  // one focused column, not a full-width wall of text (one panel floats beside it: AppShell)
   return (
-    <div className="flex-1 min-w-0 flex flex-col min-h-0">
-      <div className="chat-bar w-full mx-auto">
+    <div className="chat-col flex-1 flex min-h-0 w-full mx-auto">
+      <div className="flex-1 min-w-0 flex flex-col min-h-0">
         <ChannelHeader channel={channel} />
-      </div>
-      {channel.type === 'dm' || channel.type === 'group_dm' ? <CallArea channel={channel} /> : null}
-      <div className="chat-col flex-1 flex min-h-0 w-full mx-auto">
+        {channel.type === 'dm' || channel.type === 'group_dm' ? <CallArea channel={channel} /> : null}
         <ChatPane channel={channel} perms={perms} />
       </div>
     </div>

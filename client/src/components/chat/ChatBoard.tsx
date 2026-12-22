@@ -25,8 +25,7 @@ import { MessageContent } from './MessageContent';
  * Right-click a chat (in All chats, the chats menu or a tab): a small board about it. For a
  * friend, their card (picture, name, what they're up to, about them, spaces you share) with
  * Open, Call, Video and Profile, then the chat's and the person's actions. For a group, its
- * people; for a topic or room, the space and who's around. The name at the top
- * of an open chat opens the same board.
+ * people; for a topic or room, the space and who's around. An open chat's name opens it too.
  */
 const useBoard = create<{ id: string; x: number; y: number; seq: number } | null>(() => null);
 let seq = 0;
@@ -56,7 +55,7 @@ export function ChatBoardHost() {
 // ------------------------------------------------------------------ the card itself
 
 /** Everything about one chat: who or what it is, quick buttons, then the actions. */
-function ChatAbout({ id, onDone }: { id: string; onDone?: () => void }) {
+export function ChatAbout({ id, onDone }: { id: string; onDone?: () => void }) {
   const navigate = useNavigate();
   const info = useStore((s) => convoInfo(s, id), jsonEq);
   const channel = useStore((s) => s.channels[id]);
@@ -77,9 +76,8 @@ function ChatAbout({ id, onDone }: { id: string; onDone?: () => void }) {
       )}
       <QuickButtons channel={channel} info={info} go={go} />
       <div className="border-t border-[var(--line)]">
-          <MenuList bare items={items} onClose={() => onDone?.()} />
+        <MenuList bare items={items} onClose={() => onDone?.()} />
       </div>
-      <SharedPictures channelId={id} />
     </>
   );
 }
@@ -126,12 +124,12 @@ function PersonHead({ userId }: { userId: string }) {
         ) : null}
         {shared.length ? (
           <div className="mt-3 flex items-center gap-2 text-[12px] text-shade min-w-0">
-                <span className="flex -space-x-1.5 shrink-0">
-                  {shared.slice(0, 4).map((g) => (
-                    <GuildIcon key={g.id} guild={g} size={20} className="ring-2 ring-[var(--board-bg)] rounded-full" />
-                  ))}
-                </span>
-                <span className="truncate">{shared.length === 1 ? `Both in ${shared[0].name}` : `${shared.length} spaces together`}</span>
+            <span className="flex -space-x-1.5 shrink-0">
+              {shared.slice(0, 4).map((g) => (
+                <GuildIcon key={g.id} guild={g} size={20} className="ring-2 ring-[var(--board-bg)] rounded-full" />
+              ))}
+            </span>
+            <span className="truncate">{shared.length === 1 ? `Both in ${shared[0].name}` : `${shared.length} spaces together`}</span>
           </div>
         ) : null}
       </div>
@@ -160,13 +158,13 @@ function GroupHead({ channel, info }: { channel: Channel; info: ConvoInfo }) {
           </div>
         </div>
       </div>
-        <div className="mt-3 flex flex-wrap gap-1">
-          {people.slice(0, 8).map((p) => (
-            <span key={p.id} {...personProps(p.id, null)}>
-              <Avatar userId={p.id} size={28} status={p.on ? 'online' : undefined} cutout="var(--board-bg)" className={cn(!p.on && 'opacity-60')} />
-            </span>
-          ))}
-        </div>
+      <div className="mt-3 flex flex-wrap gap-1">
+        {people.slice(0, 8).map((p) => (
+          <span key={p.id} {...personProps(p.id, null)}>
+            <Avatar userId={p.id} size={28} status={p.on ? 'online' : undefined} cutout="var(--board-bg)" className={cn(!p.on && 'opacity-60')} />
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -217,8 +215,7 @@ function TopicHead({ channel, info }: { channel: Channel; info: ConvoInfo }) {
 
 function QuickButtons({ channel, info, go }: { channel: Channel; info: ConvoInfo; go: (p: string | null) => void }) {
   const isDm = info.type === 'dm' || info.type === 'group_dm';
-  const buttons: { label: string; icon: ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }[] = [];
-  buttons.push({ label: 'Open', icon: <MessageCircle size={17} />, onClick: () => go(convoPath(info)) });
+  const buttons: { label: string; icon: ReactNode; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }[] = [{ label: 'Open', icon: <MessageCircle size={17} />, onClick: () => go(convoPath(info)) }];
   if (isDm) {
     buttons.push(
       {
@@ -254,7 +251,6 @@ function QuickButtons({ channel, info, go }: { channel: Channel; info: ConvoInfo
   if (!isDm && channel.guildId) {
     buttons.push({ label: 'People', icon: <Users size={17} />, onClick: () => (go(null), openSheet({ type: 'people', guildId: channel.guildId })) });
   }
-  if (!buttons.length) return null;
   return (
     <div className="grid gap-1.5 mt-3.5 mb-3 px-3.5" style={{ gridTemplateColumns: `repeat(${Math.min(buttons.length, 4)}, minmax(0, 1fr))` }}>
       {buttons.slice(0, 4).map((b) => (
@@ -271,12 +267,10 @@ function QuickButtons({ channel, info, go }: { channel: Channel; info: ConvoInfo
 
 function chatItems(channel: Channel, info: ConvoInfo, go: (p: string | null) => void): MenuItem[] {
   const s = getState();
-  const items: MenuItem[] = [];
-  items.push({ label: 'Open in a new tab', icon: <AppWindow size={16} />, onClick: () => go(dropChatTab(convoPath(info))) });
+  const items: MenuItem[] = [{ label: 'Open in a new tab', icon: <AppWindow size={16} />, onClick: () => go(dropChatTab(convoPath(info))) }];
   if (info.type === 'voice' || channel.guildId) {
     const perms = guildPerms(s, channel.guildId);
-    const extra = channelMenu(channel, perms, info.unread);
-    items.push(...extra);
+    items.push(...channelMenu(channel, perms, info.unread));
     return items;
   }
   if (info.unread && channel.lastMessageId) {
@@ -354,7 +348,7 @@ function chatItems(channel: Channel, info: ConvoInfo, go: (p: string | null) => 
 }
 
 /** The newest pictures from this chat (out of the messages already loaded), one click from full size. */
-function SharedPictures({ channelId }: { channelId: string }) {
+export function SharedPictures({ channelId }: { channelId: string }) {
   const pics = useStore((s) => {
     const out: Attachment[] = [];
     const items = s.messages[channelId]?.items ?? [];
@@ -363,15 +357,20 @@ function SharedPictures({ channelId }: { channelId: string }) {
   }, jsonEq);
   if (!pics.length) return null;
   return (
-    <section className="side-part px-4 py-4">
-      <h3 className="pb-2 text-[12px] font-medium text-shade">Pictures shared here</h3>
-      <div className="grid grid-cols-3 gap-1.5">
+    <section>
+      <h3 className="sky-small">Pictures shared here</h3>
+      <div className="sky-pics">
         {pics.map((a) => (
-          <button key={a.id} type="button" onClick={() => openModal({ type: 'image', src: a.previewUrl ?? a.url, original: a.url, name: a.filename })} className="press aspect-square rounded-control overflow-hidden bg-night-3" aria-label={`Open ${a.filename}`}>
+          <button key={a.id} type="button" onClick={() => openModal({ type: 'image', src: a.previewUrl ?? a.url, original: a.url, name: a.filename })} className="press" aria-label={`Open ${a.filename}`}>
             <img src={a.previewUrl ?? a.url} alt="" loading="lazy" className="w-full h-full object-cover" />
           </button>
         ))}
       </div>
     </section>
   );
+}
+
+/** Whether a chat has its people beside it. A room's own page already is its people. */
+export function hasSide(channel: Channel) {
+  return channel.type !== 'voice';
 }

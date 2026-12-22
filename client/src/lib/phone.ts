@@ -26,3 +26,8 @@ export function useQuery(q: string): boolean {
   }, [q]);
   return on;
 }
+
+/** Wide enough for the one panel beside an open chat. */
+export function useIsWide(): boolean {
+  return useQuery('(min-width: 1180px)');
+}

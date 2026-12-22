@@ -436,7 +436,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
 
   const over = text.length > Limits.MESSAGE_MAX - 200;
   return (
-    <div className="px-3 sm:px-6 md:px-8 shrink-0 relative" ref={box}>
+    <div className="composer-wrap px-3 sm:px-6 md:px-8 shrink-0 relative" ref={box}>
       {ac ? (
         <div className="pop-in absolute bottom-full left-3 right-3 sm:left-6 sm:right-6 md:left-8 md:right-8 mb-2 rounded-[16px] glass p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
           <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'People' : ac.kind === ':' ? `Emoji matching “${text.slice(ac.start + 1, ac.end)}”` : 'Topics'}</div>
