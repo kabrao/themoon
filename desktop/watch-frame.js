@@ -5,7 +5,7 @@
 // It only does three things:
 //   1. every second, report the <video> elements it can see in this frame (pure data)
 //   2. report play / pause / seeked / ratechange right away
-//   3. obey 4 commands from the app: play, pause, seek, rate
+//   3. obey 5 commands from the app: play, pause, seek, rate, full (full screen)
 'use strict';
 const { ipcRenderer } = require('electron');
 
@@ -117,11 +117,34 @@ ipcRenderer.on('watch:wake', async () => {
   await wake();
 });
 
+// Full screen: press the player's own button, so its controls come along. No button we know, or it
+// did nothing: the video itself, with the browser's plain controls while it's full.
+const FULL_BUTTONS = '.ytp-fullscreen-button, .jw-icon-fullscreen, .vjs-fullscreen-control, [data-plyr="fullscreen"], .art-control-fullscreen';
+async function goFull(v) {
+  if (document.fullscreenElement) return;
+  const btn = [...v.getRootNode().querySelectorAll(FULL_BUTTONS)].find((b) => b.getClientRects().length);
+  if (btn) {
+    btn.click();
+    await new Promise((r) => setTimeout(r, 400));
+    if (document.fullscreenElement) return;
+  }
+  await v.requestFullscreen();
+  const had = v.controls;
+  v.controls = true;
+  const back = () => {
+    if (document.fullscreenElement) return; // the event for going full can still arrive here
+    v.controls = had;
+    document.removeEventListener('fullscreenchange', back);
+  };
+  document.addEventListener('fullscreenchange', back);
+}
+
 ipcRenderer.on('watch:cmd', async (_e, cmd) => {
-  // Treat the command as data. Only these four actions exist.
+  // Treat the command as data. Only these five actions exist.
   if (!cmd || typeof cmd !== 'object') return;
   const v = findVideos()[Number(cmd.i)];
   if (!v) return;
+  if (cmd.action === 'full') return void goFull(v).catch(() => {}); // the site doesn't allow it
   ignoreUntil = Date.now() + 600;
   try {
     if (cmd.action === 'play') await v.play();

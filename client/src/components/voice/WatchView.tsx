@@ -1,10 +1,10 @@
 // Watch together, on screen: the page sits in the call where a stream would, with a slim bar above it
 // that says what's on and who has the remote.
 import { useEffect, useRef, useState } from 'react';
-import { Clapperboard, Hand, LogOut, Play, RotateCw, Square } from 'lucide-react';
+import { Clapperboard, Hand, LogOut, Maximize2, Play, RotateCw, Square } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, useStore } from '../../lib/store';
-import { desktopWatch, joinWatch, leaveWatch, placeCopy, reloadCopy, setFriendsControl, startWatch, useWatch, wakeCopy } from '../../voice/watch';
+import { desktopWatch, fullScreenCopy, joinWatch, leaveWatch, placeCopy, reloadCopy, setFriendsControl, startWatch, useWatch, wakeCopy } from '../../voice/watch';
 import { Button, Input, Popover, Switch, Tooltip } from '../ui';
 
 export function siteName(url: string): string {
@@ -126,6 +126,13 @@ export function WatchView({ guildId }: { guildId: string | null }) {
             <span className="hidden md:inline">Let friends control</span>
             <Switch checked={session.allowControl} onChange={setFriendsControl} label="Let friends control" />
           </label>
+        ) : null}
+        {w.joined && w.video && desktopWatch()?.fullScreen ? (
+          <Tooltip label="Full screen (Esc to leave)">
+            <button aria-label="Full screen" onClick={fullScreenCopy} className="press w-8 h-8 rounded-full flex items-center justify-center text-dust hover:text-snow hover:bg-night-4 shrink-0">
+              <Maximize2 size={15} />
+            </button>
+          </Tooltip>
         ) : null}
         {w.joined ? (
           <Tooltip label="Reload the page">

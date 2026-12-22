@@ -338,6 +338,15 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
     if (t == null || rate == null || at == null) return;
     follow({ t, rate, at, paused: s.paused === true });
   });
+  // Full screen from TheMoon's own button. Browsers only allow it right after a click, and that click
+  // was on TheMoon's page, so pass it on to the video's frame first. Focus goes along so Esc works.
+  ipcMain.on('watch:fullscreen', async (e) => {
+    const c = fromApp(e) && chosen();
+    if (!c || c.f.frame.isDestroyed()) return;
+    view.webContents.focus();
+    await c.f.frame.executeJavaScript('0', true).catch(() => {});
+    cmd({ action: 'full' });
+  });
   ipcMain.on('watch:reload', (e) => {
     if (fromApp(e) && view) view.webContents.reload();
   });

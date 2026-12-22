@@ -20,6 +20,8 @@ interface DesktopWatch {
   navigate(url: string): void;
   command(c: { action: 'play' | 'pause' | 'seek' | 'wake'; t?: number }): void;
   follow(s: { t: number; paused: boolean; rate: number; at: number }): void;
+  /** missing in desktop app 1.12.0 */
+  fullScreen?(): void;
   reload(): void;
   onEvent(cb: (m: any) => void): () => void;
 }
@@ -168,6 +170,9 @@ export function placeCopy(rect: DOMRect | null) {
 
 export function wakeCopy() {
   desktopWatch()?.command({ action: 'wake' });
+}
+export function fullScreenCopy() {
+  desktopWatch()?.fullScreen?.();
 }
 export function reloadCopy() {
   desktopWatch()?.reload();
