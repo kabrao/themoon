@@ -99,7 +99,7 @@ function setupGlobalPtt(ipcMain, getWin, isServerUrl) {
   };
 
   ipcMain.on('ptt:watch', (e, code) => {
-    if (!isServerUrl(e.senderFrame?.url || '')) return;
+    if (!isServerUrl(e.senderFrame?.url || '', e)) return;
     if (!uiohook || code == null) return stop();
     const next = parse(code);
     if (!next) return stop();

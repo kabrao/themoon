@@ -21,7 +21,7 @@ function setupVoiceHotkeys(ipcMain, getWin, isServerUrl) {
   };
 
   ipcMain.on('hotkeys:watch', (e, want) => {
-    if (!isServerUrl(e.senderFrame?.url || '')) return;
+    if (!isServerUrl(e.senderFrame?.url || '', e)) return;
     if (!want) return stop();
     if (on) return;
     on = true;

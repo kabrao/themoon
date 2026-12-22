@@ -657,6 +657,10 @@ describe('voice channels', () => {
     expect((await C.socket.emitWithAck('voice:join', { channelId: voiceCh.id, selfMute: true, selfDeaf: false, selfVideo: false, selfStream: false })).ok).toBe(true);
     expect((await B.socket.emitWithAck('watch:start', { url: 'javascript:alert(1)' })).ok).toBe(false);
     expect((await B.socket.emitWithAck('watch:start', { url: 'https://user:pw@example.com/x' })).ok).toBe(false);
+    // nothing on someone's own network (their router page) or this server itself
+    for (const url of ['http://192.168.0.1/', 'http://[::1]:8080/']) {
+      expect((await B.socket.emitWithAck('watch:start', { url })).ok).toBe(false);
+    }
     expect((await B.socket.emitWithAck('watch:start', { url: 'https://example.com/watch/1' })).ok).toBe(true);
     const ses = await C.waitFor('watch:session', (p) => p.channelId === voiceCh.id && p.session);
     expect(ses.session.hostId).toBe(bId);

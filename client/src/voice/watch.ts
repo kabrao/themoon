@@ -62,6 +62,13 @@ export const useWatch = createWithEqualityFn<WatchUI>()(() => ({
   error: null,
 }));
 
+const siteOf = (u: string) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, '');
+  } catch {
+    return 'that site';
+  }
+};
 const myId = () => getState().me?.id ?? null;
 const amLeader = () => {
   const s = useWatch.getState().session;
@@ -91,6 +98,11 @@ function measureClock(times = 5) {
 }
 
 // ---------------------------------------------------------------- opening and closing your copy
+
+/** Same page? (The part after # is only a place on the page.) */
+const sameUrl = (a: string, b: string) => a.split('#')[0] === b.split('#')[0];
+let navTimer: number | undefined;
+let corrections: number[] = []; // when we last sent a friend's copy back to the leader's page
 
 let quietUntil = 0; // after asking the leader for something, don't snap back for a moment
 let loadedAt = 0; // when we last told the copy to load a page (it may redirect a moment later)
@@ -171,8 +183,9 @@ function onSession({ channelId, session }: { channelId: string; session: WatchSe
     if (before.joined) closeCopy();
     return;
   }
-  // The leader moved to another page (or episode): friends' copies follow.
-  if (before.joined && session.hostId !== myId() && session.url !== before.url) {
+  // The leader moved to another page (or episode): friends' copies follow. (Only when the leader's
+  // page changed: a friend's copy may sit on a slightly different address after a redirect.)
+  if (before.joined && session.hostId !== myId() && !sameUrl(session.url, before.session?.url ?? '') && !sameUrl(session.url, before.url)) {
     useWatch.setState({ url: session.url });
     loadedAt = Date.now();
     desktopWatch()?.navigate(session.url);
@@ -233,27 +246,40 @@ function onCopyEvent(m: any) {
     // Not allowed: the next update from the leader puts your copy back.
   } else if (m.kind === 'nav') {
     const url = String(m.url || '');
-    useWatch.setState({ title: String(m.title || '') });
-    if (!url || url === w.url) return;
+    const title = String(m.title || '');
+    useWatch.setState({ title, error: null });
+    if (!url) return;
     if (leader) {
+      // Tell everyone, once things settle (some sites rewrite their address a few times while loading).
       useWatch.setState({ url });
-      getSocket()?.emit('watch:nav', { url, title: String(m.title || '') });
-    } else if (w.session && url !== w.session.url && Date.now() - loadedAt > 4000) {
-      if (w.session.allowControl) {
-        quietUntil = Date.now() + 1500;
-        useWatch.setState({ url });
-        getSocket()?.emit('watch:req', { action: 'nav', url });
-      } else {
-        // Only the leader changes the page: go back to theirs.
-        const back = w.session.url;
-        window.setTimeout(() => {
-          loadedAt = Date.now();
-          desktopWatch()?.navigate(back);
-        }, 300);
-      }
-    } else {
-      useWatch.setState({ url });
+      window.clearTimeout(navTimer);
+      navTimer = window.setTimeout(() => {
+        const s = useWatch.getState();
+        if (amLeader() && s.session && (!sameUrl(s.url, s.session.url) || (s.title && s.title !== s.session.title))) getSocket()?.emit('watch:nav', { url: s.url, title: s.title });
+      }, 1200);
+      return;
     }
+    useWatch.setState({ url });
+    const ses = w.session;
+    // Same page as the leader, a redirect right after we loaded it, or the site changing its own
+    // address: nothing to do.
+    if (!ses || sameUrl(url, ses.url) || Date.now() - loadedAt < 4000 || !m.byUser) return;
+    if (ses.allowControl) {
+      quietUntil = Date.now() + 1500;
+      getSocket()?.emit('watch:req', { action: 'nav', url });
+      return;
+    }
+    // Only the leader changes the page: go back to theirs (but never fight the page forever).
+    corrections = corrections.filter((t) => Date.now() - t < 60_000);
+    if (corrections.length >= 3) return;
+    corrections.push(Date.now());
+    const back = ses.url;
+    window.setTimeout(() => {
+      loadedAt = Date.now();
+      desktopWatch()?.navigate(back);
+    }, 300);
+  } else if (m.kind === 'refused') {
+    useWatch.setState({ error: `Your copy can’t follow to ${siteOf(String(m.url || ''))}. Ask whoever started it to start it again there.` });
   } else if (m.kind === 'crashed' || m.kind === 'failed') {
     useWatch.setState({ error: m.kind === 'crashed' ? 'The page crashed. Reload it.' : 'The page didn’t load.' });
   }

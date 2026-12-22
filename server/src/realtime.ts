@@ -305,14 +305,35 @@ export function usersInVoiceChannel(channelId: string): string[] {
 
 // One session per call, kept in memory only: a restart ends it (people just start it again).
 const watches = new Map<string, WatchSession>();
+/** When each session's leader last showed signs of life (their app talks every second or so). */
+const watchSeen = new Map<string, number>();
+const WATCH_SILENT_MS = 75_000;
 
-/** A web page anyone may open: http(s) only, no passwords in it, not too long. */
+/**
+ * Addresses in someone's own home or company network, or this server: a call member mustn't be
+ * able to make friends' apps open their router page (or TheMoon itself) in the watch view.
+ */
+function isLocalHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (h === 'localhost' || /\.(localhost|local|internal|lan|home|arpa)$/.test(h) || !h.includes('.') && !h.includes(':')) return true;
+  if (h === new URL(config.publicUrl).hostname.toLowerCase()) return true;
+  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  if (h.includes(':')) return h === '::' || h === '::1' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || h.startsWith('::ffff:');
+  return false;
+}
+
+/** A web page anyone may open: http(s) only, no passwords in it, not on a local network, not too long. */
 export function cleanWatchUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length > 2000) return null;
   try {
     const u = new URL(raw.trim());
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
     if (u.username || u.password) return null;
+    if (isLocalHost(u.hostname) && process.env.WATCH_ALLOW_LOCAL !== '1') return null;
     return u.toString();
   } catch {
     return null;
@@ -335,9 +356,19 @@ function endWatchFor(userId: string, channelId?: string) {
   for (const [cid, w] of watches) {
     if (w.hostId !== userId || (channelId && cid !== channelId)) continue;
     watches.delete(cid);
+    watchSeen.delete(cid);
     emitWatchSession(cid, [userId]);
   }
 }
+
+// A leader whose app went quiet (closed the page, crashed, reloaded and never reopened it) doesn't
+// keep the room's watch together forever.
+setInterval(() => {
+  const now = Date.now();
+  for (const [cid, w] of watches) {
+    if (now - (watchSeen.get(cid) ?? 0) > WATCH_SILENT_MS) endWatchFor(w.hostId, cid);
+  }
+}, 15_000).unref();
 
 /** Your session, if you're in a call with one, checked against who is really in the call. */
 function watchOf(userId: string): { me: InternalVoice; w: WatchSession | null } | null {
@@ -346,9 +377,11 @@ function watchOf(userId: string): { me: InternalVoice; w: WatchSession | null } 
   const w = watches.get(me.channelId) ?? null;
   if (w && voice.get(w.hostId)?.channelId !== me.channelId) {
     watches.delete(me.channelId);
+    watchSeen.delete(me.channelId);
     emitWatchSession(me.channelId);
     return { me, w: null };
   }
+  if (w && w.hostId === userId) watchSeen.set(me.channelId, Date.now());
   return { me, w };
 }
 
@@ -842,6 +875,7 @@ async function onConnection(socket: Sock) {
     if (!url) return reply({ ok: false, error: 'That doesn’t look like a web address.' });
     if (cur.w && cur.w.hostId !== userId) return reply({ ok: false, error: 'Someone is already leading watch together here.' });
     watches.set(cur.me.channelId, { channelId: cur.me.channelId, hostId: userId, url, title: cleanTitle(p?.title), allowControl: cur.w?.allowControl ?? false, startedAt: new Date().toISOString() });
+    watchSeen.set(cur.me.channelId, Date.now());
     emitWatchSession(cur.me.channelId);
     reply({ ok: true });
   });

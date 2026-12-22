@@ -210,7 +210,9 @@ function createWindow() {
 
 // ---------------------------------------------------------------- permissions
 
-function isServerUrl(u) {
+/** Is this URL on your TheMoon server? With e (an IPC message), also: did it come from TheMoon's own window? */
+function isServerUrl(u, e) {
+  if (e && (!win || win.isDestroyed() || e.sender !== win.webContents)) return false;
   try {
     return !!serverOrigin() && new URL(u).origin === serverOrigin();
   } catch {
@@ -438,7 +440,7 @@ app.whenReady().then(() => {
   voiceHotkeys = setupVoiceHotkeys(ipcMain, () => win, isServerUrl);
   activityWatch = setupActivity(ipcMain, () => win, isServerUrl);
   watchTogether = setupWatch(ipcMain, () => win, isServerUrl);
-  ipcMain.handle('capture:shield', (e, on) => (isServerUrl(e.senderFrame?.url || '') ? setCaptureShield(on) : 'screen'));
+  ipcMain.handle('capture:shield', (e, on) => (isServerUrl(e.senderFrame?.url || '', e) ? setCaptureShield(on) : 'screen'));
   updates = setupUpdates({
     getWindow: () => win,
     serverOrigin,

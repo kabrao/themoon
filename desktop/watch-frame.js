@@ -12,6 +12,7 @@ const { ipcRenderer } = require('electron');
 const isTop = window === window.top;
 let ignoreUntil = 0; // echo guard: events right after a remote command are ours, not the user's
 let lastVideos = [];
+let lastSeek = { t: -1, at: 0 }; // our last jump: its "seeked" can arrive late on slow video
 
 // Find videos, including inside open shadow roots (closed ones can't be reached).
 function findVideos(root = document, out = []) {
@@ -66,7 +67,7 @@ for (const type of ['play', 'pause', 'seeked', 'ratechange', 'waiting', 'playing
         i,
         t: v.currentTime,
         rate: v.playbackRate,
-        echo: Date.now() < ignoreUntil,
+        echo: Date.now() < ignoreUntil || (type === 'seeked' && Date.now() - lastSeek.at < 15000 && Math.abs(v.currentTime - lastSeek.t) < 1.5),
       });
     },
     true,
@@ -125,8 +126,10 @@ ipcRenderer.on('watch:cmd', async (_e, cmd) => {
   try {
     if (cmd.action === 'play') await v.play();
     else if (cmd.action === 'pause') v.pause();
-    else if (cmd.action === 'seek' && Number.isFinite(cmd.t)) v.currentTime = Math.max(0, cmd.t);
-    else if (cmd.action === 'rate' && cmd.rate >= 0.5 && cmd.rate <= 2) v.playbackRate = cmd.rate;
+    else if (cmd.action === 'seek' && Number.isFinite(cmd.t)) {
+      lastSeek = { t: Math.max(0, cmd.t), at: Date.now() };
+      v.currentTime = lastSeek.t;
+    } else if (cmd.action === 'rate' && cmd.rate >= 0.25 && cmd.rate <= 4) v.playbackRate = cmd.rate;
   } catch {
     /* the player refused (autoplay rules, still loading): the next sync tick tries again */
   }

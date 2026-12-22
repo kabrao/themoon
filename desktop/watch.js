@@ -13,12 +13,18 @@ const path = require('node:path');
 
 const PARTITION = 'watch-together'; // no "persist:": cookies and logins are gone when the app quits
 
-const siteOf = (u) => {
+// The site a page belongs to: its host without "www.". Pages on the same host or under it
+// (m.youtube.com under youtube.com) count as the same site; anything else is another site.
+const hostOf = (u) => {
   try {
-    return new URL(u).hostname.split('.').slice(-2).join('.');
+    return new URL(u).hostname.toLowerCase().replace(/^www\./, '');
   } catch {
     return '';
   }
+};
+const sameSite = (u, site) => {
+  const h = hostOf(u);
+  return !!h && !!site && (h === site || h.endsWith('.' + site) || site.endsWith('.' + h));
 };
 const isWeb = (u) => /^https?:\/\//i.test(String(u || ''));
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
@@ -27,8 +33,9 @@ let sealed = null;
 function sealedSession() {
   if (sealed) return sealed;
   const ses = session.fromPartition(PARTITION);
-  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  ses.setPermissionCheckHandler(() => false);
+  // nothing but the player's own full screen button
+  ses.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'fullscreen'));
+  ses.setPermissionCheckHandler((_wc, perm) => perm === 'fullscreen');
   ses.setDevicePermissionHandler(() => false);
   ses.setDisplayMediaRequestHandler((_req, cb) => cb({}));
   ses.on('will-download', (e) => e.preventDefault());
@@ -52,6 +59,9 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
   let page = null; // { site, url, frames: Map, chosen, nudging, lastWake }
   let bounds = null;
   let tick = null;
+  let fullScreen = false;
+  let offResize = null;
+  let lastInput = 0; // when the person last clicked or typed on the page
 
   const fromApp = (e) => {
     const win = getWindow();
@@ -65,6 +75,8 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
   function close() {
     clearInterval(tick);
     tick = null;
+    bounds = null;
+    fullScreen = false;
     const win = getWindow();
     if (view) {
       try {
@@ -78,6 +90,8 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
         /* already gone */
       }
     }
+    if (offResize) offResize();
+    offResize = null;
     view = null;
     page = null;
   }
@@ -85,6 +99,11 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
   function layout() {
     const win = getWindow();
     if (!view || !win || win.isDestroyed()) return;
+    if (fullScreen) {
+      const [width, height] = win.getContentSize();
+      view.setBounds({ x: 0, y: 0, width, height });
+      return view.setVisible(true);
+    }
     if (!bounds) return view.setVisible(false);
     const z = win.webContents.getZoomFactor() || 1;
     view.setBounds({ x: Math.round(bounds.x * z), y: Math.round(bounds.y * z), width: Math.max(0, Math.round(bounds.width * z)), height: Math.max(0, Math.round(bounds.height * z)) });
@@ -191,13 +210,20 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
       view.setBackgroundColor('#000000');
       view.setVisible(false);
       win.contentView.addChildView(view);
+      const onResize = () => fullScreen && layout();
+      win.on('resize', onResize);
+      offResize = () => {
+        if (!win.isDestroyed()) win.removeListener('resize', onResize);
+      };
       const wc = view.webContents;
       page = { site: '', url: '', frames: new Map(), chosen: null, nudging: false, lastWake: 0, drift: null };
 
       wc.setWindowOpenHandler(() => ({ action: 'deny' })); // pop-up ads
       const guard = (e, url2, isMain = true) => {
         if (!isMain || !page) return;
-        if (!isWeb(url2) || (page.site && siteOf(url2) !== page.site)) e.preventDefault(); // redirects to other sites
+        // other sites are blocked (pop-under ads love redirects), except while the first page loads:
+        // short links like youtu.be hop to the real site, and that becomes the site
+        if (!isWeb(url2) || (page.site && !sameSite(url2, page.site))) e.preventDefault();
       };
       wc.on('will-navigate', (e, legacyUrl) => guard(e, e.url || legacyUrl));
       wc.on('will-redirect', (e, legacyUrl, _i, legacyMain) => guard(e, e.url || legacyUrl, e.isMainFrame ?? legacyMain));
@@ -207,22 +233,28 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
       wc.on('render-process-gone', () => tell({ kind: 'crashed' }));
       // The player's own full screen fills the whole window; Esc gives it back.
       wc.on('enter-html-full-screen', () => {
-        const w = getWindow();
-        if (view && w && !w.isDestroyed()) {
-          const [width, height] = w.getContentSize();
-          view.setBounds({ x: 0, y: 0, width, height });
-        }
+        fullScreen = true;
+        layout();
       });
-      wc.on('leave-html-full-screen', layout);
-      const onNav = (u) => {
+      wc.on('leave-html-full-screen', () => {
+        fullScreen = false;
+        layout();
+      });
+      // Only real clicks and key presses count as the person's own play / pause / jump. The player
+      // also pauses and seeks by itself (ads, buffering, our own catch-up jumps landing late).
+      wc.on('input-event', (_e, ev) => {
+        if (/^(mouseDown|rawKeyDown|keyDown|gestureTap|touchStart)$/.test(ev.type)) lastInput = Date.now();
+      });
+      const onNav = (u, inPage) => {
         if (!page) return;
+        if (!page.site) page.site = hostOf(u); // the first page that loaded (after any redirects)
         page.url = u;
         page.frames.clear();
         page.chosen = null;
-        tell({ kind: 'nav', url: u, title: wc.getTitle() });
+        tell({ kind: 'nav', url: u, title: wc.getTitle(), inPage: !!inPage, byUser: Date.now() - lastInput < 3000 });
       };
-      wc.on('did-navigate', (_e, u) => onNav(u));
-      wc.on('did-navigate-in-page', (_e, u, isMain) => isMain && onNav(u));
+      wc.on('did-navigate', (_e, u) => onNav(u, false));
+      wc.on('did-navigate-in-page', (_e, u, isMain) => isMain && onNav(u, true));
       wc.on('page-title-updated', (_e, title) => page && tell({ kind: 'nav', url: page.url, title }));
 
       // Our frame script only. webContents.ipc is this page's alone, but a hacked page could still
@@ -244,7 +276,7 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
         page.frames.set(keyOf(e.senderFrame), { frame: e.senderFrame, videos, at: Date.now() });
       });
       wc.ipc.on('watch:media', (e, m) => {
-        if (!page || !e.senderFrame || !m || m.echo) return;
+        if (!page || !e.senderFrame || !m || m.echo || Date.now() - lastInput > 1500) return;
         const c = chosen();
         if (!c || page.chosen.key !== keyOf(e.senderFrame) || page.chosen.i !== m.i) return; // not the main video
         const action = m.type === 'seeked' ? 'seek' : m.type;
@@ -263,7 +295,9 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
         });
       }, 1000);
     }
-    page.site = siteOf(url);
+    page.site = ''; // set from where the page lands
+    page.frames.clear();
+    page.chosen = null;
     void view.webContents.loadURL(url).catch(() => tell({ kind: 'failed' }));
     layout();
   }
@@ -286,7 +320,7 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
   // Follow the leader to another page of the same site.
   ipcMain.on('watch:navigate', (e, url) => {
     if (!fromApp(e) || !view || !page || !isWeb(url) || String(url).length > 2000) return;
-    if (page.site && siteOf(url) !== page.site) return;
+    if (page.site && !sameSite(url, page.site)) return tell({ kind: 'refused', url: String(url) });
     if (page.url !== url) void view.webContents.loadURL(String(url)).catch(() => {});
   });
   ipcMain.on('watch:cmd', (e, c) => {
