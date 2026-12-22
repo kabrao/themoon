@@ -59,7 +59,8 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
   let page = null; // { site, url, frames: Map, chosen, nudging, lastWake }
   let bounds = null;
   let tick = null;
-  let fullScreen = false;
+  let fullScreen = false; // the player's own full screen button
+  let bigScreen = false; // TheMoon's full screen button
   let offResize = null;
   let lastInput = 0; // when the person last clicked or typed on the page
 
@@ -77,6 +78,7 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
     tick = null;
     bounds = null;
     fullScreen = false;
+    setBig(false);
     const win = getWindow();
     if (view) {
       try {
@@ -99,7 +101,7 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
   function layout() {
     const win = getWindow();
     if (!view || !win || win.isDestroyed()) return;
-    if (fullScreen) {
+    if (fullScreen || bigScreen) {
       const [width, height] = win.getContentSize();
       view.setBounds({ x: 0, y: 0, width, height });
       return view.setVisible(true);
@@ -210,10 +212,15 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
       view.setBackgroundColor('#000000');
       view.setVisible(false);
       win.contentView.addChildView(view);
-      const onResize = () => fullScreen && layout();
+      const onResize = () => (fullScreen || bigScreen) && layout();
       win.on('resize', onResize);
+      // left full screen some other way (F11, the window manager): put the page back in the call
+      const onLeave = () => bigScreen && !fullScreen && ((bigScreen = false), layout(), tell({ kind: 'big', on: false }));
+      win.on('leave-full-screen', onLeave);
       offResize = () => {
-        if (!win.isDestroyed()) win.removeListener('resize', onResize);
+        if (win.isDestroyed()) return;
+        win.removeListener('resize', onResize);
+        win.removeListener('leave-full-screen', onLeave);
       };
       const wc = view.webContents;
       page = { site: '', url: '', frames: new Map(), chosen: null, nudging: false, lastWake: 0, drift: null };
@@ -239,6 +246,13 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
       wc.on('leave-html-full-screen', () => {
         fullScreen = false;
         layout();
+      });
+      // Esc leaves TheMoon's full screen (the page has the keyboard while it fills the screen).
+      wc.on('before-input-event', (e, input) => {
+        if (bigScreen && !fullScreen && input.type === 'keyDown' && input.key === 'Escape') {
+          e.preventDefault();
+          setBig(false);
+        }
       });
       // Only real clicks and key presses count as the person's own play / pause / jump. The player
       // also pauses and seeks by itself (ads, buffering, our own catch-up jumps landing late).
@@ -337,6 +351,19 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
     const at = num(s.at, 0, 1e15);
     if (t == null || rate == null || at == null) return;
     follow({ t, rate, at, paused: s.paused === true });
+  });
+  // The whole screen for the page (TheMoon's own button, for players without one), or back.
+  function setBig(on) {
+    if (bigScreen === !!on) return;
+    bigScreen = !!on;
+    const win = getWindow();
+    if (win && !win.isDestroyed()) win.setFullScreen(bigScreen);
+    layout();
+    if (bigScreen && view) view.webContents.focus();
+    tell({ kind: 'big', on: bigScreen });
+  }
+  ipcMain.on('watch:big', (e, on) => {
+    if (fromApp(e) && view) setBig(on === true);
   });
   ipcMain.on('watch:reload', (e) => {
     if (fromApp(e) && view) view.webContents.reload();

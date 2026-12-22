@@ -21,6 +21,7 @@ interface DesktopWatch {
   command(c: { action: 'play' | 'pause' | 'seek' | 'wake'; t?: number }): void;
   follow(s: { t: number; paused: boolean; rate: number; at: number }): void;
   reload(): void;
+  fullScreen?(on: boolean): void;
   onEvent(cb: (m: any) => void): () => void;
 }
 
@@ -50,6 +51,8 @@ interface WatchUI {
   /** friends: how far you are from the leader, in seconds (+ ahead, - behind) */
   drift: number | null;
   error: string | null;
+  /** the page fills the whole screen */
+  big: boolean;
 }
 
 export const useWatch = createWithEqualityFn<WatchUI>()(() => ({
@@ -60,6 +63,7 @@ export const useWatch = createWithEqualityFn<WatchUI>()(() => ({
   video: null,
   drift: null,
   error: null,
+  big: false,
 }));
 
 const siteOf = (u: string) => {
@@ -123,7 +127,7 @@ function openCopy(url: string) {
 function closeCopy() {
   desktopWatch()?.close();
   window.clearInterval(clockTimer);
-  useWatch.setState({ joined: false, url: '', title: '', video: null, drift: null });
+  useWatch.setState({ joined: false, url: '', title: '', video: null, drift: null, big: false });
 }
 
 /** Start watching a page in your call. Returns an error to show, or null. */
@@ -168,6 +172,9 @@ export function placeCopy(rect: DOMRect | null) {
 
 export function wakeCopy() {
   desktopWatch()?.command({ action: 'wake' });
+}
+export function fullScreenCopy(on: boolean) {
+  desktopWatch()?.fullScreen?.(on);
 }
 export function reloadCopy() {
   desktopWatch()?.reload();
@@ -278,6 +285,8 @@ function onCopyEvent(m: any) {
       loadedAt = Date.now();
       desktopWatch()?.navigate(back);
     }, 300);
+  } else if (m.kind === 'big') {
+    useWatch.setState({ big: !!m.on });
   } else if (m.kind === 'refused') {
     useWatch.setState({ error: `Your copy can’t follow to ${siteOf(String(m.url || ''))}. Ask whoever started it to start it again there.` });
   } else if (m.kind === 'crashed' || m.kind === 'failed') {
