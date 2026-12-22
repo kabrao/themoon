@@ -1,0 +1,80 @@
+<!doctype html><html><body style="margin:0;background:#000;color:#fff;font:16px sans-serif;overflow:hidden">
+<canvas id="c" style="position:fixed;inset:0;width:100vw;height:100vh"></canvas>
+<div id="s" style="position:fixed;left:20px;bottom:20px;background:#000c;padding:8px 12px;font-size:20px">Testing encoders… don't touch anything (about 3 minutes)</div>
+<script>
+// Busy, game-like picture so the screen keeps changing (text + motion), unless "still" is on.
+const c = document.getElementById('c'); const g = c.getContext('2d'); let still = false; let t0 = performance.now();
+function draw(now) {
+  c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio;
+  if (!still) {
+    const t = (now - t0) / 1000;
+    for (let i = 0; i < 24; i++) { g.fillStyle = `hsl(${(i * 15 + t * 90) % 360} 70% 45%)`; g.fillRect(((i * 97 + t * 400) % c.width), (i * 53 % c.height), 220, 160); }
+    g.fillStyle = '#fff'; g.font = `${18 * devicePixelRatio}px monospace`;
+    for (let y = 0; y < 30; y++) g.fillText(`line ${y} ${(t * 1000 + y * 37).toFixed(0)} the quick brown fox jumps over the lazy dog 0123456789`, 30, (y + 1) * 34 * devicePixelRatio + ((t * 120) % 34));
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const status = (m) => { document.getElementById('s').textContent = m; probe.progress(m); };
+
+function pickCodec(mime, profile) {
+  return RTCRtpSender.getCapabilities('video').codecs.filter((x) => x.mimeType.toLowerCase() === mime && (!profile || (x.sdpFmtpLine || '').includes('profile-level-id=' + profile)) && (!/h264/i.test(mime) || (x.sdpFmtpLine || '').includes('packetization-mode=1')));
+}
+
+async function run(stream, cfg, secs = 15) {
+  const codecs = pickCodec(cfg.mime, cfg.profile);
+  if (!codecs.length) return { ...cfg, skipped: 'codec not offered by this app' };
+  const track = stream.getVideoTracks()[0].clone();
+  track.contentHint = cfg.hint || 'detail';
+  const a = new RTCPeerConnection(); const b = new RTCPeerConnection();
+  a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate); b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate);
+  const encodings = cfg.layers ? [{ rid: 'h', maxBitrate: cfg.bitrate, maxFramerate: cfg.fps }, { rid: 'm', scaleResolutionDownBy: 1.5, maxBitrate: 1_500_000, maxFramerate: 30 }] : [{ maxBitrate: cfg.bitrate, maxFramerate: cfg.fps }];
+  const tr = a.addTransceiver(track, { direction: 'sendonly', sendEncodings: encodings });
+  tr.setCodecPreferences(codecs);
+  let got = 0; b.ontrack = (e) => { const v = document.createElement('video'); v.muted = true; v.srcObject = new MediaStream([e.track]); v.play(); const cb = () => { got++; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); };
+  const offer = await a.createOffer(); await a.setLocalDescription(offer);
+  if (cfg.layers) { /* simulcast needs an SFU; for loopback we keep the first layer only via the receiver */ }
+  await b.setRemoteDescription(a.localDescription); const ans = await b.createAnswer(); await b.setLocalDescription(ans); await a.setRemoteDescription(b.localDescription);
+  const p = tr.sender.getParameters(); p.degradationPreference = cfg.fps >= 60 ? 'balanced' : 'maintain-resolution'; await tr.sender.setParameters(p).catch(() => {});
+  await sleep(4000); // warm up
+  const snap = async () => { const r = []; (await tr.sender.getStats()).forEach((s) => s.type === 'outbound-rtp' && r.push(s)); const codec = []; (await tr.sender.getStats()).forEach((s) => s.type === 'codec' && codec.push(s.sdpFmtpLine)); return { r, codec }; };
+  const s0 = await snap(); const got0 = got; const t0 = performance.now();
+  await sleep(secs * 1000);
+  const s1 = await snap(); const dt = (performance.now() - t0) / 1000;
+  const layers = s1.r.map((x) => { const y = s0.r.find((z) => z.id === x.id) || {}; const frames = x.framesEncoded - (y.framesEncoded || 0); return { rid: x.rid, impl: x.encoderImplementation, gpu: x.powerEfficientEncoder, size: `${x.frameWidth}x${x.frameHeight}`, fps: +(frames / dt).toFixed(1), mbps: +(((x.bytesSent - (y.bytesSent || 0)) * 8) / dt / 1e6).toFixed(2), encodeMsPerFrame: frames ? +(((x.totalEncodeTime - (y.totalEncodeTime || 0)) * 1000) / frames).toFixed(2) : null, limit: x.qualityLimitationReason }; });
+  a.close(); b.close(); track.stop();
+  return { ...cfg, negotiated: s1.codec[0], layers, receivedFps: +((got - got0) / dt).toFixed(1) };
+}
+
+(async () => {
+  const results = [];
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: 60 }, audio: false });
+    const st = stream.getVideoTracks()[0].getSettings();
+    results.push({ capture: `${st.width}x${st.height}@${st.frameRate}`, h264Offered: pickCodec('video/h264').map((x) => x.sdpFmtpLine) });
+    // How often the screen capture itself gives frames: busy vs still.
+    for (const mode of ['busy', 'still']) {
+      still = mode === 'still'; await sleep(1000);
+      const v = document.createElement('video'); v.muted = true; v.srcObject = new MediaStream([stream.getVideoTracks()[0].clone()]); await v.play();
+      let n = 0; const cb = () => { n++; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb);
+      await sleep(5000); results.push({ captureFps: mode, fps: +(n / 5).toFixed(1) }); v.srcObject.getTracks().forEach((t) => t.stop());
+    }
+    still = false;
+    const tests = [
+      { name: 'VP8 1080p60 (today)', mime: 'video/vp8', fps: 60, bitrate: 8_000_000, hint: 'motion' },
+      { name: 'VP8 1080p30 (today)', mime: 'video/vp8', fps: 30, bitrate: 5_000_000 },
+      { name: 'H.264 constrained baseline 42e01f (what LiveKit picks)', mime: 'video/h264', profile: '42e01f', fps: 60, bitrate: 8_000_000, hint: 'motion' },
+      { name: 'H.264 baseline 42001f', mime: 'video/h264', profile: '42001f', fps: 60, bitrate: 8_000_000, hint: 'motion' },
+      { name: 'H.264 main 4d001f', mime: 'video/h264', profile: '4d001f', fps: 60, bitrate: 8_000_000, hint: 'motion' },
+      { name: 'H.264 high 640c1f', mime: 'video/h264', profile: '640c1f', fps: 60, bitrate: 8_000_000, hint: 'motion' },
+      { name: 'H.264 high 64001f', mime: 'video/h264', profile: '64001f', fps: 60, bitrate: 8_000_000, hint: 'motion' },
+      { name: 'VP9 1080p60', mime: 'video/vp9', fps: 60, bitrate: 8_000_000, hint: 'motion' },
+      { name: 'AV1 1080p60', mime: 'video/av1', fps: 60, bitrate: 8_000_000, hint: 'motion' },
+    ];
+    for (const t of tests) { status(`Testing ${t.name}…`); try { results.push(await run(stream, t)); } catch (e) { results.push({ ...t, error: String(e) }); } }
+    stream.getTracks().forEach((t) => t.stop());
+  } catch (e) { results.push({ error: String(e) }); }
+  probe.done(results);
+})();
+</script></body></html>
