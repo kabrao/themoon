@@ -400,6 +400,12 @@ export interface ServerToClientEvents {
   /** Tells this client to drop its voice connection (joined elsewhere, kicked, etc.) */
   'voice:force-leave': (p: { reason: string }) => void;
 
+  /** The watch session in your call started, changed or ended (null) */
+  'watch:session': (p: { channelId: Snowflake; session: WatchSession | null }) => void;
+  'watch:state': (p: { channelId: Snowflake } & WatchState) => void;
+  /** To the leader only: a friend asks for something */
+  'watch:req': (p: { from: Snowflake } & WatchRequest) => void;
+
   'call:update': (c: CallState) => void;
   'call:delete': (p: { channelId: Snowflake }) => void;
 
@@ -407,6 +413,33 @@ export interface ServerToClientEvents {
   'relationship:update': (p: { relationship: Relationship; user: PublicUser }) => void;
   'block:update': (p: { userId: Snowflake; blocked: boolean; user?: PublicUser }) => void;
   'relationship:remove': (p: { userId: Snowflake }) => void;
+}
+
+/** Watching a page together in a call (desktop app): one person opens it, everyone's copy follows. */
+export interface WatchSession {
+  channelId: Snowflake;
+  /** the person who started it and leads it */
+  hostId: Snowflake;
+  url: string;
+  title: string;
+  /** friends may play, pause, jump and change the episode too */
+  allowControl: boolean;
+  startedAt: string;
+}
+
+/** Where the leader's video is. at: the server's clock (ms) when this was true. */
+export interface WatchState {
+  t: number;
+  paused: boolean;
+  rate: number;
+  at: number;
+}
+
+/** A friend asks the leader to do something (only passed on while friends may control). */
+export interface WatchRequest {
+  action: 'play' | 'pause' | 'seek' | 'nav';
+  t?: number;
+  url?: string;
 }
 
 export interface VoiceFlags {
@@ -424,6 +457,17 @@ export interface ClientToServerEvents {
   /** A viewer tells the person sharing what their stream really looks like on the viewer's side. */
   'stream:seen': (p: StreamSeen & { to: Snowflake }) => void;
   'voice:leave': () => void;
+  /** Start watching a page in your call (you lead it). */
+  'watch:start': (p: { url: string; title?: string }, ack: (res: { ok: boolean; error?: string }) => void) => void;
+  'watch:stop': () => void;
+  /** The current session in your call, and the server's clock (also used to line clocks up). */
+  'watch:get': (ack: (res: { session: WatchSession | null; now: number }) => void) => void;
+  /** Leader only */
+  'watch:nav': (p: { url: string; title?: string }) => void;
+  'watch:state': (p: Omit<WatchState, 'at'>) => void;
+  'watch:control': (allowed: boolean) => void;
+  /** Friends: ask the leader (ignored unless friends may control) */
+  'watch:req': (p: WatchRequest) => void;
   'call:ring': (channelId: Snowflake) => void;
   'call:decline': (channelId: Snowflake) => void;
   'presence:idle': (idle: boolean) => void;

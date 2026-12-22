@@ -198,7 +198,7 @@ function setupActivity(ipcMain, getWin, isServerUrl) {
   };
 
   ipcMain.on('activity:watch', (e, want) => {
-    if (!isServerUrl(e.senderFrame?.url || '')) return;
+    if (!isServerUrl(e.senderFrame?.url || '', e)) return;
     if (!want || typeof want !== 'object') return end();
     opts = { browsers: want.browsers === true };
     if (stop) {

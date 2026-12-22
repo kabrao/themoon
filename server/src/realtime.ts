@@ -8,6 +8,7 @@ import type {
   ServerToClientEvents,
   StatusSetting,
   VoiceState,
+  WatchSession,
 } from '../../shared/types';
 import { Limits, Permissions, hasPermission } from '../../shared/types';
 import { channelAccess, guildAccess } from './access';
@@ -300,6 +301,90 @@ export function usersInVoiceChannel(channelId: string): string[] {
   return [...voice.values()].filter((v) => v.channelId === channelId).map((v) => v.userId);
 }
 
+// ---------------------------------------------------------------- watching together
+
+// One session per call, kept in memory only: a restart ends it (people just start it again).
+const watches = new Map<string, WatchSession>();
+/** When each session's leader last showed signs of life (their app talks every second or so). */
+const watchSeen = new Map<string, number>();
+const WATCH_SILENT_MS = 75_000;
+
+/**
+ * Addresses in someone's own home or company network, or this server: a call member mustn't be
+ * able to make friends' apps open their router page (or TheMoon itself) in the watch view.
+ */
+function isLocalHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (h === 'localhost' || /\.(localhost|local|internal|lan|home|arpa)$/.test(h) || !h.includes('.') && !h.includes(':')) return true;
+  if (h === new URL(config.publicUrl).hostname.toLowerCase()) return true;
+  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  if (h.includes(':')) return h === '::' || h === '::1' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h) || h.startsWith('::ffff:');
+  return false;
+}
+
+/** A web page anyone may open: http(s) only, no passwords in it, not on a local network, not too long. */
+export function cleanWatchUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 2000) return null;
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    if (u.username || u.password) return null;
+    if (isLocalHost(u.hostname) && process.env.WATCH_ALLOW_LOCAL !== '1') return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+const cleanTitle = (raw: unknown) => (typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 200) : '');
+
+function watchAudience(channelId: string): string[] {
+  return usersInVoiceChannel(channelId);
+}
+
+function emitWatchSession(channelId: string, extra: string[] = []) {
+  const session = watches.get(channelId) ?? null;
+  emitToUsers([...new Set([...watchAudience(channelId), ...extra])], 'watch:session', { channelId, session });
+}
+
+/** The leader left the call (or moved to another one): the session ends. */
+function endWatchFor(userId: string, channelId?: string) {
+  for (const [cid, w] of watches) {
+    if (w.hostId !== userId || (channelId && cid !== channelId)) continue;
+    watches.delete(cid);
+    watchSeen.delete(cid);
+    emitWatchSession(cid, [userId]);
+  }
+}
+
+// A leader whose app went quiet (closed the page, crashed, reloaded and never reopened it) doesn't
+// keep the room's watch together forever.
+setInterval(() => {
+  const now = Date.now();
+  for (const [cid, w] of watches) {
+    if (now - (watchSeen.get(cid) ?? 0) > WATCH_SILENT_MS) endWatchFor(w.hostId, cid);
+  }
+}, 15_000).unref();
+
+/** Your session, if you're in a call with one, checked against who is really in the call. */
+function watchOf(userId: string): { me: InternalVoice; w: WatchSession | null } | null {
+  const me = voice.get(userId);
+  if (!me) return null;
+  const w = watches.get(me.channelId) ?? null;
+  if (w && voice.get(w.hostId)?.channelId !== me.channelId) {
+    watches.delete(me.channelId);
+    watchSeen.delete(me.channelId);
+    emitWatchSession(me.channelId);
+    return { me, w: null };
+  }
+  if (w && w.hostId === userId) watchSeen.set(me.channelId, Date.now());
+  return { me, w };
+}
+
 /** Remove a user's voice state now (and tell their client to hang up if forceLeave). */
 export async function dropVoice(userId: string, opts: { forceLeave?: string; onlyChannelId?: string; onlyGuildId?: string } = {}) {
   const v = voice.get(userId);
@@ -309,6 +394,7 @@ export async function dropVoice(userId: string, opts: { forceLeave?: string; onl
   clearTimeout(voiceRemoval.get(userId));
   voiceRemoval.delete(userId);
   voice.delete(userId);
+  endWatchFor(userId, v.channelId);
   if (opts.forceLeave && io) io.to(v.socketId).emit('voice:force-leave', { reason: opts.forceLeave });
   emitVoice(v, 'voice:remove', { userId, channelId: v.channelId });
   if (!v.guildId) await callMaybeEnd(v.channelId);
@@ -637,6 +723,7 @@ async function handleVoiceJoin(socket: Sock, p: any, reply: Reply) {
   }
   if (prev && prev.channelId !== p.channelId) {
     voice.delete(userId);
+    endWatchFor(userId, prev.channelId);
     emitVoice(prev, 'voice:remove', { userId, channelId: prev.channelId });
     if (!prev.guildId) await callMaybeEnd(prev.channelId);
   }
@@ -778,6 +865,68 @@ async function onConnection(socket: Sock) {
     if (!me || me.socketId !== socket.id || !them || them.channelId !== me.channelId || !them.selfStream) return;
     const num = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
     io?.to(them.socketId).emit('stream:seen', { from: userId, width: num(p.width, 8192), height: num(p.height, 8192), fps: num(p.fps, 240), kbps: num(p.kbps, 100_000) });
+  });
+  socket.on('watch:start', (p, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    if (!allow(socket, 'watch:start', 5, 10_000)) return reply({ ok: false, error: 'Slow down a little.' });
+    const cur = watchOf(userId);
+    if (!cur || cur.me.socketId !== socket.id) return reply({ ok: false, error: 'Join a call first.' });
+    const url = cleanWatchUrl(p?.url);
+    if (!url) return reply({ ok: false, error: 'That doesn’t look like a web address.' });
+    if (cur.w && cur.w.hostId !== userId) return reply({ ok: false, error: 'Someone is already leading watch together here.' });
+    watches.set(cur.me.channelId, { channelId: cur.me.channelId, hostId: userId, url, title: cleanTitle(p?.title), allowControl: cur.w?.allowControl ?? false, startedAt: new Date().toISOString() });
+    watchSeen.set(cur.me.channelId, Date.now());
+    emitWatchSession(cur.me.channelId);
+    reply({ ok: true });
+  });
+  socket.on('watch:stop', () => {
+    if (!allow(socket, 'watch:stop', 5, 5000)) return;
+    const cur = watchOf(userId);
+    if (cur?.w && cur.w.hostId === userId) endWatchFor(userId, cur.me.channelId);
+  });
+  socket.on('watch:get', (ack) => {
+    if (typeof ack !== 'function' || !allow(socket, 'watch:get', 30, 10_000)) return;
+    ack({ session: watchOf(userId)?.w ?? null, now: Date.now() });
+  });
+  socket.on('watch:nav', (p) => {
+    if (!allow(socket, 'watch:nav', 10, 5000)) return;
+    const cur = watchOf(userId);
+    const url = cleanWatchUrl(p?.url);
+    if (!cur?.w || cur.w.hostId !== userId || cur.me.socketId !== socket.id || !url) return;
+    if (cur.w.url === url && cur.w.title === cleanTitle(p?.title)) return;
+    cur.w.url = url;
+    cur.w.title = cleanTitle(p?.title);
+    emitWatchSession(cur.me.channelId);
+  });
+  socket.on('watch:state', (p) => {
+    if (!allow(socket, 'watch:state', 20, 5000) || !p) return;
+    const cur = watchOf(userId);
+    if (!cur?.w || cur.w.hostId !== userId || cur.me.socketId !== socket.id) return;
+    const t = Number(p.t);
+    const rate = Number(p.rate);
+    if (!Number.isFinite(t) || t < 0 || t > 1e6 || !Number.isFinite(rate) || rate < 0.25 || rate > 4) return;
+    const others = watchAudience(cur.me.channelId).filter((id) => id !== userId);
+    emitToUsers(others, 'watch:state', { channelId: cur.me.channelId, t, paused: p.paused === true, rate, at: Date.now() });
+  });
+  socket.on('watch:control', (allowed) => {
+    if (!allow(socket, 'watch:control', 10, 5000)) return;
+    const cur = watchOf(userId);
+    if (!cur?.w || cur.w.hostId !== userId) return;
+    cur.w.allowControl = allowed === true;
+    emitWatchSession(cur.me.channelId);
+  });
+  socket.on('watch:req', (p) => {
+    if (!allow(socket, 'watch:req', 20, 5000) || !p) return;
+    const cur = watchOf(userId);
+    if (!cur?.w || !cur.w.allowControl || cur.w.hostId === userId || cur.me.socketId !== socket.id) return;
+    const action = p.action;
+    if (action === 'nav') {
+      const url = cleanWatchUrl(p.url);
+      if (url) emitToUsers([cur.w.hostId], 'watch:req', { from: userId, action, url });
+    } else if (action === 'play' || action === 'pause' || action === 'seek') {
+      const t = Number(p.t);
+      emitToUsers([cur.w.hostId], 'watch:req', { from: userId, action, ...(Number.isFinite(t) && t >= 0 && t <= 1e6 ? { t } : {}) });
+    }
   });
   socket.on('voice:leave', () => {
     if (!allow(socket, 'voice:leave')) return;

@@ -9,7 +9,7 @@ const CHECK_EVERY_MS = 2 * 60 * 60 * 1000; // every 2 hours, plus once at startu
 
 /**
  * @param {{ getWindow: () => Electron.BrowserWindow | null, serverOrigin: () => string | null,
- *           isServerUrl: (u: string) => boolean, beforeQuit: () => void }} opts
+ *           isServerUrl: (u: string, e?: Electron.IpcMainEvent) => boolean, beforeQuit: () => void }} opts
  */
 function setupUpdates({ getWindow, serverOrigin, isServerUrl, beforeQuit }) {
   // What the app tells the page. state: idle | checking | downloading | ready | manual | error
@@ -85,7 +85,7 @@ function setupUpdates({ getWindow, serverOrigin, isServerUrl, beforeQuit }) {
     }
   }
 
-  const fromServer = (e) => isServerUrl(String(e.senderFrame?.url || ''));
+  const fromServer = (e) => isServerUrl(String(e.senderFrame?.url || ''), e);
   ipcMain.handle('update:get', (e) => (fromServer(e) ? status : null));
   ipcMain.on('update:check', (e) => fromServer(e) && void check());
   ipcMain.on('update:install', (e) => {

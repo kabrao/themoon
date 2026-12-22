@@ -38,6 +38,8 @@
       "hotkeys.js",
       "activity.js",
       "updates.js",
+      "watch.js",
+      "watch-frame.js",
       "picker-preload.js",
       "setup.html",
       "picker.html",

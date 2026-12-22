@@ -7,7 +7,7 @@ import { desktopNotify, isLookingAt, updateTitle, windowFocused } from './notify
 import { getPrefs } from './prefs';
 import { sounds } from './sounds';
 import * as S from './store';
-import type { ClientToServerEvents, Message, ServerToClientEvents, StreamSeen } from './types';
+import type { ClientToServerEvents, Message, ServerToClientEvents, StreamSeen, WatchRequest, WatchSession, WatchState } from './types';
 import { toast } from './ui';
 
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -25,6 +25,16 @@ export function setNavigate(fn: (path: string) => void) {
 
 export function setVoiceHooks(h: typeof voiceHooks) {
   voiceHooks = h;
+}
+
+// Watch together lives in voice/watch.ts, which sets these (it imports this file, not the other way round).
+let watchHooks: {
+  onSession?: (p: { channelId: string; session: WatchSession | null }) => void;
+  onState?: (p: { channelId: string } & WatchState) => void;
+  onRequest?: (p: { from: string } & WatchRequest) => void;
+} = {};
+export function setWatchHooks(h: typeof watchHooks) {
+  watchHooks = h;
 }
 
 const readyListeners = new Set<() => void>();
@@ -140,6 +150,9 @@ const handlers: { [K in keyof ServerToClientEvents]: ServerToClientEvents[K] } =
   'voice:remove': ({ userId, channelId }) => S.removeVoiceState(userId, channelId),
   'voice:force-leave': ({ reason }) => voiceHooks.onForceLeave?.(reason),
   'stream:seen': (p) => voiceHooks.onStreamSeen?.(p),
+  'watch:session': (p) => watchHooks.onSession?.(p),
+  'watch:state': (p) => watchHooks.onState?.(p),
+  'watch:req': (p) => watchHooks.onRequest?.(p),
   'call:update': (c) => S.setCall(c),
   'call:delete': ({ channelId }) => S.removeCall(channelId),
   'read:update': (r) => {

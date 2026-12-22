@@ -49,6 +49,22 @@ contextBridge.exposeInMainWorld('themoonDesktop', {
       return () => ipcRenderer.removeListener('activity:error', listener);
     },
   },
+  // Watch together: a page from another site shown inside the call, sealed off from TheMoon.
+  // TheMoon tells it where to sit and what to do; it reports what its video does.
+  watch: {
+    open: (url) => ipcRenderer.send('watch:open', String(url)),
+    close: () => ipcRenderer.send('watch:close'),
+    setBounds: (b) => ipcRenderer.send('watch:bounds', b ? { x: Number(b.x), y: Number(b.y), width: Number(b.width), height: Number(b.height) } : null),
+    navigate: (url) => ipcRenderer.send('watch:navigate', String(url)),
+    command: (c) => ipcRenderer.send('watch:cmd', { action: String(c && c.action), t: c && typeof c.t === 'number' ? c.t : undefined }),
+    follow: (s) => ipcRenderer.send('watch:follow', { t: Number(s.t), paused: !!s.paused, rate: Number(s.rate), at: Number(s.at) }),
+    reload: () => ipcRenderer.send('watch:reload'),
+    onEvent: (cb) => {
+      const listener = (_e, m) => cb(m && typeof m === 'object' ? m : null);
+      ipcRenderer.on('watch:event', listener);
+      return () => ipcRenderer.removeListener('watch:event', listener);
+    },
+  },
   globalPtt: {
     watch: (code) => ipcRenderer.send('ptt:watch', code == null ? null : String(code)),
     onChange: (cb) => {

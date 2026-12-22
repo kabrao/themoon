@@ -29,6 +29,7 @@ import { tabTarget } from './TabStrip';
 import { lastChannelKey } from './bits';
 import { LiveSky } from '../sky/LiveSky';
 import { useIsPhone } from '../../lib/phone';
+import { initWatch } from '../../voice/watch';
 
 export { lastChannelKey };
 
@@ -41,6 +42,7 @@ export function AppShell() {
     connectSocket(() => loggedOut());
     startIdleWatch();
     startActivitySharing();
+    initWatch();
   }, [navigate]);
 
   if (!ready) {
