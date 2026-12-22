@@ -73,7 +73,7 @@ Pages and popups follow the same idea:
 - **Sign-in, invite and reset** use the app's own sky. The moon and the card stand together as one group; on a phone the moon and name are one short row so the form comes first.
 - **Rare changes are one line** (`SettingRow`): what it is, what it's set to, and a "Change" or "Delete…" button that opens the form. No open password or delete form waiting on a page.
 - **Rows carry their everyday action in words** (Message, Copy, Reset link). Anything that removes, blocks or hands over power waits behind "…" and asks first, then returns to where you were (`back` on `confirmDialog`).
-- **An open chat is laid out like home, never in columns.** Words on the left, starting on home's left line; people in the open sky on the right, with no panel, box or border around them. No list of chats, topics or people running the full height of the window, on either side. Say a thing once: while the big name shows who a chat is with, the top row doesn't.
+- **An open chat is laid out like home, never in columns.** Words on the left, starting on home's left line; people in the open sky on the right, with no panel, box or border around them. No list of chats, topics or people running the full height of the window, on either side. Say a thing once: while the big name shows who a chat is with, the top row doesn't. The top row runs over both halves, so its search, pins and people buttons end at the window's right edge, the same place as in a room.
 - **Friends is one list**, online first. Requests show only when there are some.
 
 ## Elevation

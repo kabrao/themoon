@@ -62,7 +62,7 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
     </>
   );
   const sharer = sharing.length ? (
-    <p className="text-dust text-[15.5px] [text-wrap:balance]">
+    <p className="text-dust text-[15.5px] text-center whitespace-nowrap">
       <Name id={sharing[0]} /> {sharing.length === 1 ? 'is sharing their screen' : `and ${sharing.length - 1} more are sharing their screens`}
     </p>
   ) : null;

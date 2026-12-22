@@ -455,3 +455,21 @@
     z-index: 13;
   }
 }
+/* the row on top runs over both halves, so its buttons end where the band's and a room's do */
+.chat-stage[data-side] {
+  overflow: clip;
+}
+.chat-stage[data-side] > main {
+  z-index: 2;
+  overflow: visible;
+}
+.chat-stage[data-side] > main :is(.chat-head, .space-bar) {
+  width: calc(100% + var(--side-w));
+}
+.chat-stage[data-side] .chat-sky {
+  padding-top: 70px;
+}
+/* over a veiled sky the small lines need no plate of their own */
+:is(.room-lobby, .chat-sky) :is(.halo-center span, .halo-under small)::before {
+  display: none !important;
+}
