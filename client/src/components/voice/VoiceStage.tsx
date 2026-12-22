@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Track, type Participant, type VideoTrack } from 'livekit-client';
-import { Eye, EyeOff, Headphones, HeadphoneOff, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, PinOff, Users, Video, VideoOff, Volume2, VolumeX, X } from 'lucide-react';
+import { Clapperboard, Eye, EyeOff, Headphones, HeadphoneOff, Maximize2, Mic, Minimize2, MicOff, MonitorOff, MonitorUp, PhoneOff, PinOff, Users, Video, VideoOff, Volume2, VolumeX, X } from 'lucide-react';
 import { cn, rangeFill } from '../../lib/format';
 import { displayName, jsonEq, useStore } from '../../lib/store';
 import { bannerUrl, idColor } from '../../lib/urls';
@@ -10,6 +10,8 @@ import { Avatar } from '../Avatar';
 import { Tooltip } from '../ui';
 import { ScreenShareMenu } from './ScreenShareMenu';
 import { personProps } from '../profile/personMenu';
+import { WatchMenu, WatchView } from './WatchView';
+import { desktopWatch, useWatch } from '../../voice/watch';
 
 export interface Tile {
   key: string;
@@ -45,9 +47,10 @@ export function useTiles(): Tile[] {
   return useMemo(() => buildTiles(), [version]);
 }
 
-/** Is anyone in your call sharing their screen right now? */
+/** Is anyone in your call sharing their screen (or watching something together) right now? */
 export function useAnyScreen(): boolean {
-  return useTiles().some((t) => t.kind === 'screen');
+  const watching = useWatch((s) => !!s.session);
+  return useTiles().some((t) => t.kind === 'screen') || watching;
 }
 
 function VideoView({ track, mirror, contain }: { track: VideoTrack; mirror?: boolean; contain?: boolean }) {
@@ -585,6 +588,8 @@ function CircleButton({ label, onClick, active, danger, children }: { label: str
 export function VoiceControls() {
   const v = useVoice((s) => ({ mute: s.selfMute, deaf: s.selfDeaf, camera: s.camera, screen: s.screen }), (a, b) => a.mute === b.mute && a.deaf === b.deaf && a.camera === b.camera && a.screen === b.screen);
   const [share, setShare] = useState<DOMRect | null>(null);
+  const [watchMenu, setWatchMenu] = useState<DOMRect | null>(null);
+  const watchOn = useWatch((s) => !!s.session);
   return (
     <div className="flex justify-center py-3">
      <div className="slide-up flex items-center justify-center gap-2.5 p-2 rounded-full glass shadow-xl">
@@ -598,6 +603,11 @@ export function VoiceControls() {
       >
         {v.screen ? <MonitorOff size={21} /> : <MonitorUp size={21} />}
       </CircleButton>
+      {desktopWatch() && !watchOn ? (
+        <CircleButton label="Watch together" onClick={(e) => setWatchMenu(e.currentTarget.getBoundingClientRect())}>
+          <Clapperboard size={21} />
+        </CircleButton>
+      ) : null}
       <CircleButton label={v.mute ? 'Unmute' : 'Mute'} active={v.mute} onClick={() => void toggleMute()}>
         {v.mute ? <MicOff size={21} className="text-rose" /> : <Mic size={21} />}
       </CircleButton>
@@ -608,6 +618,7 @@ export function VoiceControls() {
         <PhoneOff size={21} />
       </CircleButton>
       {share ? <ScreenShareMenu anchor={share} onClose={() => setShare(null)} /> : null}
+      {watchMenu ? <WatchMenu anchor={watchMenu} onClose={() => setWatchMenu(null)} /> : null}
      </div>
     </div>
   );
@@ -688,10 +699,43 @@ export function VoiceStage({ guildId, compact }: { guildId: string | null; compa
 
   const pick = (key: string) => setPin((p) => (p === key || (!p && key === autoKey) ? null : key));
 
+  // Watching something together takes the big spot (like a stream); "Show the call" swaps back.
+  const watchOn = useWatch((s) => !!s.session);
+  const watchId = useWatch((s) => s.session?.startedAt ?? null);
+  const [showCall, setShowCall] = useState(false);
+  useEffect(() => setShowCall(false), [watchId]);
+  const watchBig = watchOn && (!showCall || !rest.length);
+
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-night-0 sky">
       <div className={cn('flex-1 min-h-0 p-3 md:p-4', compact && 'p-2 md:p-2')}>
-        {!main ? null : !rest.length ? (
+        {watchBig ? (
+          <div className="h-full flex flex-col gap-2">
+            <div className="flex-1 min-h-0">
+              <WatchView guildId={guildId} />
+            </div>
+            <div className="shrink-0 flex items-center justify-center gap-2 min-w-0">
+              <Scroller axis="x" className="min-w-0">
+                <div className="w-max flex items-start" style={{ gap: 2 }}>
+                  {tiles.map((t) =>
+                    t.kind === 'screen' ? (
+                      <ScreenThumb key={t.key} tile={t} guildId={guildId} w={66} h={42} onClick={() => (setShowCall(true), setPin(t.key))} />
+                    ) : (
+                      <div key={t.key} className="relative shrink-0" style={{ width: 40 + 22, height: 40 + 32 }}>
+                        <CircleView tile={t} guildId={guildId} d={40} onClick={() => (setShowCall(true), setPin(t.key))} />
+                      </div>
+                    ),
+                  )}
+                </div>
+              </Scroller>
+              {rest.length ? (
+                <Chip onClick={() => setShowCall(true)}>
+                  <Users size={14} /> Show the call
+                </Chip>
+              ) : null}
+            </div>
+          </div>
+        ) : !main ? null : !rest.length ? (
           // Alone: one calm tile in the middle.
           <FitGrid
             className="h-full"
@@ -712,6 +756,11 @@ export function VoiceStage({ guildId, compact }: { guildId: string | null; compa
             onPick={pick}
             chips={
               <>
+                {watchOn ? (
+                  <Chip onClick={() => (setShowCall(false), setPin(null))}>
+                    <Clapperboard size={14} /> Back to watching
+                  </Chip>
+                ) : null}
                 {pinned ? (
                   <Chip onClick={() => setPin(null)}>
                     <PinOff size={14} /> Unpin

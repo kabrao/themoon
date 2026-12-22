@@ -7,6 +7,7 @@ const { setupGlobalPtt } = require('./ptt');
 const { setupVoiceHotkeys } = require('./hotkeys');
 const { setupActivity } = require('./activity');
 const { setupUpdates } = require('./updates');
+const { setupWatch } = require('./watch');
 
 const APP_ID = 'app.themoon.desktop';
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
@@ -50,6 +51,7 @@ let quitting = false;
 let globalPtt = null;
 let voiceHotkeys = null;
 let activityWatch = null;
+let watchTogether = null;
 /** Was the last picked share a whole screen (not one window)? */
 let lastShareWasScreen = false;
 /** Was it TheMoon's own window? */
@@ -188,13 +190,20 @@ function createWindow() {
 
   // A reload or a new page means nobody is listening for push to talk or the shortcuts any more.
   win.webContents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) stopKeyWatchers();
+    if (details.isMainFrame && !details.isSameDocument) {
+      stopKeyWatchers();
+      if (watchTogether) watchTogether.reset();
+    }
   });
-  win.webContents.on('render-process-gone', stopKeyWatchers);
+  win.webContents.on('render-process-gone', () => {
+    stopKeyWatchers();
+    if (watchTogether) watchTogether.reset();
+  });
   win.on('closed', () => {
     if (globalPtt) globalPtt.stop();
     if (voiceHotkeys) voiceHotkeys.stop();
     if (activityWatch) activityWatch.stop();
+    if (watchTogether) watchTogether.reset();
     win = null;
   });
 }
@@ -312,7 +321,11 @@ ipcMain.on('app:theme', (e, theme) => {
   }
 });
 
-ipcMain.on('app:badge', (_e, count) => {
+// Only TheMoon's own page in the main window may use these.
+const fromAppPage = (e) => !!win && !win.isDestroyed() && e.sender === win.webContents && isServerUrl(e.senderFrame?.url || '');
+
+ipcMain.on('app:badge', (e, count) => {
+  if (!fromAppPage(e)) return;
   const n = Math.max(0, Math.min(999, Number(count) || 0));
   if (process.platform === 'win32' && win) {
     if (n > 0) {
@@ -325,9 +338,12 @@ ipcMain.on('app:badge', (_e, count) => {
   if (n > 0 && win && !win.isFocused()) win.flashFrame(true);
 });
 
-ipcMain.on('app:change-server', () => {
+function changeServer() {
   writeConfig({ server: null });
   if (win) win.loadFile(path.join(__dirname, 'setup.html'));
+}
+ipcMain.on('app:change-server', (e) => {
+  if (fromAppPage(e)) changeServer();
 });
 
 const fromSetupPage = (e) => String(e.senderFrame?.url || '').startsWith('file://');
@@ -389,7 +405,7 @@ function buildTrayMenu() {
           },
         ]
       : []),
-    { label: 'Change server…', click: () => ipcMain.emit('app:change-server') },
+    { label: 'Change server…', click: changeServer },
     updates && updates.status().state === 'ready'
       ? { label: `Restart to update (${updates.status().version})`, click: () => updates.install() }
       : { label: `Check for updates (you have ${app.getVersion()})`, click: () => updates && updates.check() },
@@ -421,6 +437,7 @@ app.whenReady().then(() => {
   globalPtt = setupGlobalPtt(ipcMain, () => win, isServerUrl);
   voiceHotkeys = setupVoiceHotkeys(ipcMain, () => win, isServerUrl);
   activityWatch = setupActivity(ipcMain, () => win, isServerUrl);
+  watchTogether = setupWatch(ipcMain, () => win, isServerUrl);
   ipcMain.handle('capture:shield', (e, on) => (isServerUrl(e.senderFrame?.url || '') ? setCaptureShield(on) : 'screen'));
   updates = setupUpdates({
     getWindow: () => win,

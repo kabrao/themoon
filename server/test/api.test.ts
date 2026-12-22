@@ -652,6 +652,45 @@ describe('voice channels', () => {
     expect((await D.get(`/api/channels/${general.id}/messages`)).status).toBe(404);
   });
 
+  it('watches a page together: one leader, state relayed, friends control only when allowed', async () => {
+    const bId = (await B.get('/api/users/@me')).body.id;
+    expect((await C.socket.emitWithAck('voice:join', { channelId: voiceCh.id, selfMute: true, selfDeaf: false, selfVideo: false, selfStream: false })).ok).toBe(true);
+    expect((await B.socket.emitWithAck('watch:start', { url: 'javascript:alert(1)' })).ok).toBe(false);
+    expect((await B.socket.emitWithAck('watch:start', { url: 'https://user:pw@example.com/x' })).ok).toBe(false);
+    expect((await B.socket.emitWithAck('watch:start', { url: 'https://example.com/watch/1' })).ok).toBe(true);
+    const ses = await C.waitFor('watch:session', (p) => p.channelId === voiceCh.id && p.session);
+    expect(ses.session.hostId).toBe(bId);
+    expect(ses.session.allowControl).toBe(false);
+    // only one leader per room
+    expect((await C.socket.emitWithAck('watch:start', { url: 'https://example.com/other' })).ok).toBe(false);
+    const got = await C.socket.emitWithAck('watch:get');
+    expect(got.session.url).toBe('https://example.com/watch/1');
+    expect(typeof got.now).toBe('number');
+    // the leader's position reaches the others, stamped with the server's clock
+    B.socket.emit('watch:state', { t: 42.5, paused: false, rate: 1 });
+    const st = await C.waitFor('watch:state', (p) => p.t === 42.5);
+    expect(st.paused).toBe(false);
+    expect(Math.abs(st.at - Date.now())).toBeLessThan(5000);
+    // a friend can't drive it, and their requests go nowhere until the leader allows it
+    C.socket.emit('watch:state', { t: 1, paused: true, rate: 1 });
+    C.socket.emit('watch:nav', { url: 'https://example.com/evil' });
+    C.socket.emit('watch:req', { action: 'pause', t: 10 });
+    await expect(B.waitFor('watch:req', () => true, 700)).rejects.toThrow();
+    expect((await C.socket.emitWithAck('watch:get')).session.url).toBe('https://example.com/watch/1');
+    B.socket.emit('watch:control', true);
+    await C.waitFor('watch:session', (p) => p.session?.allowControl === true);
+    C.socket.emit('watch:req', { action: 'seek', t: 99 });
+    const req = await B.waitFor('watch:req', (r) => r.action === 'seek');
+    expect(req.t).toBe(99);
+    // the leader moves to the next episode
+    B.socket.emit('watch:nav', { url: 'https://example.com/watch/2', title: 'Episode 2' });
+    const nav = await C.waitFor('watch:session', (p) => p.session?.url === 'https://example.com/watch/2');
+    expect(nav.session.title).toBe('Episode 2');
+    B.socket.emit('watch:stop');
+    await C.waitFor('watch:session', (p) => p.channelId === voiceCh.id && p.session === null);
+    C.socket.emit('voice:leave');
+  });
+
   it('kicking removes from server and voice', async () => {
     const bId = (await B.get('/api/users/@me')).body.id;
     const r = await A.del(`/api/guilds/${guild.guild.id}/members/${bId}`);
