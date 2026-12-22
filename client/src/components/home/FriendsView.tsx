@@ -111,7 +111,7 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
             </div>
             {groups.map((g) => (
               <section key={g.label}>
-                <h2 className="text-[12px] font-medium text-shade mt-5 mb-2">
+                <h2 className="text-[13.5px] font-medium text-shade mt-5 mb-2">
                   {g.label} <span className="tabular-nums">{g.people.length}</span>
                 </h2>
                 <div className="flex flex-col stagger rounded-card bg-night-2 ring-1 ring-inset ring-[var(--line)] p-1">
@@ -146,9 +146,9 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
                         <div className="flex-1 min-w-0">
                           <div className="text-[15px] font-medium truncate">{r.name}</div>
                           {r.type === 'friend' && r.activity ? (
-                            <ActivityLine a={r.activity} className="text-[13px] leading-5" />
+                            <ActivityLine a={r.activity} className="text-[14.5px] leading-5" />
                           ) : r.type !== 'friend' || r.custom || (r.status !== 'online' && r.status !== 'offline') ? (
-                            <div className="text-[13px] leading-5 truncate text-shade">
+                            <div className="text-[14.5px] leading-5 truncate text-shade">
                               {r.type === 'incoming' ? 'Wants to be your friend' : r.type === 'outgoing' ? 'Friend request sent' : r.custom || statusLabel(r.status)}
                             </div>
                           ) : null}

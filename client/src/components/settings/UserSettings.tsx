@@ -594,7 +594,7 @@ function VoiceSettings() {
             className={cn('flex-1 p-4 rounded-card border text-left flex flex-col justify-start', prefs.inputMode === m ? 'bg-night-4 border-moon/40' : 'bg-night-1 border-[var(--line)] hover:bg-night-3')}
           >
             <div className="font-medium">{m === 'voice' ? 'Voice activity' : 'Push to talk'}</div>
-            <div className="text-[13px] text-dust mt-0.5">{m === 'voice' ? 'Your mic is on while you’re unmuted.' : (window as any).themoonDesktop?.globalPtt ? 'Hold a key to talk. Works even while you’re in another app or game.' : 'Hold a key to talk. Works while this tab is focused (the desktop app works everywhere).'}</div>
+            <div className="text-[14.5px] text-dust mt-0.5">{m === 'voice' ? 'Your mic is on while you’re unmuted.' : (window as any).themoonDesktop?.globalPtt ? 'Hold a key to talk. Works even while you’re in another app or game.' : 'Hold a key to talk. Works while this tab is focused (the desktop app works everywhere).'}</div>
           </button>
         ))}
       </div>
@@ -774,7 +774,7 @@ function PlayingSettings() {
           </div>
           {on ? (
             <div className="mt-6">
-              <div className="text-[13px] font-medium text-dust mb-1.5">What people see now</div>
+              <div className="text-[14.5px] font-medium text-dust mb-1.5">What people see now</div>
               {mine.error ? (
                 <p className="text-sm text-rose">{PLAYING_ERRORS[mine.error] ?? PLAYING_ERRORS.stopped}</p>
               ) : invisible ? (

@@ -74,14 +74,14 @@ export function ThemePicker() {
           >
             <Preview id={t.id} />
             <div className="flex items-center gap-2 mt-2.5 px-1.5">
-              <span className="font-semibold text-[14.5px]">{t.name}</span>
+              <span className="font-semibold text-[15.5px]">{t.name}</span>
               {on ? (
                 <span className="ml-auto w-5 h-5 rounded-full bg-moon text-ink flex items-center justify-center" aria-hidden>
                   <Check size={13} strokeWidth={3} />
                 </span>
               ) : null}
             </div>
-            <p className="text-[12.5px] text-dust mt-1 px-1.5 pb-1 leading-snug">{t.description}</p>
+            <p className="text-[13.5px] text-dust mt-1 px-1.5 pb-1 leading-snug">{t.description}</p>
           </button>
         );
       })}
@@ -114,7 +114,7 @@ export function SoundSettings() {
           <Button variant="secondary" size="sm" onClick={() => sounds.sample()} disabled={!prefs.sounds}>
             <Volume2 size={15} /> Play
           </Button>
-          <span className="ml-auto text-[13px] text-shade tabular-nums">{Math.round(prefs.soundVolume * 100)}%</span>
+          <span className="ml-auto text-[14.5px] text-shade tabular-nums">{Math.round(prefs.soundVolume * 100)}%</span>
         </div>
         <input
           type="range"
@@ -164,7 +164,7 @@ export function MotionSettings() {
         </>
       ) : null}
       <div className={cn('text-[15px] text-regolith', prefs.theme === 'night' && 'mt-6')}>Moving between places</div>
-      <div className="text-[13px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
+      <div className="text-[14.5px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Moving between places">
         {TRANSITIONS.map((t) => {
           const on = current === t.id;
@@ -177,21 +177,21 @@ export function MotionSettings() {
               className={cn('theme-choice press text-left rounded-card px-3 py-2.5', on && 'is-on')}
             >
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-[14px]">{t.name}</span>
+                <span className="font-semibold text-[15px]">{t.name}</span>
                 {on ? (
                   <span className="ml-auto w-5 h-5 rounded-full bg-moon text-ink flex items-center justify-center" aria-hidden>
                     <Check size={13} strokeWidth={3} />
                   </span>
                 ) : null}
               </div>
-              <p className="text-[12.5px] text-dust mt-1 leading-snug">{t.description}</p>
+              <p className="text-[13.5px] text-dust mt-1 leading-snug">{t.description}</p>
             </button>
           );
         })}
       </div>
       {current !== 'off' ? (
         <div className="mt-4 flex items-center gap-3 flex-wrap">
-          <span className="text-[14px] text-regolith">Speed</span>
+          <span className="text-[15px] text-regolith">Speed</span>
           <div className="flex rounded-control bg-night-3 p-1" role="radiogroup" aria-label="Speed">
             {SPEEDS.map((sp) => (
               <button
@@ -199,13 +199,13 @@ export function MotionSettings() {
                 role="radio"
                 aria-checked={prefs.transitionSpeed === sp.id}
                 onClick={() => setPrefs({ transitionSpeed: sp.id })}
-                className={cn('press h-8 px-3.5 rounded-[9px] text-[13.5px]', prefs.transitionSpeed === sp.id ? 'bg-night-5 text-regolith font-medium' : 'text-dust hover:text-regolith')}
+                className={cn('press h-8 px-3.5 rounded-[9px] text-[14.5px]', prefs.transitionSpeed === sp.id ? 'bg-night-5 text-regolith font-medium' : 'text-dust hover:text-regolith')}
               >
                 {sp.name}
               </button>
             ))}
           </div>
-          <span className="text-[12.5px] text-shade">Jumps from search or the keyboard are always quick.</span>
+          <span className="text-[13.5px] text-shade">Jumps from search or the keyboard are always quick.</span>
         </div>
       ) : null}
     </div>
@@ -239,20 +239,20 @@ function SkyPictureChoice() {
               <img src={`/sky/${c.id}-thumb.webp`} alt="" loading="lazy" draggable={false} className="block w-full aspect-[16/9] object-cover" />
               <div className="px-3 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-[14px]">{c.name}</span>
+                  <span className="font-semibold text-[15px]">{c.name}</span>
                   {on ? (
                     <span className="ml-auto w-5 h-5 rounded-full bg-moon text-ink flex items-center justify-center" aria-hidden>
                       <Check size={13} strokeWidth={3} />
                     </span>
                   ) : null}
                 </div>
-                <p className="text-[12.5px] text-dust mt-1 leading-snug">{c.description}</p>
+                <p className="text-[13.5px] text-dust mt-1 leading-snug">{c.description}</p>
               </div>
             </button>
           );
         })}
       </div>
-      <p className="mt-2.5 text-[12.5px] text-shade">
+      <p className="mt-2.5 text-[13.5px] text-shade">
         Photos:{' '}
         {SKY_CHOICES.map((c, i) => (
           <span key={c.id}>

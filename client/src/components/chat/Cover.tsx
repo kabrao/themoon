@@ -114,7 +114,7 @@ function PersonCover({ channel }: { channel: Channel }) {
         <span aria-hidden> · </span>
         <span className={!user.customStatus && presence !== 'offline' ? 'text-mint' : undefined}>{user.customStatus || statusLabel(presence)}</span>
       </p>
-      {activity ? <ActivityLine a={activity} className="text-[14px] mt-1" /> : null}
+      {activity ? <ActivityLine a={activity} className="text-[15px] mt-1" /> : null}
       {user.bio ? (
         <div className="cover-about selectable">
           <MessageContent content={user.bio} guildId={null} className="!text-dust" />

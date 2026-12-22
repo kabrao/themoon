@@ -30,7 +30,7 @@ function Intro({ channel }: { channel: Channel }) {
   const phone = useIsPhone();
   if (cover) return phone ? <Cover channel={channel} /> : <ChatHero channel={channel} />;
   return (
-    <p className="msg-in view-in px-4 sm:px-6 md:px-8 pt-10 pb-6 text-[14px] text-dust">
+    <p className="msg-in view-in px-4 sm:px-6 md:px-8 pt-10 pb-6 text-[15px] text-dust">
       {channel.type === 'dm' ? `This is the start of your conversation with ${name}.` : `This is the start of ${name}.`}
     </p>
   );
@@ -287,7 +287,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     if (showUnread) {
       rows.push(
         <div key={`u-${m.id}`} className="flex items-center gap-3 mx-4 sm:mx-6 md:mx-8 mt-4 -mb-1" role="separator" aria-label="New messages">
-          <span className="text-[12px] font-semibold text-gold leading-[18px] shrink-0">{hasSalt('words') ? 'New since you left' : 'New'}</span>
+          <span className="text-[13.5px] font-semibold text-gold leading-[18px] shrink-0">{hasSalt('words') ? 'New since you left' : 'New'}</span>
           <span className="flex-1 h-px bg-gold/35" />
         </div>,
       );

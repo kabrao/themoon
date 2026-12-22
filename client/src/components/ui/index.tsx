@@ -204,7 +204,7 @@ export function Button({
   };
   // One shape for every button: a soft rectangle on the corner scale (8 small, 12 otherwise), so a
   // small button reads as the same shape as a big one instead of turning into a pill.
-  const sizes = { sm: 'h-8 px-3 text-[13px] rounded-chip', md: 'h-10 px-4 text-sm rounded-control', lg: 'h-12 px-6 text-[15px] rounded-control' };
+  const sizes = { sm: 'h-8 px-3 text-[14.5px] rounded-chip', md: 'h-10 px-4 text-sm rounded-control', lg: 'h-12 px-6 text-[15px] rounded-control' };
   return (
     <button
       {...rest}
@@ -263,9 +263,9 @@ export function Spinner({ size = 20, className }: { size?: number; className?: s
 export function Field({ label, hint, error, children }: { label?: ReactNode; hint?: ReactNode; error?: string | null; children: ReactNode }) {
   return (
     <label className="block">
-      {label ? <span className="block text-[13px] font-medium text-dust mb-1.5">{label}</span> : null}
+      {label ? <span className="block text-[14.5px] font-medium text-dust mb-1.5">{label}</span> : null}
       {children}
-      {error ? <span className="block text-[13px] text-rose mt-1.5">{error}</span> : hint ? <span className="block text-xs text-shade mt-1.5">{hint}</span> : null}
+      {error ? <span className="block text-[14.5px] text-rose mt-1.5">{error}</span> : hint ? <span className="block text-xs text-shade mt-1.5">{hint}</span> : null}
     </label>
   );
 }
@@ -338,7 +338,7 @@ export function SwitchRow({ title, description, checked, onChange, disabled }: {
     <div className="flex items-start gap-4 py-3">
       <div className="flex-1 min-w-0">
         <div className={cn('text-[15px]', disabled ? 'text-dust' : 'text-regolith')}>{title}</div>
-        {description ? <div className="text-[13px] text-dust mt-0.5">{description}</div> : null}
+        {description ? <div className="text-[14.5px] text-dust mt-0.5">{description}</div> : null}
       </div>
       <Switch checked={checked} onChange={onChange} label={title} disabled={disabled} />
     </div>
@@ -559,7 +559,7 @@ function TooltipBubble({ rect, side, label, leaving }: { rect: DOMRect; side: Si
       ref={ref}
       role="tooltip"
       style={{ left: pos.left, top: pos.top }}
-      className={cn(leaving ? 'fade-out' : 'fade-in', 'fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-chip bg-night-0 border border-white/10 text-[12px] font-medium text-regolith shadow-pop max-w-xs')}
+      className={cn(leaving ? 'fade-out' : 'fade-in', 'fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-chip bg-night-0 border border-white/10 text-[13.5px] font-medium text-regolith shadow-pop max-w-xs')}
     >
       {withKeys(label)}
     </div>,
@@ -775,7 +775,7 @@ export function MenuList({ items, onClose, bare }: { items: MenuItem[]; onClose:
         it.separator ? (
           <div key={i} role="separator" className="h-px bg-white/6 my-1 mx-1" />
         ) : it.heading ? (
-          <div key={i} className="px-2.5 pt-1.5 pb-1 text-[12px] font-medium text-shade select-none" role="presentation">
+          <div key={i} className="px-2.5 pt-1.5 pb-1 text-[13.5px] font-medium text-shade select-none" role="presentation">
             {it.heading}
           </div>
         ) : (

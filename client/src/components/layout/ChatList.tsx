@@ -44,7 +44,7 @@ export function useChatCounts() {
 }
 
 /**
- * Every chat in one list: the ones with something new first, then an "Earlier" line and the rest,
+ * Every chat in one list: the ones with something new first, then an "Already read" line and the rest,
  * newest first. Used on home ("All chats") and in the chats menu at the top of a chat.
  */
 export function ChatList({ onPick, activeId, roomy, cutout = 'var(--color-night-0)', className }: { roomy?: boolean; onPick?: () => void; activeId?: string | null; cutout?: string; className?: string }) {
@@ -62,7 +62,7 @@ export function ChatList({ onPick, activeId, roomy, cutout = 'var(--color-night-
   const now = useNow();
   usePreviews([...waiting, ...earlier].slice(0, PREFETCH));
   if (!waiting.length && !earlier.length) {
-    return <p className="text-dust text-[14px] px-1 py-3">No chats yet.</p>;
+    return <p className="text-dust text-[15px] px-1 py-3">No chats yet.</p>;
   }
   if (roomy && waiting.length + earlier.length <= CALM) {
     return (
@@ -79,8 +79,8 @@ export function ChatList({ onPick, activeId, roomy, cutout = 'var(--color-night-
         <ChatRow key={id} id={id} now={now} onPick={onPick} active={id === activeId} cutout={cutout} twins={twins} />
       ))}
       {waiting.length && earlier.length ? (
-        <li className="flex items-center gap-2.5 mt-2 mb-1 text-[11px] font-semibold tracking-[0.04em] text-shade" role="separator">
-          Earlier
+        <li className="flex items-center gap-2.5 mt-2 mb-1 text-[12.5px] font-semibold tracking-[0.04em] text-shade" role="separator">
+          Already read
           <span className="flex-1 h-px bg-[var(--line)]" />
         </li>
       ) : null}
@@ -125,8 +125,8 @@ function CalmRow({ id, now, quiet, cutout }: { id: string; now: number; quiet?: 
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2 min-w-0">
             <span className="calm-name truncate">{info.name}</span>
-            {where ? <span className="text-[14px] text-dust truncate shrink-0 max-w-[50%]">{where}</span> : null}
-            <span className="ml-auto pl-2 shrink-0 text-[13px] text-shade tabular-nums">{info.lastAt ? shortAgo(info.lastAt, now) : ''}</span>
+            {where ? <span className="text-[15px] text-dust truncate shrink-0 max-w-[50%]">{where}</span> : null}
+            <span className="ml-auto pl-2 shrink-0 text-[14.5px] text-shade tabular-nums">{info.lastAt ? shortAgo(info.lastAt, now) : ''}</span>
             {info.mentions ? <CountBadge count={info.mentions} className="self-center" /> : info.unread ? <span className="unread-dot self-center w-2.5 h-2.5 rounded-full shrink-0" aria-hidden /> : null}
           </span>
           {lines.map((l) => (
@@ -167,9 +167,9 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-1.5 min-w-0">
             <span className={cn('truncate text-[17px] leading-[1.35] text-regolith', quiet ? 'font-medium' : 'font-semibold')}>{info.name}</span>
-            {where ? <span className={cn('text-[13px] text-shade truncate shrink-0', twin ? 'max-w-[70%]' : 'max-w-[50%]')}>· {where}</span> : null}
+            {where ? <span className={cn('text-[14.5px] text-shade truncate shrink-0', twin ? 'max-w-[70%]' : 'max-w-[50%]')}>· {where}</span> : null}
           </span>
-          <span className={cn('block text-[14.5px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
+          <span className={cn('block text-[15.5px] truncate leading-[1.45] mt-px', info.call ? 'text-mint' : quiet ? 'text-dust' : 'text-regolith/85')}>
             {typing ? (
               <span className="sig-text" style={sigStyle(info.typing[0].id)}>
                 {typing}
@@ -187,7 +187,7 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
           </span>
         </span>
         <span className="shrink-0 self-start flex flex-col items-end gap-1.5 pt-0.5">
-          {info.lastAt ? <span className={cn('text-[12px] tabular-nums', quiet ? 'text-shade' : 'chat-time-new')}>{shortAgo(info.lastAt, now)}</span> : null}
+          {info.lastAt ? <span className={cn('text-[13.5px] tabular-nums', quiet ? 'text-shade' : 'chat-time-new')}>{shortAgo(info.lastAt, now)}</span> : null}
           {info.mentions ? (
             <CountBadge count={info.mentions} />
           ) : info.unread ? (

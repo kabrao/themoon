@@ -120,7 +120,7 @@ function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
 function ColorPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   return (
     <div className="flex flex-wrap gap-2 items-center">
-      <button onClick={() => onChange(null)} className={cn('w-9 h-9 rounded-md border-2 text-[11px] text-dust bg-night-3', value === null ? 'border-regolith' : 'border-night-5')} aria-label="No color">
+      <button onClick={() => onChange(null)} className={cn('w-9 h-9 rounded-md border-2 text-[12.5px] text-dust bg-night-3', value === null ? 'border-regolith' : 'border-night-5')} aria-label="No color">
         None
       </button>
       {SWATCHES.map((c) => (
@@ -261,21 +261,21 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.ROLE_NAME_MAX} disabled={!canEdit} />
           </Field>
           <div>
-            <div className="text-[13px] font-medium text-dust mb-1.5">Color</div>
+            <div className="text-[14.5px] font-medium text-dust mb-1.5">Color</div>
             <ColorPicker value={color} onChange={(v) => canEdit && setColor(v)} />
           </div>
           <div className="divide-y divide-white/5">
             <div className="flex items-center justify-between py-3">
               <div>
                 <div className="text-[15px]">Show as their own group in People</div>
-                <div className="text-[13px] text-dust">Online people with this role get their own group.</div>
+                <div className="text-[14.5px] text-dust">Online people with this role get their own group.</div>
               </div>
               <Switch checked={hoist} onChange={setHoist} disabled={!canEdit} label="Show separately" />
             </div>
             <div className="flex items-center justify-between py-3">
               <div>
                 <div className="text-[15px]">Anyone can @mention this role</div>
-                <div className="text-[13px] text-dust">People with “Mention everyone” can always mention it.</div>
+                <div className="text-[14.5px] text-dust">People with “Mention everyone” can always mention it.</div>
               </div>
               <Switch checked={mentionable} onChange={setMentionable} disabled={!canEdit} label="Mentionable" />
             </div>
@@ -296,7 +296,7 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
               <div key={p.key} className="flex items-start gap-4 py-3">
                 <div className="flex-1">
                   <div className="text-[15px]">{p.label}</div>
-                  <div className="text-[13px] text-dust">{p.description}</div>
+                  <div className="text-[14.5px] text-dust">{p.description}</div>
                 </div>
                 <Switch checked={on} onChange={(v) => setPermissions(v ? permissions | bit : permissions & ~bit)} disabled={!allowed} label={p.label} />
               </div>
@@ -487,14 +487,14 @@ function Members({ guildId }: { guildId: string }) {
                   {m.roles.map((rid) => {
                     const r = roles.find((x) => x.id === rid);
                     return r ? (
-                      <span key={rid} className="inline-flex items-center gap-1 h-5 px-1.5 rounded bg-night-3 text-[11px]">
+                      <span key={rid} className="inline-flex items-center gap-1 h-5 px-1.5 rounded bg-night-3 text-[12.5px]">
                         <span className="w-2 h-2 rounded-full" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />
                         {r.name}
                       </span>
                     ) : null;
                   })}
                   {can(perms, Permissions.MANAGE_ROLES) && (mod || m.userId === meId) ? (
-                    <button className="inline-flex items-center gap-1 rounded-chip h-6 px-2 text-[12px] text-dust ring-1 ring-inset ring-white/10 bg-transparent hover:bg-white/[0.06] hover:text-regolith" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'roles' })}>
+                    <button className="inline-flex items-center gap-1 rounded-chip h-6 px-2 text-[13.5px] text-dust ring-1 ring-inset ring-white/10 bg-transparent hover:bg-white/[0.06] hover:text-regolith" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'roles' })}>
                       <Plus size={12} /> Edit roles
                     </button>
                   ) : null}
@@ -581,7 +581,7 @@ function Invites({ guildId }: { guildId: string }) {
           <Button onClick={() => void make()} loading={busy}>
             <Plus size={16} /> New invite link
           </Button>
-          <span className="text-[13px] text-dust">A new link works for 7 days, for as many people as you like.</span>
+          <span className="text-[14.5px] text-dust">A new link works for 7 days, for as many people as you like.</span>
         </div>
       ) : null}
       {list?.length === 0 ? <p className="text-sm text-shade">No links work right now.</p> : null}
@@ -899,7 +899,7 @@ function History({ guildId }: { guildId: string }) {
             aria-selected={kind === k.key}
             onClick={() => setKind(k.key)}
             className={cn(
-              'h-8 px-3 rounded-full text-[13px] border transition-colors',
+              'h-8 px-3 rounded-full text-[14.5px] border transition-colors',
               kind === k.key ? 'border-moon text-moon bg-moon/10' : 'border-night-5 text-dust hover:text-regolith',
             )}
           >
@@ -919,7 +919,7 @@ function History({ guildId }: { guildId: string }) {
                 <div className="text-[15px] leading-snug">
                   <span className="font-medium">{who(e.actorId)}</span> {describe(e, who)}
                 </div>
-                {reason ? <div className="text-[13px] text-dust mt-0.5">Reason: {reason}</div> : null}
+                {reason ? <div className="text-[14.5px] text-dust mt-0.5">Reason: {reason}</div> : null}
                 <div className="text-xs text-shade mt-0.5">{formatStamp(e.createdAt)}</div>
               </div>
             </li>

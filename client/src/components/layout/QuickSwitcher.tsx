@@ -237,7 +237,7 @@ function QuickSwitcher() {
             </div>
           ) : null}
         </div>
-        <div className="flex items-center gap-4 px-4 h-9 border-t border-white/[0.06] text-[11px] text-shade">
+        <div className="flex items-center gap-4 px-4 h-9 border-t border-white/[0.06] text-[12.5px] text-shade">
           <span className="flex items-center gap-1 max-sm:hidden pointer-coarse:hidden">
             <kbd className="keycap">↑</kbd>
             <kbd className="keycap">↓</kbd> to move

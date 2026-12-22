@@ -88,7 +88,7 @@ function SpaceChip({ guildId }: { guildId: string }) {
         aria-haspopup="menu"
         aria-expanded={!!menu}
         aria-label={`${g.name}: space menu`}
-        className={cn('press shrink-0 h-[30px] max-sm:h-[28px] flex items-center gap-2 pl-1 pr-2.5 rounded-full bg-white/[0.04] ring-1 ring-inset ring-white/[0.08] hover:bg-white/[0.07] text-[13.5px] font-semibold', menu && 'bg-white/[0.08]')}
+        className={cn('press shrink-0 h-[30px] max-sm:h-[28px] flex items-center gap-2 pl-1 pr-2.5 rounded-full bg-white/[0.04] ring-1 ring-inset ring-white/[0.08] hover:bg-white/[0.07] text-[14.5px] font-semibold', menu && 'bg-white/[0.08]')}
       >
         <GuildIcon guild={g} size={22} />
         <span className="max-w-[160px] max-sm:max-w-[110px] truncate">{g.name}</span>
@@ -102,7 +102,7 @@ function SpaceChip({ guildId }: { guildId: string }) {
             {others.length ? (
               <div role="group" aria-label="Your other spaces">
                 <div className="h-px bg-white/6 my-1 mx-1" />
-                <p className="px-2.5 pt-1.5 pb-1 text-[12px] font-medium text-shade select-none">Your other spaces</p>
+                <p className="px-2.5 pt-1.5 pb-1 text-[13.5px] font-medium text-shade select-none">Your other spaces</p>
                 {others.map((id) => (
                   <button
                     key={id}

@@ -101,21 +101,26 @@ export function ChatSky({ channel }: { channel: Channel }) {
   const [field, size] = useSize<HTMLElement>();
   return (
     <aside ref={field} className="chat-sky" aria-label="Who’s here">
+      <div className="sky-main">
       {size.w ? (
         channel.type === 'dm' ? (
           <FriendSky channel={channel} w={size.w} h={size.h} />
         ) : channel.guildId ? (
-          <SpaceSky channel={channel} guildId={channel.guildId} w={size.w} h={size.h} />
+          <SpaceSky channel={channel} guildId={channel.guildId} w={size.w} />
         ) : (
           <GroupSky channel={channel} w={size.w} />
         )
       ) : null}
-      <div className="sky-foot">
-        <SharedPictures channelId={channel.id} />
-        <Waiting open={channel} />
       </div>
+      <SkyFoot channel={channel} />
     </aside>
   );
+}
+
+/** Under the people, level with the message box: what's new elsewhere, or else the chat's newest pictures. */
+function SkyFoot({ channel }: { channel: Channel }) {
+  const waiting = useStore((s) => allChats(s).waiting.filter((id) => id !== channel.id && (!channel.guildId || s.channels[id]?.guildId !== channel.guildId)).slice(0, 4), jsonEq);
+  return <div className="sky-foot">{waiting.length ? <Waiting ids={waiting} /> : <SharedPictures channelId={channel.id} />}</div>;
 }
 
 /** How far out the orbit goes in this much width. */
@@ -131,8 +136,8 @@ function FriendSky({ channel, w, h }: { channel: Channel; w: number; h: number }
   if (!user || !other) return null;
   const rx = orbitFor(w);
   const ry = rx * 0.36;
-  const face = Math.round(Math.min(rx * 0.86, h * 0.26));
-  const small = Math.round(face * 0.3);
+  const face = Math.round(Math.min(rx * 0.72, h * 0.24));
+  const small = Math.round(face * 0.34);
   const at = (28 * Math.PI) / 180;
   return (
     <section className="sky-block is-friend" style={{ height: Math.max(face, ry * 2 + small) }} aria-label={user.displayName || user.username}>
@@ -177,48 +182,58 @@ function GroupSky({ channel, w }: { channel: Channel; w: number }) {
   );
 }
 
-/** The space's live rooms like on home, then everyone who's around. */
-function SpaceSky({ channel, guildId, w, h }: { channel: Channel; guildId: string; w: number; h: number }) {
+/** One thing at a time: the space's busiest live room if there is one, else its people. */
+function SpaceSky({ channel, guildId, w }: { channel: Channel; guildId: string; w: number }) {
   const navigate = useNavigate();
-  const rooms = useStore((s) => liveRooms(s).filter((r) => r.guildId === guildId), jsonEq);
+  const room = useStore((s) => liveRooms(s).find((r) => r.guildId === guildId) ?? null, jsonEq);
+  const others = useStore((s) => peopleOf(s, channel).filter((p) => p.on && !room?.people.includes(p.id)).length);
   const first = useAllRooms(12).find((r) => r.guildId === guildId);
   const invite = useStore((s) => can(guildPerms(s, guildId), Permissions.CREATE_INVITE));
-  const rx = orbitFor(w) * 0.86;
-  const face = Math.round(rx * 0.3);
-  const shown = rooms.slice(0, h > 1240 ? 2 : 1);
+  const go = (id: string) => {
+    navigate(`/channels/${guildId}/${id}`);
+    void joinVoice(id);
+  };
+  if (room) {
+    const rx = orbitFor(w);
+    const face = Math.round(rx * (room.people.length <= 3 ? 0.36 : 0.28));
+    return (
+      <div className="sky-block" style={{ height: rx * 0.72 + face + 150 }}>
+        <HaloRoom
+          p={{ room, key: false, x: w / 2, y: rx * 0.36 + face / 2, rx, face, title: rx / 78 }}
+          mine={false}
+          under={
+            <>
+              <SkyButton icon={<Mic size={17} />} onClick={() => go(room.id)}>
+                Join {room.name}
+              </SkyButton>
+              {others ? (
+                <button type="button" className="sky-link press" onClick={() => openSheet({ type: 'people', guildId, channelId: channel.id })}>
+                  {others === 1 ? '1 more person around' : `${others} more people around`}
+                </button>
+              ) : null}
+            </>
+          }
+        />
+      </div>
+    );
+  }
   return (
-    <>
-      {shown.map((room) => (
-        <div key={room.id} className="sky-block" style={{ height: rx * 0.72 + face * 1.5 + 96 }}>
-          <HaloRoom p={{ room, key: false, x: w / 2, y: rx * 0.36 + face / 2 + 6, rx, face, title: rx / 88 }} mine={false} />
-        </div>
-      ))}
-      {/* a low window has room for one of the two: a live room says more than who's online */}
-      {!shown.length || h > 860 ? (
-        <PeopleSky channel={channel} w={w}>
-          {!rooms.length && first ? (
-            <SkyButton
-              icon={<Mic size={17} />}
-              onClick={() => {
-                navigate(`/channels/${guildId}/${first.id}`);
-                void joinVoice(first.id);
-              }}
-            >
-              Start {first.name}
-            </SkyButton>
-          ) : null}
-          {invite ? (
-            <SkyButton icon={<UserPlus size={17} />} onClick={() => openModal({ type: 'invite', guildId })}>
-              Invite friends
-            </SkyButton>
-          ) : null}
-        </PeopleSky>
+    <PeopleSky channel={channel} w={w}>
+      {first ? (
+        <SkyButton icon={<Mic size={17} />} onClick={() => go(first.id)}>
+          Start {first.name}
+        </SkyButton>
       ) : null}
-    </>
+      {invite ? (
+        <SkyButton icon={<UserPlus size={17} />} onClick={() => openModal({ type: 'invite', guildId })}>
+          Invite friends
+        </SkyButton>
+      ) : null}
+    </PeopleSky>
   );
 }
 
-const MOST = 6;
+const MOST = 5; // faces on the orbit; more than this and the last one is "+N"
 
 /** Everyone in the group or space on one orbit, whoever is around in front. */
 function PeopleSky({ channel, w, children }: { channel: Channel; w: number; children: React.ReactNode }) {
@@ -284,10 +299,8 @@ function SkyButton({ icon, onClick, children }: { icon: React.ReactNode; onClick
   );
 }
 
-/** Other chats with something new for you, by face. With nothing new there's nothing here. */
-function Waiting({ open }: { open: Channel }) {
-  const ids = useStore((s) => allChats(s).waiting.filter((id) => id !== open.id && (!open.guildId || s.channels[id]?.guildId !== open.guildId)).slice(0, 4), jsonEq);
-  if (!ids.length) return null;
+/** Other chats with something new for you, by face. */
+function Waiting({ ids }: { ids: string[] }) {
   return (
     <section aria-labelledby="sky-waiting">
       <h2 id="sky-waiting" className="sky-small">

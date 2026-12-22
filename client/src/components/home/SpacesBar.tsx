@@ -5,7 +5,7 @@ import { cn } from '../../lib/format';
 import { isUnread, jsonEq, useStore } from '../../lib/store';
 import { useIsPhone } from '../../lib/phone';
 import { openModal } from '../../lib/ui';
-import { Avatar, GuildIcon } from '../Avatar';
+import { GuildIcon } from '../Avatar';
 import { useSpaceMenu } from '../space/spaceMenu';
 import { CountBadge, spacePath, useFadeEdges } from '../layout/bits';
 import { convoIds } from '../layout/convo';
@@ -17,7 +17,6 @@ interface SpaceInfo {
   newTopics: number;
   mentions: number;
   online: number;
-  faces: string[]; // a few of its people, whoever is on first
 }
 
 /**
@@ -43,10 +42,6 @@ export function SpacesBar() {
             live: live?.name ?? null,
             newTopics: chans.filter((c) => c.type === 'text' && isUnread(s, c.id)).length,
             mentions: chans.reduce((n, c) => n + (s.readStates[c.id]?.mentionCount ?? 0), 0),
-            faces: Object.keys(s.members[gid] ?? {})
-              .filter((u) => u !== s.me?.id)
-              .sort((a, b) => Number((s.presences[b] ?? 'offline') !== 'offline') - Number((s.presences[a] ?? 'offline') !== 'offline'))
-              .slice(0, 5),
             online: Object.keys(s.members[gid] ?? {}).filter((u) => u !== s.me?.id && (s.presences[u] ?? 'offline') !== 'offline').length,
           };
         }),
@@ -60,14 +55,13 @@ export function SpacesBar() {
         <h2 id="your-spaces" className="home-h2 font-display whitespace-nowrap">
           Your spaces
         </h2>
-        <span className="text-[12px] text-shade whitespace-nowrap">
+        <span className="text-[13.5px] text-shade whitespace-nowrap">
           {spaces.length === 1 ? '1 space' : `${spaces.length} spaces`}
         </span>
       </div>
       <div
         ref={row}
         className="spaces-row scroll-none"
-        data-n={spaces.length}
         onWheel={(e) => {
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
         }}
@@ -93,7 +87,9 @@ function SpaceItem({ sp }: { sp: SpaceInfo }) {
   const menu = useSpaceMenu(sp.id);
   const phone = useIsPhone();
   if (!g) return null;
-  const line = sp.live ? `${sp.live} is live` : sp.newTopics ? `${sp.newTopics} new` : sp.online ? `${sp.online} online` : 'Quiet tonight';
+  // wide windows already show the live room on its button under this
+  const around = sp.online ? `${sp.online} around now` : 'Quiet tonight';
+  const line = sp.live && phone ? `${sp.live} is live` : sp.newTopics ? `${sp.newTopics === 1 ? '1 topic' : `${sp.newTopics} topics`} with something new` : around;
   const badge = sp.mentions || sp.newTopics;
   return (
     <div className="space-item group">
@@ -109,15 +105,8 @@ function SpaceItem({ sp }: { sp: SpaceInfo }) {
         </span>
         <span className="space-words">
           <span className="space-name">{g.name}</span>
-          <span className={cn('space-line', sp.live ? 'text-mint' : 'text-shade')}>{line}</span>
+          <span className={cn('space-line', sp.live && phone ? 'text-mint' : 'text-shade')}>{line}</span>
         </span>
-        {phone ? null : (
-          <span className="space-faces" aria-hidden>
-            {sp.faces.map((id) => (
-              <Avatar key={id} userId={id} size={30} />
-            ))}
-          </span>
-        )}
       </button>
       {phone ? null : <SpaceDoors guildId={sp.id} />}
     </div>

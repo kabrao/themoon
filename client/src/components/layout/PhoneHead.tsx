@@ -229,7 +229,7 @@ function RoomRow({ id, active, onGo }: { id: string; active: boolean; onGo: () =
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate">{info.name}</span>
-          <span className={cn('block text-[12px] leading-tight mt-0.5', live ? 'text-mint' : 'text-shade')}>{inThis ? 'You’re in' : live ? `${info.voice.length} here` : 'Nobody here'}</span>
+          <span className={cn('block text-[13.5px] leading-tight mt-0.5', live ? 'text-mint' : 'text-shade')}>{inThis ? 'You’re in' : live ? `${info.voice.length} here` : 'Nobody here'}</span>
         </span>
         {live ? (
           <span className="flex -space-x-1.5 shrink-0 pr-1">
@@ -285,7 +285,7 @@ function SpaceFooter({ guildId, onClose, navigate }: { guildId: string; onClose:
     >
       <GuildIcon guild={g} size={24} />
       <span className="truncate flex-1 text-left">{g.name}</span>
-      <span className="text-shade text-[12.5px] font-normal shrink-0">Space and invites</span>
+      <span className="text-shade text-[13.5px] font-normal shrink-0">Space and invites</span>
       <Ellipsis size={18} className="text-shade shrink-0" />
     </button>
   );
@@ -366,7 +366,7 @@ function LiveRow({ room, onGo, navigate, showWhere }: { room: LiveRoom; onGo: ()
         <RoomDot size={30} />
         <span className="min-w-0 flex-1">
           <span className="block font-display text-[19px] leading-none truncate">{room.name}</span>
-          <span className="block text-[12px] leading-none mt-1.5 truncate text-dust">
+          <span className="block text-[13.5px] leading-none mt-1.5 truncate text-dust">
             <span className="text-mint">{inThis ? 'You’re in' : `${room.people.length} here`}</span>
             {showWhere && room.where ? ` · ${room.where}` : ''}
           </span>

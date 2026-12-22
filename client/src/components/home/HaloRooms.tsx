@@ -65,7 +65,7 @@ function useMedia(query: string) {
 /** Names, buttons and small lines grow a little with a big sky, so they stay readable at 1440p and up. */
 function textScale(w: number, h: number, phone: boolean) {
   if (phone || !w) return 1;
-  return Math.max(1.08, Math.min(1.5, Math.min(w / 736, h / 640) * 1.2)).toFixed(3);
+  return Math.max(1.04, Math.min(1.4, Math.min(w / 736, h / 640) * 1.06)).toFixed(3);
 }
 
 export interface Placed {
@@ -252,7 +252,8 @@ export function angles(n: number) {
   return xs.map((x) => (Math.acos(x) * 180) / Math.PI);
 }
 
-export function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
+/** One room on its orbit. `under` replaces its Join and lines (a room's own page has its own). */
+export function HaloRoom({ p, mine, under, most }: { p: Placed; mine: boolean; under?: React.ReactNode; most?: number }) {
   const navigate = useNavigate();
   const join = useJoin();
   const status = useJoinStatus(p.room.id);
@@ -260,7 +261,7 @@ export function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
   const line = useRoomLine(p.room);
   const { room, rx, face, key } = p;
   const ry = rx * 0.36;
-  const maxFaces = key ? 6 : 5; // the rest show as "+N", so faces and names never crowd
+  const maxFaces = most ?? (key ? 6 : 5); // the rest show as "+N", so faces and names never crowd
   const fit = people.length <= maxFaces ? people.length : maxFaces - 1;
   const faces: (string | number)[] = [...people.slice(0, fit), ...(people.length > fit ? [people.length - fit] : [])];
   const at = angles(faces.length);
@@ -298,7 +299,9 @@ export function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
         </span>
       </button>
       <div className="halo-under" style={{ top: `calc(${ry + face * 0.5}px + 34px * var(--tk))` }}>
-        {mine ? (
+        {under ? (
+          under
+        ) : mine ? (
           <button type="button" className="halo-btn press" onClick={() => join(room, true)}>
             Open the room
           </button>
@@ -312,7 +315,7 @@ export function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
             {status === 'connecting' ? 'Joining…' : 'Join'}
           </button>
         )}
-        {key && line ? <small>{line}</small> : null}
+        {key && line && !under ? <small>{line}</small> : null}
       </div>
     </section>
   );
@@ -351,7 +354,7 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
   const face = rx * (around.length <= 3 ? 0.36 : 0.27);
   // to the right of the Milky Way's bright band, in the open sky (and where a chat's people are)
   const cx = phone ? w / 2 : Math.max(w / 2, w - rx * 1.16);
-  const cy = phone ? ry + face + 40 : h * 0.46;
+  const cy = phone ? ry + 26 : h * 0.48;
   const [titleRef, titleBox] = useTitleBox([rx, K]);
   const sub = online.length ? `${online.length === 1 ? `${names[0]} is` : `${online.length} friends are`} online` : everyone.length ? 'Your friends are offline right now' : 'Add a friend to see them here';
   return (
@@ -383,9 +386,9 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
           <>
             <button type="button" className="btn-moon halo-btn press" onClick={() => join(target, false)}>
               <Mic size={15} strokeWidth={2.2} />
-              Start {target.name}
+              Start talking
             </button>
-            <small>{online.length ? 'Friends online will see you there' : `Opens the room in ${target.where}`}</small>
+            <small>{online.length ? 'Friends online will see you there' : `Opens ${target.name} in ${target.where}`}</small>
             {rooms.length > 1 && !phone ? (
               <div className="halo-doors">
                 {rooms.slice(1).map((r) => (

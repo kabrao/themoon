@@ -114,16 +114,16 @@ function PersonHead({ userId }: { userId: string }) {
           </span>
         </div>
         <div className="font-display leading-tight break-words mt-1.5 text-[21px]">{user.displayName || user.username}</div>
-        <div className="text-[13px] text-shade [overflow-wrap:anywhere]">@{user.username}</div>
-        <div className={cn('mt-1.5 text-[13px] leading-snug [overflow-wrap:anywhere]', user.customStatus ? 'text-regolith/90' : presence === 'offline' ? 'text-shade' : 'text-mint')}>{status}</div>
-        {activity ? <ActivityLine a={activity} className="text-[12px] mt-1" /> : null}
+        <div className="text-[14.5px] text-shade [overflow-wrap:anywhere]">@{user.username}</div>
+        <div className={cn('mt-1.5 text-[14.5px] leading-snug [overflow-wrap:anywhere]', user.customStatus ? 'text-regolith/90' : presence === 'offline' ? 'text-shade' : 'text-mint')}>{status}</div>
+        {activity ? <ActivityLine a={activity} className="text-[13.5px] mt-1" /> : null}
         {user.bio ? (
-          <div className="selectable mt-2.5 text-[13px] text-dust leading-relaxed line-clamp-3">
-            <MessageContent content={user.bio} guildId={null} className="text-[13px] !text-dust" />
+          <div className="selectable mt-2.5 text-[14.5px] text-dust leading-relaxed line-clamp-3">
+            <MessageContent content={user.bio} guildId={null} className="text-[14.5px] !text-dust" />
           </div>
         ) : null}
         {shared.length ? (
-          <div className="mt-3 flex items-center gap-2 text-[12px] text-shade min-w-0">
+          <div className="mt-3 flex items-center gap-2 text-[13.5px] text-shade min-w-0">
             <span className="flex -space-x-1.5 shrink-0">
               {shared.slice(0, 4).map((g) => (
                 <GuildIcon key={g.id} guild={g} size={20} className="ring-2 ring-[var(--board-bg)] rounded-full" />
@@ -153,7 +153,7 @@ function GroupHead({ channel, info }: { channel: Channel; info: ConvoInfo }) {
         <GroupIcon size={44} />
         <div className="min-w-0">
           <div className="font-display text-[22px] leading-tight truncate">{info.name}</div>
-          <div className="text-[12px] text-shade">
+          <div className="text-[13.5px] text-shade">
             {people.length + 1} people{online ? `, ${online} around now` : ''}
           </div>
         </div>
@@ -183,14 +183,14 @@ function TopicHead({ channel, info }: { channel: Channel; info: ConvoInfo }) {
         {guild ? <GuildIcon guild={guild} size={44} /> : null}
         <div className="min-w-0">
           <div className="font-display text-[22px] leading-tight truncate">{info.name}</div>
-          <div className="text-[12px] text-shade truncate">
+          <div className="text-[13.5px] text-shade truncate">
             {isRoom ? 'Room' : 'Topic'}
             {guild ? ` in ${guild.name}` : ''}
           </div>
         </div>
       </div>
-      {channel.topic ? <p className="selectable mt-3 text-[13px] text-dust leading-relaxed line-clamp-4">{channel.topic}</p> : null}
-      <div className="mt-2.5 text-[12px] text-shade flex items-center gap-1.5">
+      {channel.topic ? <p className="selectable mt-3 text-[14.5px] text-dust leading-relaxed line-clamp-4">{channel.topic}</p> : null}
+      <div className="mt-2.5 text-[13.5px] text-shade flex items-center gap-1.5">
         {isRoom && info.voice.length ? (
           <>
             <span className="flex -space-x-1.5">

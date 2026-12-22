@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router';
-import { Search, SquarePen, UserPlus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search, SquarePen, UserPlus } from 'lucide-react';
 import { daysUntilFull, daysUntilNew, moonIllumination, moonPhase, moonPhaseName } from '../../lib/moon';
 import { displayName, jsonEq, useStore } from '../../lib/store';
 import { can, guildPerms } from '../../lib/perms';
@@ -66,7 +66,7 @@ export function HomeView() {
                 openSwitcher(true, e.key);
               }
             }}
-            className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[13px]" aria-label="Find anything">
+            className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[14.5px]" aria-label="Find anything">
             <Search size={16} className="shrink-0" />
             <span className="max-lg:hidden">Find anything</span>
             <kbd className="max-lg:hidden ml-auto keycap">Ctrl K</kbd>
@@ -89,7 +89,7 @@ export function HomeView() {
           </section>
           <div className="home-under">
             {pending ? (
-              <button onClick={() => openSheet({ type: 'friends' })} className="press self-start h-9 px-3.5 rounded-full bg-lilac/15 ring-1 ring-inset ring-lilac/30 text-[13px] text-regolith inline-flex items-center gap-2 hover:bg-lilac/20">
+              <button onClick={() => openSheet({ type: 'friends' })} className="press self-start h-9 px-3.5 rounded-full bg-lilac/15 ring-1 ring-inset ring-lilac/30 text-[14.5px] text-regolith inline-flex items-center gap-2 hover:bg-lilac/20">
                 <UserPlus size={15} className="text-lilac" />
                 {pending === 1 ? 'Someone wants to be your friend' : `${pending} people want to be your friend`}
               </button>
@@ -144,7 +144,7 @@ function PhoneLive({ rooms, inRoom }: { rooms: LiveRoom[]; inRoom: string | null
             <RoomDot size={30} />
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-medium leading-tight text-regolith truncate">{room.name}</span>
-              <span className="block text-[12px] leading-tight text-dust truncate mt-0.5">
+              <span className="block text-[13.5px] leading-tight text-dust truncate mt-0.5">
                 {room.guildId ? `${room.where} · ` : ''}
                 {room.people.length} here
               </span>
@@ -161,7 +161,7 @@ function PhoneLive({ rooms, inRoom }: { rooms: LiveRoom[]; inRoom: string | null
               void joinVoice(room.id);
             }}
             aria-label={`Join ${room.name}`}
-            className="band-join band-join-touch press relative shrink-0 h-8 px-4 mr-2.5 rounded-full text-[13px] font-medium flex items-center"
+            className="band-join band-join-touch press relative shrink-0 h-8 px-4 mr-2.5 rounded-full text-[14.5px] font-medium flex items-center"
           >
             Join
           </button>
@@ -174,15 +174,18 @@ function PhoneLive({ rooms, inRoom }: { rooms: LiveRoom[]; inRoom: string | null
 /** Every chat, the ones waiting for you first. It scrolls on its own. */
 function AllChats({ quiet }: { quiet: boolean }) {
   const counts = useChatCounts();
+  const box = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useFadeEdges(list, 'y');
+  const below = useWholeRows(box, list);
+  const [end, setEnd] = useState(false);
   return (
-    <section className="home-chats" aria-labelledby="all-chats">
+    <section ref={box} className="home-chats" aria-labelledby="all-chats">
       <div className="flex items-baseline gap-2.5">
         <h2 id="all-chats" className="home-h2 font-display">
           All chats
         </h2>
-        <span className="text-[12px] text-shade">
+        <span className="text-[13.5px] text-shade">
           {counts.unread ? `${counts.unread} unread, ` : ''}
           {counts.all} in all
         </span>
@@ -190,12 +193,85 @@ function AllChats({ quiet }: { quiet: boolean }) {
           <SquarePen size={14} /> New chat
         </button>
       </div>
-      <div ref={list} className="home-chats-scroll scroll-thin">
+      <div
+        ref={list}
+        className="home-chats-scroll scroll-thin"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 4);
+        }}
+      >
         <ChatList roomy cutout="var(--home-cutout)" />
         {counts.all < 8 ? <ChatNudge quiet={quiet} /> : null}
       </div>
+      {below ? (
+        <button
+          type="button"
+          className="home-more press"
+          onClick={() => {
+            const el = list.current;
+            el?.scrollTo({ top: end ? 0 : el.scrollTop + el.clientHeight, behavior: 'smooth' });
+          }}
+        >
+          {end ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          {end ? 'Back to the newest' : below === 1 ? '1 more chat' : `${below} more chats`}
+        </button>
+      ) : null}
     </section>
   );
+}
+
+const MORE_H = 46; // the "more chats" line under the list
+
+/**
+ * The list ends on a whole row, never through the middle of one: it's made exactly as tall as the
+ * rows that fit, and a line under it says how many more there are. Returns that number (0: all fit).
+ */
+function useWholeRows(box: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>) {
+  const [below, setBelow] = useState(0);
+  useLayoutEffect(() => {
+    const outer = box.current;
+    const el = list.current;
+    if (!outer || !el) return;
+    const wide = window.matchMedia('(min-width: 768px)');
+    const fit = () => {
+      // on phones the whole page scrolls
+      if (!wide.matches) {
+        el.style.maxHeight = '';
+        setBelow(0);
+        return;
+      }
+      const o = outer.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const k = outer.offsetHeight ? o.height / outer.offsetHeight : 1; // home is zoomed on big windows
+      const room = outer.clientHeight - (r.top - o.top) / k;
+      const bottom = (n: Element) => (n.getBoundingClientRect().bottom - r.top) / k + el.scrollTop;
+      const rows = [...el.querySelectorAll('ul > li')];
+      const last = el.lastElementChild;
+      if (!rows.length || (last && bottom(last) <= room)) {
+        el.style.maxHeight = '';
+        setBelow(0);
+        return;
+      }
+      const chats = rows.filter((n) => n.getAttribute('role') !== 'separator');
+      const fits = chats.filter((n) => bottom(n) <= room - MORE_H);
+      const cut = fits.length ? bottom(fits[fits.length - 1]) : room;
+      // everything but the line under the chats fits: leave that out rather than count zero more
+      el.style.maxHeight = `${Math.floor(cut)}px`;
+      setBelow(chats.length - fits.length);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(outer);
+    const mo = new MutationObserver(fit);
+    mo.observe(el, { childList: true, subtree: true });
+    void document.fonts?.ready.then(fit);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [box, list]);
+  return below;
 }
 
 const SMALL_CIRCLE = 5; // with fewer friends than this, home offers to bring more over
@@ -223,7 +299,7 @@ function ChatNudge({ quiet }: { quiet: boolean }) {
           </span>
           <span className="min-w-0">
             <span className="block text-[17px] font-medium text-regolith">Bring more friends over</span>
-            <span className="block text-[14.5px] text-dust">{space ? 'Send them an invite link' : 'Add them by username'}</span>
+            <span className="block text-[15.5px] text-dust">{space ? 'Send them an invite link' : 'Add them by username'}</span>
           </span>
         </button>
       </div>
@@ -313,8 +389,8 @@ function MoonEmblem() {
       <MoonMark size={96} glow />
       <div id="moon-tip" role="tooltip" className="moon-tip">
         <p className="font-display text-[22px] leading-none text-regolith">{moonPhaseName(phase)}</p>
-        <p className="text-[13px] text-dust mt-1.5">{lit}% lit tonight</p>
-        <p className="text-[12px] text-shade mt-2">{phase < 0.5 ? `${full}. ${fresh}.` : `${fresh}. ${full}.`}</p>
+        <p className="text-[14.5px] text-dust mt-1.5">{lit}% lit tonight</p>
+        <p className="text-[13.5px] text-shade mt-2">{phase < 0.5 ? `${full}. ${fresh}.` : `${fresh}. ${full}.`}</p>
       </div>
     </div>
   );

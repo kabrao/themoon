@@ -81,7 +81,7 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
         </h1>
         {sub ? (
           <Tooltip label={sub}>
-            <p className="max-sm:hidden text-[13px] text-shade truncate leading-tight max-w-[56ch] min-w-0">{sub}</p>
+            <p className="max-sm:hidden text-[14.5px] text-shade truncate leading-tight max-w-[56ch] min-w-0">{sub}</p>
           </Tooltip>
         ) : null}
       </div>

@@ -202,7 +202,7 @@ export function ProfileCard({ userId, guildId, preview, asFriend }: { userId: st
         </div>
 
         {member && isTimedOut(member.timeoutUntil) ? (
-          <div className="mt-3 text-[13px] text-amber">Timed out until {timeoutEnds(member.timeoutUntil!)}</div>
+          <div className="mt-3 text-[14.5px] text-amber">Timed out until {timeoutEnds(member.timeoutUntil!)}</div>
         ) : null}
 
         {guildId && (myRoles.length || (canRoles && assignable.length)) ? (

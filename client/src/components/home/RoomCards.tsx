@@ -37,7 +37,7 @@ export function RoomCards({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
             ))}
           </div>
         ) : null}
-        {hidden > 0 ? <p className="text-[13px] text-shade">{hidden === 1 ? 'One more room is live too.' : `${hidden} more rooms are live too.`}</p> : null}
+        {hidden > 0 ? <p className="text-[14.5px] text-shade">{hidden === 1 ? 'One more room is live too.' : `${hidden} more rooms are live too.`}</p> : null}
       </div>
     </section>
   );

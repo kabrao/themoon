@@ -76,12 +76,12 @@ function MessageGlimpse({ m, guildId }: { m: Message; guildId: string | null }) 
       <Avatar user={author} userId={m.authorId} size={28} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2 leading-5">
-          <span className={cn('text-[14px] font-semibold truncate', !color && 'sig-text')} style={color ? { color } : sigStyle(m.authorId)}>
+          <span className={cn('text-[15px] font-semibold truncate', !color && 'sig-text')} style={color ? { color } : sigStyle(m.authorId)}>
             {name}
           </span>
-          <span className="text-[12px] text-shade tabular-nums shrink-0">{formatTime(m.createdAt)}</span>
+          <span className="text-[13.5px] text-shade tabular-nums shrink-0">{formatTime(m.createdAt)}</span>
         </div>
-        {text ? <p className="text-[14px] leading-5 text-dust line-clamp-2 break-words">{text}</p> : null}
+        {text ? <p className="text-[15px] leading-5 text-dust line-clamp-2 break-words">{text}</p> : null}
       </div>
     </div>
   );

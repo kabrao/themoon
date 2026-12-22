@@ -94,7 +94,7 @@ function BandRoom() {
         <RoomDot size={24} />
         <span className="min-w-0 max-xl:hidden">
           <span className="block font-display text-[17px] leading-none truncate max-w-[140px]">{room.name}</span>
-          <span className="block text-[11px] text-dust mt-0.5 whitespace-nowrap">
+          <span className="block text-[12.5px] text-dust mt-0.5 whitespace-nowrap">
             {hereText}
             {more ? `, ${more} more ${more === 1 ? 'room' : 'rooms'} live` : room.guildId ? `, ${room.where}` : ''}
           </span>
@@ -106,7 +106,7 @@ function BandRoom() {
         </span>
       </button>
       {/* a quiet Join: the page's own main action (gold) always outranks the band */}
-      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}`} className="band-join press h-[30px] px-3.5 rounded-full text-[13px] font-medium flex items-center">
+      <button onClick={() => join(navigate, room)} aria-label={`Join ${room.name}`} className="band-join press h-[30px] px-3.5 rounded-full text-[14.5px] font-medium flex items-center">
         Join
       </button>
     </div>
