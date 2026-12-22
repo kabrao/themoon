@@ -156,6 +156,12 @@ function load(): Prefs {
   } catch {
     /* storage unavailable */
   }
+  // A new install already starts with today's defaults: the one-time moves above don't apply.
+  try {
+    localStorage.setItem('themoon:gpu-v2', '1');
+  } catch {
+    /* storage unavailable */
+  }
   return { ...DEFAULTS };
 }
 

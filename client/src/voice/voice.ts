@@ -975,17 +975,48 @@ async function checkEncoder(r: Room, t: LocalTrack, q: { width: number; height: 
   if (gpuUsed !== false) return;
   setPrefs({ screenGpu: false });
   switchingEncoder.add(t);
+  const sw = { t, cancelled: false };
+  encoderSwitch = sw;
   try {
     await r.localParticipant.unpublishTrack(t, false);
-    if (room !== r || t.mediaStreamTrack.readyState === 'ended') return;
+    // Stopped, left or the capture ended while the share was between encoders: finish the stop here.
+    if (sw.cancelled || room !== r || t.mediaStreamTrack.readyState === 'ended') {
+      t.stop();
+      if (room === r) await finishScreenStop(r);
+      return;
+    }
     await r.localParticipant.publishTrack(t, screenVideoOptions(t, q, false));
+    if (sw.cancelled || room !== r) {
+      // stopped during the republish: take it down again
+      await r.localParticipant.unpublishTrack(t).catch(() => {});
+      t.stop();
+      if (room === r) await finishScreenStop(r);
+      return;
+    }
     toast('Your graphics card couldn’t take the stream, so it moved to the usual encoder. You can try again in Settings → Voice & video.');
   } catch (err) {
     console.warn('moving the stream to VP8 failed', err);
-    if (room === r) void stopScreenShare();
+    t.stop();
+    if (room === r) await finishScreenStop(r);
   } finally {
     switchingEncoder.delete(t);
+    if (encoderSwitch === sw) encoderSwitch = null;
   }
+}
+
+/** A share in the middle of moving from the graphics card to VP8 (it has no publication for a moment). */
+let encoderSwitch: { t: LocalTrack; cancelled: boolean } | null = null;
+
+/** Take down what's left of a share (its sound) and tell everyone it stopped. */
+async function finishScreenStop(r: Room) {
+  const sound = r.localParticipant.getTrackPublication(Track.Source.ScreenShareAudio);
+  if (sound?.track) await r.localParticipant.unpublishTrack(sound.track).catch(() => {});
+  if (!useVoice.getState().screen) return;
+  vset({ screen: false, seen: {}, shareLoopFree: false });
+  void captureShield?.(false);
+  sounds.streamStop();
+  emitFlags();
+  bump();
 }
 
 /** For the graphics card: one 720p copy, nothing smaller (graphics cards refuse tiny sizes). */
@@ -1001,6 +1032,11 @@ function capturedSize(t: LocalTrack, q: { width: number; height: number }) {
 
 export async function stopScreenShare() {
   if (!room) return;
+  // Between encoders there's nothing published to stop: tell the switch to stop instead.
+  if (encoderSwitch) {
+    encoderSwitch.cancelled = true;
+    encoderSwitch.t.stop();
+  }
   await room.localParticipant.setScreenShareEnabled(false).catch(() => {});
   vset({ screen: false, seen: {}, shareLoopFree: false });
   void captureShield?.(false);
