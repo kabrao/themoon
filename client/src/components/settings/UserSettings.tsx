@@ -650,8 +650,8 @@ function VoiceSettings() {
       {canSendH264() && (
         <div className="divide-y divide-white/5 mt-4">
           <SwitchRow
-            title="Use my graphics card (test)"
-            description="Lets your graphics card encode the stream instead of the CPU, so games stutter less. Goes up to 1080p. If the card doesn’t take it, you’ll see a note and the CPU does it as before. Starts with your next share."
+            title="Use my graphics card"
+            description="Your graphics card encodes the stream instead of the CPU: smoother, and games stutter less. Goes up to 1080p. If the card can’t, the stream moves to the CPU by itself. Starts with your next share."
             checked={!!prefs.screenGpu}
             onChange={(v) => setPrefs({ screenGpu: v })}
           />

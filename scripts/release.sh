@@ -188,6 +188,7 @@ step "building the website" build_site || { tail -30 /root/themoon-app-build.log
 ./scripts/turn.sh </dev/null || echo "(The voice relay couldn't be turned on. Voice still works as before.)"
 # Bigger UDP buffers so bursts of screen share packets aren't thrown away: set once, then does nothing.
 ./scripts/network-tune.sh </dev/null || echo "(The network buffers couldn't be raised. Streams still work as before.)"
+./scripts/codecs.sh </dev/null || echo "(The video kinds couldn't be set. Screen share uses the CPU as before.)"
 echo "    Restarting with the new version..."
 docker compose up -d </dev/null 2>&1 | tail -5 || { echo "Restarting failed."; rollback_hint; exit 1; }
 step "waiting for the new version to be healthy" wait_healthy || { echo "The new version didn't come up healthy."; rollback_hint; exit 1; }

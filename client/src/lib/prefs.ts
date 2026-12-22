@@ -80,7 +80,7 @@ const DEFAULTS: Prefs = {
   streamVolumes: {},
   screenSize: '1080p',
   screenFps: 30,
-  screenGpu: false,
+  screenGpu: gpuByDefault(),
   desktopNotifications: true,
   sounds: true,
   guildNotify: {},
@@ -105,6 +105,15 @@ const DEFAULTS: Prefs = {
 
 const KEY = 'themoon:prefs';
 
+/**
+ * The graphics card encodes screen shares by default in the Windows desktop app: tested on kabra's
+ * RTX 5070 Ti, 1080p at 57 fps on the card against 23 to 40 fps on the CPU. If a card can't, the
+ * share moves to VP8 by itself and this turns off on that device.
+ */
+function gpuByDefault(): boolean {
+  return (globalThis as any).themoonDesktop?.platform === 'win32';
+}
+
 function load(): Prefs {
   try {
     const raw = localStorage.getItem(KEY);
@@ -128,6 +137,15 @@ function load(): Prefs {
         if (p.transition === 'glide' && p.transitionSpeed === 'normal') {
           p.transition = 'lift';
           p.transitionSpeed = 'quick';
+          localStorage.setItem(KEY, JSON.stringify(p));
+        }
+      }
+      // Dec 2026: the graphics card became the default in the Windows desktop app. Everyone there
+      // moves over once (the old test setting was off for almost everyone).
+      if (!localStorage.getItem('themoon:gpu-v2')) {
+        localStorage.setItem('themoon:gpu-v2', '1');
+        if (gpuByDefault() && !p.screenGpu) {
+          p.screenGpu = true;
           localStorage.setItem(KEY, JSON.stringify(p));
         }
       }
