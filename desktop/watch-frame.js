@@ -42,9 +42,29 @@ function describe(v, i) {
   };
 }
 
+// Is an ad playing in this frame's player? (YouTube marks its player; other players vary.)
+function inAd() {
+  return !!document.querySelector('.html5-video-player.ad-showing, .html5-video-player.ad-interrupting');
+}
+// Press "Skip ad" as soon as the player offers it. Only skip-ad buttons: never "Skip intro" and the
+// like, which would move the episode.
+function skipAd() {
+  const sel = '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-slot button, button[id^="skip-button"]';
+  for (const b of document.querySelectorAll(sel)) {
+    const r = b.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden') return b.click();
+  }
+  for (const b of document.querySelectorAll('button, [role="button"]')) {
+    if (/^\s*skip\s+ads?\s*$/i.test(b.textContent || '') && b.getBoundingClientRect().width > 0) return b.click();
+  }
+}
+
 function report() {
   lastVideos = findVideos();
+  const ad = inAd();
+  if (ad) skipAd();
   ipcRenderer.send('watch:report', {
+    ad,
     isTop,
     url: location.href.slice(0, 200),
     title: isTop ? document.title.slice(0, 120) : '',
@@ -136,3 +156,5 @@ ipcRenderer.on('watch:cmd', async (_e, cmd) => {
 });
 
 setInterval(report, 1000);
+// the skip button can show up between two reports: look a bit more often while an ad plays
+setInterval(() => inAd() && skipAd(), 300);

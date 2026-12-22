@@ -1,10 +1,10 @@
 // Watch together, on screen: the page sits in the call where a stream would, with a slim bar above it
 // that says what's on and who has the remote.
 import { useEffect, useRef, useState } from 'react';
-import { Clapperboard, Hand, LogOut, Play, RotateCw, Square } from 'lucide-react';
+import { Clapperboard, Hand, LogOut, Maximize2, Play, RotateCw, Square } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, useStore } from '../../lib/store';
-import { desktopWatch, joinWatch, leaveWatch, placeCopy, reloadCopy, setFriendsControl, startWatch, useWatch, wakeCopy } from '../../voice/watch';
+import { desktopWatch, forgetSignIns, fullScreenCopy, joinWatch, leaveWatch, placeCopy, reloadCopy, setFriendsControl, startWatch, useWatch, wakeCopy } from '../../voice/watch';
 import { Button, Input, Popover, Switch, Tooltip } from '../ui';
 
 export function siteName(url: string): string {
@@ -20,6 +20,7 @@ export function WatchMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () =>
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [forgot, setForgot] = useState(false);
   const go = async () => {
     setBusy(true);
     const err = await startWatch(url);
@@ -42,10 +43,17 @@ export function WatchMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () =>
         <p className="text-[13px] text-dust mb-3">Paste the page with the video. Everyone in the call gets their own copy, and it plays in step with yours.</p>
         <Input autoFocus value={url} onChange={(e) => (setUrl(e.target.value), setError(null))} placeholder="https://..." aria-label="Page address" />
         {error ? <div className="text-[13px] text-rose mt-2">{error}</div> : null}
-        <p className="text-[12px] text-shade mt-2">Works with most video sites. Netflix and other paid services block it.</p>
+        <p className="text-[12px] text-shade mt-2">
+          Works with most video sites. Netflix and other paid services block it. Ads are blocked or skipped when possible, and you can sign in to your own account (YouTube Premium, say) right in the page: it stays signed in on this computer.
+        </p>
         <Button type="submit" className="w-full mt-3" loading={busy} disabled={!url.trim()}>
           Start watching
         </Button>
+        {desktopWatch()?.forgetSignIns ? (
+          <button type="button" onClick={() => (forgetSignIns(), setError(null), setForgot(true))} className="mt-2 w-full text-center text-[12px] text-shade hover:text-regolith">
+            {forgot ? 'Signed out of every site here.' : 'Sign out of every site in watch together'}
+          </button>
+        ) : null}
       </form>
     </Popover>
   );
@@ -114,7 +122,13 @@ export function WatchView({ guildId }: { guildId: string | null }) {
             {session.allowControl && !leader ? ', and you can use it too' : ''}
           </div>
         </div>
-        {w.joined && !leader && w.drift != null && Math.abs(w.drift) > 1.5 ? <span className="text-[12px] text-shade shrink-0">catching up…</span> : null}
+        {w.joined && w.video?.ad ? (
+          <span className="text-[12px] text-shade shrink-0">{leader ? 'Ad playing, everyone waits…' : 'Ad playing, you’ll catch up after…'}</span>
+        ) : w.joined && w.signingIn ? (
+          <span className="text-[12px] text-shade shrink-0">Signing in (only on your copy)…</span>
+        ) : w.joined && !leader && w.drift != null && Math.abs(w.drift) > 1.5 ? (
+          <span className="text-[12px] text-shade shrink-0">catching up…</span>
+        ) : null}
         {w.joined && w.video?.asleep ? (
           <Button size="sm" variant="secondary" onClick={wakeCopy}>
             <Play size={14} /> Press play
@@ -126,6 +140,13 @@ export function WatchView({ guildId }: { guildId: string | null }) {
             <span className="hidden md:inline">Let friends control</span>
             <Switch checked={session.allowControl} onChange={setFriendsControl} label="Let friends control" />
           </label>
+        ) : null}
+        {w.joined && desktopWatch()?.fullScreen ? (
+          <Tooltip label="Full screen (Esc to leave)">
+            <button aria-label="Full screen" onClick={() => fullScreenCopy(true)} className="press w-8 h-8 rounded-full flex items-center justify-center text-dust hover:text-snow hover:bg-night-4 shrink-0">
+              <Maximize2 size={15} />
+            </button>
+          </Tooltip>
         ) : null}
         {w.joined ? (
           <Tooltip label="Reload the page">

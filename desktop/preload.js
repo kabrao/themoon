@@ -59,6 +59,8 @@ contextBridge.exposeInMainWorld('themoonDesktop', {
     command: (c) => ipcRenderer.send('watch:cmd', { action: String(c && c.action), t: c && typeof c.t === 'number' ? c.t : undefined }),
     follow: (s) => ipcRenderer.send('watch:follow', { t: Number(s.t), paused: !!s.paused, rate: Number(s.rate), at: Number(s.at) }),
     reload: () => ipcRenderer.send('watch:reload'),
+    fullScreen: (on) => ipcRenderer.send('watch:big', !!on),
+    forgetSignIns: () => ipcRenderer.send('watch:forget'),
     onEvent: (cb) => {
       const listener = (_e, m) => cb(m && typeof m === 'object' ? m : null);
       ipcRenderer.on('watch:event', listener);

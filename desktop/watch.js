@@ -8,10 +8,13 @@
 // downloads, no way to leave the site it was opened on, and our small script in it runs in a
 // separate world the site can't see.
 'use strict';
-const { WebContentsView, session } = require('electron');
+const { WebContentsView, app, session } = require('electron');
+const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const PARTITION = 'watch-together'; // no "persist:": cookies and logins are gone when the app quits
+// "persist:": sign-ins (your own YouTube account, say) stay between runs, on this PC only, in a
+// store of their own that TheMoon's page can't see. "Forget sign-ins" in the call clears it.
+const PARTITION = 'persist:watch-together';
 
 // The site a page belongs to: its host without "www.". Pages on the same host or under it
 // (m.youtube.com under youtube.com) count as the same site; anything else is another site.
@@ -25,6 +28,11 @@ const hostOf = (u) => {
 const sameSite = (u, site) => {
   const h = hostOf(u);
   return !!h && !!site && (h === site || h.endsWith('.' + site) || site.endsWith('.' + h));
+};
+// Sign-in pages a site may send you to and back from (Google's for YouTube).
+const isSignIn = (u) => {
+  const h = hostOf(u);
+  return h === 'google.com' || h.endsWith('.google.com') || h === 'accounts.youtube.com' || h === 'consent.youtube.com';
 };
 const isWeb = (u) => /^https?:\/\//i.test(String(u || ''));
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
@@ -47,7 +55,21 @@ function sealedSession() {
   ses.setUserAgent(ses.getUserAgent().replace(/\s+Electron\/\S+/, '').replace(/\s+TheMoon\/\S+/i, '').replace(/\s+themoon-desktop\/\S+/i, ''));
   ses.registerPreloadScript({ type: 'frame', id: 'watch-frame', filePath: path.join(__dirname, 'watch-frame.js') });
   sealed = ses;
+  void startAdBlocker(ses);
   return ses;
+}
+
+// Ghostery's open-source ad blocker (the same lists as uBlock-style blockers), in the watch page only.
+// Its lists are cached on this PC and refreshed when the app starts. If it fails, pages still play.
+async function startAdBlocker(ses) {
+  try {
+    const { ElectronBlocker } = require('@ghostery/adblocker-electron');
+    const file = path.join(app.getPath('userData'), 'watch-adblock.bin');
+    const blocker = await ElectronBlocker.fromPrebuiltAdsAndTracking(fetch, { path: file, read: fs.readFile, write: fs.writeFile });
+    blocker.enableBlockingInSession(ses);
+  } catch (err) {
+    console.warn('watch together: ad blocker off:', err && err.message);
+  }
 }
 
 /**
@@ -59,7 +81,8 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
   let page = null; // { site, url, frames: Map, chosen, nudging, lastWake }
   let bounds = null;
   let tick = null;
-  let fullScreen = false;
+  let fullScreen = false; // the player's own full screen button
+  let bigScreen = false; // TheMoon's full screen button
   let offResize = null;
   let lastInput = 0; // when the person last clicked or typed on the page
 
@@ -77,6 +100,7 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
     tick = null;
     bounds = null;
     fullScreen = false;
+    setBig(false);
     const win = getWindow();
     if (view) {
       try {
@@ -99,7 +123,7 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
   function layout() {
     const win = getWindow();
     if (!view || !win || win.isDestroyed()) return;
-    if (fullScreen) {
+    if (fullScreen || bigScreen) {
       const [width, height] = win.getContentSize();
       view.setBounds({ x: 0, y: 0, width, height });
       return view.setVisible(true);
@@ -154,7 +178,7 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
   // Bring this copy to where the leader is. s: { t, paused, rate, at } with at in this PC's clock.
   function follow(s) {
     const c = chosen();
-    if (!c) return;
+    if (!c || c.f.ad) return; // our own ad: catch up once it's over
     if (!c.v.visible && Date.now() - page.lastWake > 4000) {
       page.lastWake = Date.now();
       wake();
@@ -210,20 +234,30 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
       view.setBackgroundColor('#000000');
       view.setVisible(false);
       win.contentView.addChildView(view);
-      const onResize = () => fullScreen && layout();
+      const onResize = () => (fullScreen || bigScreen) && layout();
       win.on('resize', onResize);
+      // left full screen some other way (F11, the window manager): put the page back in the call
+      const onLeave = () => bigScreen && !fullScreen && ((bigScreen = false), layout(), tell({ kind: 'big', on: false }));
+      win.on('leave-full-screen', onLeave);
       offResize = () => {
-        if (!win.isDestroyed()) win.removeListener('resize', onResize);
+        if (win.isDestroyed()) return;
+        win.removeListener('resize', onResize);
+        win.removeListener('leave-full-screen', onLeave);
       };
       const wc = view.webContents;
       page = { site: '', url: '', frames: new Map(), chosen: null, nudging: false, lastWake: 0, drift: null };
 
-      wc.setWindowOpenHandler(() => ({ action: 'deny' })); // pop-up ads
+      // pop-up ads are blocked; a sign-in pop-up opens in the page itself instead
+      wc.setWindowOpenHandler(({ url: u }) => {
+        if (isWeb(u) && isSignIn(u)) void wc.loadURL(u).catch(() => {});
+        return { action: 'deny' };
+      });
       const guard = (e, url2, isMain = true) => {
         if (!isMain || !page) return;
-        // other sites are blocked (pop-under ads love redirects), except while the first page loads:
-        // short links like youtu.be hop to the real site, and that becomes the site
-        if (!isWeb(url2) || (page.site && !sameSite(url2, page.site))) e.preventDefault();
+        // other sites are blocked (pop-under ads love redirects), except while the first page loads
+        // (short links like youtu.be hop to the real site, and that becomes the site) and Google's
+        // sign-in pages, so you can sign in with your own account
+        if (!isWeb(url2) || (page.site && !sameSite(url2, page.site) && !isSignIn(url2))) e.preventDefault();
       };
       wc.on('will-navigate', (e, legacyUrl) => guard(e, e.url || legacyUrl));
       wc.on('will-redirect', (e, legacyUrl, _i, legacyMain) => guard(e, e.url || legacyUrl, e.isMainFrame ?? legacyMain));
@@ -240,6 +274,13 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
         fullScreen = false;
         layout();
       });
+      // Esc leaves TheMoon's full screen (the page has the keyboard while it fills the screen).
+      wc.on('before-input-event', (e, input) => {
+        if (bigScreen && !fullScreen && input.type === 'keyDown' && input.key === 'Escape') {
+          e.preventDefault();
+          setBig(false);
+        }
+      });
       // Only real clicks and key presses count as the person's own play / pause / jump. The player
       // also pauses and seeks by itself (ads, buffering, our own catch-up jumps landing late).
       wc.on('input-event', (_e, ev) => {
@@ -247,11 +288,12 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
       });
       const onNav = (u, inPage) => {
         if (!page) return;
-        if (!page.site) page.site = hostOf(u); // the first page that loaded (after any redirects)
+        if (!page.site && !isSignIn(u)) page.site = hostOf(u); // the first page that loaded (after any redirects)
         page.url = u;
         page.frames.clear();
         page.chosen = null;
-        tell({ kind: 'nav', url: u, title: wc.getTitle(), inPage: !!inPage, byUser: Date.now() - lastInput < 3000 });
+        // on a sign-in page: nothing to keep in step (and nobody else should be sent there)
+        tell({ kind: 'nav', url: u, title: wc.getTitle(), inPage: !!inPage, byUser: Date.now() - lastInput < 3000, signIn: isSignIn(u) && !sameSite(u, page.site) });
       };
       wc.on('did-navigate', (_e, u) => onNav(u, false));
       wc.on('did-navigate-in-page', (_e, u, isMain) => isMain && onNav(u, true));
@@ -273,11 +315,12 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
           muted: !!(v && v.muted),
           rate: num(v && v.rate, 0.0625, 16) ?? 1,
         }));
-        page.frames.set(keyOf(e.senderFrame), { frame: e.senderFrame, videos, at: Date.now() });
+        page.frames.set(keyOf(e.senderFrame), { frame: e.senderFrame, videos, at: Date.now(), ad: m.ad === true });
       });
       wc.ipc.on('watch:media', (e, m) => {
         if (!page || !e.senderFrame || !m || m.echo || Date.now() - lastInput > 1500) return;
         const c = chosen();
+        if (c && c.f.ad) return; // someone clicking around an ad
         if (!c || page.chosen.key !== keyOf(e.senderFrame) || page.chosen.i !== m.i) return; // not the main video
         const action = m.type === 'seeked' ? 'seek' : m.type;
         if (action !== 'play' && action !== 'pause' && action !== 'seek') return;
@@ -286,11 +329,17 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
 
       tick = setInterval(() => {
         if (!page) return;
+        // during an ad the player's video is the ad: keep the episode's place, and count it as paused
+        const cur = chosen();
+        if (cur && cur.f.ad) {
+          return tell({ kind: 'video', video: { t: page.beforeAd ?? 0, paused: true, rate: 1, duration: null, asleep: false, ad: true }, drift: null });
+        }
         autoChoose();
         const c = chosen();
+        if (c) page.beforeAd = nowT(c);
         tell({
           kind: 'video',
-          video: c ? { t: nowT(c), paused: c.v.paused, rate: c.v.rate, duration: c.v.duration, asleep: !c.v.visible } : null,
+          video: c ? { t: nowT(c), paused: c.v.paused, rate: c.v.rate, duration: c.v.duration, asleep: !c.v.visible, ad: false } : null,
           drift: page.drift,
         });
       }, 1000);
@@ -337,6 +386,25 @@ function setupWatch(ipcMain, getWindow, isServerUrl) {
     const at = num(s.at, 0, 1e15);
     if (t == null || rate == null || at == null) return;
     follow({ t, rate, at, paused: s.paused === true });
+  });
+  // The whole screen for the page (TheMoon's own button, for players without one), or back.
+  function setBig(on) {
+    if (bigScreen === !!on) return;
+    bigScreen = !!on;
+    const win = getWindow();
+    if (win && !win.isDestroyed()) win.setFullScreen(bigScreen);
+    layout();
+    if (bigScreen && view) view.webContents.focus();
+    tell({ kind: 'big', on: bigScreen });
+  }
+  ipcMain.on('watch:big', (e, on) => {
+    if (fromApp(e) && view) setBig(on === true);
+  });
+  // Sign out of every site in the watch page (its own store only).
+  ipcMain.on('watch:forget', (e) => {
+    if (!fromApp(e)) return;
+    const ses = sealedSession();
+    void ses.clearStorageData().then(() => ses.clearCache()).then(() => tell({ kind: 'forgot' }), () => {});
   });
   ipcMain.on('watch:reload', (e) => {
     if (fromApp(e) && view) view.webContents.reload();
