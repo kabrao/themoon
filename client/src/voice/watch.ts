@@ -22,6 +22,7 @@ interface DesktopWatch {
   follow(s: { t: number; paused: boolean; rate: number; at: number }): void;
   reload(): void;
   fullScreen?(on: boolean): void;
+  forgetSignIns?(): void;
   onEvent(cb: (m: any) => void): () => void;
 }
 
@@ -37,6 +38,8 @@ export interface WatchVideo {
   duration: number | null;
   /** the player hides its video until someone presses play once: we press it for you */
   asleep: boolean;
+  /** an ad is playing in your copy (everyone else waits) */
+  ad: boolean;
 }
 
 interface WatchUI {
@@ -51,6 +54,8 @@ interface WatchUI {
   /** friends: how far you are from the leader, in seconds (+ ahead, - behind) */
   drift: number | null;
   error: string | null;
+  /** you're on a sign-in page in your copy */
+  signingIn: boolean;
   /** the page fills the whole screen */
   big: boolean;
 }
@@ -63,6 +68,7 @@ export const useWatch = createWithEqualityFn<WatchUI>()(() => ({
   video: null,
   drift: null,
   error: null,
+  signingIn: false,
   big: false,
 }));
 
@@ -176,6 +182,10 @@ export function wakeCopy() {
 export function fullScreenCopy(on: boolean) {
   desktopWatch()?.fullScreen?.(on);
 }
+/** Sign out of every site in the watch page (on this PC). */
+export function forgetSignIns() {
+  desktopWatch()?.forgetSignIns?.();
+}
 export function reloadCopy() {
   desktopWatch()?.reload();
 }
@@ -233,7 +243,7 @@ function onCopyEvent(m: any) {
   if (!w.joined) return;
   const leader = amLeader();
   if (m.kind === 'video') {
-    const v: WatchVideo | null = m.video ? { t: +m.video.t || 0, paused: !!m.video.paused, rate: +m.video.rate || 1, duration: m.video.duration ?? null, asleep: !!m.video.asleep } : null;
+    const v: WatchVideo | null = m.video ? { t: +m.video.t || 0, paused: !!m.video.paused, rate: +m.video.rate || 1, duration: m.video.duration ?? null, asleep: !!m.video.asleep, ad: !!m.video.ad } : null;
     useWatch.setState({ video: v, drift: leader ? null : typeof m.drift === 'number' ? m.drift : null });
     if (leader && Date.now() - lastSent > 700) sendState(v);
   } else if (m.kind === 'user') {
@@ -254,7 +264,9 @@ function onCopyEvent(m: any) {
   } else if (m.kind === 'nav') {
     const url = String(m.url || '');
     const title = String(m.title || '');
-    useWatch.setState({ title, error: null });
+    // on Google's sign-in page: that's yours alone, nothing to share or correct
+    if (m.signIn) return useWatch.setState({ signingIn: true, error: null });
+    useWatch.setState({ title, error: null, signingIn: false });
     if (!url) return;
     if (leader) {
       // Tell everyone, once things settle (some sites rewrite their address a few times while loading).
@@ -285,6 +297,8 @@ function onCopyEvent(m: any) {
       loadedAt = Date.now();
       desktopWatch()?.navigate(back);
     }, 300);
+  } else if (m.kind === 'forgot') {
+    reloadCopy();
   } else if (m.kind === 'big') {
     useWatch.setState({ big: !!m.on });
   } else if (m.kind === 'refused') {
