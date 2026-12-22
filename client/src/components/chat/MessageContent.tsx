@@ -216,7 +216,7 @@ export const MessageContent = memo(function MessageContent({
       {render(nodes, guildId)}
       {edited ? (
         <Tooltip label={`Edited ${new Date(edited).toLocaleString()}`}>
-          <span className="text-[11px] text-shade ml-1 select-none align-baseline">(edited)</span>
+          <span className="text-[12.5px] text-shade ml-1 select-none align-baseline">(edited)</span>
         </Tooltip>
       ) : null}
     </div>

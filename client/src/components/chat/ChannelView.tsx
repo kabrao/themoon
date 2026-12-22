@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MessageSquare, PanelRight, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
+import { MessageSquare, Phone, Pin, Search, UserPlus, Users, Video } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { setViewingChannel } from '../../lib/notify';
 import { guildPerms, Permissions } from '../../lib/perms';
@@ -14,10 +14,11 @@ import { IconButton, Tooltip } from '../ui';
 import { CallArea } from '../voice/CallArea';
 import { VoiceChannelView } from '../voice/VoiceChannelView';
 import { Composer, addFilesToComposer } from './Composer';
+import { useHeroSeen } from './ChatSky';
 import { MessageList } from './MessageList';
 import { useIsPhone, useIsWide } from '../../lib/phone';
 import { setPrefs, usePrefs } from '../../lib/prefs';
-import { ChatSide, hasSide } from './ChatBoard';
+import { hasSide, openChatBoard } from './ChatBoard';
 import { PhoneTitleBar } from '../layout/PhoneHead';
 
 function useChannelPerms(channel: Channel) {
@@ -41,14 +42,10 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
   return phone ? <PhoneTitleBar channel={channel} extra={extra} /> : <WideHeader channel={channel} extra={extra} />;
 }
 
+/** The name at the top of a chat with a friend or a group. */
 function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
-  const isDm = channel.type === 'dm' || channel.type === 'group_dm';
-  const wide = useIsWide();
-  const side = usePrefs((p) => p.showMembers);
-  const sideToggle = wide && hasSide(channel);
-  const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   const sub = useStore((s) => {
     if (channel.guildId) return channel.topic || '';
     if (channel.type === 'dm') {
@@ -57,8 +54,15 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
     }
     return `${channel.recipientIds?.length ?? 0} people`;
   });
+  // a short chat opens on who it is, much bigger, right below
+  const cover = useHeroSeen(channel.id);
+  if (channel.guildId) return channel.type === 'text' ? <TopicLine channel={channel} cover={cover} /> : <h1 className="sr-only">{name}</h1>;
   return (
-    <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 max-sm:h-10 max-sm:gap-2 md:h-[58px] chat-head bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
+    <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 max-sm:h-10 max-sm:gap-2 md:h-[58px] chat-head max-md:bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
+      {cover ? (
+        <h1 className="sr-only">{name}</h1>
+      ) : (
+        <>
       {channel.type === 'dm' ? (
         <span className="orbit still rounded-full ml-1" style={sigStyle(other)}>
           <Avatar userId={other} size={32} status cutout="var(--color-night-1)" />
@@ -70,13 +74,66 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
         </span>
       ) : null}
       <div className="min-w-0 flex-1 flex items-baseline gap-3.5">
-        <h1 className="font-display text-[26px] max-sm:text-[21px] md:text-[30px] tracking-[-0.01em] truncate leading-none pr-1 shrink-0 max-w-full">{name}</h1>
+        <h1 className="font-display text-[26px] max-sm:text-[21px] md:text-[30px] tracking-[-0.01em] leading-none pr-1 shrink-0 max-w-full min-w-0">
+          <button type="button" onClick={(e) => openChatBoard(below(e), channel.id)} className="press max-w-full truncate leading-[1.2] hover:text-moon" title="About this chat">
+            {name}
+          </button>
+        </h1>
         {sub ? (
           <Tooltip label={sub}>
-            <p className="max-sm:hidden text-[13px] text-shade truncate leading-tight max-w-[56ch] min-w-0">{sub}</p>
+            <p className="max-sm:hidden text-[14.5px] text-shade truncate leading-tight max-w-[56ch] min-w-0">{sub}</p>
           </Tooltip>
         ) : null}
       </div>
+        </>
+      )}
+      <HeaderActions channel={channel} extra={extra} />
+    </header>
+  );
+}
+
+/** Which topic you're reading, large, right over its words. A short topic says it with its big opening instead. */
+function TopicLine({ channel, cover }: { channel: Channel; cover: boolean }) {
+  // keeps its height, so nothing jumps when the opening scrolls away
+  if (cover)
+    return (
+      <div className="topic-line">
+        <h1 className="sr-only">{channel.name}</h1>
+      </div>
+    );
+  return (
+    <header className="topic-line">
+      <h1 className="font-display">
+        <button type="button" onClick={(e) => openChatBoard(below(e), channel.id)} className="press truncate hover:text-moon" title="About this topic">
+          {channel.name}
+        </button>
+      </h1>
+      {channel.topic ? (
+        <Tooltip label={channel.topic}>
+          <p className="truncate">{channel.topic}</p>
+        </Tooltip>
+      ) : null}
+    </header>
+  );
+}
+
+/** Opens the board under the name you clicked, wherever on it you clicked. */
+function below(e: React.MouseEvent<HTMLElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  return { clientX: r.left, clientY: r.bottom, preventDefault: () => e.preventDefault() };
+}
+
+/** Call, search, pins and who's here for the open chat. */
+export function HeaderActions({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
+  const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
+  const isDm = channel.type === 'dm' || channel.type === 'group_dm';
+  const wide = useIsWide();
+  const side = usePrefs((p) => p.showMembers);
+  // a room's chat takes the side panel's place while it's open
+  const roomChat = useUI((s) => channel.type === 'voice' && s.voiceChatOpen);
+  const sideToggle = wide && hasSide(channel) && !roomChat;
+  const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
+  return (
       <div className="ml-auto flex items-center gap-1 shrink-0">
         <div className="flex items-center gap-0.5">
         {extra}
@@ -113,8 +170,8 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
           </IconButton>
         ) : null}
         {sideToggle ? (
-          <IconButton label={side ? 'Hide the side panel' : channel.type === 'dm' ? 'Show their profile' : 'Show who’s here'} active={side} onClick={() => setPrefs({ showMembers: !side })} tooltipSide="bottom">
-            <PanelRight size={20} />
+          <IconButton label={side ? 'Hide who’s here' : 'Show who’s here'} active={side} onClick={() => setPrefs({ showMembers: !side })} tooltipSide="bottom">
+            <Users size={20} />
           </IconButton>
         ) : null}
         {channel.guildId && !sideToggle ? (
@@ -129,7 +186,15 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
         ) : null}
         </div>
       </div>
-    </header>
+  );
+}
+
+export function VoiceChatToggle() {
+  const open = useUI((s) => s.voiceChatOpen);
+  return (
+    <IconButton label={open ? 'Hide chat' : 'Show chat'} active={open} tooltipSide="bottom" onClick={() => useUI.setState({ voiceChatOpen: !open })}>
+      <MessageSquare size={20} />
+    </IconButton>
   );
 }
 
@@ -172,8 +237,6 @@ export function ChatPane({ channel, perms }: { channel: Channel; perms: number }
 export function ChannelView({ channel }: { channel: Channel }) {
   const perms = useChannelPerms(channel);
   const voiceChatOpen = useUI((s) => s.voiceChatOpen);
-  const wide = useIsWide();
-  const showSide = usePrefs((p) => p.showMembers);
 
   useEffect(() => {
     setViewingChannel(channel.id);
@@ -183,21 +246,7 @@ export function ChannelView({ channel }: { channel: Channel }) {
   if (channel.type === 'voice') {
     return (
       <div className="flex-1 flex flex-col min-h-0">
-        <div className="shrink-0 w-full max-w-[1120px] mx-auto">
-        <ChannelHeader
-          channel={channel}
-          extra={
-            <IconButton
-              label={voiceChatOpen ? 'Hide chat' : 'Show chat'}
-              active={voiceChatOpen}
-              tooltipSide="bottom"
-              onClick={() => useUI.setState({ voiceChatOpen: !voiceChatOpen })}
-            >
-              <MessageSquare size={20} />
-            </IconButton>
-          }
-        />
-        </div>
+        <ChannelHeader channel={channel} extra={<VoiceChatToggle />} />
         <div className="flex-1 flex min-h-0">
           <VoiceChannelView channel={channel} />
           {voiceChatOpen ? (
@@ -210,17 +259,14 @@ export function ChannelView({ channel }: { channel: Channel }) {
     );
   }
 
-  // one focused column under the horizon, not a full-width wall of text; on wide windows the
-  // chat's card (their profile, or who's in the group or space) stays beside it
-  const withSide = wide && showSide && hasSide(channel);
+  // one focused column, not a full-width wall of text (one panel floats beside it: AppShell)
   return (
-    <div className={cn('flex-1 flex min-h-0 w-full mx-auto', withSide ? 'chat-with-side' : 'max-w-[1120px]')}>
+    <div className="chat-col flex-1 flex min-h-0 w-full mx-auto">
       <div className="flex-1 min-w-0 flex flex-col min-h-0">
         <ChannelHeader channel={channel} />
         {channel.type === 'dm' || channel.type === 'group_dm' ? <CallArea channel={channel} /> : null}
         <ChatPane channel={channel} perms={perms} />
       </div>
-      {withSide ? <ChatSide channel={channel} /> : null}
     </div>
   );
 }

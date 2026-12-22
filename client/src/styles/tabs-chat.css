@@ -51,7 +51,7 @@ a {
   border-radius: var(--radius-control);
   border: 1px dashed rgb(228 231 238 / 0.35);
   color: var(--color-dust);
-  font-size: 12px;
+  font-size: 13.5px;
   white-space: nowrap;
   pointer-events: none;
   animation: tab-drop-in 0.16s var(--ease-glide);
@@ -65,8 +65,7 @@ a {
 }
 
 /* ------------------------------------------------------------------ the right-click board */
-.chat-board,
-.chat-side-card {
+.chat-board {
   --board-bg: var(--color-night-2);
 }
 .chat-board {
@@ -86,7 +85,7 @@ a {
   background: rgb(255 255 255 / 0.045);
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--color-dust);
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 500;
   transition:
     background-color 0.16s var(--ease-glide),
@@ -100,37 +99,130 @@ a {
   background: rgb(0 0 0 / 0.035);
 }
 
-/* ------------------------------------------------------------------ beside an open chat */
-.chat-with-side {
-  max-width: 1500px;
-  gap: 12px;
-  padding: 0 20px 0 12px;
+/* ------------------------------------------------------------------ the cover of a short chat
+   Fills whatever the messages leave, so a new chat opens on a face instead of an empty screen. */
+.chat-cover {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 24px 40px;
 }
-.chat-side {
-  flex: none;
-  width: 320px;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 16px 0 24px;
+.chat-cover[data-size='middle'] {
+  padding-block: 12px 20px;
 }
-.chat-side-card {
-  border-radius: var(--radius-card);
-  background: var(--board-bg);
+.chat-cover[data-size='middle'] .cover-face {
+  zoom: 0.7;
+}
+.chat-cover[data-size='middle'] .cover-name {
+  margin-top: 12px;
+  font-size: 42px;
+}
+.chat-cover[data-size='middle'] :is(.cover-buttons, .cover-facts, .cover-people) {
+  margin-top: 16px;
+}
+.chat-cover[data-size='middle'] .cover-about {
+  display: none;
+}
+/* little room left: the same things, small, so the cover is never cut off */
+.chat-cover[data-size='small'] {
+  padding-block: 16px 24px;
+}
+.chat-cover[data-size='small'] .cover-face {
+  zoom: 0.45;
+}
+.chat-cover[data-size='small'] .cover-name {
+  margin-top: 8px;
+  font-size: 30px;
+}
+.chat-cover[data-size='small'] .cover-line {
+  margin-top: 2px;
+  font-size: 15px;
+}
+.chat-cover[data-size='small'] .cover-buttons {
+  margin-top: 12px;
+}
+.chat-cover[data-size='small'] .cover-button {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 14.5px;
+}
+.chat-cover[data-size='small'] :is(.cover-facts, .cover-about, .cover-people) {
+  display: none;
+}
+.cover-face {
+  display: inline-block;
+  border-radius: 9999px;
+}
+.cover-name {
+  margin-top: 18px;
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-size: clamp(38px, 3.4vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.cover-line {
+  margin-top: 8px;
+  max-width: 56ch;
+  font-size: 16px;
+  color: var(--color-dust);
+  text-wrap: pretty;
+}
+.cover-about {
+  margin-top: 12px;
+  max-width: 52ch;
+  font-size: 15px;
+  color: var(--color-dust);
+}
+.cover-buttons {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.cover-button {
+  height: 44px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.06);
   box-shadow: inset 0 0 0 1px var(--line);
-  overflow: hidden;
-  padding-bottom: 12px;
+  color: var(--color-regolith);
+  font-size: 15.5px;
+  font-weight: 600;
+  transition: background-color 0.16s var(--ease-glide);
 }
-.chat-side-card .side-actions {
-  margin: 4px 12px 0;
+.cover-button:hover {
+  background: rgb(255 255 255 / 0.11);
 }
-[data-theme='night'] .chat-side-card {
-  --board-bg: rgb(11 15 26 / 0.86);
-  backdrop-filter: blur(14px);
+[data-theme='simple'] .cover-button {
+  background: rgb(0 0 0 / 0.035);
 }
-@media (min-width: 1800px) {
-  .chat-side {
-    width: 340px;
-  }
+.cover-people {
+  margin-top: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  color: var(--color-dust);
+}
+.cover-facts {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 20px;
+  font-size: 14.5px;
+  color: var(--color-shade);
 }
 
 /* ------------------------------------------------------------------ home spacing
@@ -147,19 +239,124 @@ a {
     padding-top: 36px;
   }
 }
-/* the space's row of topics lines up with the chat column, not the whole width */
-.space-row-sided {
-  max-width: 1500px;
-  margin: 0 auto;
-  padding-right: calc(20px + 320px + 12px + 32px);
+
+/* ------------------------------------------------------------------ your spaces on home
+   Wide windows: each space has its topics and rooms right under it, on the page with no box, so home opens a topic in
+   one click and the bottom of the page isn't two small circles in a long empty strip. */
+.space-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+.space-words {
+  display: contents;
 }
 @media (min-width: 768px) {
-  .space-row-sided {
-    padding-left: calc(12px + 32px);
+  .spaces-bar {
+    padding-top: 26px;
+  }
+  .spaces-label {
+    width: var(--list-in);
+    min-width: 116px;
+    padding-top: 12px;
+  }
+  .spaces-label .home-h2 {
+    white-space: normal;
+  }
+  .spaces-row {
+    gap: 56px;
+    padding-left: 0;
+  }
+  .space-item:not(.is-new) {
+    width: auto;
+    max-width: 480px;
+    align-items: stretch;
+    text-align: left;
+    gap: 12px;
+    padding: 8px 0 0;
+  }
+  .space-main {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .space-item:not(.is-new) .space-icon,
+  .space-item:not(.is-new) .space-icon > :first-child {
+    width: 48px !important;
+    height: 48px !important;
+  }
+  .space-words {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+  }
+  .space-words .space-name {
+    margin-top: 0;
+    font-size: 17px;
+  }
+  .space-item.is-new {
+    padding-top: 12px;
   }
 }
-@media (min-width: 1800px) {
-  .space-row-sided {
-    padding-right: calc(20px + 340px + 12px + 32px);
-  }
+.space-doors {
+  display: flex;
+  gap: 6px;
+}
+.space-door {
+  height: 32px;
+  min-width: 0;
+  max-width: 150px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--radius-chip);
+  background: rgb(255 255 255 / 0.05);
+  color: var(--color-dust);
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+[data-theme='simple'] .space-door {
+  background: rgb(0 0 0 / 0.045);
+}
+.space-door:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--color-regolith);
+}
+.space-door.is-lit {
+  color: var(--color-regolith);
+  font-weight: 600;
+}
+.space-door.is-live {
+  color: var(--color-mint);
+  background: color-mix(in oklab, var(--color-mint) 9%, transparent);
+}
+.halo-doors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 420px;
+  margin-top: 12px;
+}
+.halo-face.is-asleep .halo-ring img,
+.halo-face.is-asleep .halo-ring > span:first-child {
+  filter: saturate(0.75) brightness(0.8);
+}
+/* the line under home's gold button sits on the brightest part of the sky: the same soft dark plate
+   the halo captions have, a little stronger */
+[data-theme='night'] .halo-under small {
+  position: relative;
+  z-index: 0;
+  color: var(--color-regolith);
+}
+[data-theme='night'] .halo-under small::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -9px -26px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(3 5 10 / 0.78), rgb(3 5 10 / 0.62) 50%, rgb(3 5 10 / 0.24) 80%, rgb(3 5 10 / 0));
 }

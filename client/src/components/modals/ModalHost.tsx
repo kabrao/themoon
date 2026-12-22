@@ -62,13 +62,15 @@ function renderModal(modal: ModalSpec) {
 function ConfirmModal({ spec }: { spec: Extract<ModalSpec, { type: 'confirm' }> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Asked from Settings: go back there afterwards instead of closing everything.
+  const leave = () => (spec.back ? openModal(spec.back) : closeModal());
   return (
-    <Modal onClose={closeModal} title={spec.title}>
+    <Modal onClose={leave} title={spec.title}>
       <div className="px-6 pt-2 pb-6">
         <div className="text-dust text-[15px]">{spec.body}</div>
         {error ? <p className="text-sm text-rose mt-3">{error}</p> : null}
         <div className="flex justify-end gap-2 mt-6">
-          <Button variant="ghost" onClick={closeModal}>
+          <Button variant="ghost" onClick={leave}>
             Cancel
           </Button>
           <Button
@@ -78,7 +80,7 @@ function ConfirmModal({ spec }: { spec: Extract<ModalSpec, { type: 'confirm' }> 
               setBusy(true);
               try {
                 await spec.onConfirm();
-                closeModal();
+                leave();
               } catch (err) {
                 setError(errorMessage(err));
                 setBusy(false);
@@ -406,7 +408,7 @@ function InviteModal({ guildId }: { guildId: string }) {
         <div className="flex gap-2 items-stretch">
           <div
             ref={linkRef}
-            className="flex-1 min-w-0 h-11 rounded-control bg-night-0/70 border border-white/[0.08] px-3.5 flex items-center font-mono text-[13px] select-all cursor-text"
+            className="flex-1 min-w-0 h-11 rounded-control bg-night-0/70 border border-white/[0.08] px-3.5 flex items-center font-mono text-[14.5px] select-all cursor-text"
             aria-label="Invite link"
           >
             {/* the address can shrink, the code can't: it's the part that matters */}
@@ -708,7 +710,7 @@ function NewDmModal({ addTo }: { addTo?: string }) {
                 {/* the same second line as Friends and People: their status if they set one */}
                 <span className="flex-1 min-w-0">
                   <span className="block truncate text-[15px] font-medium">{p.name}</span>
-                  {p.custom ? <span className="block text-[13px] leading-5 text-shade truncate">{p.custom}</span> : null}
+                  {p.custom ? <span className="block text-[14.5px] leading-5 text-shade truncate">{p.custom}</span> : null}
                 </span>
                 <span className={cn('w-5 h-5 rounded-md border-2 flex items-center justify-center', on ? 'bg-moon border-moon text-ink' : 'border-night-6')}>
                   {on ? <Check size={14} /> : null}

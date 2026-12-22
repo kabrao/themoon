@@ -1,5 +1,5 @@
 // Procedural pictures of the real night: tonight's moon (shaded, with maria and craters), drawn once
-// and cached. The Cinematic night sky itself is baked ahead of time (client/scripts/sky-bake).
+// and cached. The Cinematic night sky itself is baked ahead of time (client/scripts/sky-photo).
 
 export function makeNoise(seed = 1) {
   const p = new Uint8Array(512);

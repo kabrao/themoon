@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, Headphones, MessagesSquare } from 'lucide-react';
+import { ArrowDown } from 'lucide-react';
 import { ack, loadLatest, loadNewer, loadOlder, loadUntil } from '../../lib/chat';
 import { cn, formatDate, isSameDay, nightDay, snowGt, snowflakeTime } from '../../lib/format';
 import { hasSalt } from '../../lib/salt';
@@ -8,9 +8,10 @@ import { dmName, getState, useStore, type ChatMessage } from '../../lib/store';
 import type { Channel } from '../../lib/types';
 import { toast } from '../../lib/ui';
 import { recallScroll, rememberScroll } from '../../lib/tabs';
-import { Avatar } from '../Avatar';
-import { GroupIcon } from '../layout/bits';
 import { Spinner } from '../ui';
+import { useIsPhone } from '../../lib/phone';
+import { ChatHero } from './ChatSky';
+import { Cover, useCover } from './Cover';
 import { MessageItem } from './MessageItem';
 
 const GROUP_MS = 7 * 60_000;
@@ -19,52 +20,19 @@ function isNormal(m: ChatMessage) {
   return m.type === 'default' || m.type === 'reply';
 }
 
+/**
+ * The top of a chat once everything is loaded. A short chat opens with its cover, which fills the
+ * space the messages leave; a longer one only says where it starts.
+ */
 function Intro({ channel }: { channel: Channel }) {
-  const name = useStore((s) => dmName(s, channel));
-  const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
-  const username = useStore((s) => (other ? s.users[other]?.username : null));
-  // A compact intro: picture beside the name (34px serif), one 15px line, then the plain sentence.
-  if (channel.type === 'dm') {
-    return (
-      <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
-        <div className="flex items-center gap-4">
-          <Avatar userId={other} size={64} className="ring-4 ring-moon/20 shrink-0" />
-          <div className="min-w-0">
-            <h2 className="font-display text-[34px] leading-[1.05] truncate">{name}</h2>
-            {username ? <p className="text-[15px] text-dust mt-0.5 truncate">@{username}</p> : null}
-          </div>
-        </div>
-        <p className="text-[13px] text-shade mt-4">This is the start of your conversation with {name}.</p>
-      </div>
-    );
-  }
-  if (channel.type === 'group_dm') {
-    return (
-      <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
-        <div className="flex items-center gap-4">
-          <span className="shrink-0">
-            <GroupIcon size={64} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="font-display text-[34px] leading-[1.05] truncate">{name}</h2>
-            <p className="text-[15px] text-dust mt-0.5">This is the start of the group.</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const cover = useCover(channel);
+  const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
+  const phone = useIsPhone();
+  if (cover) return phone ? <Cover channel={channel} /> : <ChatHero channel={channel} />;
   return (
-    <div className="view-in px-4 sm:px-6 md:px-8 pt-10 pb-6">
-      <div className="flex items-center gap-4">
-        <span className="w-16 h-16 shrink-0 rounded-full ring-1 ring-moon/30 text-moon shadow-[0_0_60px_-10px_var(--accent-glow)] flex items-center justify-center">
-          {channel.type === 'voice' ? <Headphones size={30} /> : <MessagesSquare size={30} />}
-        </span>
-        <div className="min-w-0">
-          <h2 className="font-display text-[34px] leading-[1.05] [text-wrap:balance]">Welcome to {channel.name}</h2>
-          <p className="text-[15px] text-dust mt-0.5 [text-wrap:pretty]">{channel.topic || `This is the very beginning of ${channel.name}. Say something nice.`}</p>
-        </div>
-      </div>
-    </div>
+    <p className="msg-in view-in px-4 sm:px-6 md:px-8 pt-10 pb-6 text-[15px] text-dust">
+      {channel.type === 'dm' ? `This is the start of your conversation with ${name}.` : `This is the start of ${name}.`}
+    </p>
   );
 }
 
@@ -80,6 +48,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const size = useRef(''); // the list's height and its content's, when it was last put in place
   const anchor = useRef<{ height: number; top: number } | null>(null);
   const restored = useRef(false);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -112,7 +81,10 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     const el = content.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      if (stick.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
+      const box = scroller.current;
+      if (!box) return;
+      if (stick.current) box.scrollTop = box.scrollHeight;
+      size.current = `${box.clientHeight}/${box.scrollHeight}`;
     });
     ro.observe(el);
     // and when the list itself gets shorter (a reply bar or a banner pushes in from below)
@@ -158,6 +130,10 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
+    // the layout moved under you, you didn't scroll: stay at the newest message
+    const now = `${el.clientHeight}/${el.scrollHeight}`;
+    if (stick.current && now !== size.current) el.scrollTop = el.scrollHeight;
+    size.current = now;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
     rememberScroll(channel.id, el.scrollTop, dist < 60);
     const c = getState().messages[channel.id];
@@ -298,7 +274,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     const newDay = !prev || !isSameDay(prev.createdAt, m.createdAt);
     if (newDay) {
       rows.push(
-        <div key={`d-${m.id}`} className="flex items-center gap-4 mx-4 sm:mx-6 md:mx-8 mt-8 mb-1 select-none" role="separator">
+        <div key={`d-${m.id}`} className="msg-day flex items-center gap-4 mx-4 sm:mx-6 md:mx-8 mt-8 mb-1 select-none" role="separator">
           <span className="font-display text-[18px] text-dust" title={formatDate(m.createdAt)}>
             {hasSalt('words') ? nightDay(m.createdAt) : formatDate(m.createdAt)}
           </span>
@@ -311,7 +287,7 @@ export function MessageList({ channel, perms }: { channel: Channel; perms: numbe
     if (showUnread) {
       rows.push(
         <div key={`u-${m.id}`} className="flex items-center gap-3 mx-4 sm:mx-6 md:mx-8 mt-4 -mb-1" role="separator" aria-label="New messages">
-          <span className="text-[12px] font-semibold text-gold leading-[18px] shrink-0">{hasSalt('words') ? 'New since you left' : 'New'}</span>
+          <span className="text-[13.5px] font-semibold text-gold leading-[18px] shrink-0">{hasSalt('words') ? 'New since you left' : 'New'}</span>
           <span className="flex-1 h-px bg-gold/35" />
         </div>,
       );
@@ -393,7 +369,7 @@ function MessageShapes() {
   return (
     <div className="msg-shapes" role="status" aria-label="Loading messages">
       {SHAPES.map(([name, lines], i) => (
-        <div key={i} className="msg-shape flex gap-3.5 px-4 sm:px-6 md:px-8 pt-4">
+        <div key={i} className="msg-shape msg-in flex gap-3.5 px-4 sm:px-6 md:px-8 pt-4">
           <span className="msg-shape-bar w-[38px] h-[38px] rounded-full shrink-0" />
           <span className="min-w-0 flex-1 flex flex-col gap-2 pt-1">
             <span className="msg-shape-bar h-3 rounded-full" style={{ width: name }} />

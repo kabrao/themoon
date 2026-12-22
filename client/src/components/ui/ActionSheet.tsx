@@ -218,7 +218,7 @@ export function SheetMenu({ items, className }: { items: MenuItem[]; className?:
         .filter((gr) => gr.rows.length)
         .map((gr, i) => (
           <div key={i}>
-            {gr.caption ? <div className="px-4 pt-2 pb-1.5 text-[13px] font-medium text-shade select-none">{gr.caption}</div> : null}
+            {gr.caption ? <div className="px-4 pt-2 pb-1.5 text-[14.5px] font-medium text-shade select-none">{gr.caption}</div> : null}
             <SheetGroup>
               {gr.rows.map((it, j) => (
                 <SheetRow key={j} item={it} />
@@ -248,7 +248,7 @@ export function SheetRow({ item, trailing, lead, keepOpen }: { item: MenuItem; t
     >
       {lead ?? (item.icon ? <span className={cn('w-6 flex justify-center shrink-0', item.danger ? 'text-rose' : 'text-shade')} aria-hidden>{item.icon}</span> : null)}
       <span className="flex-1 min-w-0 truncate">{item.label}</span>
-      {item.hint ? <span className="text-[13px] text-shade shrink-0">{item.hint}</span> : null}
+      {item.hint ? <span className="text-[14.5px] text-shade shrink-0">{item.hint}</span> : null}
       {trailing}
     </button>
   );
@@ -278,7 +278,7 @@ export function PersonSheetBody({ guildId, userId, onBack }: { guildId: string |
         <Avatar user={user} userId={userId} size={36} />
         <div className="min-w-0 flex-1">
           <div className="text-[16px] font-semibold text-regolith truncate">{name}</div>
-          {handle && handle !== name ? <div className="text-[13px] text-shade truncate">@{handle}</div> : null}
+          {handle && handle !== name ? <div className="text-[14.5px] text-shade truncate">@{handle}</div> : null}
         </div>
       </div>
       <SheetMenu items={items} />
@@ -297,7 +297,7 @@ export function PersonLink({ guildId, userId, mod, onOpen }: { guildId: string |
         item={{ label: name, onClick: onOpen }}
         lead={<Avatar user={user} userId={userId} size={24} />}
         trailing={
-          <span className="flex items-center gap-1 text-[13px] text-shade shrink-0">
+          <span className="flex items-center gap-1 text-[14.5px] text-shade shrink-0">
             {mod ? 'Profile and manage' : 'Profile'}
             <ChevronRight size={16} aria-hidden />
           </span>

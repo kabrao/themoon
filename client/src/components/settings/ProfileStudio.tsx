@@ -360,7 +360,7 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
                   key={t ?? 'mine'}
                   aria-pressed={theme === t}
                   onClick={() => setTheme(t)}
-                  className={cn('h-8 px-3 rounded-full text-[13px] ring-1 transition-colors', theme === t ? 'ring-[rgb(var(--accent-rgb)/0.7)] bg-white/[0.06] text-regolith' : 'ring-[var(--line-strong)] text-dust hover:text-regolith')}
+                  className={cn('h-8 px-3 rounded-full text-[14.5px] ring-1 transition-colors', theme === t ? 'ring-[rgb(var(--accent-rgb)/0.7)] bg-white/[0.06] text-regolith' : 'ring-[var(--line-strong)] text-dust hover:text-regolith')}
                 >
                   {t === null ? 'My theme' : t === 'night' ? 'Cinematic night' : t === 'luxe' ? 'Quiet luxury' : 'Simple'}
                 </button>
@@ -426,7 +426,7 @@ function Rail({ title, note, children }: { title: string; note?: string; childre
   return (
     <section>
       <div className="flex items-baseline justify-between gap-3 mb-2.5">
-        <h3 className="text-[13px] font-medium text-dust">{title}</h3>
+        <h3 className="text-[14.5px] font-medium text-dust">{title}</h3>
         {note ? <span className="text-xs text-shade truncate">{note}</span> : null}
       </div>
       {children}
@@ -455,7 +455,7 @@ function ViewButton({ on, onClick, icon, children }: { on: boolean; onClick: () 
     <button
       aria-pressed={on}
       onClick={onClick}
-      className={cn('h-8 px-3 rounded-full text-[13px] flex items-center gap-1.5 transition-colors', on ? 'bg-white/[0.08] text-regolith' : 'text-shade hover:text-regolith')}
+      className={cn('h-8 px-3 rounded-full text-[14.5px] flex items-center gap-1.5 transition-colors', on ? 'bg-white/[0.08] text-regolith' : 'text-shade hover:text-regolith')}
     >
       {icon}
       {children}
@@ -539,7 +539,7 @@ function EditableCard({
               </span>
             </button>
             {drop === 'avatar' ? (
-              <span className="absolute inset-0 rounded-full flex items-center justify-center bg-night-0/70 ring-2 ring-dashed ring-[rgb(var(--accent-rgb)/0.7)] text-[12px] text-regolith text-center leading-tight px-2 pointer-events-none">
+              <span className="absolute inset-0 rounded-full flex items-center justify-center bg-night-0/70 ring-2 ring-dashed ring-[rgb(var(--accent-rgb)/0.7)] text-[13.5px] text-regolith text-center leading-tight px-2 pointer-events-none">
                 Drop it here
               </span>
             ) : null}
@@ -576,7 +576,7 @@ function EditableCard({
               onChange={(e) => setCustom(e.target.value)}
               maxLength={Limits.CUSTOM_STATUS_MAX}
               placeholder="What are you up to?"
-              className="studio-field text-[14px] w-full pl-10 pr-9 h-10"
+              className="studio-field text-[15px] w-full pl-10 pr-9 h-10"
               {...statusEsc}
             />
           </label>
@@ -667,7 +667,7 @@ function EditableCard({
 function DropHint({ children }: { children: ReactNode }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-night-0/70 border-2 border-dashed border-[rgb(var(--accent-rgb)/0.6)] pointer-events-none">
-      <span className="text-[14px] text-regolith">{children}</span>
+      <span className="text-[15px] text-regolith">{children}</span>
     </div>
   );
 }
@@ -675,7 +675,7 @@ function DropHint({ children }: { children: ReactNode }) {
 /** Counts only show once you're close to the limit. */
 function Counter({ n, max }: { n: number; max: number }) {
   if (n < max * 0.8) return null;
-  return <div className={cn('text-[11px] tabular-nums px-1.5 mt-1', n >= max ? 'text-amber' : 'text-shade')}>{max - n} left</div>;
+  return <div className={cn('text-[12.5px] tabular-nums px-1.5 mt-1', n >= max ? 'text-amber' : 'text-shade')}>{max - n} left</div>;
 }
 
 /** The small menu that opens from the banner or the picture. */
@@ -753,7 +753,7 @@ function PictureMenu({ kind, current, onClose, onFrame, onChooseFile, onRemove, 
 
 function MenuRow({ icon, children, onClick, danger, first }: { icon: ReactNode; children: ReactNode; onClick: () => void; danger?: boolean; first?: boolean }) {
   return (
-    <button role="menuitem" data-first={first ? '' : undefined} onClick={onClick} className={cn('w-full h-10 px-2.5 rounded-control flex items-center gap-3 text-[14px] text-left hover:bg-white/[0.06] focus-visible:bg-white/[0.06] outline-none', danger ? 'text-rose' : 'text-regolith')}>
+    <button role="menuitem" data-first={first ? '' : undefined} onClick={onClick} className={cn('w-full h-10 px-2.5 rounded-control flex items-center gap-3 text-[15px] text-left hover:bg-white/[0.06] focus-visible:bg-white/[0.06] outline-none', danger ? 'text-rose' : 'text-regolith')}>
       <span className={danger ? 'text-rose' : 'text-dust'}>{icon}</span>
       {children}
     </button>

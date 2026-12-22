@@ -126,7 +126,7 @@ export function GifPicker({ onPick }: { onPick: (g: GifResult) => void }) {
           <div className="h-full flex flex-col items-center justify-center text-center px-8 pb-6">
             <MoonMark size={44} />
             <p className="font-display text-[20px] leading-tight mt-4">{tab === 'favorites' ? 'No favorites yet' : 'No GIFs found'}</p>
-            <p className="text-[13px] text-dust mt-1.5 [text-wrap:balance]">
+            <p className="text-[14.5px] text-dust mt-1.5 [text-wrap:balance]">
               {tab === 'favorites' ? 'Star a GIF and it will wait for you here.' : query ? `Nothing for “${query}”. Try another word.` : 'Try searching for something.'}
             </p>
           </div>
@@ -166,7 +166,7 @@ export function GifPicker({ onPick }: { onPick: (g: GifResult) => void }) {
           </div>
         ) : null}
       </div>
-      <div className="h-8 shrink-0 border-t border-white/5 px-3 flex items-center text-[11px] text-shade">
+      <div className="h-8 shrink-0 border-t border-white/5 px-3 flex items-center text-[12.5px] text-shade">
         Powered by {provider === 'klipy' ? 'KLIPY' : 'GIPHY'}
       </div>
     </div>

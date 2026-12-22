@@ -7,7 +7,7 @@ import { openModal } from '../../lib/ui';
 import { Avatar } from '../Avatar';
 import type { LiveRoom } from '../layout/convo';
 import { openDm } from '../profile/ProfilePopout';
-import { FaceFlag, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStatus, useNames, usePeopleOrder, useRoomLine, useSpeaking, useYourRooms } from './rooms';
+import { FaceFlag, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStatus, useNames, usePeopleOrder, useRoomLine, useSpeaking, useAllRooms, useFriends } from './rooms';
 import { personProps } from '../profile/personMenu';
 
 /**
@@ -25,7 +25,7 @@ const MAX_SHOWN = 4;
 const SLOTS: [number, number][][] = [
   [[0.5, 0.4]],
   [[0.4, 0.3], [0.78, 0.72]],
-  [[0.53, 0.3], [0.21, 0.71], [0.8, 0.71]],
+  [[0.55, 0.28], [0.21, 0.74], [0.8, 0.74]],
   [[0.5, 0.27], [0.16, 0.79], [0.5, 0.79], [0.84, 0.79]],
 ];
 // how wide a small room may be (its orbit's half width), as a fraction of the field, so rooms never touch
@@ -34,7 +34,7 @@ const SMALL_MAX = [0, 0.3, 0.2, 0.13];
 const STACK_BELOW = 500;
 const STACK_BELOW_4 = 600;
 
-function useSize<T extends HTMLElement>() {
+export function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -65,10 +65,10 @@ function useMedia(query: string) {
 /** Names, buttons and small lines grow a little with a big sky, so they stay readable at 1440p and up. */
 function textScale(w: number, h: number, phone: boolean) {
   if (phone || !w) return 1;
-  return Math.max(1, Math.min(1.4, Math.min(w / 736, h / 640) * 0.82)).toFixed(3);
+  return Math.max(1.04, Math.min(1.4, Math.min(w / 736, h / 640) * 1.06)).toFixed(3);
 }
 
-interface Placed {
+export interface Placed {
   room: LiveRoom;
   key: boolean;
   x: number;
@@ -116,7 +116,7 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
       placed = shown.map((room, i) => {
         const key = i === 0;
         const n = room.people.length;
-        const want = (key ? (n >= 5 || shown.length === 1 ? 12.5 : 10.5) : 7.4 + 0.3 * smallN) * U * K;
+        const want = (key ? (n >= 5 || shown.length === 1 ? 14.5 : 12.6) : 8.2 + 0.4 * smallN) * U * K;
         const rx = Math.min(want, size.w * (key ? 0.3 : SMALL_MAX[shown.length - 1]), size.h * (key ? 0.62 : 0.5));
         const scale = rx / want;
         return {
@@ -125,8 +125,8 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
           x: slots[i][0] * size.w,
           y: slots[i][1] * size.h,
           rx,
-          face: (key ? 3.1 : 2.7) * U * K * Math.max(0.82, scale),
-          title: (key ? 2.2 : 1.7) * K * Math.max(0.85, scale),
+          face: (key ? 4 : 3.2) * U * K * Math.max(0.82, scale),
+          title: (key ? 2.7 : 1.9) * K * Math.max(0.85, scale),
         };
       });
     }
@@ -170,7 +170,7 @@ interface TitleBox {
 
 /** The thin orbit: faint at the back, brighter at the front where the moonlight catches it. It fades
  *  out softly behind the room's name, so the hairline never runs through the letters. */
-function Orbit({ rx, dotted, gap }: { rx: number; dotted?: boolean; gap?: TitleBox | null }) {
+export function Orbit({ rx, dotted, gap }: { rx: number; dotted?: boolean; gap?: TitleBox | null }) {
   const id = useId().replace(/:/g, '');
   const ry = rx * 0.36;
   return (
@@ -243,7 +243,7 @@ function useTitleBox(deps: unknown[]) {
 // Where faces sit on the orbit (degrees, 90 is front and center). Everyone sits on the front half,
 // spread evenly from side to side so no two faces touch, with every name under its face. The first
 // person (whoever is talking, or the room's first) gets the middle.
-function angles(n: number) {
+export function angles(n: number) {
   if (n <= 1) return [90];
   const spread = n === 2 ? 0.6 : n === 3 ? 0.85 : 0.95; // how far out the outermost faces go (×rx)
   const xs = Array.from({ length: n }, (_, i) => -spread + (2 * spread * i) / (n - 1));
@@ -252,7 +252,8 @@ function angles(n: number) {
   return xs.map((x) => (Math.acos(x) * 180) / Math.PI);
 }
 
-function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
+/** One room on its orbit. `under` replaces its Join and lines (a room's own page has its own). */
+export function HaloRoom({ p, mine, under, most }: { p: Placed; mine: boolean; under?: React.ReactNode; most?: number }) {
   const navigate = useNavigate();
   const join = useJoin();
   const status = useJoinStatus(p.room.id);
@@ -260,7 +261,7 @@ function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
   const line = useRoomLine(p.room);
   const { room, rx, face, key } = p;
   const ry = rx * 0.36;
-  const maxFaces = key ? 6 : 5; // the rest show as "+N", so faces and names never crowd
+  const maxFaces = most ?? (key ? 6 : 5); // the rest show as "+N", so faces and names never crowd
   const fit = people.length <= maxFaces ? people.length : maxFaces - 1;
   const faces: (string | number)[] = [...people.slice(0, fit), ...(people.length > fit ? [people.length - fit] : [])];
   const at = angles(faces.length);
@@ -292,13 +293,20 @@ function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
           {room.name}
         </b>
         <span>
-          {mine ? 'You’re here' : room.guildId ? room.where : 'Private call'}
-          <br />
+          {/* a room's own page and the sky beside its space's topics already say which space */}
+          {under ? null : (
+            <>
+              {mine ? 'You’re here' : room.guildId ? room.where : 'Private call'}
+              <br />
+            </>
+          )}
           {peopleCount(room.people.length)}
         </span>
       </button>
       <div className="halo-under" style={{ top: `calc(${ry + face * 0.5}px + 34px * var(--tk))` }}>
-        {mine ? (
+        {under ? (
+          under
+        ) : mine ? (
           <button type="button" className="halo-btn press" onClick={() => join(room, true)}>
             Open the room
           </button>
@@ -312,7 +320,7 @@ function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
             {status === 'connecting' ? 'Joining…' : 'Join'}
           </button>
         )}
-        {key && line ? <small>{line}</small> : null}
+        {key && line && !under ? <small>{line}</small> : null}
       </div>
     </section>
   );
@@ -332,60 +340,79 @@ function HaloFace({ id, guildId, x, y, size, back }: { id: string; guildId: stri
   );
 }
 
-// where the friends who are online sit on the quiet orbit (degrees)
-const QUIET_AT = [62, 118, 336, 196, 20, 160];
+const QUIET_MOST = 6; // friends on the quiet orbit
 
 function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
   const navigate = useNavigate();
   const join = useJoin();
-  const around = useFriendsAround(QUIET_AT.length);
+  const online = useFriendsAround(QUIET_MOST);
+  // everyone's asleep: your friends still have their place in the sky, dimmed
+  const everyone = useFriends(QUIET_MOST);
+  const around = online.length ? online : everyone;
   const names = useNames(around);
-  const [target] = useYourRooms(1);
+  const rooms = useAllRooms(6);
+  const [target] = rooms;
   const K = phone ? Math.max(0.62, Math.min(1, w / 560)) : Math.max(0.72, Math.min(1.7, w / 736, h / 640));
-  const rx = Math.min(14.5 * U * K, w * (phone ? 0.42 : 0.4));
+  const rx = phone ? Math.min(14.5 * U * K, w * 0.42) : Math.max(130, Math.min(340, w * 0.34, h * 0.42));
   const ry = rx * 0.36;
-  const face = 2.7 * U * K;
-  const cx = w / 2;
-  const cy = phone ? ry + face + 40 : h * 0.42;
+  const at = angles(around.length);
+  const face = rx * (around.length <= 3 ? 0.36 : 0.27);
+  // to the right of the Milky Way's bright band, in the open sky (and where a chat's people are)
+  const cx = phone ? w / 2 : Math.max(w / 2, w - rx * 1.16);
+  const cy = phone ? ry + 26 : h * 0.48;
   const [titleRef, titleBox] = useTitleBox([rx, K]);
-  const sub = around.length ? `${around.length === 1 ? `${names[0]} is` : `${around.length} friends are`} online` : 'Nobody’s around yet';
+  const sub = online.length ? `${online.length === 1 ? `${names[0]} is` : `${online.length} friends are`} online` : everyone.length ? 'Your friends are offline right now' : 'Add a friend to see them here';
   return (
     <section className="halo-room is-quiet" style={{ left: cx, top: cy }} aria-label="Rooms">
       <span className="halo-light" style={{ width: rx * 2.5, height: rx * 1.6 }} aria-hidden />
       <Orbit rx={rx} dotted gap={titleBox} />
       {around.map((id, i) => {
-        const a = (QUIET_AT[i] * Math.PI) / 180;
+        const a = (at[i] * Math.PI) / 180;
         const x = Math.cos(a) * rx;
         const y = Math.sin(a) * ry;
         const back = y < -1;
         return (
-          <span key={id} className={cn('halo-face', back && 'is-back')} style={{ left: x, top: y }} {...personProps(id, null)}>
-            <button type="button" className="halo-ring is-online press" onClick={() => void openDm(id, navigate)} aria-label={`Message ${names[i]}`}>
-              <Avatar userId={id} size={Math.round(back ? face * 0.86 : face)} />
+          <span key={id} className={cn('halo-face', back && 'is-back', !online.length && 'is-asleep')} style={{ left: x, top: y }} {...personProps(id, null)}>
+            <button type="button" className="halo-ring press" onClick={() => void openDm(id, navigate)} aria-label={`Message ${names[i]}`}>
+              <Avatar userId={id} size={Math.round(back ? face * 0.86 : face)} status={online.length > 0} cutout="var(--color-night-1)" />
             </button>
             <span className="halo-tag">{names[i]}</span>
           </span>
         );
       })}
       <div className="halo-center is-static">
-        <b ref={titleRef} className="font-display" style={{ fontSize: `${1.9 * K}rem` }}>
+        <b ref={titleRef} className="font-display" style={{ fontSize: rx * 0.17 }}>
           Nobody’s in a room yet
         </b>
         <span>{sub}</span>
       </div>
       <div className="halo-under" style={{ top: `calc(${ry + face * 0.5}px + 34px * var(--tk))` }}>
         {target ? (
-          <button type="button" className="btn-moon halo-btn press" onClick={() => join(target, false)}>
-            <Mic size={15} strokeWidth={2.2} />
-            Start a room
-          </button>
+          <>
+            <button type="button" className="btn-moon halo-btn press" onClick={() => join(target, false)}>
+              <Mic size={15} strokeWidth={2.2} />
+              Start talking
+            </button>
+            <small>{online.length ? 'Friends online will see you there' : `Opens ${target.name} in ${target.where}`}</small>
+            {rooms.length > 1 && !phone ? (
+              <div className="halo-doors">
+                {rooms.slice(1).map((r) => (
+                  <button key={r.id} type="button" className="halo-btn press" onClick={() => navigate(roomPath(r))}>
+                    {r.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </>
         ) : (
-          <button type="button" className="btn-moon halo-btn press" onClick={() => openModal({ type: 'createGuild' })}>
-            <Plus size={15} strokeWidth={2.4} />
-            Start a space
-          </button>
+          <>
+            <button type="button" className="btn-moon halo-btn press" onClick={() => openModal({ type: 'createGuild' })}>
+              <Plus size={15} strokeWidth={2.4} />
+              Start a space
+            </button>
+            <small>A space is where your topics and rooms live</small>
+          </>
         )}
-        <small>{target ? (around.length ? `Opens ${target.name}. Friends online will see you there.` : `Opens ${target.name} in ${target.where}`) : 'A space is where your topics and rooms live'}</small>
       </div>
     </section>
   );

@@ -23,7 +23,7 @@ export function EmptyState({
     <div className={cn('flex flex-col items-center justify-center text-center px-6 py-10', className)}>
       <MoonMark size={size} />
       <p className="font-display text-[20px] leading-tight mt-4 [text-wrap:balance]">{title}</p>
-      {children ? <p className="text-[13px] text-dust mt-1.5 max-w-xs [text-wrap:balance]">{children}</p> : null}
+      {children ? <p className="text-[14.5px] text-dust mt-1.5 max-w-xs [text-wrap:balance]">{children}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );

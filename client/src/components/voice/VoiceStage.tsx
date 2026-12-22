@@ -174,7 +174,7 @@ function StreamStats({ track, isLocal, always }: { track: VideoTrack; isLocal: b
   return (
     <div
       className={cn(
-        'absolute left-2 top-2 max-w-[calc(100%-3.5rem)] truncate px-2 h-6 leading-6 rounded-full bg-night-0/70 text-regolith text-[11px] tabular-nums transition-opacity',
+        'absolute left-2 top-2 max-w-[calc(100%-3.5rem)] truncate px-2 h-6 leading-6 rounded-full bg-night-0/70 text-regolith text-[12.5px] tabular-nums transition-opacity',
         !always && 'opacity-0 group-hover:opacity-100',
       )}
     >
@@ -212,7 +212,7 @@ function SelfShare({ track, small }: { track: VideoTrack; small?: boolean }) {
       )}
       <div>
         <div className="text-regolith font-medium">You’re sharing your screen</div>
-        <div className="text-dust text-[13px] mt-0.5">Everyone else sees it here. Your own copy stays small so it doesn’t film itself.</div>
+        <div className="text-dust text-[14.5px] mt-0.5">Everyone else sees it here. Your own copy stays small so it doesn’t film itself.</div>
       </div>
       <button
         onClick={(e) => {
@@ -243,7 +243,7 @@ function ViewerStats({ guildId }: { guildId: string | null }) {
   const names = useStore((s) => Object.fromEntries(Object.keys(seen).map((id) => [id, displayName(s, id, guildId)])), jsonEq);
   const rows = Object.entries(seen).filter(([, v]) => now - v.at < 8000);
   return (
-    <div onClick={(e) => e.stopPropagation()} className="absolute left-2 top-10 max-w-[calc(100%-1rem)] px-2.5 py-1.5 rounded-xl bg-night-0/75 text-[11px] tabular-nums text-regolith space-y-0.5">
+    <div onClick={(e) => e.stopPropagation()} className="absolute left-2 top-10 max-w-[calc(100%-1rem)] px-2.5 py-1.5 rounded-xl bg-night-0/75 text-[12.5px] tabular-nums text-regolith space-y-0.5">
       <div className="text-dust font-medium">What friends see</div>
       {rows.length ? (
         rows.map(([id, v]) => (
@@ -357,7 +357,7 @@ function TileView({ tile, guildId, focused, small, size, onClick }: { tile: Tile
             // Camera off: their circle in the middle with the name under it, sized to the tile.
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-3">
               <PersonCircle tile={tile} user={user} speaking={speaking} muted={muted} deaf={deaf} size={size ? avatarFor(size) : focused ? 112 : 76} />
-              <span className={cn('max-w-full truncate font-medium text-regolith', size && Math.min(size.w, size.h) < 150 ? 'text-[13px]' : 'text-[15px]')}>{name}</span>
+              <span className={cn('max-w-full truncate font-medium text-regolith', size && Math.min(size.w, size.h) < 150 ? 'text-[14.5px]' : 'text-[15px]')}>{name}</span>
             </div>
           )}
         </>
@@ -559,7 +559,7 @@ function CircleView({ tile, guildId, d, onClick }: { tile: Tile; guildId: string
       aria-label={name}
     >
       {disc}
-      <span className={cn('max-w-full truncate px-1 font-medium', speaking ? 'text-snow' : 'text-regolith', d < 110 ? 'text-[13px]' : 'text-[15px]')}>{name}</span>
+      <span className={cn('max-w-full truncate px-1 font-medium', speaking ? 'text-snow' : 'text-regolith', d < 110 ? 'text-[14.5px]' : 'text-[15px]')}>{name}</span>
     </button>
   );
 }
@@ -770,7 +770,7 @@ function ScreenPreview({ tile, guildId, size }: { tile: Tile; guildId: string | 
           <MonitorUp size={26} />
         </span>
         <div className="text-snow text-[15px] font-medium [text-shadow:0_1px_8px_rgb(0_0_0/0.6)]">{name} is sharing their screen</div>
-        <span className="btn-moon press h-10 px-5 rounded-full text-[14px] font-semibold flex items-center gap-2 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none">
+        <span className="btn-moon press h-10 px-5 rounded-full text-[15px] font-semibold flex items-center gap-2 transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none">
           <Eye size={17} /> Watch {name}’s screen
         </span>
       </div>
@@ -1015,7 +1015,7 @@ function Spotlight({
             foldSoon(3000);
           }}
           className={cn(
-            'absolute right-2 bottom-0 h-9 pl-1 pr-3 rounded-full flex items-center gap-2 text-[13px] text-regolith origin-bottom-right',
+            'absolute right-2 bottom-0 h-9 pl-1 pr-3 rounded-full flex items-center gap-2 text-[14.5px] text-regolith origin-bottom-right',
             frost,
             ease,
             open ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto',

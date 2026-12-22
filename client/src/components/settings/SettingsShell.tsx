@@ -250,7 +250,7 @@ export function SubTitle({ children, sub }: { children: ReactNode; sub?: ReactNo
   return (
     <div className="mb-3">
       <h3 className="text-base font-semibold text-regolith">{children}</h3>
-      {sub ? <p className="text-[13px] text-dust mt-0.5">{sub}</p> : null}
+      {sub ? <p className="text-[14.5px] text-dust mt-0.5">{sub}</p> : null}
     </div>
   );
 }
@@ -261,8 +261,8 @@ export function RangeField({ label, value, hint, children }: { label: ReactNode;
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 mb-1.5">
-        <span className="text-[13px] font-medium text-dust">{label}</span>
-        <span className="text-[13px] text-shade tabular-nums">{value}</span>
+        <span className="text-[14.5px] font-medium text-dust">{label}</span>
+        <span className="text-[14.5px] text-shade tabular-nums">{value}</span>
       </div>
       {children}
       {hint ? <p className="text-xs text-shade mt-1.5">{hint}</p> : null}
@@ -279,10 +279,23 @@ export function Card({ children, className, flush, title, sub }: { children: Rea
       {title ? (
         <div className="mb-4">
           <h3 className="text-base font-semibold text-regolith">{title}</h3>
-          {sub ? <p className="text-[13px] text-dust mt-0.5 max-w-[68ch]">{sub}</p> : null}
+          {sub ? <p className="text-[14.5px] text-dust mt-0.5 max-w-[68ch]">{sub}</p> : null}
         </div>
       ) : null}
       {children}
+    </div>
+  );
+}
+
+/** One line: what it is, what it's set to, and the button that changes it. */
+export function SettingRow({ label, value, children }: { label: string; value: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-4">
+      <div className="flex-1 min-w-0">
+        <h3 className="text-base font-semibold text-regolith">{label}</h3>
+        <p className="text-[14.5px] text-dust mt-0.5">{value}</p>
+      </div>
+      <div className="shrink-0">{children}</div>
     </div>
   );
 }

@@ -425,7 +425,7 @@ export function PictureFramer({
                   </button>
                 ) : null}
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14.5px]">
                 <span className="text-shade">Drag to move. Scroll or pinch to zoom.</span>
                 {minZoom < 0.99 ? (
                   <button className="inline-flex items-center gap-1 text-dust hover:text-regolith" onClick={fitWhole}>
@@ -436,7 +436,7 @@ export function PictureFramer({
             </div>
 
             <div className="md:w-[200px] shrink-0">
-              <div className="text-[13px] font-medium text-dust mb-2">How friends will see it</div>
+              <div className="text-[14.5px] font-medium text-dust mb-2">How friends will see it</div>
               <Previews kind={kind} url={source.url} pct={area?.pct ?? null} rotation={canRotate ? rotation : 0} name={name} ownerId={ownerId} />
             </div>
           </div>
@@ -579,7 +579,7 @@ function SceneGrid({ onPick, disabled, only }: { onPick: (f: File) => void; disa
   };
   return (
     <div className={only ? '' : 'mt-5'}>
-      {only ? <p className="text-sm text-dust mb-3">Real photos of the night sky. You can move and zoom it next.</p> : <div className="text-[13px] font-medium text-dust mb-2">Or pick a night sky</div>}
+      {only ? <p className="text-sm text-dust mb-3">Real photos of the night sky. You can move and zoom it next.</p> : <div className="text-[14.5px] font-medium text-dust mb-2">Or pick a night sky</div>}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {SKY_SCENES.map((s) => (
           <button
@@ -589,7 +589,7 @@ function SceneGrid({ onPick, disabled, only }: { onPick: (f: File) => void; disa
             className="group relative rounded-lg overflow-hidden ring-1 ring-[var(--line)] hover:ring-[rgb(var(--accent-rgb)/0.5)] focus-visible:ring-2 focus-visible:ring-[rgb(var(--accent-rgb)/0.8)] aspect-[5/2] bg-night-0 text-left disabled:opacity-60"
           >
             {thumbs[s.id] ? <img src={thumbs[s.id]} alt="" className="absolute inset-0 w-full h-full object-cover" /> : null}
-            <span className="absolute left-2 bottom-1.5 text-[12px] text-regolith/90 [text-shadow:0_1px_3px_rgb(0_0_0/0.7)]">{busy === s.id ? 'Getting it ready…' : s.name}</span>
+            <span className="absolute left-2 bottom-1.5 text-[13.5px] text-regolith/90 [text-shadow:0_1px_3px_rgb(0_0_0/0.7)]">{busy === s.id ? 'Getting it ready…' : s.name}</span>
           </button>
         ))}
       </div>
@@ -649,14 +649,14 @@ function Previews({ kind, url, pct, rotation, name, ownerId }: { kind: PictureKi
           <div className="flex items-start gap-2.5 rounded-xl bg-night-2 ring-1 ring-[var(--line)] p-2.5">
             <Framed url={url} pct={pct} rotation={rotation} className="w-[36px] h-[36px] rounded-full shrink-0 bg-night-3" />
             <div className="min-w-0">
-              <div className="text-[13px] font-medium sig-text truncate" style={sigStyle(ownerId)}>
+              <div className="text-[14.5px] font-medium sig-text truncate" style={sigStyle(ownerId)}>
                 {name}
               </div>
-              <div className="text-[13px] text-regolith/90 leading-snug">New picture, what do you think?</div>
+              <div className="text-[14.5px] text-regolith/90 leading-snug">New picture, what do you think?</div>
             </div>
           </div>
         ) : null}
-        <div className="flex items-center gap-2 text-[13px] text-dust">
+        <div className="flex items-center gap-2 text-[14.5px] text-dust">
           <Framed url={url} pct={pct} rotation={rotation} className="w-[20px] h-[20px] rounded-full shrink-0 bg-night-3" />
           <span className="truncate">{kind === 'icon' ? 'In your spaces' : 'In lists and tabs'}</span>
         </div>

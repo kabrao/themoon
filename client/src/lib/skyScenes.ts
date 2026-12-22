@@ -15,17 +15,20 @@ export interface SkyScene {
   lift?: number;
 }
 
+/** How wide each picture's big file is (the photos stop where the original does: never stretched up). */
+export const SKY_BIG: Record<SkyScene['photo'], number> = { core: 2880, 'today-hd': 4096, deep: 2560, horizon: 4096 };
+
 const PHOTO_ASPECT = 16 / 9;
 const OUT_W = 1600;
 const OUT_H = 640;
 
 export const SKY_SCENES: SkyScene[] = [
-  { id: 'milky-way', name: 'Milky Way', photo: 'today-hd', x: 0.3, y: 0.18, w: 0.7 },
-  { id: 'galactic-core', name: 'Galactic core', photo: 'core', x: 0.38, y: 0.4, w: 0.6 },
-  { id: 'over-the-hills', name: 'Over the hills', photo: 'horizon', x: 0, y: 0.289, w: 1 },
-  { id: 'deep-space', name: 'Deep space', photo: 'deep', x: 0.3, y: 0.08, w: 0.7, lift: 1.25 },
-  { id: 'dust-lane', name: 'Dust lane', photo: 'today-hd', x: 0.5, y: 0.04, w: 0.45 },
-  { id: 'core-glow', name: 'Core glow', photo: 'core', x: 0.52, y: 0.5, w: 0.36 },
+  { id: 'milky-way', name: 'Milky Way', photo: 'core', x: 0.36, y: 0.08, w: 0.64 },
+  { id: 'galactic-core', name: 'Galactic core', photo: 'core', x: 0.42, y: 0.28, w: 0.4 },
+  { id: 'over-the-hills', name: 'Over the hills', photo: 'horizon', x: 0.2, y: 0.42, w: 0.8 },
+  { id: 'deep-space', name: 'Deep space', photo: 'deep', x: 0.4, y: 0.3, w: 0.6, lift: 1.25 },
+  { id: 'dust-lane', name: 'Dust lane', photo: 'today-hd', x: 0.42, y: 0.34, w: 0.5 },
+  { id: 'core-glow', name: 'Star clouds', photo: 'today-hd', x: 0.5, y: 0.02, w: 0.5 },
 ];
 
 const cache = new Map<string, Promise<HTMLImageElement>>();
@@ -50,7 +53,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 /** Cut a scene's strip into a canvas of the given size. Small sizes use the small photo when it's sharp enough. */
 export async function paintScene(scene: SkyScene, w: number, h: number): Promise<HTMLCanvasElement> {
   const big = w > scene.w * 480;
-  const img = await loadImage(`/sky/${scene.photo}-${big ? '4096.avif' : 'thumb.webp'}`);
+  const img = await loadImage(`/sky/${scene.photo}-${big ? `${SKY_BIG[scene.photo]}.avif` : 'thumb.webp'}`);
   const cv = document.createElement('canvas');
   cv.width = w;
   cv.height = h;

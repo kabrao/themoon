@@ -395,7 +395,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
             {f.url ? <img draggable={false} src={f.url} alt="" className={cn('w-full h-full object-cover', f.spoiler && 'blur-lg')} /> : <FileText size={36} className="text-sky" />}
           </div>
           <div className="text-xs mt-1.5 truncate">{f.file.name}</div>
-          <div className="text-[11px] text-shade">{formatBytes(f.file.size)}</div>
+          <div className="text-[12.5px] text-shade">{formatBytes(f.file.size)}</div>
           <div className="absolute -top-2 -right-2 flex bg-night-1 border border-white/8 rounded-md shadow">
             <Tooltip label={f.spoiler ? 'Remove spoiler' : 'Mark as spoiler'}>
               <button
@@ -436,7 +436,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
 
   const over = text.length > Limits.MESSAGE_MAX - 200;
   return (
-    <div className="px-3 sm:px-6 md:px-8 shrink-0 relative" ref={box}>
+    <div className="composer-wrap px-3 sm:px-6 md:px-8 shrink-0 relative" ref={box}>
       {ac ? (
         <div className="pop-in absolute bottom-full left-3 right-3 sm:left-6 sm:right-6 md:left-8 md:right-8 mb-2 rounded-[16px] glass p-1.5 z-20 max-h-80 overflow-y-auto scroll-thin" role="listbox">
           <div className="px-2 pt-1 pb-1.5 text-xs text-shade">{ac.kind === '@' ? 'People' : ac.kind === ':' ? `Emoji matching “${text.slice(ac.start + 1, ac.end)}”` : 'Topics'}</div>
@@ -459,7 +459,7 @@ export function Composer({ channel, perms }: { channel: Channel; perms: number }
       ) : null}
       <div ref={surface} className="composer-box rounded-card bg-night-3 ring-1 ring-inset ring-white/[0.07] shadow-rise transition-shadow duration-200 hover:ring-white/[0.12] focus-within:ring-moon/45">
         {replying ? (
-          <div className="slide-up flex items-center gap-2 pl-[54px] pr-3 h-9 text-[13px] text-dust border-b border-white/[0.06]">
+          <div className="slide-up flex items-center gap-2 pl-[54px] pr-3 h-9 text-[14.5px] text-dust border-b border-white/[0.06]">
             <span className="flex-1 truncate">
               Replying to <span className="font-medium text-regolith">{replyAuthor ?? 'a message'}</span>
             </span>

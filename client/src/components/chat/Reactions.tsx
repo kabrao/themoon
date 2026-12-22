@@ -33,7 +33,7 @@ function ReactionPill({ m, emoji, userIds, guildId }: { m: Message; emoji: strin
         }}
         aria-pressed={mine}
         className={cn(
-          'press pop-in h-7 px-2 rounded-full flex items-center gap-1.5 border text-[13px]',
+          'press pop-in h-7 px-2 rounded-full flex items-center gap-1.5 border text-[14.5px]',
           mine ? 'bg-moon/[0.14] border-moon/60 text-moon-hi' : 'bg-white/[0.05] border-white/[0.06] text-dust hover:border-white/20 hover:text-regolith',
         )}
       >

@@ -1,41 +1,54 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { MoonMark } from '../components/Avatar';
+import { LiveSky } from '../components/sky/LiveSky';
 import { Button, Field, Input } from '../components/ui';
 import { errorMessage, post } from '../lib/api';
 import { moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
+import { usePrefs } from '../lib/prefs';
 import { loggedIn } from '../lib/session';
 import { setConfig, useStore } from '../lib/store';
 import type { LoginResponse, SelfUser } from '../lib/types';
 import { MfaStep } from '../components/auth/MfaStep';
 import { Limits } from '../lib/types';
 
-/** Night-sky frame with tonight's moon. Shared by login, sign-up, invite and reset pages. */
+/**
+ * Night-sky frame with tonight's moon. Shared by login, sign-up, invite and reset pages.
+ * The moon and the card stand together as one group in the middle, at any window width; on a phone
+ * the moon and the name shrink to one short row, so the form is what you see first.
+ */
 export function MoonFrame({ children }: { children: ReactNode }) {
   const appName = useStore((s) => s.config?.appName ?? 'TheMoon');
+  const night = usePrefs((s) => s.theme) === 'night';
   const p = moonPhase();
   return (
-    <div className="min-h-full h-full overflow-y-auto relative bg-night-0 bg-[radial-gradient(900px_600px_at_25%_40%,rgb(var(--accent-rgb)/0.10),transparent_65%),radial-gradient(1000px_700px_at_90%_110%,var(--aurora),transparent_60%),linear-gradient(180deg,#0d0f2a,var(--color-night-0))]">
-      <Stars />
-      <div className="relative min-h-full flex flex-col lg:flex-row">
-        <div className="lg:flex-1 flex flex-col items-center justify-center pt-12 pb-6 lg:py-16 px-6">
-          <div className="drift w-32 h-32 sm:w-44 sm:h-44 lg:w-64 lg:h-64">
-            <MoonMark size="100%" glow craters />
-          </div>
-          <h1 className="view-in font-display mt-6 lg:mt-10 text-[44px] lg:text-[76px] leading-none font-bold text-regolith">{appName}</h1>
-          <p className="mt-4 text-dust text-[17px] text-center">Chat, call and hang out with your friends.</p>
-          <p className="mt-2 text-shade text-[13px]">
-            Tonight: {moonPhaseName(p).toLowerCase()}, {Math.round(moonIllumination(p) * 100)}% lit
-          </p>
+    <div className="relative h-full overflow-hidden bg-night-0">
+      {/* the same sky as inside the app, so opening it is not a different place */}
+      {night ? (
+        <LiveSky />
+      ) : (
+        <div className="absolute inset-0 bg-[radial-gradient(900px_600px_at_25%_40%,rgb(var(--accent-rgb)/0.10),transparent_65%),radial-gradient(1000px_700px_at_90%_110%,var(--aurora),transparent_60%)]">
+          <Stars />
         </div>
-        {/* The card's top stays put (an error line under a field, or switching between log in and sign up,
-            grows it downwards instead of making it jump). The login card's middle lines up with the middle of
-            the moon side, and short cards (reset link expired) sit in the middle of that same band, not high up. */}
-        <div className="lg:flex-1 flex items-start justify-center px-4 pb-12 lg:pb-16 lg:pt-[max(64px,calc(50vh-220px))]">
-          <div className="w-full max-w-[420px] flex flex-col lg:justify-center lg:min-h-[400px]">
-            <div className="slide-up w-full bg-night-2/90 backdrop-blur-xl rounded-sheet p-6 sm:p-8 shadow-sheet">
-              {children}
+      )}
+      <div className="relative h-full overflow-y-auto">
+        <div className="mx-auto min-h-full max-w-[1040px] flex flex-col items-center lg:flex-row lg:justify-between gap-6 sm:gap-8 lg:gap-16 px-4 lg:px-8 py-6 sm:py-10">
+          <div className="flex max-lg:items-center gap-4 lg:flex-col lg:items-center lg:flex-1">
+            <div className="shrink-0 w-14 h-14 sm:w-20 sm:h-20 lg:w-72 lg:h-72 2xl:w-80 2xl:h-80">
+              <MoonMark size="100%" glow craters />
             </div>
+            <div className="lg:text-center">
+              <h1 className="view-in font-display lg:mt-8 text-[30px] sm:text-[36px] lg:text-[72px] leading-none font-bold text-regolith">{appName}</h1>
+              <p className="mt-1.5 lg:mt-4 text-dust text-[13px] sm:text-[15px] lg:text-[17px]">Chat, call and hang out with your friends.</p>
+              <p className="mt-2 text-dust text-[13px] max-lg:hidden">
+                Tonight: {moonPhaseName(p).toLowerCase()}, {Math.round(moonIllumination(p) * 100)}% lit
+              </p>
+            </div>
+          </div>
+          {/* The card keeps a least height, so an error line or switching between log in and sign up
+              hardly moves it. */}
+          <div className="w-full max-w-[440px] shrink-0 flex flex-col lg:justify-center lg:min-h-[400px]">
+            <div className="slide-up w-full bg-night-2/90 backdrop-blur-xl rounded-sheet p-6 sm:p-8 shadow-sheet">{children}</div>
           </div>
         </div>
       </div>

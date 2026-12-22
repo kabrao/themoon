@@ -31,7 +31,7 @@ export function ActivityCard({ a }: { a: Activity }) {
         <ActivityIcon a={a} size={16} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[11px] text-shade">
+        <span className="block text-[12.5px] text-shade">
           {a.kind === 'watching' ? 'Watching on' : 'Listening on'} {a.source}
         </span>
         <span className="block text-sm text-regolith font-medium leading-snug line-clamp-2 break-words">{a.title}</span>

@@ -15,16 +15,19 @@ export function useIsPhone(): boolean {
   return phone;
 }
 
-/** Wide enough for a chat with its side panel beside it. */
-export function useIsWide(): boolean {
-  const q = '(min-width: 1180px)';
-  const [wide, setWide] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
+export function useQuery(q: string): boolean {
+  const [on, setOn] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
   useEffect(() => {
     const mq = matchMedia(q);
-    const on = () => setWide(mq.matches);
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return wide;
+    const update = () => setOn(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [q]);
+  return on;
+}
+
+/** Wide enough for the one panel beside an open chat. */
+export function useIsWide(): boolean {
+  return useQuery('(min-width: 1180px)');
 }

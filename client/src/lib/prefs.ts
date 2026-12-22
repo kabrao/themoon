@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-/** the night sky pictures, baked ahead of time (client/scripts/sky-bake) */
+/** the night sky pictures, baked ahead of time (client/scripts/sky-photo) */
 export type SkyPicture = 'today-hd' | 'core' | 'deep' | 'horizon';
 export const SKY_PICTURES: SkyPicture[] = ['today-hd', 'core', 'deep', 'horizon'];
 
@@ -35,8 +35,9 @@ export interface Prefs {
   /** per-guild: 'all' | 'mentions' | 'none' */
   guildNotify: Record<string, 'all' | 'mentions' | 'none'>;
   collapsedCategories: Record<string, boolean>;
-  showMembers: boolean;
   compact: boolean;
+  /** wide windows: the chat's people in the sky beside it */
+  showMembers: boolean;
   chatFontSize: number;
   recentEmoji: string[];
   skinTone: number; // 0 = default, 1..5
@@ -85,9 +86,9 @@ const DEFAULTS: Prefs = {
   sounds: true,
   guildNotify: {},
   collapsedCategories: {},
-  showMembers: true,
   compact: false,
-  chatFontSize: 15,
+  showMembers: true,
+  chatFontSize: 17,
   recentEmoji: [],
   skinTone: 0,
   animateAlways: false,
@@ -128,6 +129,14 @@ function load(): Prefs {
         if (p.transition === 'glide' && p.transitionSpeed === 'normal') {
           p.transition = 'lift';
           p.transitionSpeed = 'quick';
+          localStorage.setItem(KEY, JSON.stringify(p));
+        }
+      }
+      // Dec 2026: chat text grew from 15 to 17. Anyone still on the old default moves over once.
+      if (!localStorage.getItem('themoon:text-v2')) {
+        localStorage.setItem('themoon:text-v2', '1');
+        if (p.chatFontSize === 15) {
+          p.chatFontSize = 17;
           localStorage.setItem(KEY, JSON.stringify(p));
         }
       }

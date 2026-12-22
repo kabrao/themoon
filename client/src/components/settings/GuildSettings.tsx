@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowDown, ArrowUp, Ban as BanIcon, Check, Crown, History as HistoryIcon, ImagePlus, Link2, Plus, Search, Settings2, Smile, Tags, Trash2, UserRound, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ban as BanIcon, Check, Copy, Crown, History as HistoryIcon, ImagePlus, Link2, Plus, Search, Settings2, Smile, Tags, Trash2, UserRound, Users, X } from 'lucide-react';
 import { del, errorMessage, get, patch, post, put, upload } from '../../lib/api';
 import { cn, colorHex, formatDate, formatStamp, hexToInt, plural, timeoutEnds } from '../../lib/format';
+import { useQuery } from '../../lib/phone';
 import { can, canModerate, highestPosition, Permissions, useGuildPerms } from '../../lib/perms';
 import { displayName, getState, jsonEq, useStore } from '../../lib/store';
 import type { AuditEntry, Ban, CustomEmoji, Invite, PublicUser, Role } from '../../lib/types';
@@ -12,7 +13,7 @@ import { emojiUrl, inviteUrl } from '../../lib/urls';
 import { PictureFramer } from './PictureFramer';
 import { Avatar, GuildIcon } from '../Avatar';
 import { Button, Field, Input, MenuList, Popover, Switch, openContextMenu, type MenuItem } from '../ui';
-import { Card, SaveBar, SectionTitle, SettingsShell, SWATCHES } from './SettingsShell';
+import { Card, SaveBar, SectionTitle, SettingRow, SettingsShell, SWATCHES } from './SettingsShell';
 import { moderationItems } from '../profile/personMenu';
 
 export function GuildSettings({ guildId, section }: { guildId: string; section?: string }) {
@@ -119,7 +120,7 @@ function Overview({ guildId, isOwner }: { guildId: string; isOwner: boolean }) {
 function ColorPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   return (
     <div className="flex flex-wrap gap-2 items-center">
-      <button onClick={() => onChange(null)} className={cn('w-9 h-9 rounded-md border-2 text-[11px] text-dust bg-night-3', value === null ? 'border-regolith' : 'border-night-5')} aria-label="No color">
+      <button onClick={() => onChange(null)} className={cn('w-9 h-9 rounded-md border-2 text-[12.5px] text-dust bg-night-3', value === null ? 'border-regolith' : 'border-night-5')} aria-label="No color">
         None
       </button>
       {SWATCHES.map((c) => (
@@ -145,7 +146,9 @@ function Roles({ guildId }: { guildId: string }) {
   const myPerms = useGuildPerms(guildId);
   const [sel, setSel] = useState<string | null>(null);
   const editable = (r: Role) => r.isDefault || r.position < myHighest;
-  const role = roles.find((r) => r.id === sel) ?? null;
+  // with room for both, the first role you can change is already open instead of an empty half
+  const wide = useQuery('(min-width: 768px)');
+  const role = roles.find((r) => r.id === sel) ?? (wide ? (roles.find(editable) ?? roles[0]) : undefined) ?? null;
 
   const create = async () => {
     try {
@@ -182,7 +185,7 @@ function Roles({ guildId }: { guildId: string }) {
               const nonDefault = roles.filter((x) => !x.isDefault);
               const idx = nonDefault.findIndex((x) => x.id === r.id);
               return (
-                <div key={r.id} className={cn('group flex items-center gap-2 h-9 px-2 rounded-md cursor-pointer', sel === r.id ? 'bg-night-4' : 'hover:bg-night-3')} onClick={() => setSel(r.id)}>
+                <div key={r.id} className={cn('group flex items-center gap-2 h-9 px-2 rounded-md cursor-pointer', role?.id === r.id ? 'bg-night-4' : 'hover:bg-night-3')} onClick={() => setSel(r.id)}>
                   <span className="w-3 h-3 rounded-full shrink-0" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />
                   <span className="flex-1 truncate text-sm">{r.isDefault ? 'Everyone' : r.name}</span>
                   {!r.isDefault ? <span className="text-xs text-shade tabular-nums">{counts[r.id] ?? 0}</span> : null}
@@ -238,6 +241,7 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
   };
   const remove = () =>
     confirmDialog({
+      back: { type: 'guildSettings', guildId, section: 'roles' },
       title: `Delete the ${role.name} role?`,
       body: 'People with it will lose its color and permissions.',
       confirmLabel: 'Delete role',
@@ -257,21 +261,21 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={Limits.ROLE_NAME_MAX} disabled={!canEdit} />
           </Field>
           <div>
-            <div className="text-[13px] font-medium text-dust mb-1.5">Color</div>
+            <div className="text-[14.5px] font-medium text-dust mb-1.5">Color</div>
             <ColorPicker value={color} onChange={(v) => canEdit && setColor(v)} />
           </div>
           <div className="divide-y divide-white/5">
             <div className="flex items-center justify-between py-3">
               <div>
                 <div className="text-[15px]">Show as their own group in People</div>
-                <div className="text-[13px] text-dust">Online people with this role get their own group.</div>
+                <div className="text-[14.5px] text-dust">Online people with this role get their own group.</div>
               </div>
               <Switch checked={hoist} onChange={setHoist} disabled={!canEdit} label="Show separately" />
             </div>
             <div className="flex items-center justify-between py-3">
               <div>
                 <div className="text-[15px]">Anyone can @mention this role</div>
-                <div className="text-[13px] text-dust">People with “Mention everyone” can always mention it.</div>
+                <div className="text-[14.5px] text-dust">People with “Mention everyone” can always mention it.</div>
               </div>
               <Switch checked={mentionable} onChange={setMentionable} disabled={!canEdit} label="Mentionable" />
             </div>
@@ -292,7 +296,7 @@ function RoleEditor({ guildId, role, canEdit, myPerms, onDeleted }: { guildId: s
               <div key={p.key} className="flex items-start gap-4 py-3">
                 <div className="flex-1">
                   <div className="text-[15px]">{p.label}</div>
-                  <div className="text-[13px] text-dust">{p.description}</div>
+                  <div className="text-[14.5px] text-dust">{p.description}</div>
                 </div>
                 <Switch checked={on} onChange={(v) => setPermissions(v ? permissions | bit : permissions & ~bit)} disabled={!allowed} label={p.label} />
               </div>
@@ -483,14 +487,14 @@ function Members({ guildId }: { guildId: string }) {
                   {m.roles.map((rid) => {
                     const r = roles.find((x) => x.id === rid);
                     return r ? (
-                      <span key={rid} className="inline-flex items-center gap-1 h-5 px-1.5 rounded bg-night-3 text-[11px]">
+                      <span key={rid} className="inline-flex items-center gap-1 h-5 px-1.5 rounded bg-night-3 text-[12.5px]">
                         <span className="w-2 h-2 rounded-full" style={{ background: colorHex(r.color) ?? 'var(--color-dust)' }} />
                         {r.name}
                       </span>
                     ) : null;
                   })}
                   {can(perms, Permissions.MANAGE_ROLES) && (mod || m.userId === meId) ? (
-                    <button className="inline-flex items-center gap-1 rounded-chip h-6 px-2 text-[12px] text-dust ring-1 ring-inset ring-white/10 bg-transparent hover:bg-white/[0.06] hover:text-regolith" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'roles' })}>
+                    <button className="inline-flex items-center gap-1 rounded-chip h-6 px-2 text-[13.5px] text-dust ring-1 ring-inset ring-white/10 bg-transparent hover:bg-white/[0.06] hover:text-regolith" onClick={(e) => setMenu({ userId: m.userId, rect: e.currentTarget.getBoundingClientRect(), mode: 'roles' })}>
                       <Plus size={12} /> Edit roles
                     </button>
                   ) : null}
@@ -551,14 +555,36 @@ function Members({ guildId }: { guildId: string }) {
 
 function Invites({ guildId }: { guildId: string }) {
   const [list, setList] = useState<Invite[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const mayCreate = can(useGuildPerms(guildId), Permissions.CREATE_INVITE);
   const load = () => get<Invite[]>(`/guilds/${guildId}/invites`).then(setList).catch(toastError);
   useEffect(() => {
     void load();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const make = async () => {
+    setBusy(true);
+    try {
+      const i = await post<Invite>(`/guilds/${guildId}/invites`, { maxAgeSeconds: 604800, maxUses: 0 });
+      await load();
+      await copyText(inviteUrl(i.code), 'New invite link copied');
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
-      <SectionTitle sub="Links that still work. Revoke any you don’t want floating around.">Invites</SectionTitle>
-      {list?.length === 0 ? <p className="text-sm text-shade">No active invites.</p> : null}
+      <SectionTitle sub="Send a link to a friend. They can make an account and join in one step.">Invites</SectionTitle>
+      {mayCreate ? (
+        <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button onClick={() => void make()} loading={busy}>
+            <Plus size={16} /> New invite link
+          </Button>
+          <span className="text-[14.5px] text-dust">A new link works for 7 days, for as many people as you like.</span>
+        </div>
+      ) : null}
+      {list?.length === 0 ? <p className="text-sm text-shade">No links work right now.</p> : null}
       {list?.length ? (
         <Card flush className="divide-y divide-[var(--line)]">
           {list.map((i) => (
@@ -575,16 +601,20 @@ function InviteRow({ i, guildId, onRevoke }: { i: Invite; guildId: string; onRev
   return (
     <div className="flex items-center gap-3 px-4 py-3">
       <div className="flex-1 min-w-0">
-        <button className="font-mono text-sm text-sky hover:underline" onClick={() => void copyText(inviteUrl(i.code), 'Invite link copied')}>
-          {i.code}
-        </button>
-        <div className="text-xs text-shade">
-          By {by}, used {i.uses}
-          {i.maxUses ? `/${i.maxUses}` : ''} times, {i.expiresAt ? `expires ${formatDate(i.expiresAt)}` : 'never expires'}
+        <div className="flex min-w-0 font-mono text-sm select-all">
+          <span className="truncate text-dust">{inviteUrl(i.code).slice(0, -i.code.length).replace(/^https?:\/\//, '')}</span>
+          <span className="shrink-0 text-regolith">{i.code}</span>
+        </div>
+        <div className="mt-0.5 text-xs text-shade">
+          By {by}, {i.uses === 0 ? 'not used yet' : `used ${i.uses === 1 ? 'once' : `${i.uses} times`}`}
+          {i.maxUses ? ` (${i.maxUses} at most)` : ''}, {i.expiresAt ? `expires ${formatDate(i.expiresAt)}` : 'never expires'}
         </div>
       </div>
-      <Button size="sm" variant="ghost" className="text-rose hover:text-rose" onClick={onRevoke}>
+      <Button size="sm" variant="ghost" onClick={onRevoke}>
         Revoke
+      </Button>
+      <Button size="sm" variant="secondary" onClick={() => void copyText(inviteUrl(i.code), 'Invite link copied')}>
+        <Copy size={14} /> Copy
       </Button>
     </div>
   );
@@ -664,8 +694,20 @@ function MyServerProfile({ guildId }: { guildId: string }) {
 function DeleteGuild({ guildId }: { guildId: string }) {
   const navigate = useNavigate();
   const guild = useStore((s) => s.guilds[guildId])!;
+  const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <Card className="mt-10">
+        <SettingRow label="Delete this space" value="Removes it for everyone, for good.">
+          <Button variant="ghost" className="text-rose hover:text-rose" onClick={() => setOpen(true)}>
+            Delete…
+          </Button>
+        </SettingRow>
+      </Card>
+    );
+  }
   return (
     <section className="mt-10" aria-label="Delete this space">
       <Card
@@ -679,28 +721,32 @@ function DeleteGuild({ guildId }: { guildId: string }) {
       >
         <div className="max-w-md">
           <Field label="Type the space name to confirm">
-            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="" />
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="" autoFocus />
           </Field>
         </div>
-        <Button
-          variant="danger"
-          className="mt-4"
-          disabled={typed !== guild.name}
-          loading={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await del(`/guilds/${guildId}`);
-              closeModal();
-              navigate('/channels/@me');
-            } catch (err) {
-              toastError(err);
-              setBusy(false);
-            }
-          }}
-        >
-          Delete space forever
-        </Button>
+        <div className="mt-4 flex gap-2">
+          <Button variant="ghost" onClick={() => (setOpen(false), setTyped(''))}>
+            Keep it
+          </Button>
+          <Button
+            variant="danger"
+            disabled={typed !== guild.name}
+            loading={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await del(`/guilds/${guildId}`);
+                closeModal();
+                navigate('/channels/@me');
+              } catch (err) {
+                toastError(err);
+                setBusy(false);
+              }
+            }}
+          >
+            Delete space forever
+          </Button>
+        </div>
       </Card>
     </section>
   );
@@ -853,7 +899,7 @@ function History({ guildId }: { guildId: string }) {
             aria-selected={kind === k.key}
             onClick={() => setKind(k.key)}
             className={cn(
-              'h-8 px-3 rounded-full text-[13px] border transition-colors',
+              'h-8 px-3 rounded-full text-[14.5px] border transition-colors',
               kind === k.key ? 'border-moon text-moon bg-moon/10' : 'border-night-5 text-dust hover:text-regolith',
             )}
           >
@@ -873,7 +919,7 @@ function History({ guildId }: { guildId: string }) {
                 <div className="text-[15px] leading-snug">
                   <span className="font-medium">{who(e.actorId)}</span> {describe(e, who)}
                 </div>
-                {reason ? <div className="text-[13px] text-dust mt-0.5">Reason: {reason}</div> : null}
+                {reason ? <div className="text-[14.5px] text-dust mt-0.5">Reason: {reason}</div> : null}
                 <div className="text-xs text-shade mt-0.5">{formatStamp(e.createdAt)}</div>
               </div>
             </li>

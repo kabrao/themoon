@@ -69,7 +69,7 @@ export function VoiceCapsule() {
           ) : (
             <Volume2 size={16} className="text-amber shrink-0" />
           )}
-          <span className={cn('text-[13px] font-medium truncate', live ? 'text-mint' : 'text-amber')}>{live ? where : 'Connecting…'}</span>
+          <span className={cn('text-[14.5px] font-medium truncate', live ? 'text-mint' : 'text-amber')}>{live ? where : 'Connecting…'}</span>
         </button>
       </Tooltip>
       {v.unlock ? (
@@ -146,8 +146,8 @@ export function CallPill({ here }: { here?: boolean } = {}) {
           <Volume2 size={16} className="text-amber shrink-0" />
         )}
         <span className="min-w-0 md:max-xl:hidden">
-          <span className="block font-display text-[17px] leading-none truncate max-w-[150px]">{where}</span>
-          <span className={cn('block text-[11px] mt-0.5 truncate max-w-[170px]', live ? 'text-mint' : 'text-amber')}>{withWho}</span>
+          <span className="block font-display text-[17px] leading-[1.25] truncate max-w-[150px]">{where}</span>
+          <span className={cn('block text-[12.5px] mt-0.5 truncate max-w-[170px]', live ? 'text-mint' : 'text-amber')}>{withWho}</span>
         </span>
         {others.length ? (
           <span className="flex -space-x-1.5 shrink-0" aria-hidden>
@@ -278,8 +278,8 @@ export function UserCard() {
       >
         <Avatar user={me} size={36} status={presence} cutout="var(--color-night-0)" speaking={speaking} />
         <span className="min-w-0">
-          <span className="block text-[14px] font-semibold leading-tight truncate">{me.displayName || me.username}</span>
-          <span className={cn('block text-[12px] leading-tight truncate mt-0.5', me.customStatus ? 'text-lilac' : 'text-shade')}>{statusText}</span>
+          <span className="block text-[15px] font-semibold leading-tight truncate">{me.displayName || me.username}</span>
+          <span className={cn('block text-[13.5px] leading-tight truncate mt-0.5', me.customStatus ? 'text-lilac' : 'text-shade')}>{statusText}</span>
         </span>
       </button>
       <CapsuleButton label={voice.mute ? 'Unmute' : 'Mute'} on={voice.mute} onClick={() => void toggleMute()}>
@@ -367,7 +367,7 @@ function MeMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
             {voice.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
           </CapsuleButton>
           <button
-            className="press ml-auto h-9 px-2.5 rounded-control text-[13px] whitespace-nowrap text-dust hover:text-regolith hover:bg-white/[0.07]"
+            className="press ml-auto h-9 px-2.5 rounded-control text-[14.5px] whitespace-nowrap text-dust hover:text-regolith hover:bg-white/[0.07]"
             onClick={() => {
               onClose();
               openModal({ type: 'userSettings', section: 'profile' });
@@ -376,7 +376,7 @@ function MeMenu({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
             Edit profile
           </button>
           <button
-            className="press h-9 px-2.5 rounded-control text-[13px] whitespace-nowrap text-dust hover:text-regolith hover:bg-white/[0.07] flex items-center gap-1.5"
+            className="press h-9 px-2.5 rounded-control text-[14.5px] whitespace-nowrap text-dust hover:text-regolith hover:bg-white/[0.07] flex items-center gap-1.5"
             onClick={() => {
               onClose();
               openModal({ type: 'userSettings' });

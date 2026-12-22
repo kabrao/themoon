@@ -89,11 +89,11 @@ function MemberRow({ row, guildId, implied }: { row: Row; guildId: string | null
           ) : null}
         </span>
         {timeout ? (
-          <span className="block truncate text-[13px] leading-5 text-amber">Timed out until {timeoutEnds(timeout)}</span>
+          <span className="block truncate text-[14.5px] leading-5 text-amber">Timed out until {timeoutEnds(timeout)}</span>
         ) : row.activity ? (
-          <ActivityLine a={row.activity} className="text-[13px] leading-5" />
+          <ActivityLine a={row.activity} className="text-[14.5px] leading-5" />
         ) : line ? (
-          <span className="block truncate text-[13px] leading-5 text-shade">{line}</span>
+          <span className="block truncate text-[14.5px] leading-5 text-shade">{line}</span>
         ) : null}
       </span>
     </button>
@@ -112,7 +112,7 @@ function Grid({ sections, guildId }: { sections: Section[]; guildId: string | nu
     <div className="space-y-5">
       {sections.map((sec) => (
         <section key={sec.key}>
-          <h3 className="px-1 pb-2 text-[12px] font-medium text-shade truncate">
+          <h3 className="px-1 pb-2 text-[13.5px] font-medium text-shade truncate">
             {sec.title} <span className="tabular-nums">{sec.rows.length}</span>
           </h3>
           {/* one surface per group, rows inside it (not a card per person) */}
@@ -152,7 +152,7 @@ export function RecipientList({ channel }: { channel: Channel }) {
     <>
       <button
         onClick={() => openModal({ type: 'newDm', addToChannelId: channel.id })}
-        className="press w-full mb-4 flex items-center gap-3 h-[52px] px-3.5 rounded-card bg-night-2 ring-1 ring-inset ring-[var(--line)] hover:bg-night-3 text-left text-[14px] font-medium"
+        className="press w-full mb-4 flex items-center gap-3 h-[52px] px-3.5 rounded-card bg-night-2 ring-1 ring-inset ring-[var(--line)] hover:bg-night-3 text-left text-[15px] font-medium"
       >
         <span className="w-8 h-8 rounded-full bg-white/[0.06] flex items-center justify-center text-dust">
           <UserPlus size={16} />

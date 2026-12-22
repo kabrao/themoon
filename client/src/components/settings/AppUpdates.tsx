@@ -56,10 +56,10 @@ export function AppUpdates() {
   const help = updates
     ? 'The app checks for updates by itself every couple of hours. Press F5 to reload, or Ctrl+F5 to reload and clear the cache.'
     : 'The website updates itself. If something looks stuck, reload it.';
-  const link = 'press text-[12.5px] font-medium text-dust hover:text-regolith underline-offset-4 hover:underline disabled:opacity-50 disabled:no-underline';
+  const link = 'press text-[13.5px] font-medium text-dust hover:text-regolith underline-offset-4 hover:underline disabled:opacity-50 disabled:no-underline';
 
   return (
-    <div className="text-[12px] leading-relaxed text-shade" title={help}>
+    <div className="text-[13.5px] leading-relaxed text-shade" title={help}>
       <div>{updates ? (s ? `TheMoon ${s.current}` : 'TheMoon desktop app') : 'TheMoon website, updates itself'}</div>
       {status ? (
         <div className={cn('mt-0.5', s?.state === 'ready' ? 'text-mint' : s?.state === 'error' ? 'text-rose' : 'text-dust')} aria-live="polite">

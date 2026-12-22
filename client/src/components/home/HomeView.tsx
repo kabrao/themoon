@@ -1,15 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router';
-import { MessageCircleHeart, Search, SquarePen, UserPlus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search, SquarePen, UserPlus } from 'lucide-react';
 import { daysUntilFull, daysUntilNew, moonIllumination, moonPhase, moonPhaseName } from '../../lib/moon';
 import { displayName, jsonEq, useStore } from '../../lib/store';
+import { can, guildPerms } from '../../lib/perms';
+import { Permissions } from '../../lib/types';
 import { openModal, openSheet, openSwitcher, useUI } from '../../lib/ui';
 import { joinVoice, useVoice } from '../../voice/voice';
 import { Avatar, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import { MeButton, SettingsButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
-import { RoomDot, nightGreeting, timeGreeting, useFadeEdges } from '../layout/bits';
+import { nightGreeting, timeGreeting, useFadeEdges } from '../layout/bits';
 import { hasSalt } from '../../lib/salt';
 import { liveRooms, type LiveRoom } from '../layout/convo';
 import { ChatList, useChatCounts } from '../layout/ChatList';
@@ -64,8 +66,8 @@ export function HomeView() {
                 openSwitcher(true, e.key);
               }
             }}
-            className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[13px]" aria-label="Find anything">
-            <Search size={16} className="shrink-0" />
+            className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[16px]" aria-label="Find anything">
+            <Search size={18} className="shrink-0" />
             <span className="max-lg:hidden">Find anything</span>
             <kbd className="max-lg:hidden ml-auto keycap">Ctrl K</kbd>
           </button>
@@ -87,7 +89,7 @@ export function HomeView() {
           </section>
           <div className="home-under">
             {pending ? (
-              <button onClick={() => openSheet({ type: 'friends' })} className="press self-start h-9 px-3.5 rounded-full bg-lilac/15 ring-1 ring-inset ring-lilac/30 text-[13px] text-regolith inline-flex items-center gap-2 hover:bg-lilac/20">
+              <button onClick={() => openSheet({ type: 'friends' })} className="press self-start h-9 px-3.5 rounded-full bg-lilac/15 ring-1 ring-inset ring-lilac/30 text-[14.5px] text-regolith inline-flex items-center gap-2 hover:bg-lilac/20">
                 <UserPlus size={15} className="text-lilac" />
                 {pending === 1 ? 'Someone wants to be your friend' : `${pending} people want to be your friend`}
               </button>
@@ -99,7 +101,7 @@ export function HomeView() {
               </div>
             ) : null}
             <PhoneLive rooms={rooms} inRoom={call?.id ?? null} />
-            <AllChats />
+            <AllChats quiet={!rooms.length} />
           </div>
         </div>
 
@@ -135,52 +137,59 @@ function PhoneLive({ rooms, inRoom }: { rooms: LiveRoom[]; inRoom: string | null
   const list = rooms.filter((r) => r.id !== inRoom).slice(0, 3);
   if (!list.length) return null;
   return (
-    <ul className="phone-live md:hidden" aria-label="Live now">
-      {list.map((room) => (
-        <li key={room.id} className="phone-live-row">
-          <button onClick={() => navigate(roomPath(room))} aria-label={`Open ${room.name}, ${room.people.length} here`} className="press min-w-0 flex-1 self-stretch flex items-center gap-3 pl-3 pr-2 text-left">
-            <RoomDot size={30} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-medium leading-tight text-regolith truncate">{room.name}</span>
-              <span className="block text-[12px] leading-tight text-dust truncate mt-0.5">
-                {room.guildId ? `${room.where} · ` : ''}
-                {room.people.length} here
+    <section className="phone-live md:hidden" aria-labelledby="live-now">
+      <h2 id="live-now" className="home-h2 font-display">
+        Live now
+      </h2>
+      <ul>
+        {list.map((room) => (
+          <li key={room.id} className="phone-live-row">
+            <button onClick={() => navigate(roomPath(room))} aria-label={`Open ${room.name}, ${room.people.length} here`} className="press min-w-0 flex-1 flex items-center gap-[13px] text-left">
+              <span className="phone-live-faces" data-one={room.people.length === 1 ? '' : undefined}>
+                {room.people.slice(0, 2).map((id) => (
+                  <Avatar key={id} userId={id} size={room.people.length === 1 ? 48 : 32} />
+                ))}
               </span>
-            </span>
-            <span className="flex -space-x-1.5 shrink-0">
-              {room.people.slice(0, 3).map((id) => (
-                <Avatar key={id} userId={id} size={22} className="ring-2 ring-[var(--live-plate)]" />
-              ))}
-            </span>
-          </button>
-          <button
-            onClick={() => {
-              navigate(roomPath(room));
-              void joinVoice(room.id);
-            }}
-            aria-label={`Join ${room.name}`}
-            className="band-join band-join-touch press relative shrink-0 h-8 px-4 mr-2.5 rounded-full text-[13px] font-medium flex items-center"
-          >
-            Join
-          </button>
-        </li>
-      ))}
-    </ul>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] font-semibold leading-[1.35] text-regolith truncate">{room.name}</span>
+                <span className="block text-[15.5px] leading-[1.45] text-dust truncate">
+                  <span className="text-mint">{room.people.length} here</span>
+                  {room.guildId ? ` · ${room.where}` : ''}
+                </span>
+              </span>
+            </button>
+            <button
+              onClick={() => {
+                navigate(roomPath(room));
+                void joinVoice(room.id);
+              }}
+              aria-label={`Join ${room.name}`}
+              className="band-join band-join-touch press relative shrink-0 h-9 px-[18px] rounded-full text-[15.5px] font-medium flex items-center"
+            >
+              Join
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
 /** Every chat, the ones waiting for you first. It scrolls on its own. */
-function AllChats() {
+function AllChats({ quiet }: { quiet: boolean }) {
   const counts = useChatCounts();
+  const box = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useFadeEdges(list, 'y');
+  const below = useWholeRows(box, list);
+  const [end, setEnd] = useState(false);
   return (
-    <section className="home-chats" aria-labelledby="all-chats">
+    <section ref={box} className="home-chats" aria-labelledby="all-chats">
       <div className="flex items-baseline gap-2.5">
         <h2 id="all-chats" className="home-h2 font-display">
           All chats
         </h2>
-        <span className="text-[12px] text-shade">
+        <span className="text-[13.5px] text-shade">
           {counts.unread ? `${counts.unread} unread, ` : ''}
           {counts.all} in all
         </span>
@@ -188,44 +197,130 @@ function AllChats() {
           <SquarePen size={14} /> New chat
         </button>
       </div>
-      <div ref={list} className="home-chats-scroll scroll-thin">
-        <ChatList cutout="var(--home-cutout)" />
-        {counts.all < 8 ? <ChatNudge /> : null}
+      <div
+        ref={list}
+        className="home-chats-scroll scroll-thin"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 4);
+        }}
+      >
+        <ChatList roomy cutout="var(--home-cutout)" />
+        {counts.all < 8 ? <ChatNudge quiet={quiet} /> : null}
       </div>
+      {below.all ? (
+        <button
+          type="button"
+          className="home-more press"
+          onClick={() => {
+            const el = list.current;
+            el?.scrollTo({ top: end ? 0 : el.scrollTop + el.clientHeight, behavior: 'smooth' });
+          }}
+        >
+          {end ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          {end ? 'Back to the newest' : below.all === 1 ? '1 more chat' : `${below.all} more chats`}
+          {below.unread && !end ? <span className="home-more-new">{below.unread} unread</span> : null}
+        </button>
+      ) : null}
     </section>
   );
 }
 
-/** Under a short list: friends who are around right now (one click to talk), or a way to start. */
-function ChatNudge() {
+const NONE = { all: 0, unread: 0 };
+const MORE_H = 46; // the "more chats" line under the list
+
+/**
+ * The list ends on a whole row, never through the middle of one: it's made exactly as tall as the
+ * rows that fit, and a line under it says how many more there are. Returns that number (0: all fit).
+ */
+function useWholeRows(box: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>) {
+  const [below, setBelow] = useState(NONE);
+  useLayoutEffect(() => {
+    const outer = box.current;
+    const el = list.current;
+    if (!outer || !el) return;
+    const wide = window.matchMedia('(min-width: 768px)');
+    const fit = () => {
+      // on phones the whole page scrolls
+      if (!wide.matches) {
+        el.style.maxHeight = '';
+        setBelow(NONE);
+        return;
+      }
+      const o = outer.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const k = outer.offsetHeight ? o.height / outer.offsetHeight : 1; // home is zoomed on big windows
+      const room = outer.clientHeight - (r.top - o.top) / k;
+      const bottom = (n: Element) => (n.getBoundingClientRect().bottom - r.top) / k + el.scrollTop;
+      const rows = [...el.querySelectorAll('ul > li')];
+      const last = el.lastElementChild;
+      if (!rows.length || (last && bottom(last) <= room)) {
+        el.style.maxHeight = '';
+        setBelow(NONE);
+        return;
+      }
+      const chats = rows.filter((n) => n.getAttribute('role') !== 'separator');
+      const fits = chats.filter((n) => bottom(n) <= room - MORE_H);
+      const cut = fits.length ? bottom(fits[fits.length - 1]) : room;
+      // everything but the line under the chats fits: leave that out rather than count zero more
+      el.style.maxHeight = `${Math.floor(cut)}px`;
+      const rest = chats.slice(fits.length);
+      const unread = rest.filter((n) => n.hasAttribute('data-new')).length;
+      setBelow((b) => (b.all === rest.length && b.unread === unread ? b : { all: rest.length, unread }));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(outer);
+    const mo = new MutationObserver(fit);
+    mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-new'] });
+    void document.fonts?.ready.then(fit);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [box, list]);
+  return below;
+}
+
+const SMALL_CIRCLE = 5; // with fewer friends than this, home offers to bring more over
+
+/**
+ * Under a short list of chats. A small circle gets a way to grow it. Otherwise: friends who are on
+ * right now, one click from a chat (when no room is live they're already in the sky, so not twice).
+ */
+function ChatNudge({ quiet }: { quiet: boolean }) {
   const navigate = useNavigate();
-  const around = useStore(
-    (s) =>
-      Object.values(s.relationships)
-        .filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline')
-        .map((r) => r.userId)
-        .slice(0, 6),
-    jsonEq,
-  );
-  return (
-    <div className="mt-4 pt-4 border-t border-[var(--line)]">
-      {around.length ? (
-        <>
-          <p className="text-[13px] text-dust mb-2">Friends around now</p>
-          <div className="flex flex-wrap gap-2">
-            {around.map((id) => (
-              <FriendChip key={id} id={id} onClick={() => void openDm(id, navigate)} />
-            ))}
-          </div>
-        </>
-      ) : (
-        <div className="flex items-center gap-3">
-          <span className="w-10 h-10 shrink-0 rounded-full bg-night-3 text-dust flex items-center justify-center">
-            <MessageCircleHeart size={19} />
+  const { friends, around, space } = useStore((s) => {
+    const ids = Object.values(s.relationships).filter((r) => r.type === 'friend').map((r) => r.userId);
+    return {
+      friends: ids.length,
+      around: ids.filter((id) => (s.presences[id] ?? 'offline') !== 'offline').slice(0, 6),
+      space: s.guildOrder.find((g) => can(guildPerms(s, g), Permissions.CREATE_INVITE)) ?? null,
+    };
+  }, jsonEq);
+  if (friends < SMALL_CIRCLE)
+    return (
+      <div className="home-nudge">
+        <button onClick={() => (space ? openModal({ type: 'invite', guildId: space }) : openSheet({ type: 'friends' }))} className="chat-row press group">
+          <span className="home-nudge-face">
+            <UserPlus size={22} />
           </span>
-          <p className="min-w-0 flex-1 text-[13px] text-dust leading-snug">Your friends are one message away. Say hi with New chat, or invite someone new.</p>
-        </div>
-      )}
+          <span className="min-w-0">
+            <span className="block text-[17px] font-medium text-regolith">Bring more friends over</span>
+            <span className="block text-[15.5px] text-dust">{space ? 'Send them an invite link' : 'Add them by username'}</span>
+          </span>
+        </button>
+      </div>
+    );
+  if (quiet || !around.length) return null;
+  return (
+    <div className="home-nudge">
+      <p className="text-[15px] text-dust mb-3">Friends around now</p>
+      <div className="flex flex-wrap gap-2">
+        {around.map((id) => (
+          <FriendChip key={id} id={id} onClick={() => void openDm(id, navigate)} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -233,8 +328,8 @@ function ChatNudge() {
 function FriendChip({ id, onClick }: { id: string; onClick: () => void }) {
   const name = useStore((s) => displayName(s, id, null));
   return (
-    <button onClick={onClick} className="press h-9 pl-1 pr-3.5 rounded-full bg-white/[0.05] ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.09] flex items-center gap-2 text-[13px] text-regolith" aria-label={`Message ${name}`}>
-      <Avatar userId={id} size={28} />
+    <button onClick={onClick} className="press h-11 pl-1 pr-4 rounded-full bg-white/[0.05] ring-1 ring-inset ring-[var(--line)] hover:bg-white/[0.09] flex items-center gap-2.5 text-[15px] text-regolith" aria-label={`Message ${name}`}>
+      <Avatar userId={id} size={36} />
       <span className="truncate max-w-[120px]">{name}</span>
     </button>
   );
@@ -262,8 +357,12 @@ function subtitle({ meId, rooms, call, callName, friendsAround }: { meId?: strin
     return `${names(r.people)} ${r.people.length === 1 ? 'is' : 'are'} in ${r.guildId ? r.name : 'a call'}. ${more}`;
   }
   const moon = moonLine(moonPhaseName(moonPhase()));
-  if (friendsAround === 0) return `${moon} Nobody’s in a room yet, and nobody’s around.`;
-  return `${moon} Nobody’s in a room yet, and ${friendsAround === 1 ? 'one friend is' : `${friendsAround} friends are`} online.`;
+  // the rooms side of the page already says nobody's in one, so this line doesn't repeat it
+  if (friendsAround === 0) {
+    const full = Math.round(daysUntilFull(moonPhase()));
+    return full > 1 && full < 28 ? `${moon} It’s full in ${full} days.` : moon;
+  }
+  return `${moon} ${friendsAround === 1 ? 'One friend is' : `${word(friendsAround)} friends are`} online.`;
 }
 
 /** "First quarter moon tonight.", said properly for every phase. */
@@ -298,8 +397,8 @@ function MoonEmblem() {
       <MoonMark size={96} glow />
       <div id="moon-tip" role="tooltip" className="moon-tip">
         <p className="font-display text-[22px] leading-none text-regolith">{moonPhaseName(phase)}</p>
-        <p className="text-[13px] text-dust mt-1.5">{lit}% lit tonight</p>
-        <p className="text-[12px] text-shade mt-2">{phase < 0.5 ? `${full}. ${fresh}.` : `${fresh}. ${full}.`}</p>
+        <p className="text-[14.5px] text-dust mt-1.5">{lit}% lit tonight</p>
+        <p className="text-[13.5px] text-shade mt-2">{phase < 0.5 ? `${full}. ${fresh}.` : `${fresh}. ${full}.`}</p>
       </div>
     </div>
   );

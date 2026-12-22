@@ -191,7 +191,7 @@ export function MicFinder() {
         <Button variant="secondary" size="sm" onClick={() => void run()} loading={state === 'listening'}>
           {state === 'listening' ? 'Keep talking…' : 'Find my mic'}
         </Button>
-        <span className="text-[13px] text-dust">{state === 'listening' ? 'Say something for a few seconds.' : 'Not sure which one is yours? Press this and talk for 4 seconds.'}</span>
+        <span className="text-[14.5px] text-dust">{state === 'listening' ? 'Say something for a few seconds.' : 'Not sure which one is yours? Press this and talk for 4 seconds.'}</span>
       </div>
       {found.length ? (
         <div className="mt-3 divide-y divide-white/5 rounded-xl bg-night-1">

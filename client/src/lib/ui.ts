@@ -17,6 +17,8 @@ export type ModalSpec =
   | { type: 'moderate'; guildId: string; userId: string; action: 'timeout' | 'kick' | 'ban'; onDone?: () => void; back?: ModalSpec }
   | {
       type: 'confirm';
+      /** where to go afterwards (Settings), instead of closing everything */
+      back?: ModalSpec;
       title: string;
       body: ReactNode;
       confirmLabel: string;

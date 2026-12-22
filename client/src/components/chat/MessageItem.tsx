@@ -56,6 +56,9 @@ const JOIN_LINES = [
   '{name} joined the crew.',
 ];
 
+/** Faces beside messages: bigger where there's room (--msg-face in chat-sky.css is the same number). */
+const FACE = matchMedia('(min-width: 2200px)').matches ? 56 : matchMedia('(min-width: 768px)').matches ? 46 : 38;
+
 function pickLine(id: string, lines: string[]) {
   let n = 0;
   for (let i = id.length - 4; i < id.length; i++) n = n * 10 + (id.charCodeAt(i) - 48);
@@ -170,10 +173,10 @@ function SystemMessage({ m, channel }: { m: Message; channel: Channel }) {
   }
   return (
     <div id={`msg-${m.id}`} role="article" aria-labelledby={`msg-${m.id}-text`} className="msg-row flex items-center gap-3 px-4 sm:px-6 md:px-8 py-1.5 mt-1.5">
-      <div className="w-[38px] shrink-0 flex justify-center">
+      <div className="w-[var(--msg-face)] shrink-0 flex justify-center">
         <span className="w-7 h-7 rounded-full ring-1 ring-white/[0.1] flex items-center justify-center">{icon}</span>
       </div>
-      <div className="min-w-0 text-[13px] text-dust">
+      <div className="min-w-0 text-[14.5px] text-dust">
         <span id={`msg-${m.id}-text`} className="min-w-0">
           {body}
           {time}
@@ -188,13 +191,13 @@ function ReplyLine({ m, guildId, onJump, mine }: { m: Message; guildId: string |
   const author = useStore((s) => (r?.authorId ? s.users[r.authorId] : null));
   return (
     <div
-      className={cn('flex items-center gap-1.5 max-w-full min-w-0 mb-0.5 text-[12px] text-shade', mine && 'opacity-95')}
+      className={cn('flex items-center gap-1.5 max-w-full min-w-0 mb-0.5 text-[13.5px] text-shade', mine && 'opacity-95')}
     >
       <CornerUpLeft size={12} className="shrink-0" />
       {r ? (
         <>
           <Avatar user={author} userId={r.authorId} size={16} />
-          <NameButton userId={r.authorId} guildId={guildId} className="text-dust text-[13px] shrink-0" />
+          <NameButton userId={r.authorId} guildId={guildId} className="text-dust text-[14.5px] shrink-0" />
           <button className="truncate hover:text-regolith text-left min-w-0" onClick={() => onJump(r.id)}>
             {r.content ? plainPreview(r.content, guildId) : r.hasAttachments ? 'Click to see attachment' : r.hasEmbeds ? 'GIF' : '…'}
           </button>
@@ -326,8 +329,8 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
   if (authorBlocked && !reveal) {
     return (
       <div id={`msg-${m.id}`} role="article" aria-label="A message from someone you blocked" className="msg-row flex items-center gap-3.5 px-4 sm:px-6 md:px-8 py-1">
-        <div className="w-[38px] shrink-0" />
-        <p className="text-[13px] text-shade">
+        <div className="w-[var(--msg-face)] shrink-0" />
+        <p className="text-[14.5px] text-shade">
           A message from someone you blocked.{' '}
           <button className="text-dust underline underline-offset-2 hover:text-regolith" onClick={() => setReveal(true)}>
             Show it
@@ -435,7 +438,7 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
       onTouchEnd={endHold}
       onTouchCancel={endHold}
       className={cn(
-        'msg-row group/msg relative flex gap-3.5 px-4 sm:px-6 md:px-8',
+        'msg-row group/msg relative flex gap-3.5 md:gap-4 px-4 sm:px-6 md:px-8',
         grouped ? 'py-[2px]' : 'pt-2 pb-[2px] mt-2',
         mentionsMe && 'msg-mention',
         highlight && 'flash',
@@ -443,41 +446,41 @@ export const MessageItem = memo(function MessageItem({ m, channel, grouped, perm
         fresh && mine && 'is-mine',
       )}
     >
-      <div className="w-[38px] shrink-0">
+      <div className="w-[var(--msg-face)] shrink-0">
         {grouped ? (
           <Tooltip label={formatFull(m.createdAt)}>
-            <span className="block text-right pr-0.5 pt-[3px] text-[11px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
+            <span className="block text-right pr-0.5 pt-[3px] text-[12.5px] leading-5 text-shade tabular-nums whitespace-nowrap select-none opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 transition-opacity">
               {time}
             </span>
           </Tooltip>
         ) : (
           <button
-            className="press mt-0.5 w-[38px] h-[38px] rounded-full"
+            className="press mt-0.5 w-[var(--msg-face)] h-[var(--msg-face)] rounded-full"
             aria-label="Open profile"
             onClick={(e) => m.authorId && openProfile({ userId: m.authorId, guildId, rect: e.currentTarget.getBoundingClientRect(), side: 'right' })}
             {...personProps(m.authorId, guildId)}
           >
-            <Avatar user={author} userId={m.authorId} size={38} />
+            <Avatar user={author} userId={m.authorId} size={FACE} />
           </button>
         )}
       </div>
       <div className={cn('relative min-w-0 flex-1 flex flex-col items-start')}>
         {m.replyToId ? <ReplyLine m={m} guildId={guildId} onJump={onJump} mine={mine} /> : null}
         {!grouped ? (
-          <div className="flex items-baseline gap-2 leading-5 mb-0.5">
-            <NameButton userId={m.authorId} guildId={guildId} className="text-[14.5px] font-semibold" />
+          <div className="msg-by flex items-baseline gap-2 leading-5 mb-0.5">
+            <NameButton userId={m.authorId} guildId={guildId} className="text-[15.5px] font-semibold" />
             <Tooltip label={formatFull(m.createdAt)}>
-              <span className="text-[12px] text-shade select-none tabular-nums">{/* the day line above already says "Last night", so the words flavor shows only the time */}
+              <span className="text-[13.5px] text-shade select-none tabular-nums">{/* the day line above already says "Last night", so the words flavor shows only the time */}
                 {sameDayAsToday(m.createdAt) || hasSalt('words') ? time : formatStamp(m.createdAt)}</span>
             </Tooltip>
           </div>
         ) : null}
         {editing ? (
-          <div className="w-full max-w-[760px]">
+          <div className="w-full max-w-[900px]">
             <EditBox m={m} channel={channel} />
           </div>
         ) : m.content ? (
-          <div id={`msg-${m.id}-text`} className={cn('max-w-[760px] w-full text-regolith', local && 'opacity-60')}>
+          <div id={`msg-${m.id}-text`} className={cn('max-w-[900px] w-full text-regolith', local && 'opacity-60')}>
             <MessageContent content={m.content} guildId={guildId} edited={m.editedAt} className={cn(m.failed && 'text-rose')} />
           </div>
         ) : null}

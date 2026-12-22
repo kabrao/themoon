@@ -6,6 +6,7 @@ import './styles/polish-settings.css';
 import './styles/phone-head.css';
 // Dec 21: tabs, right-click board, chat side panel, no text selecting outside messages
 import './styles/tabs-chat.css';
+import './styles/chat-sky.css';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';

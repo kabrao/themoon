@@ -6,7 +6,7 @@ import { openModal } from '../../lib/ui';
 import { Avatar, GuildIcon } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import type { LiveRoom } from '../layout/convo';
-import { FaceFlag, nameList, peopleCount, roomPath, useFriendsAround, useJoin, useJoinStatus, useNames, usePeopleOrder, useRoomLine, useSpeaking, useYourRooms, type RoomRef } from './rooms';
+import { FaceFlag, nameList, peopleCount, roomPath, useFriends, useFriendsAround, useJoin, useJoinStatus, useNames, usePeopleOrder, useRoomLine, useSpeaking, useYourRooms, type RoomRef } from './rooms';
 import { personProps } from '../profile/personMenu';
 
 /**
@@ -37,7 +37,7 @@ export function RoomCards({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
             ))}
           </div>
         ) : null}
-        {hidden > 0 ? <p className="text-[13px] text-shade">{hidden === 1 ? 'One more room is live too.' : `${hidden} more rooms are live too.`}</p> : null}
+        {hidden > 0 ? <p className="text-[14.5px] text-shade">{hidden === 1 ? 'One more room is live too.' : `${hidden} more rooms are live too.`}</p> : null}
       </div>
     </section>
   );
@@ -128,7 +128,9 @@ function Wave() {
 function QuietCard() {
   const navigate = useNavigate();
   const join = useJoin();
-  const around = useFriendsAround(6);
+  const online = useFriendsAround(6);
+  const everyone = useFriends(6);
+  const around = online.length ? online : everyone; // nobody's on: your friends still have their place, dimmed
   const names = useNames(around);
   const rooms = useYourRooms(3);
   const target: RoomRef | undefined = rooms[0];
@@ -138,7 +140,7 @@ function QuietCard() {
         <div className="min-w-0">
           <h3 className="font-display">Nobody’s in a room yet</h3>
           <p className="glass-card-lead">
-            {around.length
+            {online.length
               ? `${nameList(names)} ${around.length === 1 ? 'is' : 'are'} online. Start a room and they’ll see you there.`
               : 'Nobody’s online right now. Start a room and your friends will see you there when they come by.'}
           </p>
@@ -159,8 +161,8 @@ function QuietCard() {
         <ul className="glass-card-people">
           {around.map((id, i) => (
             <li key={id} className="card-face" {...personProps(id, null)}>
-              <button type="button" className="card-ring is-online press" onClick={() => void openDm(id, navigate)} aria-label={`Message ${names[i]}`}>
-                <Avatar userId={id} size={52} />
+              <button type="button" className={cn('card-ring press', online.length ? 'is-online' : 'is-asleep')} onClick={() => void openDm(id, navigate)} aria-label={`Message ${names[i]}`}>
+                <Avatar userId={id} size={64} />
               </button>
               <b>{names[i]}</b>
             </li>
