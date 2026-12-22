@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { create } from 'zustand';
-import { Headphones, Mic, Phone, UserPlus, Video } from 'lucide-react';
+import { ChevronRight, Headphones, Mic, Phone, UserPlus, Video } from 'lucide-react';
 import { cn, formatDate } from '../../lib/format';
 import { can, guildPerms } from '../../lib/perms';
 import { displayName, dmName, jsonEq, useStore, type State } from '../../lib/store';
@@ -186,7 +186,7 @@ function GroupSky({ channel, w }: { channel: Channel; w: number }) {
 function SpaceSky({ channel, guildId, w }: { channel: Channel; guildId: string; w: number }) {
   const navigate = useNavigate();
   const room = useStore((s) => liveRooms(s).find((r) => r.guildId === guildId) ?? null, jsonEq);
-  const others = useStore((s) => peopleOf(s, channel).filter((p) => p.on && !room?.people.includes(p.id)).length);
+  const others = useStore((s) => peopleOf(s, channel).filter((p) => p.on && !room?.people.includes(p.id)).map((p) => p.id), jsonEq);
   const first = useAllRooms(12).find((r) => r.guildId === guildId);
   const invite = useStore((s) => can(guildPerms(s, guildId), Permissions.CREATE_INVITE));
   const go = (id: string) => {
@@ -206,9 +206,15 @@ function SpaceSky({ channel, guildId, w }: { channel: Channel; guildId: string; 
               <SkyButton icon={<Mic size={17} />} onClick={() => go(room.id)}>
                 Join {room.name}
               </SkyButton>
-              {others ? (
-                <button type="button" className="sky-link press" onClick={() => openSheet({ type: 'people', guildId, channelId: channel.id })}>
-                  {others === 1 ? '1 more person around' : `${others} more people around`}
+              {others.length ? (
+                <button type="button" className="sky-people press" onClick={() => openSheet({ type: 'people', guildId, channelId: channel.id })}>
+                  <span className="flex -space-x-2" aria-hidden>
+                    {others.slice(0, 4).map((id) => (
+                      <Avatar key={id} userId={id} size={30} className="ring-2 ring-night-1" />
+                    ))}
+                  </span>
+                  {others.length} more around
+                  <ChevronRight size={17} aria-hidden />
                 </button>
               ) : null}
             </>
@@ -322,11 +328,14 @@ function WaitingChat({ id }: { id: string }) {
   return (
     <li>
       <button type="button" className="sky-chat press" onClick={() => navigate(convoPath(info))} onContextMenu={(e) => openChatBoard(e, id)} aria-label={`${info.name}, new messages`} title={info.guild ? `${info.name} in ${info.guild.name}` : info.name}>
-        <span className="relative">
-          <ConvoGlyph info={info} size={44} plain spaceBadge cutout="var(--color-night-1)" />
+        <span className="relative flex">
+          <ConvoGlyph info={info} size={48} plain spaceBadge cutout="var(--color-night-1)" />
           {info.mentions ? <CountBadge count={info.mentions} className="absolute -top-1.5 -right-1.5" /> : null}
         </span>
-        <span className="truncate max-w-full">{info.name}</span>
+        <span className="flex flex-col items-center max-w-full">
+          <span className="truncate max-w-full">{info.name}</span>
+          {info.guild ? <small className="truncate max-w-full">{info.guild.name}</small> : null}
+        </span>
       </button>
     </li>
   );

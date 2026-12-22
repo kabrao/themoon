@@ -10,6 +10,9 @@ import { confirmDialog, openSheet, toastError } from '../../lib/ui';
 import { Avatar, statusLabel } from '../Avatar';
 import { useFadeEdges } from '../layout/bits';
 import { MoonMark } from '../Avatar';
+import { liveRooms, type LiveRoom } from '../layout/convo';
+import { joinVoice, useVoice } from '../../voice/voice';
+import { roomPath } from './rooms';
 import { ActivityLine } from '../profile/ActivityBits';
 import { openDm } from '../profile/ProfilePopout';
 import { Button, IconButton, Input, openContextMenu, type MenuItem } from '../ui';
@@ -42,12 +45,22 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
   const tab: Tab = picked === 'pending' && !requests.length ? 'friends' : picked;
   // everyone in one list, whoever is here first
   const friends = rows.filter((r) => r.type === 'friend');
-  const groups = (
+  // who is in a room together comes first: that's the thing to join
+  const rooms = useStore((s) => liveRooms(s).filter((r) => r.guildId), jsonEq);
+  const inRoom = useVoice((s) => (s.status !== 'idle' ? s.channelId : null));
+  const talking = new Set(rooms.flatMap((r) => r.people));
+  const join = (r: LiveRoom) => {
+    openSheet(null);
+    navigate(roomPath(r));
+    void joinVoice(r.id);
+  };
+  const groups: { label: string; room?: LiveRoom; people: typeof rows }[] = (
     tab === 'pending'
       ? [{ label: 'Requests', people: requests.filter(match) }]
       : [
-          { label: 'Online', people: friends.filter((r) => r.status !== 'offline' && match(r)) },
-          { label: 'Offline', people: friends.filter((r) => r.status === 'offline' && match(r)) },
+          ...rooms.map((room) => ({ label: `In ${room.name}`, room, people: friends.filter((r) => room.people.includes(r.id) && match(r)) })),
+          { label: talking.size ? 'Around' : 'Online', people: friends.filter((r) => r.status !== 'offline' && !talking.has(r.id) && match(r)) },
+          { label: 'Offline', people: friends.filter((r) => r.status === 'offline' && !talking.has(r.id) && match(r)) },
         ]
   ).filter((g) => g.people.length);
 
@@ -110,11 +123,18 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="pl-9 bg-night-0" />
             </div>
             {groups.map((g) => (
-              <section key={g.label}>
-                <h2 className="text-[13.5px] font-medium text-shade mt-5 mb-2">
-                  {g.label} <span className="tabular-nums">{g.people.length}</span>
-                </h2>
-                <div className="flex flex-col stagger rounded-card bg-night-2 ring-1 ring-inset ring-[var(--line)] p-1">
+              <section key={g.room?.id ?? g.label} className="mt-6">
+                <div className="flex items-center gap-3 min-h-9 mb-1">
+                  <h2 className={cn('min-w-0 truncate', g.room ? 'font-display text-[22px] !leading-[1.3]' : 'text-[15px] font-medium text-shade')}>
+                    {g.label} {g.room ? null : <span className="tabular-nums">{g.people.length}</span>}
+                  </h2>
+                  {g.room && g.room.id !== inRoom ? (
+                    <button type="button" onClick={() => join(g.room!)} aria-label={`Join ${g.room.name}`} className="band-join press ml-auto shrink-0 h-8 px-4 rounded-full text-[15px] font-medium">
+                      Join
+                    </button>
+                  ) : null}
+                </div>
+                <div className="flex flex-col stagger -mx-2.5">
                   {g.people.map((r) => {
                     const open = () => void openDm(r.id, (p) => { openSheet(null); navigate(p); });
                     const more: MenuItem[] = [
@@ -137,14 +157,14 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
                     return (
                       <div
                         key={r.id}
-                        className={cn('group flex items-center gap-3 h-[58px] px-2.5 rounded-control hover:bg-white/[0.05] transition-colors duration-150', r.type === 'friend' && 'cursor-pointer')}
+                        className={cn('group flex items-center gap-3 h-[60px] px-2.5 rounded-control hover:bg-white/[0.05] transition-colors duration-150', r.type === 'friend' && 'cursor-pointer')}
                         onClick={() => r.type === 'friend' && open()}
                         onContextMenu={(e) => r.type === 'friend' && openContextMenu(e, more)}
                       >
-                        <Avatar userId={r.id} size={40} status={r.status} cutout="var(--color-night-2)" />
+                        <Avatar userId={r.id} size={44} status={r.status} cutout="var(--color-night-1)" />
                         {/* one second line, the same as People: what they're up to or their status, else nothing */}
                         <div className="flex-1 min-w-0">
-                          <div className="text-[15px] font-medium truncate">{r.name}</div>
+                          <div className="text-[16px] font-medium truncate">{r.name}</div>
                           {r.type === 'friend' && r.activity ? (
                             <ActivityLine a={r.activity} className="text-[14.5px] leading-5" />
                           ) : r.type !== 'friend' || r.custom || (r.status !== 'online' && r.status !== 'offline') ? (
@@ -166,9 +186,9 @@ export function FriendsView({ onClose }: { onClose?: () => void }) {
                               >
                                 <MoreHorizontal size={18} />
                               </IconButton>
-                              <Button size="sm" variant="ghost" onClick={open}>
-                                <MessageCircle size={15} aria-hidden /> Message
-                              </Button>
+                              <IconButton label={`Message ${r.name}`} className="w-9 h-9 rounded-full" onClick={open}>
+                                <MessageCircle size={19} />
+                              </IconButton>
                             </>
                           ) : r.type === 'incoming' ? (
                             <>

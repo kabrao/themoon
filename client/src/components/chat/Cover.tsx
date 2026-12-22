@@ -39,9 +39,9 @@ function peopleOf(s: State, channel: Channel) {
     .sort((a, b) => Number(b.on) - Number(a.on));
 }
 
-/** The chat whose cover is up at a good size, so the top row can leave the name to it. */
-const useFull = create<{ id: string | null }>(() => ({ id: null }));
-export const useFullCover = (id: string) => useFull((s) => s.id === id);
+/** The chat whose cover is on screen, so the bar above can leave the name and Call to it. */
+const useSeen = create<{ id: string | null }>(() => ({ id: null }));
+export const useCoverSeen = (id: string) => useSeen((s) => s.id === id);
 
 /** How much room each size needs. The small one is only the face, name and buttons, under the name in the top row. */
 const FULL = 460;
@@ -62,15 +62,18 @@ export function Cover({ channel }: { channel: Channel }) {
     const fit = () => {
       const room = scroller.clientHeight - (content.offsetHeight - el.offsetHeight);
       el.dataset.size = room >= FULL ? 'full' : room >= MIDDLE ? 'middle' : 'small';
-      useFull.setState({ id: room >= MIDDLE ? id : null });
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(scroller);
     ro.observe(content);
+    const io = new IntersectionObserver(([e]) => useSeen.setState({ id: e.isIntersecting ? id : null }), { root: scroller });
+    const name = el.querySelector('.cover-name');
+    if (name) io.observe(name);
     return () => {
       ro.disconnect();
-      if (useFull.getState().id === id) useFull.setState({ id: null });
+      io.disconnect();
+      if (useSeen.getState().id === id) useSeen.setState({ id: null });
     };
   }, [id]);
   return (

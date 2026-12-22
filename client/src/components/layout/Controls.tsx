@@ -146,7 +146,7 @@ export function CallPill({ here }: { here?: boolean } = {}) {
           <Volume2 size={16} className="text-amber shrink-0" />
         )}
         <span className="min-w-0 md:max-xl:hidden">
-          <span className="block font-display text-[17px] leading-none truncate max-w-[150px]">{where}</span>
+          <span className="block font-display text-[17px] leading-[1.25] truncate max-w-[150px]">{where}</span>
           <span className={cn('block text-[12.5px] mt-0.5 truncate max-w-[170px]', live ? 'text-mint' : 'text-amber')}>{withWho}</span>
         </span>
         {others.length ? (

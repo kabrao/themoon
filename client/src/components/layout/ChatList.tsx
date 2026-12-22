@@ -113,7 +113,7 @@ function CalmRow({ id, now, quiet, cutout }: { id: string; now: number; quiet?: 
   const where = info.type !== 'dm' && info.type !== 'group_dm' ? chatKind(info) : '';
   const typing = info.typing[0]?.name;
   return (
-    <li>
+    <li data-new={quiet ? undefined : ''}>
       <button
         onClick={() => navigate(convoPath(info))}
         aria-label={`${info.name}, ${chatKind(info)}${info.mentions ? `, ${info.mentions} for you` : info.unread ? ', new messages' : ''}`}
@@ -151,7 +151,7 @@ function ChatRow({ id, now, quiet, onPick, active, cutout, twins }: { id: string
   const where = info.type !== 'dm' && info.type !== 'group_dm' ? kind : '';
   const twin = !!where && twins.includes(info.name);
   return (
-    <li>
+    <li data-new={quiet ? undefined : ''}>
       <button
         onClick={() => {
           navigate(convoPath(info));

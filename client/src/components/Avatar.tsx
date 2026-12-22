@@ -12,14 +12,14 @@ import { avatarUrl, guildIconUrl } from '../lib/urls';
 const STATUS_LABEL: Record<PresenceStatus, string> = { online: 'Online', idle: 'Away', dnd: 'Do not disturb', offline: 'Offline' };
 export const statusLabel = (s: PresenceStatus) => STATUS_LABEL[s];
 
-export function StatusDot({ status, size = 10, cutout = 'var(--color-night-1)', className }: { status: PresenceStatus; size?: number; cutout?: string; className?: string }) {
-  const b = Math.max(2, Math.round(size * 0.28));
+export function StatusDot({ status, size = 10, cutout = 'var(--color-night-1)', className, inset = 0 }: { status: PresenceStatus; size?: number; cutout?: string; className?: string; inset?: number }) {
+  const b = Math.min(4, Math.max(2, Math.round(size * 0.28)));
   const total = size + b * 2;
   return (
     <span
       aria-label={STATUS_LABEL[status]}
       className={cn('absolute rounded-full flex items-center justify-center', className)}
-      style={{ width: total, height: total, background: cutout, right: -b + Math.round(size * 0.05), bottom: -b + Math.round(size * 0.05) }}
+      style={{ width: total, height: total, background: cutout, right: -b + Math.round(size * 0.05 + inset), bottom: -b + Math.round(size * 0.05 + inset) }}
     >
       <svg width={size} height={size} viewBox="0 0 10 10" aria-hidden>
         {status === 'online' && <circle cx="5" cy="5" r="5" fill="var(--color-mint)" />}
@@ -82,6 +82,8 @@ export function Avatar({
   const url = avatarUrl(u, reduce ? hover : (animate ?? (always || hover)));
   const src = url && url !== bad ? url : null;
   const dot = typeof status === 'string' ? status : presence;
+  // on a big picture the dot stays a small dot, sitting on the circle's edge
+  const dotSize = Math.max(8, Math.round(size <= 60 ? size * 0.27 : 16 + (size - 60) * 0.06));
   return (
     <span
       className={cn('relative inline-block shrink-0 rounded-full', speaking && 'speaking', className)}
@@ -100,7 +102,7 @@ export function Avatar({
           {(Array.from(initials(name))[0] ?? '?').toUpperCase()}
         </span>
       )}
-      {dot ? <StatusDot status={dot} size={Math.max(8, Math.round(size * 0.27))} cutout={cutout} /> : null}
+      {dot ? <StatusDot status={dot} size={dotSize} inset={size <= 60 ? 0 : size * 0.146 - dotSize / 2} cutout={cutout} /> : null}
     </span>
   );
 }

@@ -42,7 +42,7 @@ export function ChannelHeader({ channel, extra }: { channel: Channel; extra?: Re
   return phone ? <PhoneTitleBar channel={channel} extra={extra} /> : <WideHeader channel={channel} extra={extra} />;
 }
 
-/** The name at the top of a chat with a friend or a group. Inside a space the topics row does this job. */
+/** The name at the top of a chat with a friend or a group. */
 function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactNode }) {
   const name = useStore((s) => (channel.guildId ? channel.name : dmName(s, channel)));
   const other = useStore((s) => (channel.type === 'dm' ? ((channel.recipientIds ?? []).find((id) => id !== s.me?.id) ?? null) : null));
@@ -56,7 +56,7 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
   });
   // a short chat opens on who it is, much bigger, right below
   const cover = useHeroSeen(channel.id);
-  if (channel.guildId) return <h1 className="sr-only">{name}</h1>;
+  if (channel.guildId) return channel.type === 'text' ? <TopicLine channel={channel} cover={cover} /> : <h1 className="sr-only">{name}</h1>;
   return (
     <header className="shrink-0 relative z-10 flex items-center gap-3 pl-4 pr-3 md:pl-8 md:pr-6 h-14 max-sm:h-10 max-sm:gap-2 md:h-[58px] chat-head max-md:bg-gradient-to-b from-[var(--tab-surf)] to-transparent">
       {cover ? (
@@ -88,6 +88,31 @@ function WideHeader({ channel, extra }: { channel: Channel; extra?: React.ReactN
         </>
       )}
       <HeaderActions channel={channel} extra={extra} />
+    </header>
+  );
+}
+
+/** Which topic you're reading, large, right over its words. A short topic says it with its big opening instead. */
+function TopicLine({ channel, cover }: { channel: Channel; cover: boolean }) {
+  // keeps its height, so nothing jumps when the opening scrolls away
+  if (cover)
+    return (
+      <div className="topic-line">
+        <h1 className="sr-only">{channel.name}</h1>
+      </div>
+    );
+  return (
+    <header className="topic-line">
+      <h1 className="font-display">
+        <button type="button" onClick={(e) => openChatBoard(below(e), channel.id)} className="press truncate hover:text-moon" title="About this topic">
+          {channel.name}
+        </button>
+      </h1>
+      {channel.topic ? (
+        <Tooltip label={channel.topic}>
+          <p className="truncate">{channel.topic}</p>
+        </Tooltip>
+      ) : null}
     </header>
   );
 }

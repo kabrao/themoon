@@ -13,6 +13,7 @@ import { roomPath } from '../home/rooms';
 import { useSpaceMenu } from '../space/spaceMenu';
 import { Popover, openContextMenu, type MenuItem } from '../ui';
 import { CountBadge, GroupIcon, RoomDot, spaceBadge, spacePath } from './bits';
+import { useCoverSeen } from '../chat/Cover';
 import { ConvoGlyph } from './ConvoGlyph';
 import { convoIds, convoInfo, convoPath, liveRooms, type LiveRoom } from './convo';
 import { TabIcon, tabTarget } from './TabStrip';
@@ -93,6 +94,8 @@ function useTitle(channel: Channel) {
 function TitleButton({ channel, open, onToggle }: { channel: Channel; open: boolean; onToggle: (keyboard: boolean) => void }) {
   const t = useTitle(channel);
   const what = channel.guildId ? 'topics, rooms, search and pins' : 'search and pins';
+  // the big opening under the bar already says who or what this is: the bar only offers what else there is
+  const said = useCoverSeen(channel.id);
   return (
     <button
       data-head-title
@@ -104,15 +107,15 @@ function TitleButton({ channel, open, onToggle }: { channel: Channel; open: bool
     >
       {t.guild ? (
         <GuildIcon guild={t.guild} size={28} />
-      ) : channel.type === 'dm' ? (
+      ) : said ? null : channel.type === 'dm' ? (
         <Avatar userId={t.other} size={28} status cutout="var(--color-night-1)" />
       ) : (
         <GroupIcon size={28} />
       )}
       <span className="min-w-0 flex flex-col justify-center">
-        <span className="ph-title-name">{t.name}</span>
-        <span className="ph-title-meta">
-          <span className="truncate">{t.meta}</span>
+        {said && !t.guild ? null : <span className="ph-title-name">{said && t.guild ? t.guild.name : t.name}</span>}
+        <span className={cn('ph-title-meta', said && !t.guild && 'is-alone')}>
+          <span className="truncate">{said ? (t.guild ? 'Topics and rooms' : 'Search and pins') : t.meta}</span>
           <ChevronDown size={13} className={cn('shrink-0 transition-transform duration-200', open && 'rotate-180')} />
           {/* one quiet gold dot, not a count: beside the tab count a second number reads as noise */}
           {t.elsewhere.mentions || t.elsewhere.unread ? <span className="tab-dot ml-1" aria-hidden /> : null}
@@ -365,7 +368,7 @@ function LiveRow({ room, onGo, navigate, showWhere }: { room: LiveRoom; onGo: ()
       >
         <RoomDot size={30} />
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-[19px] leading-none truncate">{room.name}</span>
+          <span className="block font-display text-[19px] leading-[1.25] truncate">{room.name}</span>
           <span className="block text-[13.5px] leading-none mt-1.5 truncate text-dust">
             <span className="text-mint">{inThis ? 'You’re in' : `${room.people.length} here`}</span>
             {showWhere && room.where ? ` · ${room.where}` : ''}
@@ -401,13 +404,14 @@ export function PhoneTitleBar({ channel, extra }: { channel: Channel; extra?: Re
   const bar = useRef<HTMLElement>(null);
   const inCall = useVoice((s) => s.channelId === channel.id && s.status !== 'idle');
   const isDm = channel.type === 'dm' || channel.type === 'group_dm';
+  const said = useCoverSeen(channel.id); // its own Call button is right below
   return (
     <header ref={bar} className="ph-bar">
       <TitleButton channel={channel} open={!!open} onToggle={(keyboard) => setOpen(open ? null : { anchor: rect(bar.current!.getBoundingClientRect()), keyboard })} />
       <div className="ml-auto flex items-center shrink-0">
         <LiveChip guildId={channel.guildId} />
         {extra}
-        {isDm && !inCall ? (
+        {isDm && !inCall && !said ? (
           <BarButton label="Start voice call" onClick={() => void joinVoice(channel.id)}>
             <Phone size={20} />
           </BarButton>

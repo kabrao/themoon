@@ -293,8 +293,13 @@ export function HaloRoom({ p, mine, under, most }: { p: Placed; mine: boolean; u
           {room.name}
         </b>
         <span>
-          {mine ? 'You’re here' : room.guildId ? room.where : 'Private call'}
-          <br />
+          {/* a room's own page and the sky beside its space's topics already say which space */}
+          {under ? null : (
+            <>
+              {mine ? 'You’re here' : room.guildId ? room.where : 'Private call'}
+              <br />
+            </>
+          )}
           {peopleCount(room.people.length)}
         </span>
       </button>

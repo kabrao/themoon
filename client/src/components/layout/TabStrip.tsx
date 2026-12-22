@@ -120,7 +120,7 @@ export function TabStrip() {
         <button onClick={() => go(goTonight())} aria-label="Tonight, your home" aria-current={onTonight ? 'page' : undefined} title="Tonight" className="tab-main press">
           {/* one moon on screen: on home the big one by the greeting is enough */}
           {onHome ? null : <MoonMark size={20} glow />}
-          <span className="font-display text-[18px] leading-none truncate">Tonight</span>
+          <span className="font-display text-[18px] md:text-[20px] leading-[1.3] truncate">Tonight</span>
         </button>
       </div>
       <div

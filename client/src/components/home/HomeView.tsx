@@ -11,7 +11,7 @@ import { Avatar, MoonMark } from '../Avatar';
 import { openDm } from '../profile/ProfilePopout';
 import { MeButton, SettingsButton, VoiceCapsule } from '../layout/Controls';
 import { FriendsButton } from '../layout/Horizon';
-import { RoomDot, nightGreeting, timeGreeting, useFadeEdges } from '../layout/bits';
+import { nightGreeting, timeGreeting, useFadeEdges } from '../layout/bits';
 import { hasSalt } from '../../lib/salt';
 import { liveRooms, type LiveRoom } from '../layout/convo';
 import { ChatList, useChatCounts } from '../layout/ChatList';
@@ -66,8 +66,8 @@ export function HomeView() {
                 openSwitcher(true, e.key);
               }
             }}
-            className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[14.5px]" aria-label="Find anything">
-            <Search size={16} className="shrink-0" />
+            className="home-find press h-9 lg:w-[272px] w-9 lg:pl-3.5 lg:pr-1.5 rounded-full text-shade hover:text-regolith flex items-center justify-center lg:justify-start gap-2.5 text-[16px]" aria-label="Find anything">
+            <Search size={18} className="shrink-0" />
             <span className="max-lg:hidden">Find anything</span>
             <kbd className="max-lg:hidden ml-auto keycap">Ctrl K</kbd>
           </button>
@@ -137,37 +137,41 @@ function PhoneLive({ rooms, inRoom }: { rooms: LiveRoom[]; inRoom: string | null
   const list = rooms.filter((r) => r.id !== inRoom).slice(0, 3);
   if (!list.length) return null;
   return (
-    <ul className="phone-live md:hidden" aria-label="Live now">
-      {list.map((room) => (
-        <li key={room.id} className="phone-live-row">
-          <button onClick={() => navigate(roomPath(room))} aria-label={`Open ${room.name}, ${room.people.length} here`} className="press min-w-0 flex-1 self-stretch flex items-center gap-3 pl-3 pr-2 text-left">
-            <RoomDot size={30} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-medium leading-tight text-regolith truncate">{room.name}</span>
-              <span className="block text-[13.5px] leading-tight text-dust truncate mt-0.5">
-                {room.guildId ? `${room.where} · ` : ''}
-                {room.people.length} here
+    <section className="phone-live md:hidden" aria-labelledby="live-now">
+      <h2 id="live-now" className="home-h2 font-display">
+        Live now
+      </h2>
+      <ul>
+        {list.map((room) => (
+          <li key={room.id} className="phone-live-row">
+            <button onClick={() => navigate(roomPath(room))} aria-label={`Open ${room.name}, ${room.people.length} here`} className="press min-w-0 flex-1 flex items-center gap-[13px] text-left">
+              <span className="phone-live-faces" data-one={room.people.length === 1 ? '' : undefined}>
+                {room.people.slice(0, 2).map((id) => (
+                  <Avatar key={id} userId={id} size={room.people.length === 1 ? 48 : 32} />
+                ))}
               </span>
-            </span>
-            <span className="flex -space-x-1.5 shrink-0">
-              {room.people.slice(0, 3).map((id) => (
-                <Avatar key={id} userId={id} size={22} className="ring-2 ring-[var(--live-plate)]" />
-              ))}
-            </span>
-          </button>
-          <button
-            onClick={() => {
-              navigate(roomPath(room));
-              void joinVoice(room.id);
-            }}
-            aria-label={`Join ${room.name}`}
-            className="band-join band-join-touch press relative shrink-0 h-8 px-4 mr-2.5 rounded-full text-[14.5px] font-medium flex items-center"
-          >
-            Join
-          </button>
-        </li>
-      ))}
-    </ul>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] font-semibold leading-[1.35] text-regolith truncate">{room.name}</span>
+                <span className="block text-[15.5px] leading-[1.45] text-dust truncate">
+                  <span className="text-mint">{room.people.length} here</span>
+                  {room.guildId ? ` · ${room.where}` : ''}
+                </span>
+              </span>
+            </button>
+            <button
+              onClick={() => {
+                navigate(roomPath(room));
+                void joinVoice(room.id);
+              }}
+              aria-label={`Join ${room.name}`}
+              className="band-join band-join-touch press relative shrink-0 h-9 px-[18px] rounded-full text-[15.5px] font-medium flex items-center"
+            >
+              Join
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -204,7 +208,7 @@ function AllChats({ quiet }: { quiet: boolean }) {
         <ChatList roomy cutout="var(--home-cutout)" />
         {counts.all < 8 ? <ChatNudge quiet={quiet} /> : null}
       </div>
-      {below ? (
+      {below.all ? (
         <button
           type="button"
           className="home-more press"
@@ -214,13 +218,15 @@ function AllChats({ quiet }: { quiet: boolean }) {
           }}
         >
           {end ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          {end ? 'Back to the newest' : below === 1 ? '1 more chat' : `${below} more chats`}
+          {end ? 'Back to the newest' : below.all === 1 ? '1 more chat' : `${below.all} more chats`}
+          {below.unread && !end ? <span className="home-more-new">{below.unread} unread</span> : null}
         </button>
       ) : null}
     </section>
   );
 }
 
+const NONE = { all: 0, unread: 0 };
 const MORE_H = 46; // the "more chats" line under the list
 
 /**
@@ -228,7 +234,7 @@ const MORE_H = 46; // the "more chats" line under the list
  * rows that fit, and a line under it says how many more there are. Returns that number (0: all fit).
  */
 function useWholeRows(box: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>) {
-  const [below, setBelow] = useState(0);
+  const [below, setBelow] = useState(NONE);
   useLayoutEffect(() => {
     const outer = box.current;
     const el = list.current;
@@ -238,7 +244,7 @@ function useWholeRows(box: RefObject<HTMLElement | null>, list: RefObject<HTMLEl
       // on phones the whole page scrolls
       if (!wide.matches) {
         el.style.maxHeight = '';
-        setBelow(0);
+        setBelow(NONE);
         return;
       }
       const o = outer.getBoundingClientRect();
@@ -250,7 +256,7 @@ function useWholeRows(box: RefObject<HTMLElement | null>, list: RefObject<HTMLEl
       const last = el.lastElementChild;
       if (!rows.length || (last && bottom(last) <= room)) {
         el.style.maxHeight = '';
-        setBelow(0);
+        setBelow(NONE);
         return;
       }
       const chats = rows.filter((n) => n.getAttribute('role') !== 'separator');
@@ -258,13 +264,15 @@ function useWholeRows(box: RefObject<HTMLElement | null>, list: RefObject<HTMLEl
       const cut = fits.length ? bottom(fits[fits.length - 1]) : room;
       // everything but the line under the chats fits: leave that out rather than count zero more
       el.style.maxHeight = `${Math.floor(cut)}px`;
-      setBelow(chats.length - fits.length);
+      const rest = chats.slice(fits.length);
+      const unread = rest.filter((n) => n.hasAttribute('data-new')).length;
+      setBelow((b) => (b.all === rest.length && b.unread === unread ? b : { all: rest.length, unread }));
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(outer);
     const mo = new MutationObserver(fit);
-    mo.observe(el, { childList: true, subtree: true });
+    mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-new'] });
     void document.fonts?.ready.then(fit);
     return () => {
       ro.disconnect();

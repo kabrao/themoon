@@ -15,8 +15,8 @@ import { convoIds, convoInfo, convoPath } from './convo';
 
 /**
  * Inside a space: a slim row under the tabs with the space (click it for its menu) and all of
- * its topics and rooms, so moving around the space is one click. The open one is the page's title,
- * and its search, pins and side panel sit at the right end, so there's no second bar under it.
+ * its topics and rooms, so moving around the space is one click. The open one's search, pins and
+ * people sit at the right end. Its name, large, stands over its words (ChannelView's TopicLine).
  */
 export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: string | null }) {
   const ids = useStore((s) => convoIds(s, guildId, activeId), jsonEq);
@@ -47,7 +47,7 @@ export function SpaceRow({ guildId, activeId }: { guildId: string; activeId: str
   }, [activeId]);
   return (
     <div className="space-row shrink-0 relative z-10">
-      <div className="space-bar w-full mx-auto flex items-center pl-4 pr-3 md:pl-8 md:pr-6 h-[54px]">
+      <div className="space-bar w-full mx-auto flex items-center pl-4 pr-3 md:pl-8 md:pr-6 h-[54px] md:h-[56px]">
         <SpaceChip guildId={guildId} />
         <span className="w-px h-5 bg-[var(--line)] mx-2 shrink-0" aria-hidden />
         <div
@@ -88,10 +88,10 @@ function SpaceChip({ guildId }: { guildId: string }) {
         aria-haspopup="menu"
         aria-expanded={!!menu}
         aria-label={`${g.name}: space menu`}
-        className={cn('press shrink-0 h-[30px] max-sm:h-[28px] flex items-center gap-2 pl-1 pr-2.5 rounded-full bg-white/[0.04] ring-1 ring-inset ring-white/[0.08] hover:bg-white/[0.07] text-[14.5px] font-semibold', menu && 'bg-white/[0.08]')}
+        className={cn('space-chip press shrink-0 h-[30px] max-sm:h-[28px] flex items-center gap-2 pl-1 pr-2.5 rounded-full bg-white/[0.04] ring-1 ring-inset ring-white/[0.08] hover:bg-white/[0.07] text-[14.5px] md:h-[34px] font-semibold', menu && 'bg-white/[0.08]')}
       >
-        <GuildIcon guild={g} size={22} />
-        <span className="max-w-[160px] max-sm:max-w-[110px] truncate">{g.name}</span>
+        <GuildIcon guild={g} size={24} />
+        <span className="max-w-[180px] max-sm:max-w-[110px] truncate">{g.name}</span>
         <ChevronDown size={14} className={cn('text-shade transition-transform', menu && 'rotate-180')} />
       </button>
       {menu ? (
@@ -152,10 +152,10 @@ function TopicTab({ id, active }: { id: string; active: boolean }) {
       {...chatDragProps(convoPath(info))}
     >
       {isRoom && info.voice.length ? (
-        <span className={cn('flex items-center gap-1.5 h-[26px] pl-1 pr-2.5 rounded-full bg-mint/[0.08] ring-1 ring-inset', inThis ? 'ring-mint/60' : 'ring-mint/25')}>
+        <span className={cn('flex items-center gap-1.5 h-[30px] pl-1 pr-3 rounded-full bg-mint/[0.08] ring-1 ring-inset', inThis ? 'ring-mint/60' : 'ring-mint/25')}>
           <span className="flex -space-x-1.5">
             {info.voice.slice(0, 3).map((u) => (
-              <Avatar key={u} userId={u} size={18} className="ring-2 ring-night-2" />
+              <Avatar key={u} userId={u} size={21} className="ring-2 ring-night-2" />
             ))}
           </span>
           <span className="text-regolith">{info.name}</span>
@@ -163,7 +163,7 @@ function TopicTab({ id, active }: { id: string; active: boolean }) {
         </span>
       ) : (
         <>
-          {isRoom ? <Headphones size={14} className="text-shade" /> : null}
+          {isRoom ? <Headphones size={16} className="text-shade" /> : null}
           <span>{info.name}</span>
           {info.mentions && !active ? <CountBadge count={info.mentions} /> : lit ? <span className="w-1.5 h-1.5 rounded-full bg-gold shadow-[0_0_6px_rgb(var(--gold-rgb)/0.8)]" aria-hidden /> : null}
         </>
