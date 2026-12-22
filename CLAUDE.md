@@ -42,6 +42,13 @@ npx tsx client/scripts/test-markdown.ts
 
 ## Shipping a change (do this after every change)
 
+Pick the smallest way to ship (kabra asked for this, Dec 22 2026):
+
+- **Change touches only `client/`, `server/` or `shared/`:** deploy only the server (see "Deploying only the server" below). No new app version: the desktop app loads the website, so everyone gets it the next time their app or tab is idle.
+- **Change touches `desktop/`:** release a new app version with `./scripts/release.sh`. From 1.12.1 on, updates download only the changed parts (about 1 MB for a small change), because the app asks the server for one byte range at a time (`useMultipleRangeRequest: false` in `desktop/updates.js` and `desktop/package.json`).
+
+Either way, get kabra's OK first.
+
 Every change gets pushed to GitHub and released as a new desktop app version, so everyone gets the in-app update prompt. Commit the change, then from the repo root in Git Bash (Windows) or a Linux terminal:
 
 ```bash
