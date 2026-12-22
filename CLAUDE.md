@@ -49,7 +49,7 @@ Pick the smallest way to ship (kabra asked for this, Dec 22 2026):
 
 Either way, get kabra's OK first.
 
-Every change gets pushed to GitHub and released as a new desktop app version, so everyone gets the in-app update prompt. Commit the change, then from the repo root in Git Bash (Windows) or a Linux terminal:
+Every change gets pushed to GitHub. For a desktop app release, commit the change, then from the repo root in Git Bash (Windows) or a Linux terminal:
 
 ```bash
 ./scripts/release.sh          # patch bump: 1.2.0 -> 1.2.1 (or "minor", "major", or a number like 2.0.0)
