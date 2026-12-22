@@ -75,7 +75,9 @@ function setupUpdates({ getWindow, serverOrigin, isServerUrl, beforeQuit }) {
     try {
       if (updater) {
         if (status.state === 'ready' || status.state === 'downloading') return;
-        updater.setFeedURL({ provider: 'generic', url: base });
+        // One range per request: our server answers a multi-range request with the whole file, which made
+        // every update a full download instead of just the changed parts.
+        updater.setFeedURL({ provider: 'generic', url: base, useMultipleRangeRequest: false });
         await updater.checkForUpdates();
       } else if (process.platform === 'win32') {
         await checkManually(base);
