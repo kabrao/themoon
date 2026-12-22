@@ -75,7 +75,9 @@ function setupUpdates({ getWindow, serverOrigin, isServerUrl, beforeQuit }) {
     try {
       if (updater) {
         if (status.state === 'ready' || status.state === 'downloading') return;
-        updater.setFeedURL({ provider: 'generic', url: base });
+        // one byte range per request: our server (express) can't answer several at once, and then
+        // sends the whole installer, so every update was a full download instead of ~1 MB
+        updater.setFeedURL({ provider: 'generic', url: base, useMultipleRangeRequest: false });
         await updater.checkForUpdates();
       } else if (process.platform === 'win32') {
         await checkManually(base);

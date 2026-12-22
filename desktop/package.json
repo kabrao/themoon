@@ -84,6 +84,7 @@
     "publish": [
       {
         "provider": "generic",
+        "useMultipleRangeRequest": false,
         "url": "https://themooon.duckdns.org/downloads/desktop"
       }
     ],
