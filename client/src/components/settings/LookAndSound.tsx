@@ -4,6 +4,7 @@ import { setPrefs, usePrefs, type SkyPicture } from '../../lib/prefs';
 import { sounds } from '../../lib/sounds';
 import { THEMES, type ThemeId } from '../../lib/theme';
 import { SPEEDS, TRANSITIONS, normalizeTransition } from '../../lib/skyRouter';
+import { MoonMark } from '../Avatar';
 import { Button, SwitchRow } from '../ui';
 
 /**
@@ -19,7 +20,9 @@ function Preview({ id }: { id: ThemeId }) {
         <span className="tt-tab" />
       </span>
       <span className="tt-hero">
-        <span className="tt-moon" />
+        <span className="tt-moon">
+          <MoonMark size={22} look={id} />
+        </span>
         <span className="tt-title" />
       </span>
       <span className="tt-list">
