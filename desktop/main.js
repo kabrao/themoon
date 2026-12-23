@@ -26,17 +26,22 @@ function writeConfig(patch) {
   return next;
 }
 
-/** The server's origin, e.g. https://themoon.duckdns.org (null until set up). */
+/** The one TheMoon server. Nobody has to type it; THEMOON_URL points a test run somewhere else. */
+const HOME_SERVER = 'https://themooon.duckdns.org';
+
+/** Where TheMoon lives: THEMOON_URL, else the address the server moved to (see onBeforeRedirect), else HOME_SERVER. */
 function serverOrigin() {
-  const raw = readConfig().server || process.env.THEMOON_URL;
-  if (!raw) return null;
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))) return null;
-    return u.origin;
-  } catch {
-    return null;
+  if (process.env.THEMOON_URL) {
+    try {
+      const u = new URL(process.env.THEMOON_URL);
+      if (u.protocol === 'https:' || (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))) return u.origin;
+    } catch {
+      /* not an address: use the normal server */
+    }
   }
+  // A move only counts for the address this version knows, so a newer version's HOME_SERVER always wins.
+  const { moved } = readConfig();
+  return moved && moved.from === HOME_SERVER && /^https:\/\//.test(moved.to) ? moved.to : HOME_SERVER;
 }
 
 if (process.platform === 'linux') {
@@ -100,9 +105,7 @@ function showWindow() {
 }
 
 function loadApp() {
-  const origin = serverOrigin();
-  if (origin) win.loadURL(`${origin}/channels/@me`);
-  else win.loadFile(path.join(__dirname, 'setup.html'));
+  win.loadURL(`${serverOrigin()}/channels/@me`);
 }
 
 const OVERLAY_TITLE_BAR = process.platform === 'win32';
@@ -150,15 +153,15 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    const origin = serverOrigin();
     if (url.startsWith('file://')) return;
-    if (origin && new URL(url).origin === origin) return;
+    if (new URL(url).origin === serverOrigin()) return;
     e.preventDefault();
     if (/^https?:\/\//.test(url)) void shell.openExternal(url);
   });
   win.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => {
     if (isMain && code !== -3) {
-      win.loadFile(path.join(__dirname, 'setup.html'), { query: { error: `Couldn't load ${url} (${desc}).` } });
+      console.warn(`couldn't load ${url} (${desc})`);
+      win.loadFile(path.join(__dirname, 'offline.html'));
     }
   });
 
@@ -214,7 +217,7 @@ function createWindow() {
 function isServerUrl(u, e) {
   if (e && (!win || win.isDestroyed() || e.sender !== win.webContents)) return false;
   try {
-    return !!serverOrigin() && new URL(u).origin === serverOrigin();
+    return new URL(u).origin === serverOrigin();
   } catch {
     return false;
   }
@@ -236,10 +239,11 @@ function setupPermissions() {
   ses.webRequest.onBeforeRedirect({ urls: ['https://*/*'] }, (details) => {
     if (details.resourceType !== 'mainFrame') return;
     if (details.statusCode !== 301 && details.statusCode !== 308) return;
+    if (process.env.THEMOON_URL) return; // a test run: don't remember its addresses
     try {
       const from = new URL(details.url).origin;
       const to = new URL(details.redirectURL);
-      if (from === serverOrigin() && to.protocol === 'https:' && to.origin !== from) writeConfig({ server: to.origin });
+      if (from === serverOrigin() && to.protocol === 'https:' && to.origin !== from) writeConfig({ moved: { from: HOME_SERVER, to: to.origin } });
     } catch {
       /* ignore */
     }
@@ -340,47 +344,18 @@ ipcMain.on('app:badge', (e, count) => {
   if (n > 0 && win && !win.isFocused()) win.flashFrame(true);
 });
 
-function changeServer() {
-  writeConfig({ server: null });
-  if (win) win.loadFile(path.join(__dirname, 'setup.html'));
-}
-ipcMain.on('app:change-server', (e) => {
-  if (fromAppPage(e)) changeServer();
-});
-
-const fromSetupPage = (e) => String(e.senderFrame?.url || '').startsWith('file://');
-
-ipcMain.handle('setup:test', async (e, raw) => {
-  if (!fromSetupPage(e)) return { ok: false, error: 'Not allowed.' };
-  let url;
+// The "can't reach TheMoon" page asks this every few seconds: opens TheMoon if the server answers again.
+ipcMain.handle('offline:retry', async (e) => {
+  if (!win || win.isDestroyed() || e.sender !== win.webContents || !String(e.senderFrame?.url || '').startsWith('file://')) return false;
   try {
-    url = new URL(String(raw).trim().includes('://') ? String(raw).trim() : `https://${String(raw).trim()}`);
+    const res = await net.fetch(`${serverOrigin()}/api/config`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    // a hotel or school sign-in page can answer too, so check that it's really TheMoon
+    if (!res.ok || typeof (await res.json()).appName !== 'string') return false;
   } catch {
-    return { ok: false, error: 'That doesn’t look like an address.' };
+    return false;
   }
-  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
-    return { ok: false, error: 'The address has to start with https:// (voice and video need it).' };
-  }
-  try {
-    const res = await net.fetch(`${url.origin}/api/config`, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return { ok: false, error: `The server answered with an error (${res.status}).` };
-    const cfg = await res.json();
-    if (!cfg || typeof cfg.appName !== 'string') return { ok: false, error: 'That isn’t a TheMoon server.' };
-    return { ok: true, origin: url.origin, appName: cfg.appName };
-  } catch (err) {
-    return { ok: false, error: `Couldn’t reach it: ${err.message || err}` };
-  }
-});
-
-ipcMain.on('setup:save', (e, origin) => {
-  if (!fromSetupPage(e)) return;
-  try {
-    const u = new URL(origin);
-    writeConfig({ server: u.origin });
-    loadApp();
-  } catch {
-    /* ignore */
-  }
+  if (win && !win.isDestroyed()) loadApp();
+  return true;
 });
 
 // ---------------------------------------------------------------- tray
@@ -407,7 +382,6 @@ function buildTrayMenu() {
           },
         ]
       : []),
-    { label: 'Change server…', click: changeServer },
     updates && updates.status().state === 'ready'
       ? { label: `Restart to update (${updates.status().version})`, click: () => updates.install() }
       : { label: `Check for updates (you have ${app.getVersion()})`, click: () => updates && updates.check() },

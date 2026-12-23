@@ -8,7 +8,6 @@ contextBridge.exposeInMainWorld('themoonDesktop', {
   titleBarOverlay: process.platform === 'win32',
   setTheme: (theme) => ipcRenderer.send('app:theme', String(theme)),
   setBadge: (count) => ipcRenderer.send('app:badge', Number(count) || 0),
-  changeServer: () => ipcRenderer.send('app:change-server'),
   // Push to talk outside the window: tell the app which key to watch (null = stop watching),
   // and get told when that one key goes down or up. Nothing else you type is ever sent here.
   // App updates: the app downloads new versions in the background; the page shows "Restart to update".
@@ -77,10 +76,7 @@ contextBridge.exposeInMainWorld('themoonDesktop', {
   },
 });
 
-// Only the local setup page (file://) gets the "pick a server" API.
+// Only the local "can't reach TheMoon" page (file://) gets this.
 if (location.protocol === 'file:') {
-  contextBridge.exposeInMainWorld('themoonSetup', {
-    test: (url) => ipcRenderer.invoke('setup:test', String(url)),
-    save: (origin) => ipcRenderer.send('setup:save', String(origin)),
-  });
+  contextBridge.exposeInMainWorld('themoonOffline', { retry: () => ipcRenderer.invoke('offline:retry') });
 }

@@ -265,7 +265,7 @@ The same page lets you make someone else an admin, or disable an account.
 3. Run `docker compose up -d`. Caddy gets a certificate for the new name, and the old name now redirects to it, so old links and invites still work.
 4. Move the voice relay to the new name: `./scripts/turn.sh off && ./scripts/turn.sh`.
 
-Everyone has to log in again on the new address (logins are tied to the domain). Desktop app users should right-click the tray icon, pick **Change server…** and enter the new address, so mic and camera keep working.
+Everyone has to log in again on the new address (logins are tied to the domain). The desktop app follows the redirect and remembers the new address by itself, so keep the old name working. Also change `HOME_SERVER` in `desktop/main.js` and release a new app version, so new installs go straight to the new address.
 
 ## If something's wrong
 
