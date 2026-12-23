@@ -210,7 +210,7 @@ export class Fleet {
     this.list.forEach((c, i) => {
       const [dx, dy] = Fleet.drift(i, t);
       const main = c.kind === 'main';
-      c.show = Math.min(1, c.show + dt * 1.2);
+      c.show = dt ? Math.min(1, c.show + dt * 1.2) : 1; // held still: just there
       const size = c.r * (main ? 0.44 : 0.5) * (0.6 + 0.4 * c.show);
       c.body.position.set(c.x + dx, -(c.y + dy) + c.r * 0.36 + size * (main ? 0.78 : 0.95), 0);
       c.body.scale.setScalar(size);

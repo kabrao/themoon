@@ -60,7 +60,7 @@ export default function Scene({ name, still, onReady }: { name: string; still: b
       if (world.labels && tags.current) paintTags(tags.current, world.labels());
       if (!world.rooms) return;
       // the rooms are part of the page: see where they are a few times a second, and let them float
-      if (t > look || t === 0) {
+      if (t > look || still) {
         look = t + 0.4;
         world.rooms(anchors());
       }
@@ -71,7 +71,17 @@ export default function Scene({ name, still, onReady }: { name: string; still: b
     };
     engine.frame(0);
     engine.run(!still);
+    // held still, it's drawn again only when the rooms on the page have moved or changed
+    let was = '';
+    const check = () => {
+      const now = JSON.stringify(anchors());
+      if (now === was) return;
+      was = now;
+      engine.frame(0);
+    };
+    const timer = still && engine.world.rooms ? window.setInterval(check, 700) : 0;
     return () => {
+      window.clearInterval(timer);
       engine.run(false);
       document.querySelectorAll<HTMLElement>('.home-stage .halo-room').forEach((el) => el.style.removeProperty('translate'));
     };

@@ -276,7 +276,7 @@ class Moon implements World {
   }
 
   friends(list: Friend[]) {
-    const some = list.slice(0, 5);
+    const some = list.slice(0, 4);
     const key = some.map((f) => f.id + f.name + f.color).join();
     if (key === this.lastFriends && this.people.length) return;
     this.lastFriends = key;
@@ -347,7 +347,7 @@ class Moon implements World {
 
   step(dt: number, t: number) {
     // look around: slowly there and back, a little slower at the ends
-    const view = 143 + 76 * Math.sin((t * Math.PI * 2) / 430 + 0.42) + 2.5 * Math.sin(t * 0.11);
+    const view = 143 + 76 * Math.sin(2.7 + (t * Math.PI * 2) / 430) + 2.5 * Math.sin(t * 0.11);
     const half = this.half();
     const lim = Math.max(0, WIDE / 2 - half - 1);
     this.u.uView.value = clamp(view, WIDE / 2 - lim, WIDE / 2 + lim);
@@ -367,7 +367,10 @@ class Moon implements World {
 
   private kidsAt(): [number, number] {
     const [lo, hi] = this.stage();
-    return [lo + 14, Math.max(lo + 15, hi - 16)];
+    // near the middle of the open part, or left of the lander while that's in the way
+    const mid = lo + (hi - lo) * (0.5 + 0.28 * Math.sin(this.u.uT.value * 0.045));
+    const c = mid > HIDDEN[0] - 9 && mid < HIDDEN[1] + 9 ? (HIDDEN[0] - 11 > lo + 8 ? HIDDEN[0] - 11 : HIDDEN[1] + 11) : mid;
+    return [c - 2, c + 2];
   }
 
   private inView(at: number, extra = 0) {
@@ -398,15 +401,13 @@ class Moon implements World {
     p.doing = 'walk';
     p.left = 30;
     const [lo, hi] = this.stage();
-    const from = clamp(angleOf(p.pos), lo, hi);
-    const side = from < lo + (hi - lo) * 0.25 ? 1 : from > hi - (hi - lo) * 0.25 ? -1 : this.R() < 0.5 ? -1 : 1;
     // of a few places, the one with the most room around it
     let best = -1;
-    for (let i = 0; i < 9; i++) {
-      const g: [number, number] = [clamp(from + side * (7 + this.R() * 34), lo, hi), p.lane[0] + this.R() * (p.lane[1] - p.lane[0])];
+    for (let i = 0; i < 14; i++) {
+      const g: [number, number] = [lo + this.R() * (hi - lo), p.lane[0] + this.R() * (p.lane[1] - p.lane[0])];
       if (g[0] > HIDDEN[0] && g[0] < HIDDEN[1]) continue;
-      const room = Math.min(...this.people.filter((o) => o !== p && o.size > 0.9).map((o) => Math.min(Math.abs(o.goal[0] - g[0]), Math.abs(angleOf(o.pos) - g[0]))));
-      if (room > best) {
+      const room = Math.min(...this.people.filter((o) => o !== p && o.size > 0.9).map((o) => Math.min(Math.abs(o.goal[0] - g[0]), Math.abs(angleOf(o.pos) - g[0]))), Math.abs(angleOf(this.people[this.people.length - 1].pos) - g[0]));
+      if (room > best && Math.abs(g[0] - angleOf(p.pos)) > 5) {
         best = room;
         p.goal = g;
       }

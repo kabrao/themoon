@@ -403,6 +403,14 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
 [data-theme='blackhole'] .halo-room:is(.is-key, .is-quiet) .halo-orbit {
   display: none;
 }
+/* the smaller rooms are out over the light: a soft dark behind their words */
+:is([data-theme='blackhole'], [data-theme='orbit']) .halo-room:not(.is-key, .is-quiet) .halo-center::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -18px -34px;
+  background: radial-gradient(closest-side, rgb(var(--veil) / 0.62), rgb(var(--veil) / 0.5) 45%, rgb(var(--veil) / 0) 100%);
+}
 /* "Nobody's in a room yet" is long for the dark in the middle: two lines */
 [data-theme='blackhole'] .halo-room.is-quiet .halo-center {
   width: max-content;
