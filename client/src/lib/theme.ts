@@ -1,50 +1,145 @@
 import { getPrefs, usePrefs } from './prefs';
+import type { MoonLook } from './moonPhoto';
+
+export type ThemeId = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'eclipse' | 'orbit' | 'dusk' | 'almanac';
 
 /**
- * Themes change the whole look, not just colors: Cinematic night is a real night sky with live
- * rooms as soft halos of light, Quiet luxury is warm charcoal with one soft gold light and live
- * rooms as glass cards, Simple is light and plain.
+ * A theme changes the whole look, not just colors. Colors and surfaces are in styles.css (the first
+ * three) and styles/themes.css; what a theme does differently is said here, so the rest of the app
+ * asks for a trait ("does it keep still?") instead of naming themes.
  */
-export type ThemeId = 'night' | 'luxe' | 'simple';
+export interface Theme {
+  id: ThemeId;
+  name: string;
+  description: string;
+  /** dark words on a light page */
+  light?: boolean;
+  /** no transitions between places, and the plainer, softer sounds */
+  still?: boolean;
+  /** how home draws live rooms */
+  rooms: 'halos' | 'cards';
+  /** what's behind the whole app: the live night sky, or one still photo (public/themes) */
+  behind?: 'live-sky' | 'photo';
+  /** the photo's credit, shown under the theme picker */
+  credit?: string;
+  moon: MoonLook;
+  /** the top band (--color-dusk-0), for the browser's theme color */
+  band: string;
+  /** which of the desktop app's window button colors to ask for. Apps up to 1.12.2 know only these
+   *  three; styles/themes.css eases the band into that color under the buttons, so there's no seam. */
+  buttons: 'night' | 'luxe' | 'simple';
+}
 
-export const THEMES: { id: ThemeId; name: string; description: string }[] = [
+export const THEMES: Theme[] = [
   {
     id: 'night',
     name: 'Cinematic night',
     description: 'A real night sky with the Milky Way and tonight’s moon. Live rooms glow softly, with your friends on a thin orbit.',
+    rooms: 'halos',
+    behind: 'live-sky',
+    moon: 'night',
+    band: '#04060c',
+    buttons: 'night',
   },
   {
     id: 'luxe',
     name: 'Quiet luxury',
     description: 'Warm charcoal and one soft gold light. Live rooms sit on glass cards, with calm serif headings and lots of room.',
+    rooms: 'cards',
+    moon: 'luxe',
+    band: '#0b0a08',
+    buttons: 'luxe',
   },
   {
     id: 'simple',
     name: 'Simple',
     description: 'Light and plain. No sky, it stays still, soft sounds.',
+    light: true,
+    still: true,
+    rooms: 'cards',
+    moon: 'simple',
+    band: '#e9e9f3',
+    buttons: 'simple',
+  },
+  {
+    id: 'simple-dark',
+    name: 'Simple dark',
+    description: 'Simple with the lights off. Plain graphite, one clear blue, no sky, and it stays still.',
+    still: true,
+    rooms: 'cards',
+    moon: 'simple-dark',
+    band: '#0e0f12',
+    buttons: 'night',
+  },
+  {
+    id: 'eclipse',
+    name: 'Eclipse',
+    description: 'Pure black, like the minutes when the moon covers the sun. The busiest room sits inside a real eclipse.',
+    rooms: 'halos',
+    credit: 'Eclipse: ESO/P. Horálek (CC BY 4.0)',
+    moon: 'eclipse',
+    band: '#000000',
+    buttons: 'night',
+  },
+  {
+    id: 'orbit',
+    name: 'From orbit',
+    description: 'Europe’s city lights under a red and green aurora, photographed from the space station.',
+    rooms: 'halos',
+    behind: 'photo',
+    credit: 'From orbit: NASA/Chris Williams',
+    moon: 'orbit',
+    band: '#030607',
+    buttons: 'night',
+  },
+  {
+    id: 'dusk',
+    name: 'Dusk',
+    description: 'The last light over a desert, right before the stars. Plum shadows and one peach glow.',
+    rooms: 'halos',
+    behind: 'photo',
+    credit: 'Dusk: ESO (CC BY 4.0)',
+    moon: 'dusk',
+    band: '#0d0a16',
+    buttons: 'night',
+  },
+  {
+    id: 'almanac',
+    name: 'Almanac',
+    description: 'A page from an old moon almanac: soft grey-green paper, dark ink and thin rules instead of cards.',
+    light: true,
+    still: true,
+    rooms: 'cards',
+    moon: 'almanac',
+    band: '#d9ddd3',
+    buttons: 'simple',
   },
 ];
 
+const BY_ID = new Map(THEMES.map((t) => [t.id as string, t]));
+
 /** Old saved values (the first dark theme was called "signal") become today's themes. */
 export function normalizeTheme(v: unknown): ThemeId {
-  return v === 'luxe' || v === 'simple' ? v : 'night';
+  return BY_ID.get(String(v))?.id ?? 'night';
 }
 
-// the color of the top band, for the browser's theme color and the desktop app's window buttons
-const THEME_COLOR: Record<ThemeId, string> = { night: '#04060c', luxe: '#0b0a08', simple: '#e9e9f3' };
+export const themeOf = (v: unknown): Theme => BY_ID.get(String(v)) ?? THEMES[0];
+
+/** The theme in use, for components. */
+export const useTheme = () => themeOf(usePrefs((p) => p.theme));
 
 type Desktop = { titleBarOverlay?: boolean; setTheme?: (t: string) => void } | undefined;
 const desktop = () => (window as unknown as { themoonDesktop?: Desktop }).themoonDesktop;
 
-function apply(theme: ThemeId) {
+function apply(theme: Theme) {
   const root = document.documentElement;
-  root.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
-  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme === 'simple' ? 'light' : 'dark');
+  root.dataset.theme = theme.id;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.band);
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme.light ? 'light' : 'dark');
   // the desktop app on Windows has no title bar: the page's top band is it, and the window buttons match the theme
   if (desktop()?.titleBarOverlay) {
     root.dataset.frame = 'overlay';
-    desktop()?.setTheme?.(theme);
+    desktop()?.setTheme?.(theme.buttons);
   }
 }
 
@@ -53,8 +148,8 @@ let started = false;
 export function startTheme() {
   if (started) return;
   started = true;
-  apply(normalizeTheme(getPrefs().theme));
+  apply(themeOf(getPrefs().theme));
   usePrefs.subscribe((p, prev) => {
-    if (p.theme !== prev.theme) apply(normalizeTheme(p.theme));
+    if (p.theme !== prev.theme) apply(themeOf(p.theme));
   });
 }

@@ -1,0 +1,532 @@
+/* The themes added in December 2026 (lib/theme.ts): Simple dark, Eclipse, From orbit, Dusk and
+   Almanac. Each block sets every token, not only the ones that differ from Cinematic night, so a
+   small preview of it looks right inside any other theme. Under the tokens: what each one does
+   differently with the page itself. */
+
+/* Simple dark: Simple with the lights off. Neutral graphite, one clear blue, flat and still */
+[data-theme='simple-dark'] {
+  color-scheme: dark;
+  --color-night-0: #0e0f12;
+  --color-night-1: #15161a;
+  --color-night-2: #1c1e23;
+  --color-night-3: #24262c;
+  --color-night-4: #2e3038;
+  --color-night-5: #3d404a;
+  --color-night-6: #5a5e6b;
+  --color-dusk-0: #0e0f12;
+  --color-ink: #0c1322;
+  --color-regolith: #eceef2;
+  --color-dust: #b3b7c1;
+  --color-shade: #969ba8;
+  --color-moon: #8fb2f7;
+  --color-moon-hi: #dfe8fb;
+  --color-moon-lo: #7299e6;
+  --color-gold: #e6b765;
+  --color-sky: #8fb2f7;
+  --color-lilac: #bcb0f5;
+  --color-mint: #6cc9a4;
+  --color-amber: #e8ad5c;
+  --color-rose: #f0707f;
+  --color-rose-lo: #cf4a5b;
+  --color-badge: #8fb2f7;
+  --color-badge-ink: #0c1322;
+  --color-white: #ffffff;
+  --accent-rgb: 143 178 247;
+  --accent-glow: rgb(143 178 247 / 0.2);
+  --gold-rgb: 230 183 101;
+  --glass-bg: rgb(36 38 44 / 0.98);
+  --line: rgb(255 255 255 / 0.09);
+  --line-strong: rgb(255 255 255 / 0.17);
+  --mention-fg: #cddcfd;
+  --mention-bg: rgb(143 178 247 / 0.16);
+  --mention-me-fg: #f7dda6;
+  --mention-me-bg: rgb(230 183 101 / 0.2);
+  --mention-wash-rgb: 230 183 101;
+  --sig-l: 0.79;
+  --sig-c: 0.105;
+  --tab-surf: var(--color-night-1);
+  --strip-bg: var(--color-night-0);
+  --home-cutout: var(--color-night-1);
+  --halo-rgb: 200 208 226;
+  --orbit-back: rgb(255 255 255 / 0.07);
+  --orbit-mid: rgb(255 255 255 / 0.16);
+  --orbit-front: rgb(255 255 255 / 0.3);
+  --face-ring: rgb(255 255 255 / 0.14);
+  --talk-ring: var(--color-moon);
+  --talk-glow: transparent;
+  --moon-glow: transparent;
+  --av-filter: none;
+  --grain: 0;
+  --card-bg: var(--color-night-2);
+  --card-edge: inset 0 0 0 1px rgb(255 255 255 / 0.055);
+  --card-shadow: 0 0 #0000;
+  --shadow-rise: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 14px 36px -10px rgb(0 0 0 / 0.6);
+  --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.08), 0 36px 90px -20px rgb(0 0 0 / 0.75);
+}
+
+/* Eclipse: true black (dark pixels switch off on OLED screens), the corona's white, and copper */
+[data-theme='eclipse'] {
+  color-scheme: dark;
+  --color-night-0: #000000;
+  --color-night-1: #000000;
+  --color-night-2: #0b0b0c;
+  --color-night-3: #151516;
+  --color-night-4: #1f1f21;
+  --color-night-5: #303033;
+  --color-night-6: #4e4e52;
+  --color-dusk-0: #000000;
+  --color-ink: #0c0b0a;
+  --color-regolith: #f2f1ef;
+  --color-dust: #b5b3af;
+  --color-shade: #95938f;
+  --color-moon: #f2f1ef;
+  --color-moon-hi: #ffffff;
+  --color-moon-lo: #cfcdc9;
+  --color-gold: #e79a6f;
+  --color-sky: #a9c1e8;
+  --color-lilac: #cbc0e8;
+  --color-mint: #8fd0b4;
+  --color-amber: #ecae6c;
+  --color-rose: #ec6a6a;
+  --color-rose-lo: #c94c4c;
+  --color-badge: #e79a6f;
+  --color-badge-ink: #190b04;
+  --color-white: #ffffff;
+  --accent-rgb: 242 241 239;
+  --accent-glow: rgb(242 241 239 / 0.26);
+  --gold-rgb: 231 154 111;
+  --glass-bg: rgb(18 18 19 / 0.98);
+  --line: rgb(255 255 255 / 0.11);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --mention-fg: #e9e6e0;
+  --mention-bg: rgb(255 255 255 / 0.13);
+  --mention-me-fg: #ffd2b8;
+  --mention-me-bg: rgb(231 154 111 / 0.24);
+  --mention-wash-rgb: 231 154 111;
+  --sig-l: 0.81;
+  --sig-c: 0.085;
+  --tab-surf: var(--color-night-1);
+  --strip-bg: #000;
+  --home-cutout: #000;
+  --halo-rgb: 235 234 230;
+  --orbit-back: rgb(255 255 255 / 0.05);
+  --orbit-mid: rgb(255 255 255 / 0.2);
+  --orbit-front: rgb(255 255 255 / 0.5);
+  --face-ring: rgb(255 255 255 / 0.3);
+  --talk-ring: rgb(255 214 184 / 0.95);
+  --talk-glow: rgb(231 154 111 / 0.45);
+  --moon-glow: rgb(214 122 78 / 0.26);
+  --av-filter: saturate(0.8);
+  --grain: 0;
+  --card-bg: var(--color-night-2);
+  --card-edge: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --card-shadow: 0 0 #0000;
+  --shadow-rise: 0 1px 0 0 rgb(255 255 255 / 0.05) inset;
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.13), 0 18px 44px -12px rgb(0 0 0 / 0.9);
+  --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.13), 0 40px 110px -20px rgb(0 0 0 / 0.95);
+}
+
+/* From orbit: the black of space with a little teal in it, and the aurora's green */
+[data-theme='orbit'] {
+  color-scheme: dark;
+  --color-night-0: #030607;
+  --color-night-1: #060b0d;
+  --color-night-2: #0a1114;
+  --color-night-3: #111b1f;
+  --color-night-4: #19262b;
+  --color-night-5: #26373d;
+  --color-night-6: #3f555c;
+  --color-dusk-0: #030607;
+  --color-ink: #04140e;
+  --color-regolith: #e6efed;
+  --color-dust: #a9b8b7;
+  --color-shade: #889997;
+  --color-moon: #cfe9df;
+  --color-moon-hi: #f0faf6;
+  --color-moon-lo: #a5c9bb;
+  --color-gold: #86e0b8;
+  --color-sky: #8fc4ee;
+  --color-lilac: #c3bdf0;
+  --color-mint: #86e0b8;
+  --color-amber: #efb872;
+  --color-rose: #f26474;
+  --color-rose-lo: #c9384c;
+  --color-badge: #86e0b8;
+  --color-badge-ink: #04140e;
+  --color-white: #ffffff;
+  --accent-rgb: 207 233 223;
+  --accent-glow: rgb(134 224 184 / 0.26);
+  --gold-rgb: 134 224 184;
+  --glass-bg: rgb(12 21 24 / 0.97);
+  --line: rgb(200 232 224 / 0.1);
+  --line-strong: rgb(200 232 224 / 0.18);
+  --mention-fg: #d5e6fa;
+  --mention-bg: rgb(143 196 238 / 0.18);
+  --mention-me-fg: #c6f5df;
+  --mention-me-bg: rgb(134 224 184 / 0.2);
+  --mention-wash-rgb: 134 224 184;
+  --sig-l: 0.8;
+  --sig-c: 0.105;
+  --tab-surf: var(--color-night-1);
+  --strip-bg: rgb(2 4 5 / 0.62);
+  --home-cutout: var(--color-night-1);
+  --halo-rgb: 150 200 190;
+  --orbit-back: rgb(214 240 232 / 0.08);
+  --orbit-mid: rgb(214 240 232 / 0.22);
+  --orbit-front: rgb(190 245 222 / 0.5);
+  --face-ring: rgb(200 232 224 / 0.3);
+  --talk-ring: rgb(176 245 214 / 0.95);
+  --talk-glow: rgb(134 224 184 / 0.4);
+  --moon-glow: rgb(206 236 228 / 0.18);
+  --av-filter: saturate(0.88) brightness(0.98);
+  --grain: 0.04;
+  --veil: 3 7 9;
+  --card-bg: rgb(10 17 20 / 0.8);
+  --card-edge: inset 0 0 0 1px rgb(200 232 224 / 0.08);
+  --card-shadow: 0 0 #0000;
+  --shadow-rise: 0 1px 0 0 rgb(214 240 232 / 0.05) inset, 0 8px 24px -12px rgb(0 4 6 / 0.7);
+  --shadow-pop: 0 1px 0 0 rgb(214 240 232 / 0.06) inset, 0 0 0 1px rgb(200 232 224 / 0.08), 0 18px 44px -14px rgb(0 4 6 / 0.8);
+  --shadow-sheet: 0 1px 0 0 rgb(214 240 232 / 0.07) inset, 0 0 0 1px rgb(200 232 224 / 0.09), 0 44px 110px -24px rgb(0 4 6 / 0.9);
+}
+
+/* Dusk: plum shadows, words the colour of the last sky, and the peach strip over the hills */
+[data-theme='dusk'] {
+  color-scheme: dark;
+  --color-night-0: #0d0a16;
+  --color-night-1: #14101f;
+  --color-night-2: #1a1528;
+  --color-night-3: #241d35;
+  --color-night-4: #2f2743;
+  --color-night-5: #413757;
+  --color-night-6: #5f5378;
+  --color-dusk-0: #0d0a16;
+  --color-ink: #251009;
+  --color-regolith: #f1ebf2;
+  --color-dust: #bfb4c9;
+  --color-shade: #a095b0;
+  --color-moon: #f3d9cd;
+  --color-moon-hi: #fdf1ea;
+  --color-moon-lo: #d9b6a8;
+  --color-gold: #ffb28c;
+  --color-sky: #a9bdf5;
+  --color-lilac: #cdbcf7;
+  --color-mint: #93d3c0;
+  --color-amber: #f3b56b;
+  --color-rose: #f47684;
+  --color-rose-lo: #cc4a5e;
+  --color-badge: #ffb28c;
+  --color-badge-ink: #251009;
+  --color-white: #ffffff;
+  --accent-rgb: 243 217 205;
+  --accent-glow: rgb(255 178 140 / 0.26);
+  --gold-rgb: 255 178 140;
+  --glass-bg: rgb(30 24 45 / 0.97);
+  --line: rgb(236 218 244 / 0.1);
+  --line-strong: rgb(236 218 244 / 0.18);
+  --mention-fg: #e8deff;
+  --mention-bg: rgb(180 156 245 / 0.2);
+  --mention-me-fg: #ffd9c4;
+  --mention-me-bg: rgb(255 178 140 / 0.2);
+  --mention-wash-rgb: 255 168 128;
+  --sig-l: 0.81;
+  --sig-c: 0.1;
+  --tab-surf: var(--color-night-1);
+  --strip-bg: rgb(8 6 14 / 0.6);
+  --home-cutout: var(--color-night-1);
+  --halo-rgb: 222 200 236;
+  --orbit-back: rgb(244 230 246 / 0.1);
+  --orbit-mid: rgb(244 230 246 / 0.24);
+  --orbit-front: rgb(255 214 190 / 0.55);
+  --face-ring: rgb(244 226 240 / 0.3);
+  --talk-ring: rgb(255 212 184 / 0.95);
+  --talk-glow: rgb(255 178 140 / 0.42);
+  --moon-glow: rgb(255 200 170 / 0.22);
+  --av-filter: saturate(0.9) brightness(0.98);
+  --grain: 0.05;
+  --veil: 15 11 25;
+  --card-bg: rgb(26 21 40 / 0.8);
+  --card-edge: inset 0 0 0 1px rgb(236 218 244 / 0.08);
+  --card-shadow: 0 0 #0000;
+  --shadow-rise: 0 1px 0 0 rgb(244 230 246 / 0.05) inset, 0 8px 24px -12px rgb(6 3 14 / 0.7);
+  --shadow-pop: 0 1px 0 0 rgb(244 230 246 / 0.06) inset, 0 0 0 1px rgb(236 218 244 / 0.08), 0 18px 44px -14px rgb(6 3 14 / 0.8);
+  --shadow-sheet: 0 1px 0 0 rgb(244 230 246 / 0.07) inset, 0 0 0 1px rgb(236 218 244 / 0.09), 0 44px 110px -24px rgb(6 3 14 / 0.9);
+}
+
+/* Almanac: soft grey-green paper, green-black ink, rules instead of boxes */
+[data-theme='almanac'] {
+  color-scheme: light;
+  --color-night-0: #d9ddd3;
+  --color-night-1: #e7eae1;
+  --color-night-2: #f1f3ec;
+  --color-night-3: #e3e7dc;
+  --color-night-4: #d5dacd;
+  --color-night-5: #bcc4b5;
+  --color-night-6: #929d8d;
+  --color-dusk-0: #d9ddd3;
+  --color-ink: #f6f8f1;
+  --color-regolith: #17211b;
+  --color-dust: #434f47;
+  --color-shade: #56625a;
+  --color-moon: #22503d;
+  --color-moon-hi: #17211b;
+  --color-moon-lo: #1a3f30;
+  --color-gold: #87450c;
+  --color-sky: #1f5a94;
+  --color-lilac: #5b4a9c;
+  --color-mint: #14634a;
+  --color-amber: #8d4c06;
+  --color-rose: #b02a3c;
+  --color-rose-lo: #951f30;
+  --color-badge: #22503d;
+  --color-badge-ink: #f6f8f1;
+  --color-white: #0d1510;
+  --accent-rgb: 34 80 61;
+  --accent-glow: rgb(34 80 61 / 0.2);
+  --gold-rgb: 135 69 12;
+  --glass-bg: rgb(241 243 236 / 0.98);
+  --line: rgb(23 33 27 / 0.15);
+  --line-strong: rgb(23 33 27 / 0.28);
+  --mention-fg: #1a3f30;
+  --mention-bg: rgb(34 80 61 / 0.13);
+  --mention-me-fg: #6b3507;
+  --mention-me-bg: rgb(214 146 44 / 0.3);
+  --mention-wash-rgb: 206 142 48;
+  --sig-l: 0.43;
+  --sig-c: 0.1;
+  --tab-surf: var(--color-night-1);
+  --strip-bg: var(--color-night-0);
+  --home-cutout: var(--color-night-1);
+  --halo-rgb: 23 33 27;
+  --orbit-back: rgb(23 33 27 / 0.12);
+  --orbit-mid: rgb(23 33 27 / 0.24);
+  --orbit-front: rgb(23 33 27 / 0.42);
+  --face-ring: rgb(23 33 27 / 0.2);
+  --talk-ring: var(--color-moon);
+  --talk-glow: rgb(34 80 61 / 0.2);
+  --moon-glow: transparent;
+  --av-filter: saturate(0.82);
+  --grain: 0;
+  --card-bg: transparent;
+  --card-edge: inset 0 2px 0 var(--color-regolith), inset 0 5px 0 var(--color-night-1), inset 0 6px 0 var(--line-strong);
+  --card-shadow: 0 0 #0000;
+  --shadow-rise: 0 0 0 1px rgb(23 33 27 / 0.1);
+  --shadow-pop: 0 0 0 1px rgb(23 33 27 / 0.16), 0 14px 34px -14px rgb(23 33 27 / 0.35);
+  --shadow-sheet: 0 0 0 1px rgb(23 33 27 / 0.16), 0 36px 90px -24px rgb(23 33 27 / 0.45);
+}
+
+/* ------------------------------------------------------------------ the page behind things */
+@layer base {
+:is([data-theme='simple-dark'], [data-theme='eclipse'], [data-theme='orbit'], [data-theme='dusk'], [data-theme='almanac']) .sky,
+:is([data-theme='simple-dark'], [data-theme='eclipse'], [data-theme='orbit'], [data-theme='dusk'], [data-theme='almanac']) .aurora {
+  background-image: none;
+}
+}
+
+/* the desktop app's window buttons come in three colors (lib/theme.ts): ease the band into the one
+   this theme asked for, so there's no block of another color in the corner */
+:is([data-theme='simple-dark'], [data-theme='eclipse'], [data-theme='orbit'], [data-theme='dusk'], [data-theme='almanac']) {
+  --under-buttons: #04060c;
+}
+[data-theme='almanac'] {
+  --under-buttons: #e9e9f3;
+}
+:is([data-theme='simple-dark'], [data-theme='eclipse'], [data-theme='orbit'], [data-theme='dusk'], [data-theme='almanac']) .horizon-band {
+  background-image: none;
+}
+[data-frame='overlay']:is([data-theme='simple-dark'], [data-theme='eclipse'], [data-theme='orbit'], [data-theme='dusk'], [data-theme='almanac']) :is(.home-top, .horizon-band) {
+  background-image: linear-gradient(270deg, var(--under-buttons) var(--wco-right), transparent calc(var(--wco-right) + 260px));
+  background-size: auto;
+  background-repeat: no-repeat;
+}
+
+/* ------------------------------------------------------------------ photo themes: From orbit, Dusk */
+:is([data-theme='orbit'], [data-theme='dusk']) .app-frame,
+html:is([data-theme='orbit'], [data-theme='dusk']) body,
+:is([data-theme='orbit'], [data-theme='dusk']) .home-stage {
+  background: transparent;
+}
+/* the photo is already dark where the words are (client/scripts/theme-photos); a chat needs a veil too */
+:is([data-theme='orbit'], [data-theme='dusk']) main.sky {
+  background: linear-gradient(90deg, rgb(var(--veil) / 0.66), rgb(var(--veil) / 0.86) 20%, rgb(var(--veil) / 0.86) 80%, rgb(var(--veil) / 0.66));
+}
+:is([data-theme='orbit'], [data-theme='dusk']) .chat-side-card {
+  --board-bg: color-mix(in oklab, var(--color-night-2) 86%, transparent);
+  backdrop-filter: blur(14px);
+}
+:is([data-theme='orbit'], [data-theme='dusk']) :is(.halo-under small, .halo-center span) {
+  color: var(--color-regolith);
+  text-shadow: 0 0 6px rgb(var(--veil) / 0.95), 0 0 16px rgb(var(--veil) / 0.8);
+}
+:is([data-theme='orbit'], [data-theme='dusk']) .halo-btn:not(.btn-moon) {
+  background: rgb(var(--veil) / 0.62);
+}
+/* the photos have light of their own: a room is a soft shade in them, so its name reads */
+:is([data-theme='orbit'], [data-theme='dusk']) .halo-room .halo-light {
+  background: radial-gradient(closest-side, rgb(var(--veil) / 0.44), rgb(var(--veil) / 0.36) 35%, rgb(var(--veil) / 0.18) 62%, rgb(var(--veil) / 0.05) 84%, rgb(var(--veil) / 0));
+}
+:is([data-theme='orbit'], [data-theme='dusk']) .halo-room .halo-core {
+  display: none;
+}
+@media (max-width: 767px) {
+  /* a phone sees a narrow slice: the aurora's far end, which leaves the greeting on black */
+  .ls-base[data-pic='orbit'] {
+    object-position: 100% 0;
+  }
+  .ls-base[data-pic='dusk'] {
+    object-position: 62% 0;
+  }
+  :is([data-theme='orbit'], [data-theme='dusk']) .home-sub {
+    color: var(--color-regolith);
+    text-shadow: 0 0 6px rgb(var(--veil) / 0.95), 0 0 16px rgb(var(--veil) / 0.9);
+  }
+  :is([data-theme='orbit'], [data-theme='dusk']) main.sky {
+    background: rgb(var(--veil) / 0.86);
+  }
+  :is([data-theme='orbit'], [data-theme='dusk']) .home-under {
+    position: relative;
+  }
+  :is([data-theme='orbit'], [data-theme='dusk']) .home-under::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -24px 0 -48px;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgb(var(--veil) / 0) 0, rgb(var(--veil) / 0.45) 56px, rgb(var(--veil) / 0.55) 96px, rgb(var(--veil) / 0.55) calc(100% - 100px), rgb(var(--veil) / 0.2) calc(100% - 36px), rgb(var(--veil) / 0) 100%);
+  }
+}
+
+/* ------------------------------------------------------------------ Eclipse: the busiest room is the sun */
+.halo-eclipse {
+  display: none;
+}
+[data-theme='eclipse'] .halo-room:is(.is-key, .is-quiet) .halo-eclipse {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* the picture is wider than the disc in its middle (the disc is 47% of it) */
+  transform: translate(-50%, -56%) scale(2.42);
+  pointer-events: none;
+  background: url('/themes/corona.avif') center / 100% 100% no-repeat;
+}
+/* nobody in a room: the orbit is wider, so the disc is a smaller share of it, clear of the button */
+[data-theme='eclipse'] .halo-room.is-quiet .halo-eclipse {
+  transform: translate(-50%, -58%) scale(1.95);
+}
+/* names and small words can land on the corona's brightest light: they carry their own dark */
+[data-theme='eclipse'] .halo-tag {
+  top: calc(100% + 5px);
+  padding: 1px 7px;
+  border-radius: 9999px;
+  color: var(--color-regolith);
+  background: rgb(0 0 0 / 0.66);
+}
+[data-theme='eclipse'] .halo-under small {
+  color: var(--color-regolith);
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.66);
+}
+[data-theme='eclipse'] :is(.halo-light, .halo-core) {
+  display: none;
+}
+[data-theme='eclipse'] .halo-btn:not(.btn-moon) {
+  background: #000;
+}
+/* the one action is the corona's white; copper is for what's waiting for you */
+[data-theme='eclipse'] .btn-moon,
+[data-theme='eclipse'].theme-thumb .tt-gold {
+  background: #f4f2ee;
+  box-shadow: none;
+}
+
+/* serif names on cards keep the bottom of their g's (the card's name is cut to one line) */
+:is([data-theme='simple-dark'], [data-theme='almanac']) .glass-card h3 {
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+/* ------------------------------------------------------------------ Almanac: rules instead of cards */
+[data-theme='almanac'] .font-display {
+  font-style: normal;
+  letter-spacing: -0.02em;
+}
+[data-theme='almanac'] .glass-card {
+  border-radius: 0;
+  padding-left: 0;
+  padding-right: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-theme='almanac'] .glass-card.is-small {
+  box-shadow: inset 0 1px 0 var(--line-strong);
+}
+:is([data-theme='almanac'], [data-theme='simple-dark']) .btn-moon {
+  box-shadow: none;
+}
+/* printed forms have square corners */
+[data-theme='almanac'] :is(.btn-moon, .ghost-pill, .home-find, .keycap) {
+  border-radius: 5px;
+}
+[data-theme='almanac'] .room-cards-pair {
+  column-gap: 44px;
+}
+[data-theme='almanac'] .spaces-bar::before {
+  background: var(--color-regolith);
+  opacity: 0.55;
+}
+@media (min-width: 768px) {
+  /* a printed page's column rule between the chats and the rooms */
+  [data-theme='almanac'] .room-cards::before {
+    content: '';
+    position: absolute;
+    left: -2vw;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--line-strong);
+  }
+}
+
+/* ------------------------------------------------------------------ their little drawings in Settings */
+.theme-thumb:is([data-theme='orbit'], [data-theme='dusk']) {
+  background: url('/themes/orbit-thumb.webp') center / cover;
+}
+.theme-thumb[data-theme='dusk'] {
+  background-image: url('/themes/dusk-thumb.webp');
+}
+.theme-thumb:is([data-theme='orbit'], [data-theme='dusk'], [data-theme='eclipse']) .tt-glow {
+  display: none;
+}
+.tt-eclipse {
+  display: none;
+}
+.theme-thumb[data-theme='eclipse'] .tt-eclipse {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 104px;
+  height: 104px;
+  transform: translate(-50%, -50%);
+  background: url('/themes/corona.avif') center / 100% 100% no-repeat;
+}
+.theme-thumb[data-theme='almanac'] .tt-card {
+  border-radius: 0;
+}
+
+/* the profile editor's stage is the theme's own page */
+.studio-stage:is([data-theme='orbit'], [data-theme='dusk']),
+:root[data-theme='orbit'] .studio-stage:not([data-theme]),
+:root[data-theme='dusk'] .studio-stage:not([data-theme]) {
+  background: linear-gradient(rgb(var(--veil) / 0.3), rgb(var(--veil) / 0.6)), url('/themes/orbit-1920.avif') 70% 30% / cover;
+}
+.studio-stage[data-theme='dusk'],
+:root[data-theme='dusk'] .studio-stage:not([data-theme]) {
+  background-image: linear-gradient(rgb(var(--veil) / 0.3), rgb(var(--veil) / 0.6)), url('/themes/dusk-1920.avif');
+}
+.studio-stage:is([data-theme='simple-dark'], [data-theme='eclipse']),
+:root:is([data-theme='simple-dark'], [data-theme='eclipse']) .studio-stage:not([data-theme]) {
+  background: var(--color-night-1);
+}

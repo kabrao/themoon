@@ -270,6 +270,7 @@ function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
     <section className={cn('halo-room', key && 'is-key')} style={{ left: p.x, top: p.y }} aria-label={label}>
       <span className="halo-light" style={{ width: rx * 2.5, height: rx * 1.6 }} aria-hidden />
       <span className="halo-core" style={{ width: rx * 0.9, height: rx * 0.55 }} aria-hidden />
+      <span className="halo-eclipse" style={{ width: rx * 1.3, height: rx * 1.3 }} aria-hidden />
       <Orbit rx={rx} gap={titleBox} />
       {faces.map((f, i) => {
         const a = (at[i] * Math.PI) / 180;
@@ -352,6 +353,7 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
   return (
     <section className="halo-room is-quiet" style={{ left: cx, top: cy }} aria-label="Rooms">
       <span className="halo-light" style={{ width: rx * 2.5, height: rx * 1.6 }} aria-hidden />
+      <span className="halo-eclipse" style={{ width: rx * 1.3, height: rx * 1.3 }} aria-hidden />
       <Orbit rx={rx} dotted gap={titleBox} />
       {around.map((id, i) => {
         const a = (QUIET_AT[i] * Math.PI) / 180;

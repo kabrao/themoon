@@ -18,10 +18,10 @@
 }
 
 /* 27. Simple: unread is rose (badge), not gold. Gold is only for the one key action. */
-[data-theme='simple'] .chat-time-new {
+:is([data-theme='simple'], [data-theme='almanac']) .chat-time-new {
   color: var(--color-regolith);
 }
-[data-theme='simple'] .unread-dot {
+:is([data-theme='simple'], [data-theme='almanac']) .unread-dot {
   background: var(--color-badge);
 }
 
@@ -165,7 +165,7 @@ svg.lucide:is([width='9'], [width='10'], [width='11'], [width='12'], [width='13'
 .phone-live-row + .phone-live-row {
   box-shadow: inset 0 1px 0 var(--line);
 }
-[data-theme='simple'] .phone-live {
+:is([data-theme='simple'], [data-theme='simple-dark'], [data-theme='almanac']) .phone-live {
   background: var(--color-night-2);
   box-shadow: inset 0 0 0 1px var(--line), var(--shadow-rise);
 }

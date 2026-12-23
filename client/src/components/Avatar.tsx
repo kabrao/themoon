@@ -4,7 +4,7 @@ import { moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
 import { moonImage } from '../lib/sky';
 import { moonPhoto, moonPhotoNow, type MoonLook } from '../lib/moonPhoto';
 import { usePrefs } from '../lib/prefs';
-import { normalizeTheme } from '../lib/theme';
+import { useTheme } from '../lib/theme';
 import { useStore } from '../lib/store';
 import type { Guild, PresenceStatus, PublicUser } from '../lib/types';
 import { sigStyle, signatureHue } from '../lib/signature';
@@ -142,7 +142,7 @@ export function avatarGradient(id: string): string {
 }
 
 /** The drawn moon's colour in each theme, for the moment before the real one is ready. */
-const STAND_IN: Record<MoonLook, [number, number, number]> = { night: [228, 231, 238], luxe: [236, 214, 170], simple: [170, 186, 218] };
+const STAND_IN: Record<MoonLook, [number, number, number]> = { night: [228, 231, 238], luxe: [236, 214, 170], simple: [170, 186, 218], 'simple-dark': [178, 196, 232], eclipse: [214, 150, 112], orbit: [214, 232, 226], dusk: [240, 206, 190], almanac: [150, 166, 154] };
 
 /**
  * The app's mark. Tonight's real moon: shaded, with its seas and craters, lit from the side the sun is on. It's
@@ -151,7 +151,7 @@ const STAND_IN: Record<MoonLook, [number, number, number]> = { night: [228, 231,
  */
 export function MoonMark({ size = 40, glow = false, phase, look }: { size?: number | string; glow?: boolean; craters?: boolean; phase?: number; look?: MoonLook }) {
   const p = phase ?? moonPhase();
-  const mine = usePrefs((s) => normalizeTheme(s.theme));
+  const mine = useTheme().moon;
   const kind = look ?? mine;
   const illum = moonIllumination(p);
   const px = typeof size === 'number' ? size : 160;

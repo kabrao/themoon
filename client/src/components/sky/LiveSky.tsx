@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { rng } from '../../lib/sky';
 import { usePrefs } from '../../lib/prefs';
+import { useTheme } from '../../lib/theme';
 import { useSkyMove } from '../../lib/skyRouter';
 import { useVoice } from '../../voice/voice';
 
@@ -22,9 +23,35 @@ import { useVoice } from '../../voice/voice';
  * encoder isn't sent a moving sky), with reduced motion, and when the window is hidden.
  */
 export function LiveSky() {
-  const theme = usePrefs((p) => p.theme);
-  if (theme !== 'night') return null;
-  return <Sky />;
+  const theme = useTheme();
+  if (theme.behind === 'live-sky') return <Sky />;
+  if (theme.behind === 'photo') return <Photo key={theme.id} name={theme.id} />;
+  return null;
+}
+
+/** The photo themes: one still picture behind everything, tilted down a little inside a chat. */
+function Photo({ name }: { name: string }) {
+  const place = useSkyMove((s) => s.place);
+  const [ready, setReady] = useState(false);
+  const style = { '--pan-y': place === 'home' ? '0px' : 'calc(var(--tilt) * -1)', '--tilt': '24px', '--edge': '0px' } as CSSProperties;
+  return (
+    <div className="live-sky" data-still="" style={style} aria-hidden>
+      <div className="ls-pan">
+        <img
+          className="ls-base"
+          data-pic={name}
+          src={`/themes/${name}-1920.avif`}
+          srcSet={`/themes/${name}-1920.avif 1920w, /themes/${name}-3840.avif 3840w`}
+          sizes="max(100vw, calc(100vh * 16 / 9 + 43px))"
+          alt=""
+          decoding="async"
+          draggable={false}
+          data-ready={ready ? '' : undefined}
+          onLoad={() => setReady(true)}
+        />
+      </div>
+    </div>
+  );
 }
 
 /** Room around the picture for the lean toward the mouse (CSS px on every side). */

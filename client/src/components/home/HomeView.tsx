@@ -14,7 +14,7 @@ import { hasSalt } from '../../lib/salt';
 import { liveRooms, type LiveRoom } from '../layout/convo';
 import { ChatList, useChatCounts } from '../layout/ChatList';
 import { TabStrip } from '../layout/TabStrip';
-import { usePrefs } from '../../lib/prefs';
+import { useTheme } from '../../lib/theme';
 import { SpacesBar } from './SpacesBar';
 import { HaloRooms } from './HaloRooms';
 import { RoomCards } from './RoomCards';
@@ -40,7 +40,7 @@ export function HomeView() {
   const myName = me?.displayName || me?.username || '';
   const greeting = hasSalt('words') ? nightGreeting(myName) : `${timeGreeting()}, ${myName}`;
   const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
-  const halos = usePrefs((p) => p.theme === 'night');
+  const halos = useTheme().rooms === 'halos';
   const find = useFindFocus();
 
   return (

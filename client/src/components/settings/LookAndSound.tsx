@@ -2,7 +2,7 @@ import { Check, Volume2 } from 'lucide-react';
 import { cn, rangeFill } from '../../lib/format';
 import { setPrefs, usePrefs, type SkyPicture } from '../../lib/prefs';
 import { sounds } from '../../lib/sounds';
-import { THEMES, type ThemeId } from '../../lib/theme';
+import { THEMES, themeOf, useTheme, type Theme } from '../../lib/theme';
 import { SPEEDS, TRANSITIONS, normalizeTransition } from '../../lib/skyRouter';
 import { MoonMark } from '../Avatar';
 import { Button, SwitchRow } from '../ui';
@@ -11,7 +11,7 @@ import { Button, SwitchRow } from '../ui';
  * A tiny drawing of each theme's home, so you can see it before you pick it. It's drawn inside
  * that theme (data-theme), so it uses the theme's own colors.
  */
-function Preview({ id }: { id: ThemeId }) {
+function Preview({ id, moon, rooms }: Theme) {
   const faces = [0, 1, 2, 3];
   return (
     <div data-theme={id} className="theme-thumb" aria-hidden>
@@ -21,7 +21,7 @@ function Preview({ id }: { id: ThemeId }) {
       </span>
       <span className="tt-hero">
         <span className="tt-moon">
-          <MoonMark size={22} look={id} />
+          <MoonMark size={22} look={moon} />
         </span>
         <span className="tt-title" />
       </span>
@@ -33,9 +33,10 @@ function Preview({ id }: { id: ThemeId }) {
           </span>
         ))}
       </span>
-      {id === 'night' ? (
+      {rooms === 'halos' ? (
         <span className="tt-halo">
           <span className="tt-glow" />
+          <span className="tt-eclipse" />
           <span className="tt-orbit" />
           {faces.map((i) => (
             <span key={i} className="tt-face" style={{ '--i': i } as React.CSSProperties} />
@@ -59,8 +60,9 @@ function Preview({ id }: { id: ThemeId }) {
 
 /** Pick how the whole app looks. It changes right away and is saved on this device. */
 export function ThemePicker() {
-  const theme = usePrefs((p) => p.theme);
+  const theme = useTheme().id;
   return (
+    <>
     <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Theme">
       {THEMES.map((t) => {
         const on = theme === t.id;
@@ -75,7 +77,7 @@ export function ThemePicker() {
             }}
             className={cn('theme-choice press text-left rounded-card p-2 flex flex-col', on && 'is-on')}
           >
-            <Preview id={t.id} />
+            <Preview {...t} />
             <div className="flex items-center gap-2 mt-2.5 px-1.5">
               <span className="font-semibold text-[14.5px]">{t.name}</span>
               {on ? (
@@ -89,6 +91,8 @@ export function ThemePicker() {
         );
       })}
     </div>
+    <p className="text-[12.5px] text-shade mt-3">Photos. {THEMES.flatMap((t) => t.credit ?? []).join('. ')}.</p>
+    </>
   );
 }
 
@@ -138,22 +142,23 @@ export function SoundSettings() {
 }
 
 /** The live sky and how moving between places looks. Each theme only offers what it plays:
- *  the live sky and its pictures are Cinematic night's, and Simple keeps still on purpose
+ *  the live sky and its pictures are Cinematic night's, and some themes keep still on purpose
  *  (lib/skyRouter.tsx switches places without an animation there), so it says so instead of
  *  offering choices that would do nothing. */
 export function MotionSettings() {
   const prefs = usePrefs();
   const current = normalizeTransition(prefs.transition);
-  if (prefs.theme === 'simple') {
+  const theme = themeOf(prefs.theme);
+  if (theme.still) {
     return (
       <p className="settings-note">
-        Simple keeps still on purpose: there’s no sky, and places switch at once. To pick how moving between places looks, choose Cinematic night or Quiet luxury.
+        {theme.name} keeps still on purpose: there’s no sky, and places switch at once. To pick how moving between places looks, choose another theme, like Cinematic night.
       </p>
     );
   }
   return (
     <div>
-      {prefs.theme === 'night' ? (
+      {theme.behind === 'live-sky' ? (
         <>
           <div className="divide-y divide-white/5">
             <SwitchRow
@@ -166,7 +171,7 @@ export function MotionSettings() {
           <SkyPictureChoice />
         </>
       ) : null}
-      <div className={cn('text-[15px] text-regolith', prefs.theme === 'night' && 'mt-6')}>Moving between places</div>
+      <div className={cn('text-[15px] text-regolith', theme.behind === 'live-sky' && 'mt-6')}>Moving between places</div>
       <div className="text-[13px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Moving between places">
         {TRANSITIONS.map((t) => {

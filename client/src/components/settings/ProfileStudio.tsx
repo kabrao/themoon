@@ -8,6 +8,7 @@ import type { PublicUser, RecentPicture, SelfUser } from '../../lib/types';
 import { Limits } from '../../lib/types';
 import { toastError } from '../../lib/ui';
 import { avatarUrl, bannerUrl, idColor } from '../../lib/urls';
+import { THEMES, themeOf, type ThemeId } from '../../lib/theme';
 import { Avatar } from '../Avatar';
 import { MessageContent } from '../chat/MessageContent';
 import { EmojiPicker } from '../pickers/EmojiPicker';
@@ -17,7 +18,6 @@ import { PictureFramer } from './PictureFramer';
 
 type Kind = 'avatar' | 'banner';
 type Saving = 'idle' | 'saving' | 'saved' | 'error';
-type ThemeId = 'night' | 'luxe' | 'simple';
 type Framing = { kind: Kind; start?: 'gif' | 'camera' | 'sky'; file?: File };
 
 const canCamera = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
@@ -355,14 +355,14 @@ export function ProfileStudio({ me, frameOnOpen, onFramed }: { me: SelfUser; fra
 
           <Rail title="See it in">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="See your card in a theme">
-              {([null, 'night', 'luxe', 'simple'] as const).map((t) => (
+              {[null, ...THEMES.map((x) => x.id)].map((t) => (
                 <button
                   key={t ?? 'mine'}
                   aria-pressed={theme === t}
                   onClick={() => setTheme(t)}
                   className={cn('h-8 px-3 rounded-full text-[13px] ring-1 transition-colors', theme === t ? 'ring-[rgb(var(--accent-rgb)/0.7)] bg-white/[0.06] text-regolith' : 'ring-[var(--line-strong)] text-dust hover:text-regolith')}
                 >
-                  {t === null ? 'My theme' : t === 'night' ? 'Cinematic night' : t === 'luxe' ? 'Quiet luxury' : 'Simple'}
+                  {t === null ? 'My theme' : themeOf(t).name}
                 </button>
               ))}
             </div>

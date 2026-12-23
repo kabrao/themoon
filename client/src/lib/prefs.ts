@@ -1,3 +1,4 @@
+import type { ThemeId } from './theme';
 import { create } from 'zustand';
 
 /** the night sky pictures, baked ahead of time (client/scripts/sky-bake) */
@@ -41,8 +42,8 @@ export interface Prefs {
   recentEmoji: string[];
   skinTone: number; // 0 = default, 1..5
   animateAlways: boolean;
-  /** look of the whole app: Cinematic night, Quiet luxury or Simple (see lib/theme.ts) */
-  theme: 'night' | 'luxe' | 'simple';
+  /** look of the whole app (see lib/theme.ts) */
+  theme: ThemeId;
   /** taps, panels and the soft notes when friends talk or come online */
   uiSounds: boolean;
   /** 0..1, for every sound the app makes */
@@ -150,7 +151,7 @@ function load(): Prefs {
         }
       }
       // the first dark theme was called "signal": it's Cinematic night now
-      if (p.theme !== 'luxe' && p.theme !== 'simple') p.theme = 'night';
+      if ((p.theme as string) === 'signal') p.theme = 'night';
       return p;
     }
   } catch {

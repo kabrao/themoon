@@ -91,7 +91,7 @@ input[type='range'] {
   cursor: pointer;
   touch-action: pan-y;
 }
-[data-theme='simple'] input[type='range'] {
+:is([data-theme='simple'], [data-theme='almanac']) input[type='range'] {
   --range-thumb: #ffffff;
   --range-rim: rgb(20 21 42 / 0.22);
 }
