@@ -42,7 +42,7 @@
       "watch.js",
       "watch-frame.js",
       "picker-preload.js",
-      "setup.html",
+      "offline.html",
       "picker.html",
       "build/icon.png",
       "build/tray.png"

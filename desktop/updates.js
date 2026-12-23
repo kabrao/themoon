@@ -8,7 +8,7 @@ const path = require('node:path');
 const CHECK_EVERY_MS = 2 * 60 * 60 * 1000; // every 2 hours, plus once at startup
 
 /**
- * @param {{ getWindow: () => Electron.BrowserWindow | null, serverOrigin: () => string | null,
+ * @param {{ getWindow: () => Electron.BrowserWindow | null, serverOrigin: () => string,
  *           isServerUrl: (u: string, e?: Electron.IpcMainEvent) => boolean, beforeQuit: () => void }} opts
  */
 function setupUpdates({ getWindow, serverOrigin, isServerUrl, beforeQuit }) {
@@ -20,10 +20,7 @@ function setupUpdates({ getWindow, serverOrigin, isServerUrl, beforeQuit }) {
     if (win && !win.isDestroyed()) win.webContents.send('update:status', status);
   };
 
-  const feedUrl = () => {
-    const origin = serverOrigin();
-    return origin ? `${origin}/downloads/desktop` : null;
-  };
+  const feedUrl = () => `${serverOrigin()}/downloads/desktop`;
 
   // Only the installed Windows app and the Linux AppImage can update themselves. The zip/portable copy (and dev runs) get a
   // "Download" button instead, which opens the installer in the browser.
@@ -71,7 +68,7 @@ function setupUpdates({ getWindow, serverOrigin, isServerUrl, beforeQuit }) {
 
   async function check() {
     const base = feedUrl();
-    if (!base || !app.isPackaged) return;
+    if (!app.isPackaged) return;
     try {
       if (updater) {
         if (status.state === 'ready' || status.state === 'downloading') return;

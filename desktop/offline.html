@@ -56,26 +56,6 @@
         line-height: 1.5;
         margin: 0 0 20px;
       }
-      label {
-        display: block;
-        font-size: 13px;
-        color: #a3a3a3;
-        margin-bottom: 6px;
-      }
-      input {
-        width: 100%;
-        height: 42px;
-        padding: 0 12px;
-        border-radius: 10px;
-        border: 1px solid #232323;
-        background: #050505;
-        color: #ececec;
-        font-size: 15px;
-        outline: none;
-      }
-      input:focus {
-        border-color: rgba(241, 220, 167, 0.6);
-      }
       button {
         width: 100%;
         height: 44px;
@@ -84,6 +64,7 @@
         border-radius: 10px;
         background: #f1dca7;
         color: #141414;
+        font-family: inherit;
         font-size: 15px;
         font-weight: 600;
         cursor: pointer;
@@ -92,49 +73,37 @@
         opacity: 0.6;
         cursor: default;
       }
-      .error {
-        color: #ef6474;
-        font-size: 13px;
-        margin-top: 10px;
-        min-height: 18px;
-      }
     </style>
   </head>
   <body>
-    <form class="card" id="form">
+    <main class="card">
       <svg class="moon" viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="46" fill="#232323" />
         <path d="M 50 4 A 46 46 0 0 1 50 96 A 31.3 46 0 0 0 50 4 Z" fill="#f1dca7" />
       </svg>
-      <h1>Connect to your server</h1>
-      <p>Enter the address of your TheMoon server. Your friend who runs it can tell you, it looks like <b>themoon.duckdns.org</b>.</p>
-      <label for="url">Server address</label>
-      <input id="url" placeholder="themoon.duckdns.org" autofocus autocomplete="url" spellcheck="false" />
-      <div class="error" id="error"></div>
-      <button type="submit" id="go">Connect</button>
-    </form>
+      <h1>Can’t reach TheMoon</h1>
+      <p>Check your internet. If it’s fine, TheMoon is probably restarting. It opens by itself as soon as it’s back.</p>
+      <button type="button" id="retry" autofocus>Try again</button>
+    </main>
     <script>
-      const form = document.getElementById('form');
-      const input = document.getElementById('url');
-      const error = document.getElementById('error');
-      const go = document.getElementById('go');
-      const initial = new URLSearchParams(location.search).get('error');
-      if (initial) error.textContent = initial;
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        error.textContent = '';
-        go.disabled = true;
-        go.textContent = 'Checking…';
-        const r = await window.themoonSetup.test(input.value);
-        if (r.ok) {
-          go.textContent = 'Connecting to ' + r.appName + '…';
-          window.themoonSetup.save(r.origin);
-        } else {
-          error.textContent = r.error;
-          go.disabled = false;
-          go.textContent = 'Connect';
+      const button = document.getElementById('retry');
+      let busy = false;
+      async function retry(byHand) {
+        if (busy) return;
+        busy = true;
+        if (byHand) {
+          button.disabled = true;
+          button.textContent = 'Trying…';
         }
-      });
+        const back = await window.themoonOffline.retry().catch(() => false);
+        if (back) return; // TheMoon is opening
+        busy = false;
+        button.disabled = false;
+        button.textContent = byHand ? 'Still can’t reach it. Try again' : 'Try again';
+      }
+      button.addEventListener('click', () => retry(true));
+      window.addEventListener('online', () => retry(false));
+      setInterval(() => retry(false), 5000);
     </script>
   </body>
 </html>

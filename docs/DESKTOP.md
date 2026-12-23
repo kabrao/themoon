@@ -7,7 +7,9 @@ The desktop app is the same TheMoon you get in the browser, in its own window, p
 - "Start when I log in"
 - its own screen share picker, and on Windows you can share your computer's sound with your screen
 
-It doesn't contain any server. The first time you open it, it asks for your server's address (like `themoon.duckdns.org`). To switch servers later, right-click the tray icon and pick **Change server…**.
+It opens https://themooon.duckdns.org by itself, so nobody has to type an address. The address is `HOME_SERVER` in `desktop/main.js`: change it there if you run your own TheMoon and build your own app. To try the app against another server without a build, start it with `THEMOON_URL` set (for example `THEMOON_URL=http://localhost:3000`).
+
+If the server can't be reached, the app says so and opens TheMoon as soon as it answers again.
 
 ## Windows
 
