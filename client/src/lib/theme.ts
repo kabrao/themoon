@@ -98,7 +98,7 @@ export const THEMES: Theme[] = [
     description: 'The last light over a desert, right before the stars. Plum shadows and one peach glow.',
     rooms: 'halos',
     behind: 'photo',
-    credit: 'Dusk: ESO (CC BY 4.0)',
+    credit: 'Dusk: P. Horálek/ESO (CC BY 4.0)',
     moon: 'dusk',
     band: '#0d0a16',
     buttons: 'night',

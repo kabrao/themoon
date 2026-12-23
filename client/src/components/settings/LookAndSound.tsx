@@ -91,7 +91,7 @@ export function ThemePicker() {
         );
       })}
     </div>
-    <p className="text-[12.5px] text-shade mt-3">Photos. {THEMES.flatMap((t) => t.credit ?? []).join('. ')}.</p>
+    <p className="text-[12.5px] text-shade mt-3">Photos, cropped and recolored. {THEMES.flatMap((t) => t.credit ?? []).join('. ')}.</p>
     </>
   );
 }
