@@ -65,7 +65,7 @@ def orbit():
     a *= smooth(330 / 1740, 0.36, x)[..., None]
     a = curve(a, 0.95, 1.12, 1.0)
     land = smooth(0.24, 0.42, y)
-    veil = (1 - 0.62 * land) * (0.34 + 0.66 * smooth(0.3, 0.56, x)) * (1 - 0.45 * smooth(0.8, 1, y))
+    veil = (1 - 0.62 * land) * (0.22 + 0.78 * smooth(0.33, 0.62, x)) * (1 - 0.45 * smooth(0.8, 1, y))
     a = a * veil[..., None]
     a += np.array((0.010, 0.018, 0.024), np.float32) * (1 - a)
     save(a, "orbit")

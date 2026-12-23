@@ -8,9 +8,9 @@
   color-scheme: dark;
   --color-night-0: #0e0f12;
   --color-night-1: #15161a;
-  --color-night-2: #1c1e23;
-  --color-night-3: #24262c;
-  --color-night-4: #2e3038;
+  --color-night-2: #202228;
+  --color-night-3: #292b32;
+  --color-night-4: #33353e;
   --color-night-5: #3d404a;
   --color-night-6: #5a5e6b;
   --color-dusk-0: #0e0f12;
@@ -18,27 +18,27 @@
   --color-regolith: #eceef2;
   --color-dust: #b3b7c1;
   --color-shade: #969ba8;
-  --color-moon: #8fb2f7;
-  --color-moon-hi: #dfe8fb;
-  --color-moon-lo: #7299e6;
+  --color-moon: #9cc6f2;
+  --color-moon-hi: #e3f0fc;
+  --color-moon-lo: #78abdf;
   --color-gold: #e6b765;
-  --color-sky: #8fb2f7;
+  --color-sky: #9cc6f2;
   --color-lilac: #bcb0f5;
   --color-mint: #6cc9a4;
   --color-amber: #e8ad5c;
   --color-rose: #f0707f;
   --color-rose-lo: #cf4a5b;
-  --color-badge: #8fb2f7;
+  --color-badge: #9cc6f2;
   --color-badge-ink: #0c1322;
   --color-white: #ffffff;
-  --accent-rgb: 143 178 247;
-  --accent-glow: rgb(143 178 247 / 0.2);
+  --accent-rgb: 156 198 242;
+  --accent-glow: rgb(156 198 242 / 0.2);
   --gold-rgb: 230 183 101;
-  --glass-bg: rgb(36 38 44 / 0.98);
+  --glass-bg: rgb(41 43 50 / 0.98);
   --line: rgb(255 255 255 / 0.09);
   --line-strong: rgb(255 255 255 / 0.17);
-  --mention-fg: #cddcfd;
-  --mention-bg: rgb(143 178 247 / 0.16);
+  --mention-fg: #d3e6fa;
+  --mention-bg: rgb(156 198 242 / 0.16);
   --mention-me-fg: #f7dda6;
   --mention-me-bg: rgb(230 183 101 / 0.2);
   --mention-wash-rgb: 230 183 101;
@@ -58,7 +58,7 @@
   --av-filter: none;
   --grain: 0;
   --card-bg: var(--color-night-2);
-  --card-edge: inset 0 0 0 1px rgb(255 255 255 / 0.055);
+  --card-edge: inset 0 0 0 1px rgb(255 255 255 / 0.085);
   --card-shadow: 0 0 #0000;
   --shadow-rise: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 14px 36px -10px rgb(0 0 0 / 0.6);
@@ -75,7 +75,7 @@
   --color-night-4: #1f1f21;
   --color-night-5: #303033;
   --color-night-6: #4e4e52;
-  --color-dusk-0: #000000;
+  --color-dusk-0: #111112;
   --color-ink: #0c0b0a;
   --color-regolith: #f2f1ef;
   --color-dust: #b5b3af;
@@ -292,6 +292,11 @@
   --mention-me-fg: #6b3507;
   --mention-me-bg: rgb(214 146 44 / 0.3);
   --mention-wash-rgb: 206 142 48;
+  /* printed forms have square corners */
+  --radius-chip: 3px;
+  --radius-control: 5px;
+  --radius-card: 6px;
+  --radius-sheet: 8px;
   --sig-l: 0.43;
   --sig-c: 0.1;
   --tab-surf: var(--color-night-1);
@@ -348,7 +353,30 @@ html:is([data-theme='orbit'], [data-theme='dusk']) body,
 }
 /* the photo is already dark where the words are (client/scripts/theme-photos); a chat needs a veil too */
 :is([data-theme='orbit'], [data-theme='dusk']) main.sky {
-  background: linear-gradient(90deg, rgb(var(--veil) / 0.66), rgb(var(--veil) / 0.86) 20%, rgb(var(--veil) / 0.86) 80%, rgb(var(--veil) / 0.66));
+  /* the tab's color fades down over the whole width here, not only behind the chat's own header */
+  background:
+    linear-gradient(180deg, var(--tab-surf), transparent 110px),
+    linear-gradient(90deg, rgb(var(--veil) / 0.66), rgb(var(--veil) / 0.86) 20%, rgb(var(--veil) / 0.86) 80%, rgb(var(--veil) / 0.66));
+}
+:is([data-theme='orbit'], [data-theme='dusk']) main.sky .chat-head {
+  background-image: none;
+}
+/* small words sit straight on the photo: a step brighter than in the rest of the app */
+[data-theme='orbit'] .home-stage {
+  --color-shade: #a3b4b2;
+  --color-dust: #bccbc9;
+}
+[data-theme='dusk'] .home-stage {
+  --color-shade: #c2b7ca;
+  --color-dust: #d6cbdb;
+}
+:is([data-theme='orbit'], [data-theme='dusk']) .home-sub {
+  color: var(--color-regolith);
+  text-shadow: 0 0 6px rgb(var(--veil) / 0.95), 0 0 16px rgb(var(--veil) / 0.9);
+}
+/* the sunset is one smooth sweep, where a shade behind a name shows as a smudge */
+[data-theme='dusk'] .halo-room .halo-light {
+  opacity: 0.45;
 }
 :is([data-theme='orbit'], [data-theme='dusk']) .chat-side-card {
   --board-bg: color-mix(in oklab, var(--color-night-2) 86%, transparent);
@@ -376,10 +404,6 @@ html:is([data-theme='orbit'], [data-theme='dusk']) body,
   .ls-base[data-pic='dusk'] {
     object-position: 62% 0;
   }
-  :is([data-theme='orbit'], [data-theme='dusk']) .home-sub {
-    color: var(--color-regolith);
-    text-shadow: 0 0 6px rgb(var(--veil) / 0.95), 0 0 16px rgb(var(--veil) / 0.9);
-  }
   :is([data-theme='orbit'], [data-theme='dusk']) main.sky {
     background: rgb(var(--veil) / 0.86);
   }
@@ -406,7 +430,7 @@ html:is([data-theme='orbit'], [data-theme='dusk']) body,
   left: 0;
   top: 0;
   /* the picture is wider than the disc in its middle (the disc is 47% of it) */
-  transform: translate(-50%, -56%) scale(2.42);
+  transform: translate(-50%, -56%) scale(2.55);
   pointer-events: none;
   background: url('/themes/corona.avif') center / 100% 100% no-repeat;
 }
@@ -465,7 +489,16 @@ html:is([data-theme='orbit'], [data-theme='dusk']) body,
 :is([data-theme='almanac'], [data-theme='simple-dark']) .btn-moon {
   box-shadow: none;
 }
-/* printed forms have square corners */
+/* no lit rims on flat ink */
+:is([data-theme='almanac'], [data-theme='simple-dark']) .btn-moon::before {
+  display: none;
+}
+[data-theme='almanac'] .composer-box {
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+[data-theme='almanac'] :is(.msg-mention, .msg-mention:hover) {
+  background: rgb(var(--mention-wash-rgb) / 0.17);
+}
 [data-theme='almanac'] :is(.btn-moon, .ghost-pill, .home-find, .keycap) {
   border-radius: 5px;
 }
@@ -529,4 +562,22 @@ html:is([data-theme='orbit'], [data-theme='dusk']) body,
 .studio-stage:is([data-theme='simple-dark'], [data-theme='eclipse']),
 :root:is([data-theme='simple-dark'], [data-theme='eclipse']) .studio-stage:not([data-theme]) {
   background: var(--color-night-1);
+}
+
+/* Eclipse's idea goes into a room you haven't joined too: the corona burns behind its moon */
+[data-theme='eclipse'] .room-lobby-moon {
+  position: relative;
+  margin-bottom: 20px;
+}
+[data-theme='eclipse'] .room-lobby-moon::before {
+  content: '';
+  position: absolute;
+  inset: -56%;
+  pointer-events: none;
+  /* the picture's black adds nothing to what's under it, only its light does */
+  mix-blend-mode: screen;
+  background: url('/themes/corona.avif') center / 100% 100% no-repeat;
+}
+[data-theme='eclipse'] .room-lobby-moon > img {
+  position: relative;
 }

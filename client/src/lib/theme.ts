@@ -78,7 +78,7 @@ export const THEMES: Theme[] = [
     rooms: 'halos',
     credit: 'Eclipse: ESO/P. Horálek (CC BY 4.0)',
     moon: 'eclipse',
-    band: '#000000',
+    band: '#111112',
     buttons: 'night',
   },
   {

@@ -11,6 +11,13 @@ A theme is a whole look, not a palette: it changes how home is laid out (halos o
 | **Cinematic night** (default) | `night` | A photo-like night sky: deep blue-black, a faint Milky Way, fine stars, film grain, silver moonlight from the moon's side. Muted silver text. | Soft halos of light with faces and name tags on a hairline orbit (`home/HaloRooms.tsx`) |
 | **Quiet luxury** | `luxe` | Warm charcoal ink, one soft gold light from the top right, almost no sky. Upright editorial serif headings, generous spacing. | Glass cards: faces, names, who's talking, Join (`home/RoomCards.tsx`) |
 | **Simple** | `simple` | Light and plain, a twilight-ink blue accent (`#2b4a8b`), clean amber for gold (`#985809`), teal-green live (`#096c53`), no sky. | Cards, on white |
+| **Simple dark** | `simple-dark` | Simple with the lights off: neutral graphite, one pale blue (`#9cc6f2`), flat, no sky, keeps still. | Cards |
+| **Eclipse** | `eclipse` | True black, the corona's white, copper for what's waiting for you. | Halos; the busiest room sits inside a real photo of the eclipsed sun |
+| **From orbit** | `orbit` | Europe's city lights under an aurora, from the space station. Near-black teal, aurora green. | Halos over the photo |
+| **Dusk** | `dusk` | The last light over a desert. Plum surfaces, one peach. | Halos over the photo |
+| **Almanac** | `almanac` | A printed page: grey-green paper, green-black ink, rules instead of boxes, square corners, upright serif. Light, keeps still. | Ruled entries |
+
+The last five are in `client/src/styles/themes.css`. What a theme *does* (light, keeps still, halos or cards, live sky or photo, which moon) is set once in `THEMES` in `lib/theme.ts`; components ask for the trait (`useTheme().rooms`) and never name a theme. Photos: `client/public/themes` (credits there and under the theme picker), made by `client/scripts/theme-photos/grade.py`. To take a theme out, delete its entry in `THEMES`: saved picks fall back to Cinematic night. The desktop app only knows three window button colors, so each new theme asks for the nearest one (`buttons`) and its band eases into it.
 
 The first dark theme's id was `signal` (and later the twilight look); saved `signal` (or anything unknown) becomes Cinematic night (`lib/prefs.ts`). The desktop app's window buttons follow the theme: the page sends its id over `app:theme`, `desktop/main.js` has a `TITLE_BAR_COLORS` entry per theme (the color of `dusk-0`).
 
