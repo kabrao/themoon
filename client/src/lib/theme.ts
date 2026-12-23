@@ -18,9 +18,11 @@ export interface Theme {
   still?: boolean;
   /** how home draws live rooms */
   rooms: 'halos' | 'cards';
-  /** what's behind the whole app: the live night sky, or one still picture, on home only (public/themes) */
-  behind?: 'live-sky' | 'photo';
-  /** the photo's credit, shown under the theme picker */
+  /** what's behind the whole app: the live night sky, or a living scene, on home only (components/sky/scene) */
+  behind?: 'live-sky' | 'scene';
+  /** there's ground along the bottom of home with things happening on it: rooms sit higher */
+  ground?: boolean;
+  /** the scene's credit, shown under the theme picker */
   credit?: string;
   /** the app's mark: how the moon is finished, or the Earth where you're standing on the moon */
   moon: MoonLook | 'earth';
@@ -75,20 +77,20 @@ export const THEMES: Theme[] = [
   {
     id: 'blackhole',
     name: 'Black hole',
-    description: 'Gravity bends the light of a burning disc right around the dark. The busiest room sits in the middle of it.',
+    description: 'You’re floating in front of a black hole while its disc of light turns. Every live room is a small spacecraft.',
     rooms: 'halos',
-    behind: 'photo',
+    behind: 'scene',
     moon: 'blackhole',
-    band: '#040302',
+    band: '#040305',
     buttons: 'night',
   },
   {
     id: 'orbit',
     name: 'From orbit',
-    description: 'Europe’s city lights under a red and green aurora, below you, photographed from the space station.',
+    description: 'The Earth turns below you at night: city lights, clouds and northern lights, from Morocco to Québec and on around.',
     rooms: 'halos',
-    behind: 'photo',
-    credit: 'From orbit: NASA/Chris Williams',
+    behind: 'scene',
+    credit: 'From orbit: Solar System Scope (CC BY 4.0) and NASA',
     moon: 'orbit',
     band: '#030607',
     buttons: 'night',
@@ -96,10 +98,11 @@ export const THEMES: Theme[] = [
   {
     id: 'landing',
     name: 'Moon landing',
-    description: 'You’re standing on the moon with Apollo 17: the lander, the rover, and the Earth where the moon would be.',
+    description: 'You’re standing on the moon, looking around. Friends who are online walk about in their own color, and wave.',
     rooms: 'halos',
-    behind: 'photo',
-    credit: 'Moon landing: NASA (Apollo 17 and Apollo 11)',
+    behind: 'scene',
+    ground: true,
+    credit: 'Moon landing: NASA (Apollo 14, Blue Marble), clouds by Solar System Scope (CC BY 4.0)',
     moon: 'earth',
     band: '#060607',
     buttons: 'night',

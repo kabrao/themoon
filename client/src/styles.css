@@ -835,7 +835,9 @@ button:disabled {
   }
 }
 .view-in {
-  animation: view-in 0.24s var(--ease-glide) both;
+  /* not "both": holding the last frame keeps a layer around for good, and Chromium then leaves the
+     bottom of the canvas behind it unpainted */
+  animation: view-in 0.24s var(--ease-glide) backwards;
 }
 .tune-in {
   animation: tune-in 0.16s var(--ease-glide) both;

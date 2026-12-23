@@ -26,6 +26,8 @@ export default defineConfig({
       output: {
         advancedChunks: {
           groups: [
+            // only the living themes need it, so only they load it
+            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 },
             { name: 'livekit', test: /node_modules[\/](livekit-client|@livekit)[\/]/, priority: 2 },
             { name: 'vendor', test: /node_modules[\/]/, priority: 1 },
           ],

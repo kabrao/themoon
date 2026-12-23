@@ -1,17 +1,21 @@
-# Pictures behind the picture themes
+# What the living themes are made of
 
-They show on home only. The photos are made from the originals by `client/scripts/theme-photos/grade.py`.
+Black hole, From orbit and Moon landing are drawn live (`client/src/components/sky/scene`), on home only.
 
-- orbit-*: "Red, Green Light Show", ISS photo iss074e0150285, January 19, 2026. Credit: NASA/Chris Williams.
-  Cropped and darkened; black and faint stars were added above it, and the lens's own green dots were taken out.
-- landing-*: Apollo 17's landing site, AS17-134-20435, December 1972. Credit: NASA. Cropped and darkened,
-  black added above and on the left, the film's green cast and the camera's measuring crosses taken out.
-- earthrise.webp: the Earth cut out of Apollo 11's AS11-44-6552 (July 1969), turned. Credit: NASA. It's a
-  different mission's photo placed in Apollo 17's sky, so the scene is a montage, not one photo.
+- moon-ground.avif, moon-lander.webp: Apollo 14's landing site, all the way round, February 1971
+  (jsc2007e045377). Credit: NASA. Made by `client/scripts/theme-photos/panorama.py`: skyline straightened,
+  the part around the sun left out, the photo's two ends joined, darkened.
+  The astronauts and the rover are our own 3D shapes, after the Apollo suits and the Lunar Roving Vehicle
+  (which flew on Apollo 15 to 17, so it's not a picture of Apollo 14's real day).
+- earth-day.avif: the Blue Marble. Credit: NASA. With the clouds below laid over it.
+- earth-lights.avif, clouds.avif: the Earth's city lights and clouds, by Solar System Scope
+  (https://www.solarsystemscope.com/textures/), from NASA data, under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Changed: made smaller, only the lights' brightness kept.
 - earth.webp: "The Blue Marble", Apollo 17's AS17-148-22727. Credit: NASA. Cut out and made smaller.
-- blackhole-* and hole-*: our own pictures, computed by `client/scripts/black-hole` from the physics of light
-  near a black hole. Nothing in them comes from a film or a photo.
+- *-1920.avif and *-thumb.webp: stills of the scenes themselves, shown while a scene loads, where there's no
+  WebGL, and in Settings.
+- The black hole and the spacecraft are our own, computed in the app. Nothing in them comes from a film.
 
 NASA says its images generally aren't subject to copyright in the US and asks to be named as the source
-(https://www.nasa.gov/nasa-brand-center/images-and-media/). The credit is under the theme picker in Settings.
-Don't suggest that NASA endorses the app.
+(https://www.nasa.gov/nasa-brand-center/images-and-media/). The credits are under the theme picker in
+Settings and must stay there. Don't suggest that NASA endorses the app.

@@ -74,14 +74,14 @@ const LOOKS: Record<MoonLook, Look> = {
     darkSeas: 0.35,
     darkAlpha: 1,
   },
-  // Black hole: lit by the disc, warm cream over deep brown seas
+  // Black hole: lit by the disc, pearl over dusk-violet seas
   blackhole: {
-    ramp: [[0, [8, 5, 2]], [0.3, [78, 54, 32]], [0.58, [164, 124, 82]], [0.82, [230, 192, 144]], [1, [255, 238, 212]]],
+    ramp: [[0, [6, 5, 8]], [0.3, [66, 58, 66]], [0.58, [150, 134, 132]], [0.82, [222, 204, 190]], [1, [255, 246, 234]]],
     contrast: 1.25,
     emboss: 0,
     limb: 0.26,
     outline: null,
-    dark: [22, 15, 9],
+    dark: [18, 15, 20],
     darkSeas: 0.8,
     darkAlpha: 0.9,
   },

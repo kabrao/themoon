@@ -65,45 +65,45 @@
   --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.08), 0 36px 90px -20px rgb(0 0 0 / 0.75);
 }
 
-/* Black hole: black with a little of the disc's warmth in it, cream light, and one hot amber */
+/* Black hole: violet-black, and the pearl light of the disc */
 [data-theme='blackhole'] {
   color-scheme: dark;
-  --color-night-0: #040302;
-  --color-night-1: #070605;
-  --color-night-2: #100d0a;
-  --color-night-3: #1a1611;
-  --color-night-4: #262019;
-  --color-night-5: #393026;
-  --color-night-6: #5b4e40;
-  --color-dusk-0: #040302;
+  --color-night-0: #040305;
+  --color-night-1: #070609;
+  --color-night-2: #100e13;
+  --color-night-3: #1a171f;
+  --color-night-4: #26222c;
+  --color-night-5: #38333f;
+  --color-night-6: #5a5360;
+  --color-dusk-0: #040305;
   --color-ink: #1d1005;
-  --color-regolith: #f6f0e8;
-  --color-dust: #c0b5a6;
-  --color-shade: #9f9384;
-  --color-moon: #ffdcb0;
-  --color-moon-hi: #fff1dd;
-  --color-moon-lo: #e0b888;
-  --color-gold: #ffb35c;
+  --color-regolith: #f5f1ee;
+  --color-dust: #beb6b6;
+  --color-shade: #9c9399;
+  --color-moon: #f6e0c8;
+  --color-moon-hi: #fff6ec;
+  --color-moon-lo: #d3bba2;
+  --color-gold: #f6d8b8;
   --color-sky: #a9c1e8;
   --color-lilac: #cbc0e8;
   --color-mint: #8fd0b4;
   --color-amber: #ecae6c;
   --color-rose: #ec6a6a;
   --color-rose-lo: #c94c4c;
-  --color-badge: #ffb35c;
+  --color-badge: #f6d8b8;
   --color-badge-ink: #1f1003;
   --color-white: #ffffff;
-  --accent-rgb: 255 220 176;
-  --accent-glow: rgb(255 179 92 / 0.3);
-  --gold-rgb: 255 179 92;
-  --glass-bg: rgb(20 17 13 / 0.98);
+  --accent-rgb: 246 224 200;
+  --accent-glow: rgb(246 216 184 / 0.3);
+  --gold-rgb: 246 216 184;
+  --glass-bg: rgb(20 18 24 / 0.98);
   --line: rgb(255 232 204 / 0.1);
   --line-strong: rgb(255 232 204 / 0.19);
   --mention-fg: #fbe6cb;
   --mention-bg: rgb(255 220 176 / 0.15);
-  --mention-me-fg: #ffd9a6;
-  --mention-me-bg: rgb(255 179 92 / 0.22);
-  --mention-wash-rgb: 255 168 84;
+  --mention-me-fg: #fde3c6;
+  --mention-me-bg: rgb(246 216 184 / 0.22);
+  --mention-wash-rgb: 240 196 150;
   --sig-l: 0.81;
   --sig-c: 0.085;
   --tab-surf: var(--color-night-1);
@@ -115,11 +115,11 @@
   --orbit-front: rgb(255 214 164 / 0.5);
   --face-ring: rgb(255 232 204 / 0.34);
   --talk-ring: rgb(255 214 164 / 0.95);
-  --talk-glow: rgb(255 179 92 / 0.45);
-  --moon-glow: rgb(255 190 120 / 0.2);
+  --talk-glow: rgb(246 216 184 / 0.45);
+  --moon-glow: rgb(246 220 196 / 0.2);
   --av-filter: saturate(0.88);
   --grain: 0;
-  --veil: 4 3 2;
+  --veil: 4 3 6;
   --card-bg: var(--color-night-2);
   --card-edge: inset 0 0 0 1px rgb(255 255 255 / 0.08);
   --card-shadow: 0 0 #0000;
@@ -375,8 +375,8 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
 }
 /* small words sit straight on the picture: a step brighter than in the rest of the app */
 [data-theme='blackhole'] .home-stage {
-  --color-shade: #b5a998;
-  --color-dust: #cfc4b4;
+  --color-shade: #b3abb0;
+  --color-dust: #cdc6c6;
 }
 [data-theme='orbit'] .home-stage {
   --color-shade: #a3b4b2;
@@ -398,21 +398,7 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
   display: none;
 }
 
-/* ------------------------------------------------------------------ Black hole: the busiest room is inside it */
-.halo-hole {
-  display: none;
-}
-[data-theme='blackhole'] .halo-room:is(.is-key, .is-quiet) .halo-hole {
-  display: block;
-  position: absolute;
-  left: 0;
-  top: 0;
-  aspect-ratio: 8 / 5;
-  /* the name sits in the dark above the disc, and the disc runs under it, where the faces are */
-  transform: translate(-50%, -45%);
-  pointer-events: none;
-  background: url('/themes/hole-2880.avif') center / 100% 100% no-repeat;
-}
+/* ------------------------------------------------------------------ Black hole: the busiest room is in front of the dark */
 /* the disc is this room's orbit */
 [data-theme='blackhole'] .halo-room:is(.is-key, .is-quiet) .halo-orbit {
   display: none;
@@ -429,65 +415,20 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
   white-space: normal;
   text-wrap: balance;
 }
-.ls-hole {
-  display: none;
-}
-@media (max-width: 767px) {
-  .ls-hole {
-    display: block;
-    position: absolute;
-    left: 50%;
-    bottom: -4vh;
-    width: 230vw;
-    aspect-ratio: 8 / 5;
-    transform: translateX(-50%);
-    background: url('/themes/hole-1440.avif') center / 100% 100% no-repeat;
-  }
-}
 /* names and small words can land on the disc's light: they carry their own dark */
-[data-theme='blackhole'] .halo-room:is(.is-key, .is-quiet) .halo-tag {
+:is([data-theme='blackhole'], [data-theme='orbit']) .halo-tag {
   top: calc(100% + 5px);
   padding: 1px 8px;
   border-radius: 9999px;
   color: var(--color-regolith);
-  background: rgb(4 3 2 / 0.72);
+  background: rgb(var(--veil) / 0.66);
 }
-:is([data-theme='blackhole'], [data-theme='landing']) .halo-under small {
+:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .halo-under small {
   padding: 2px 10px;
   border-radius: 9999px;
   background: rgb(var(--veil) / 0.72);
 }
 
-/* ------------------------------------------------------------------ the land is along the bottom: keep it in view */
-.ls-base:is([data-pic='orbit'], [data-pic='landing']) {
-  object-position: 50% 100%;
-}
-@media (max-width: 767px) {
-  /* the lander to the left of the button, the astronaut to the right */
-  .ls-base[data-pic='landing'] {
-    object-position: 57% 100%;
-  }
-}
-/* the Earth, where the moon would be */
-.ls-earth {
-  position: absolute;
-  left: 52%;
-  top: 12.5%;
-  width: max(56px, 4.4vw);
-  transform: translateX(-50%);
-}
-@media (max-width: 1179px) {
-  .ls-earth {
-    left: 90%;
-    top: 84px;
-  }
-}
-@media (max-width: 767px) {
-  /* no empty sky up there on a phone */
-  .ls-earth {
-    display: none;
-  }
-}
 /* Moon landing has no moon by the greeting, so everything on the left starts on one line */
 @media (min-width: 768px) {
   [data-theme='landing'] .home-stage {
@@ -587,4 +528,42 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
 .studio-stage:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']),
 :root:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .studio-stage:not([data-theme]) {
   background: var(--color-night-1);
+}
+
+/* ------------------------------------------------------------------ the living scenes (components/sky/scene) */
+.ls-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.ls-scene[data-ready] {
+  opacity: 1;
+}
+.scene-cv {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* a friend's name over their astronaut, while they wave */
+.scene-tags span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 9px;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-regolith);
+  background: rgb(var(--veil) / 0.62);
+}
+/* the chats' side of the picture is dimmed, so names and messages read whatever wanders by */
+@media (min-width: 768px) {
+  [data-theme='landing'] .ls-scene::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgb(var(--veil) / 0.8), rgb(var(--veil) / 0.74) 26%, rgb(var(--veil) / 0) 46%);
+  }
 }
