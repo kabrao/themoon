@@ -454,6 +454,7 @@ function micError(err: unknown): string {
 
 function wireRoom(r: Room, channelId: string) {
   r.on(RoomEvent.TrackSubscribed, (track, pub, p) => {
+    if (track.source === Track.Source.ScreenShare) sharpStream(track);
     attachAudio(track, pub, p);
     bump();
   })
@@ -942,8 +943,10 @@ function screenVideoOptions(t: LocalTrack, q: { width: number; height: number; f
     // (5 to 16 Mbps) fell all the way to 360p and stayed there. A 720p copy in the middle catches them.
     screenShareSimulcastLayers: gpu ? gpuLayers(capturedSize(t, q), q.fps) : screenLayers(capturedSize(t, q), q.fps),
     simulcast: gpu ? capturedSize(t, q) >= 900 : true,
-    // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games).
-    degradationPreference: (q.fps >= 60 ? 'balanced' : 'maintain-resolution') as RTCDegradationPreference,
+    // When bandwidth gets tight, drop frames before dropping sharpness (except for 60 fps games). On the
+    // graphics card, 60 fps holds its frame rate: the steadiest in the Dec 23 test (never under 56 fps,
+    // no freezes, against 3 freezes with 'balanced').
+    degradationPreference: (q.fps >= 60 ? (gpu ? 'maintain-framerate' : 'balanced') : 'maintain-resolution') as RTCDegradationPreference,
     videoCodec: (gpu ? 'h264' : 'vp8') as 'h264' | 'vp8',
     // Friends whose app can't play H.264 get a VP8 copy (LiveKit's backup codec).
     ...(gpu ? { backupCodec: { codec: 'vp8' as const } } : {}),
@@ -1019,9 +1022,23 @@ async function finishScreenStop(r: Room) {
   bump();
 }
 
+/**
+ * A stream you watch gets its full-size copy. The room picks each video's copy by the size of its
+ * tile, which is right for cameras, but it handed a stream watched on a laptop (a tile under 1280 real
+ * pixels wide) the 720p copy at 30 fps: tested Dec 23 on kabra's PC, the sender was doing 1080p at 57
+ * fps the whole time. Counting each tile pixel as two still lets a small preview take the small copy.
+ */
+function sharpStream(track: Track) {
+  const t = track as unknown as { adaptiveStreamSettings?: { pixelDensity?: number | 'screen' } };
+  if (!t.adaptiveStreamSettings) return;
+  t.adaptiveStreamSettings = { ...t.adaptiveStreamSettings, pixelDensity: Math.max(2, window.devicePixelRatio || 1) };
+}
+
 /** For the graphics card: one 720p copy, nothing smaller (graphics cards refuse tiny sizes). */
+// The card has time to spare, so this copy keeps the stream's own frame rate (up to 60): a friend
+// on it still gets a smooth picture, only a smaller one.
 function gpuLayers(shortSide: number, fps: number) {
-  return shortSide >= 900 ? [new VideoPreset(1280, 720, fps >= 60 ? 2_000_000 : 1_500_000, Math.min(fps, 30))] : [];
+  return shortSide >= 900 ? [new VideoPreset(1280, 720, fps >= 60 ? 2_500_000 : 1_500_000, Math.min(fps, 60))] : [];
 }
 
 /** The short side of what's really captured (a window can be smaller than the size picked in settings). */
