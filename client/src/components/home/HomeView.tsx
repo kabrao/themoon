@@ -295,7 +295,7 @@ function MoonEmblem() {
   const fresh = toNew < 0.6 || toNew > 29 ? 'New moon tonight' : `New moon ${days(toNew)}`;
   return (
     <div className="moon-emblem" tabIndex={0} aria-describedby="moon-tip">
-      <MoonMark size={96} glow />
+      <MoonMark size={88} glow />
       <div id="moon-tip" role="tooltip" className="moon-tip">
         <p className="font-display text-[22px] leading-none text-regolith">{moonPhaseName(phase)}</p>
         <p className="text-[13px] text-dust mt-1.5">{lit}% lit tonight</p>

@@ -1523,8 +1523,6 @@ button:disabled {
 }
 .moon-emblem > img {
   position: relative;
-  width: 100%;
-  height: 100%;
 }
 @media (min-width: 768px) {
   .moon-emblem {

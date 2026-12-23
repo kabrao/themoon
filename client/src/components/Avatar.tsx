@@ -167,7 +167,8 @@ export function MoonMark({ size = 40, glow = false, phase }: { size?: number | s
       alt={`${moonPhaseName(p)}, ${Math.round(illum * 100)}% lit`}
       draggable={false}
       className={cn('moon-mark select-none', glow && 'is-glowing')}
-      style={{ width: size, height: size }}
+      // the height follows the width, so a narrower parent shrinks the moon instead of squashing it
+      style={{ width: size, height: 'auto', aspectRatio: 1 }}
     />
   );
 }

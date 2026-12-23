@@ -98,67 +98,99 @@ function render(M: Maps, S: number, step: number, tint: [number, number, number]
   if (!c) return null;
   const img = c.createImageData(S, S);
   const d = img.data;
+  // Each pixel averages n x n points. One point per pixel skips most of the map on a small moon,
+  // and what it happens to land on shows as noise.
+  const n = Math.min(4, Math.max(2, Math.round(380 / S)));
+  const N = S * n;
   // the sun: 0 new, 0.25 first quarter (lit on the right, as seen from the north), 0.5 full
   const ph = ((180 - step * 360) * Math.PI) / 180;
   const Lx = Math.sin(ph);
   const Lz = Math.cos(ph);
   const TAU = Math.PI * 2;
-  // relief strength and the step used to read slopes: about one map pixel of the elevation map
-  const du = 1 / M.hw;
-  const dv = 1 / M.hh;
-  const k = 0.008 * M.hw; // elevation map units -> slope; tuned so mountains at the terminator read
+  // The step used to read slopes: one pixel of the elevation map, or of the moon where that's
+  // bigger, so a small moon shows broad relief instead of slopes finer than it can draw.
+  const du = Math.max(1 / M.hw, 1 / (Math.PI * S));
+  const dv = du * 2;
+  const k = 0.0045 / du; // elevation map units -> slope; tuned so mountains at the terminator read
   const w = 0.62; // how much of the light follows Lommel-Seeliger (flat full moon) vs Lambert
   const norm = 1 / Math.max(0.2, M.mean);
+  const px = [0, 0, 0, 0]; // the point just shaded: red, green, blue (0..255) and alpha (0..1)
+
+  const shade = (x: number, y: number, r2: number) => {
+    const X = x;
+    const Y = -y;
+    const Z = Math.sqrt(Math.max(0, 1 - r2));
+    const lon = Math.atan2(X, Z);
+    const lat = Math.asin(Math.max(-1, Math.min(1, Y)));
+    const u = 0.5 + lon / TAU;
+    const v = 0.5 - lat / Math.PI;
+    const g = sample(M.alb, M.aw, M.ah, u, v);
+    const mu0s = X * Lx + Z * Lz; // the smooth sphere, for a clean shadow line
+    // relief reads near the shadow line; under a high sun, rims cast almost no shadow
+    const relief = k * (0.25 + 0.75 * (1 - smooth(0.05, 0.6, mu0s)));
+    // slopes east and north from the elevation map
+    const cosLat = Math.sqrt(X * X + Z * Z) || 1e-6;
+    const cl = Math.max(0.15, cosLat);
+    const he = ((sample(M.hgt, M.hw, M.hh, u + du, v) - sample(M.hgt, M.hw, M.hh, u - du, v)) * relief) / cl;
+    const hn = (sample(M.hgt, M.hw, M.hh, u, v - dv) - sample(M.hgt, M.hw, M.hh, u, v + dv)) * relief;
+    const sl = X / cosLat;
+    const cn = Z / cosLat;
+    const sa = Y;
+    // east = (cos lon, 0, -sin lon); north = (-sin lat sin lon, cos lat, -sin lat cos lon)
+    const bz = he * sl + hn * sa * cn;
+    // Near the edge we look along the ground, so even a gentle slope could tip past facing us. No
+    // ground we can see faces away, and it came out as black specks. Ease the slope off as it
+    // gets close, so every point keeps facing us (nz stays above 0).
+    const ease = bz < 0 ? Z / (Z - bz + 1e-6) : 1;
+    let nx = X + (hn * sa * sl - he * cn) * ease;
+    let ny = Y - hn * cosLat * ease;
+    let nz = Z + bz * ease;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl;
+    ny /= nl;
+    nz /= nl;
+    const mu0 = Math.max(0, nx * Lx + nz * Lz);
+    const mu = Math.max(0.02, nz);
+    // high ground catches the sun a little past the shadow line, low ground loses it a little
+    // before, so the line is ragged like the real one instead of a ruler-straight cut
+    const hh = sample(M.hgt, M.hw, M.hh, u, v) - 0.5;
+    const lit = smooth(-0.03, 0.09, mu0s + hh * 0.22);
+    const light = ((w * (2 * mu0)) / (mu0 + mu) + (1 - w) * mu0) * lit;
+    const alb = Math.min(1.35, g * norm * 0.8);
+    const b = alb * Math.min(1.25, light);
+    // earthshine: the dark side keeps a faint blue-grey copy of the seas
+    const es = (1 - lit) * alb * 0.075;
+    px[0] = Math.min(255, tint[0] * b + es * 150);
+    px[1] = Math.min(255, tint[1] * b + es * 165);
+    px[2] = Math.min(255, tint[2] * b + es * 200);
+    px[3] = lit + (1 - lit) * 0.55;
+  };
+
   for (let j = 0; j < S; j++)
     for (let i = 0; i < S; i++) {
-      const x = ((i + 0.5) / S) * 2 - 1;
-      const y = ((j + 0.5) / S) * 2 - 1;
-      const r2 = x * x + y * y;
+      let R = 0;
+      let G = 0;
+      let B = 0;
+      let A = 0;
+      for (let q = 0; q < n; q++)
+        for (let p = 0; p < n; p++) {
+          const x = ((i * n + p + 0.5) / N) * 2 - 1;
+          const y = ((j * n + q + 0.5) / N) * 2 - 1;
+          const r2 = x * x + y * y;
+          if (r2 >= 1) continue; // off the disc: averaging in nothing is what smooths the edge
+          shade(x, y, r2);
+          // weigh colour by alpha, so see-through points don't darken their neighbours
+          R += px[0] * px[3];
+          G += px[1] * px[3];
+          B += px[2] * px[3];
+          A += px[3];
+        }
+      if (!A) continue;
       const o = (j * S + i) * 4;
-      const edge = Math.min(1, Math.max(0, ((1 - Math.sqrt(r2)) * S) / 2 + 0.5));
-      if (edge <= 0) {
-        d[o + 3] = 0;
-        continue;
-      }
-      const X = x;
-      const Y = -y;
-      const Z = Math.sqrt(Math.max(0, 1 - r2));
-      const lon = Math.atan2(X, Z);
-      const lat = Math.asin(Math.max(-1, Math.min(1, Y)));
-      const u = 0.5 + lon / TAU;
-      const v = 0.5 - lat / Math.PI;
-      const g = sample(M.alb, M.aw, M.ah, u, v);
-      // slopes east and north from the elevation map
-      const cl = Math.max(0.15, Math.cos(lat));
-      const he = (sample(M.hgt, M.hw, M.hh, u + du, v) - sample(M.hgt, M.hw, M.hh, u - du, v)) * k / cl;
-      const hn = (sample(M.hgt, M.hw, M.hh, u, v - dv) - sample(M.hgt, M.hw, M.hh, u, v + dv)) * k;
-      const sl = Math.sin(lon);
-      const cn = Math.cos(lon);
-      const sa = Math.sin(lat);
-      // east = (cos lon, 0, -sin lon); north = (-sin lat sin lon, cos lat, -sin lat cos lon)
-      let nx = X - he * cn + hn * sa * sl;
-      let ny = Y - hn * Math.cos(lat);
-      let nz = Z + he * sl + hn * sa * cn;
-      const nl = Math.hypot(nx, ny, nz) || 1;
-      nx /= nl;
-      ny /= nl;
-      nz /= nl;
-      const mu0 = Math.max(0, nx * Lx + nz * Lz);
-      const mu = Math.max(0.02, nz);
-      const mu0s = X * Lx + Z * Lz; // the smooth sphere, for a clean shadow line
-      // high ground catches the sun a little past the shadow line, low ground loses it a little
-      // before, so the line is ragged like the real one instead of a ruler-straight cut
-      const hh = sample(M.hgt, M.hw, M.hh, u, v) - 0.5;
-      const lit = smooth(-0.03, 0.09, mu0s + hh * 0.22);
-      const light = (w * (2 * mu0) / (mu0 + mu) + (1 - w) * mu0) * lit;
-      const alb = Math.min(1.35, g * norm * 0.8);
-      const b = alb * Math.min(1.25, light);
-      // earthshine: the dark side keeps a faint blue-grey copy of the seas
-      const es = (1 - lit) * alb * 0.075;
-      d[o] = Math.min(255, tint[0] * b + es * 150);
-      d[o + 1] = Math.min(255, tint[1] * b + es * 165);
-      d[o + 2] = Math.min(255, tint[2] * b + es * 200);
-      d[o + 3] = 255 * edge * (lit + (1 - lit) * 0.55);
+      d[o] = R / A;
+      d[o + 1] = G / A;
+      d[o + 2] = B / A;
+      d[o + 3] = (255 * A) / (n * n);
     }
   c.putImageData(img, 0, 0);
   return cv.toDataURL('image/png');
