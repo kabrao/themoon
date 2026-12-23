@@ -27,7 +27,7 @@ type Look = {
   darkAlpha: number;
 };
 
-export type MoonLook = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'eclipse' | 'orbit' | 'dusk' | 'almanac';
+export type MoonLook = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'almanac';
 
 const LOOKS: Record<MoonLook, Look> = {
   // Cinematic night: the moon as a long lens sees it, silver, with deep seas
@@ -74,16 +74,16 @@ const LOOKS: Record<MoonLook, Look> = {
     darkSeas: 0.35,
     darkAlpha: 1,
   },
-  // Eclipse: the copper the moon turns inside the Earth's shadow, from every sunset at once
-  eclipse: {
-    ramp: [[0, [12, 4, 2]], [0.3, [84, 32, 18]], [0.58, [164, 80, 48]], [0.82, [224, 142, 98]], [1, [255, 214, 178]]],
-    contrast: 1.2,
+  // Black hole: lit by the disc, warm cream over deep brown seas
+  blackhole: {
+    ramp: [[0, [8, 5, 2]], [0.3, [78, 54, 32]], [0.58, [164, 124, 82]], [0.82, [230, 192, 144]], [1, [255, 238, 212]]],
+    contrast: 1.25,
     emboss: 0,
-    limb: 0.34,
+    limb: 0.26,
     outline: null,
-    dark: [34, 14, 9],
+    dark: [22, 15, 9],
     darkSeas: 0.8,
-    darkAlpha: 1,
+    darkAlpha: 0.9,
   },
   // From orbit: sharp and cool, as it looks with no air in the way
   orbit: {
@@ -95,17 +95,6 @@ const LOOKS: Record<MoonLook, Look> = {
     dark: [10, 16, 17],
     darkSeas: 0.9,
     darkAlpha: 0.7,
-  },
-  // Dusk: low over the desert, warmed by the last light
-  dusk: {
-    ramp: [[0, [30, 20, 44]], [0.38, [118, 84, 110]], [0.66, [206, 156, 150]], [0.86, [244, 210, 190]], [1, [255, 242, 226]]],
-    contrast: 1.15,
-    emboss: 0,
-    limb: 0.16,
-    outline: null,
-    dark: [44, 34, 66],
-    darkSeas: 0.6,
-    darkAlpha: 0.6,
   },
   // Almanac: an engraving, dark green-black ink on paper
   almanac: {

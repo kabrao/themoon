@@ -1,7 +1,7 @@
 import { getPrefs, usePrefs } from './prefs';
 import type { MoonLook } from './moonPhoto';
 
-export type ThemeId = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'eclipse' | 'orbit' | 'dusk' | 'almanac';
+export type ThemeId = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'landing' | 'almanac';
 
 /**
  * A theme changes the whole look, not just colors. Colors and surfaces are in styles.css (the first
@@ -18,11 +18,12 @@ export interface Theme {
   still?: boolean;
   /** how home draws live rooms */
   rooms: 'halos' | 'cards';
-  /** what's behind the whole app: the live night sky, or one still photo (public/themes) */
+  /** what's behind the whole app: the live night sky, or one still picture, on home only (public/themes) */
   behind?: 'live-sky' | 'photo';
   /** the photo's credit, shown under the theme picker */
   credit?: string;
-  moon: MoonLook;
+  /** the app's mark: how the moon is finished, or the Earth where you're standing on the moon */
+  moon: MoonLook | 'earth';
   /** the top band (--color-dusk-0), for the browser's theme color */
   band: string;
   /** which of the desktop app's window button colors to ask for. Apps up to 1.12.2 know only these
@@ -72,19 +73,19 @@ export const THEMES: Theme[] = [
     buttons: 'night',
   },
   {
-    id: 'eclipse',
-    name: 'Eclipse',
-    description: 'Pure black, like the minutes when the moon covers the sun. The busiest room sits inside a real eclipse.',
+    id: 'blackhole',
+    name: 'Black hole',
+    description: 'Gravity bends the light of a burning disc right around the dark. The busiest room sits in the middle of it.',
     rooms: 'halos',
-    credit: 'Eclipse: ESO/P. Horálek (CC BY 4.0)',
-    moon: 'eclipse',
-    band: '#111112',
+    behind: 'photo',
+    moon: 'blackhole',
+    band: '#040302',
     buttons: 'night',
   },
   {
     id: 'orbit',
     name: 'From orbit',
-    description: 'Europe’s city lights under a red and green aurora, photographed from the space station.',
+    description: 'Europe’s city lights under a red and green aurora, below you, photographed from the space station.',
     rooms: 'halos',
     behind: 'photo',
     credit: 'From orbit: NASA/Chris Williams',
@@ -93,14 +94,14 @@ export const THEMES: Theme[] = [
     buttons: 'night',
   },
   {
-    id: 'dusk',
-    name: 'Dusk',
-    description: 'The last light over a desert, right before the stars. Plum shadows and one peach glow.',
+    id: 'landing',
+    name: 'Moon landing',
+    description: 'You’re standing on the moon with Apollo 17: the lander, the rover, and the Earth where the moon would be.',
     rooms: 'halos',
     behind: 'photo',
-    credit: 'Dusk: P. Horálek/ESO (CC BY 4.0)',
-    moon: 'dusk',
-    band: '#0d0a16',
+    credit: 'Moon landing: NASA (Apollo 17 and Apollo 11)',
+    moon: 'earth',
+    band: '#060607',
     buttons: 'night',
   },
   {

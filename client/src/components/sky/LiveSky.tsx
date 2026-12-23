@@ -29,20 +29,20 @@ export function LiveSky() {
   return null;
 }
 
-/** The photo themes: one still picture behind everything, tilted down a little inside a chat. */
+/** The photo themes: one still picture behind home. It fades out inside a chat, which is plain. */
 function Photo({ name }: { name: string }) {
   const place = useSkyMove((s) => s.place);
   const [ready, setReady] = useState(false);
-  const style = { '--pan-y': place === 'home' ? '0px' : 'calc(var(--tilt) * -1)', '--tilt': '24px', '--edge': '0px' } as CSSProperties;
+  const style = { '--pan-y': '0px', '--tilt': '0px', '--edge': '0px' } as CSSProperties;
   return (
-    <div className="live-sky" data-still="" style={style} aria-hidden>
+    <div className="live-sky" data-still="" data-photo="" data-away={place === 'home' ? undefined : ''} style={style} aria-hidden>
       <div className="ls-pan">
         <img
           className="ls-base"
           data-pic={name}
           src={`/themes/${name}-1920.avif`}
           srcSet={`/themes/${name}-1920.avif 1920w, /themes/${name}-3840.avif 3840w`}
-          sizes="max(100vw, calc(100vh * 16 / 9 + 43px))"
+          sizes="max(100vw, calc(100vh * 16 / 9))"
           alt=""
           decoding="async"
           draggable={false}
@@ -50,6 +50,9 @@ function Photo({ name }: { name: string }) {
           onLoad={() => setReady(true)}
         />
       </div>
+      {/* wider windows have it around the busiest room (HaloRooms); phones list rooms as rows, so it's down here */}
+      {name === 'blackhole' ? <span className="ls-hole" /> : null}
+      {name === 'landing' ? <img className="ls-earth" src="/themes/earthrise.webp" alt="" draggable={false} /> : null}
     </div>
   );
 }

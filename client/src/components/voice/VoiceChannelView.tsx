@@ -32,9 +32,7 @@ export function VoiceChannelView({ channel }: { channel: Channel }) {
           <Headphones size={26} />
         </span>
       ) : (
-        <span className="room-lobby-moon">
-          <MoonMark size={64} />
-        </span>
+        <MoonMark size={64} />
       )}
       <h2 className="font-display text-[34px] leading-tight font-semibold mt-5">{channel.name}</h2>
       {people.length ? (

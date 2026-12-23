@@ -21,7 +21,7 @@ function Preview({ id, moon, rooms }: Theme) {
       </span>
       <span className="tt-hero">
         <span className="tt-moon">
-          <MoonMark size={22} look={moon} />
+          {moon === 'earth' ? null : <MoonMark size={22} look={moon} />}
         </span>
         <span className="tt-title" />
       </span>
@@ -36,7 +36,6 @@ function Preview({ id, moon, rooms }: Theme) {
       {rooms === 'halos' ? (
         <span className="tt-halo">
           <span className="tt-glow" />
-          <span className="tt-eclipse" />
           <span className="tt-orbit" />
           {faces.map((i) => (
             <span key={i} className="tt-face" style={{ '--i': i } as React.CSSProperties} />
@@ -91,7 +90,7 @@ export function ThemePicker() {
         );
       })}
     </div>
-    <p className="text-[12.5px] text-shade mt-3">Photos, cropped and recolored. {THEMES.flatMap((t) => t.credit ?? []).join('. ')}.</p>
+    <p className="text-[12.5px] text-shade mt-3">Photos, cropped, combined and recolored. {THEMES.flatMap((t) => t.credit ?? []).join('. ')}.</p>
     </>
   );
 }

@@ -1,14 +1,17 @@
 """
 Turns the real photos behind the photo themes into backgrounds: dark where the words are, bright
-where nothing is. Sources and credits: client/public/themes/CREDITS.md. Needs numpy and Pillow 11.3+.
+where nothing is. Sources and credits: client/public/themes/CREDITS.md. Needs numpy, Pillow 11.3+
+and opencv-python-headless. (The black hole is drawn, not a photo: client/scripts/black-hole.)
 
-  mkdir /tmp/ph && cd /tmp/ph
-  curl -o orbit.jpg https://images-assets.nasa.gov/image/iss074e0150285/iss074e0150285~orig.jpg
-  curl -o dusk.jpg https://cdn.eso.org/images/large/potw1853a.jpg
-  curl -o corona.jpg https://cdn.eso.org/images/large/eso1912m.jpg
+  mkdir /tmp/ph && cd /tmp/ph && N=https://images-assets.nasa.gov/image
+  curl -o orbit.jpg $N/iss074e0150285/iss074e0150285~orig.jpg
+  curl -o landing.jpg $N/as17-134-20435/as17-134-20435~orig.jpg
+  curl -o earthrise.jpg $N/as11-44-6552/as11-44-6552~orig.jpg
+  curl -o earth.jpg $N/as17-148-22727/as17-148-22727~orig.jpg
   python3 grade.py /tmp/ph <repo>/client/public/themes
 """
 import sys
+import cv2
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -46,82 +49,124 @@ W, H = 3840, 2160
 
 
 def orbit():
-    # From orbit: Italy, the Adriatic and central Europe at night under a red and green aurora. The photo
-    # is black on its left, so more black is added there: the planet sits on the right, the list on the left.
+    # From orbit: Italy, the Adriatic and central Europe at night under a red and green aurora. The planet
+    # lies along the bottom, as it does out of the station's window, and the chats and rooms float in
+    # the black above it. The photo has too little sky for that, so black and faint stars are added on top.
     im = Image.open(f"{src}/orbit.jpg").convert("RGB")
-    k = im.width / 1500
-    wide = Image.new("RGB", (round(1800 * k), im.height))
-    wide.paste(im, (round(330 * k), 0))
-    im = wide.crop((0, round(10 * k), round(1740 * k), round(10 * k) + round(1740 * k * 9 / 16))).resize((W, H), Image.LANCZOS)
+    k = W * 1.06 / im.width
+    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     a = np.asarray(im, np.float32) / 255
-    y, x = grid(H, W)
     # the lens left a few green dots of its own over the land and a blur in the corner: take them out
+    y, x = grid(*a.shape[:2])
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     dots = ((g > 0.12) & (g > r * 1.45) & (g > b * 1.45) & ((y > 0.42) | ((y < 0.1) & (x < 0.4)))).astype(np.float32)
     m = Image.fromarray((dots * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.GaussianBlur(5))
     m = np.asarray(m, np.float32)[..., None] / 255
     a = a * (1 - m) + np.array((0.02, 0.02, 0.03), np.float32) * m
-    # the seam where black was added: ease the photo in
-    a *= smooth(330 / 1740, 0.36, x)[..., None]
-    a = curve(a, 0.95, 1.12, 1.0)
-    land = smooth(0.24, 0.42, y)
-    veil = (1 - 0.62 * land) * (0.22 + 0.78 * smooth(0.33, 0.62, x)) * (1 - 0.45 * smooth(0.8, 1, y))
-    a = a * veil[..., None]
-    a += np.array((0.010, 0.018, 0.024), np.float32) * (1 - a)
+    top = round(H * 0.765 - 0.168 * a.shape[0])  # how far down the photo goes: the aurora's crest is 17% down it
+    left = round(W * 0.03)
+    a = a * smooth(0, 0.05, y)[..., None]
+    full = np.zeros((H, W, 3), np.float32)
+    full[top:] = a[: H - top, left : left + W]
+    a = curve(full, 1.0, 1.1, 1.0)
+    y, x = grid(H, W)
+    a *= (1 - 0.35 * smooth(0.86, 1, y))[..., None]
+    # softer where the chats end and your spaces sit
+    a *= (0.42 + 0.58 * smooth(0.3, 0.52, x))[..., None]
+    a += stars(W, H, 1500, 5) * (1 - smooth(0.5, 0.66, y))[..., None] * 0.8
+    a += np.array((0.010, 0.015, 0.020), np.float32) * (1 - a)
     save(a, "orbit")
 
 
-def dusk():
-    # Dusk: the last light over the Atacama desert
-    im = Image.open(f"{src}/dusk.jpg").convert("RGB")
-    cw = round(im.height * 16 / 9)
-    im = im.crop((700, 0, 700 + cw, im.height)).resize((W, H), Image.LANCZOS)
-    a = np.asarray(im, np.float32) / 255
+def stars(w, h, n, seed):
+    g = np.random.default_rng(seed)
+    f = np.zeros((h, w, 3), np.float32)
+    for _ in range(n):
+        x, y, b = g.integers(6, w - 6), g.integers(6, h - 6), min(0.9, 0.09 + 0.045 * g.pareto(1.6))
+        yy, xx = np.mgrid[-4:5, -4:5]
+        s = 0.8 + 0.7 * b
+        f[y - 4 : y + 5, x - 4 : x + 5] += (b * np.exp(-(xx**2 + yy**2) / (2 * s * s)))[..., None]
+    return f
+
+
+def landing():
+    # Moon landing: Apollo 17's valley, with the lander, an astronaut and the rover.
+    # The photo sits low, so the ground is under everything and the sky (black by day, no air) is behind it.
+    im = cv2.imread(f"{src}/landing.jpg")
+    # the camera's glass plate had fine crosses on it, for measuring: they'd look like marks of the app's
+    mask = np.zeros(im.shape[:2], np.uint8)
+    grey_ = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+    thin = cv2.morphologyEx(grey_, cv2.MORPH_BLACKHAT, np.ones((17, 17), np.uint8)).astype(np.float32)
+    for cy in CROSS_Y:
+        for cx in CROSS_X:
+            n = 172 if (cx, cy) == (CROSS_X[2], CROSS_Y[2]) else 96
+            box = thin[cy - 40 : cy + 41, cx - 40 : cx + 41]
+            ey, ex = cy - 40 + int(np.argmax(box.mean(1))), cx - 40 + int(np.argmax(box.mean(0)))
+            cv2.line(mask, (ex - n, ey), (ex + n, ey), 255, 13)
+            cv2.line(mask, (ex, ey - n), (ex, ey + n), 255, 13)
+    # only over ground: the crosses can't be seen on black sky, and the skyline must stay as it is
+    ground = cv2.erode((cv2.medianBlur(grey_, 31) > 60).astype(np.uint8), np.ones((9, 9), np.uint8))
+    mask *= ground
+    im = cv2.inpaint(im, mask, 7, cv2.INPAINT_TELEA)
+    k = 0.92 * W / im.shape[1]
+    im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+    p = im[..., ::-1].astype(np.float32) / 255
+    # the ground is a neutral grey; age turned the film green. Gold foil and red fenders keep their colour
+    lum = (p @ np.array([0.2126, 0.7152, 0.0722], np.float32))[..., None]
+    mean = p[int(p.shape[0] * 0.42) : int(p.shape[0] * 0.5)].mean((0, 1))
+    p = p * (mean.mean() / mean)
+    warm = smooth(0.06, 0.18, p[..., 0] - p[..., 2])[..., None]
+    grey = lum * np.array((1.0, 0.985, 0.965), np.float32)
+    p = grey + (p - grey) * (0.12 + 1.0 * warm)
+    p = np.clip((p - 0.075) / 0.925, 0, 1)
+    left, top = round(0.13 * W), round(0.785 * H - 0.328 * p.shape[0])
+    a = np.zeros((H, W, 3), np.float32)
+    a[top:, left:] = p[: H - top, : W - left]
     y, x = grid(H, W)
-    lum = (a @ np.array([0.2126, 0.7152, 0.0722], np.float32))[..., None]
-    a = curve(a, 0.74, 1.3, 1.3)
-    # the brightest strip is nearly white in the photo, and white darkened is grey: let it keep the
-    # peach of the light around it
-    a = a * (1 - smooth(0.45, 0.85, lum) * (1 - np.array((1.08, 0.74, 0.62), np.float32)))
-    veil = (0.34 + 0.66 * smooth(0.2, 0.62, x + 0.05 * (0.5 - y))) * (1 - 0.35 * smooth(0.6, 1, y))
-    a = a * veil[..., None]
-    a += np.array((0.035, 0.026, 0.058), np.float32) * (1 - a)
-    save(a, "dusk")
+    a = curve(a, 1.05, 1.22, 1.0)
+    # the hill on the left goes into shade under the chats, and the ground gets darker toward us
+    low = smooth(0.6, 0.82, y)  # under the chats, so it can be light sooner
+    a *= (smooth(0.13, 0.27, x) * (0.10 + 0.90 * (smooth(0.36, 0.58, x) * (1 - low) + smooth(0.2, 0.42, x) * low)))[..., None]
+    a *= (1 - 0.62 * smooth(0.86, 1.0, y))[..., None]
+    a += np.array((0.016, 0.016, 0.017), np.float32) * (1 - a)
+    save(a, "landing")
 
 
-def corona():
-    # Eclipse: the sun's corona, cut square around the moon's black disc, which is exactly in the middle
-    im = Image.open(f"{src}/corona.jpg").convert("RGB")
+CROSS_X = [464, 1264, 2061, 2858, 3655]
+CROSS_Y = [450, 1214, 2017]
+EARTH = (1690, 1050, 2390, 1750)
+
+
+def earthrise():
+    # the Earth over the landing site, from Apollo 11's own photo of it over the moon. A picture of its
+    # own, so each window size can put it where there's room
+    e = Image.open(f"{src}/earthrise.jpg").convert("RGB").crop(EARTH).rotate(24, Image.BICUBIC)
+    e = np.asarray(e.resize((320, 320), Image.LANCZOS), np.float32) / 255
+    e = np.clip((e - 0.07) / 0.93, 0, 1)
+    al = smooth(0.0, 0.10, cv2.GaussianBlur(e.max(-1), (0, 0), 1.2))
+    y, x = grid(320, 320)
+    al *= 1 - smooth(0.46, 0.5, np.hypot(x - 0.5, y - 0.5))
+    Image.fromarray((np.dstack([e, al]) * 255 + 0.5).astype(np.uint8), "RGBA").save(f"{out}/earthrise.webp", quality=90)
+    # the drawing of this theme in Settings has it too
+    t = Image.open(f"{out}/landing-thumb.webp").convert("RGB")
+    s = Image.fromarray((np.dstack([e, al]) * 255 + 0.5).astype(np.uint8), "RGBA").resize((40, 40), Image.LANCZOS)
+    t.paste(s, (236, 40), s)
+    t.save(f"{out}/landing-thumb.webp", quality=84)
+
+
+def earth():
+    # the app's mark in Moon landing: from the moon, the round thing in the sky is the Earth
+    im = Image.open(f"{src}/earth.jpg").convert("RGB")
     a = np.asarray(im.convert("L"), np.float32)
-    # the disc: the dark circle whose edge is the brightest ring
-    best = None
-    sm = np.asarray(im.convert("L").resize((im.width // 8, im.height // 8), Image.BOX), np.float32)
-    t = np.linspace(0, 2 * np.pi, 120, endpoint=False)
-    for cx in range(300, 350, 1):
-        for cy in range(190, 235, 1):
-            for rad in range(88, 108, 1):
-                f = lambda q: sm[np.clip((cy + q * np.sin(t)).astype(int), 0, sm.shape[0] - 1), np.clip((cx + q * np.cos(t)).astype(int), 0, sm.shape[1] - 1)]
-                s = np.minimum(f(rad + 3) - f(rad - 3), 90).mean()
-                if best is None or s > best[0]:
-                    best = (s, cx, cy, rad)
-    _, cx, cy, rad = best
-    print("disc", best)
-    cx, cy, rad = cx * 8 + 4, cy * 8 + 4, rad * 8
-    R = 1660
-    big = Image.new("RGB", (R * 2, R * 2))
-    big.paste(im, (R - cx, R - cy))
-    S = 1400
-    a = np.asarray(big.resize((S, S), Image.LANCZOS), np.float32) / 255
-    y, x = grid(S, S)
-    d = np.hypot(x - 0.5, y - 0.5) * 2
-    floor = 0.17  # the photo's sky is dark grey: take that off so it melts into pure black
-    a = np.clip((a - floor) / (1 - floor), 0, 1)
-    a = curve(a, 1.0, 1.05, 0.9) * (1 - smooth(0.55, 0.97, d))[..., None]
-    a *= smooth(rad / R - 0.006, rad / R + 0.004, d)[..., None]
-    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f"{out}/corona.avif", quality=66, speed=3)
-    print("disc radius as a share of the picture's width", rad / R / 2)
+    on = a > 40
+    xs, ys = np.where(on.mean(0) > 0.02)[0], np.where(on.mean(1) > 0.02)[0]
+    im = im.crop((xs[0], ys[0], xs[-1] + 1, ys[-1] + 1)).resize((512, 512), Image.LANCZOS)
+    y, x = np.mgrid[0:512, 0:512] + 0.5
+    al = np.clip(254 - np.hypot(x - 256, y - 256), 0, 1)
+    out_ = Image.fromarray(np.dstack([np.asarray(im), (al * 255).astype(np.uint8)]), "RGBA")
+    out_.resize((256, 256), Image.LANCZOS).save(f"{out}/earth.webp", quality=88)
 
 
-for f in (orbit, dusk, corona):
+for f in (orbit, landing, earthrise, earth):
     if wanted(f.__name__):
         f()
