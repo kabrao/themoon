@@ -48,7 +48,7 @@ export const THEMES: Theme[] = [
   {
     id: 'leaves',
     name: 'Falling leaves',
-    description: 'Pink leaves on plain black, under a rose moon. They part around your mouse, and a quick sweep blows them away.',
+    description: 'Pink leaves on plain black, under a rose moon. Your mouse is a hand in the air: move it and they drift along.',
     rooms: 'halos',
     behind: 'leaves',
     moon: 'leaves',
