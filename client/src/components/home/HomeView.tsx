@@ -17,7 +17,6 @@ import { TabStrip } from '../layout/TabStrip';
 import { useTheme } from '../../lib/theme';
 import { SpacesBar } from './SpacesBar';
 import { HaloRooms } from './HaloRooms';
-import { Moonhouse } from './Moonhouse';
 import { RoomCards } from './RoomCards';
 import { roomPath } from './rooms';
 
@@ -41,7 +40,7 @@ export function HomeView() {
   const myName = me?.displayName || me?.username || '';
   const greeting = hasSalt('words') ? nightGreeting(myName) : `${timeGreeting()}, ${myName}`;
     const theme = useTheme();
-  const halos = theme.rooms !== 'cards';
+  const halos = theme.rooms === 'halos';
   const onMoon = theme.moon === 'earth';
   const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround, onMoon });
   const find = useFindFocus();
@@ -82,8 +81,8 @@ export function HomeView() {
         <div className="home-col">
           {/* tonight's moon and the greeting, as one emblem */}
           <section className="home-hero view-in" aria-label="Tonight">
-            {/* standing on the moon there's no moon to look at, and one in the scene is enough */}
-            {onMoon || theme.ownMoon ? null : <MoonEmblem />}
+            {/* standing on the moon, there's no moon to look at */}
+            {onMoon ? null : <MoonEmblem />}
             <div className="min-w-0">
               <h1 className="home-greeting font-display">{greeting}</h1>
               <p className="home-sub">{sub}</p>
@@ -107,7 +106,7 @@ export function HomeView() {
           </div>
         </div>
 
-        {theme.rooms === 'house' ? <Moonhouse rooms={rooms} className="home-rooms" /> : halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
+        {halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
 
         {/* on phones it scrolls with the page, after the rooms; wider, it sits along the bottom */}
         <SpacesBar />

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { rng } from '../../lib/sky';
+import { Petals } from '../../lib/petals';
 import { usePrefs } from '../../lib/prefs';
 import { useTheme } from '../../lib/theme';
 import { useSkyMove } from '../../lib/skyRouter';
@@ -32,7 +33,7 @@ export function LiveSky() {
 const Scene = lazy(() => import('./scene/Scene'));
 
 /**
- * Black hole, From orbit, Moon landing and Moonhouse: a living scene behind home. It fades out inside a chat,
+ * Black hole, From orbit and Moon landing: a living scene behind home. It fades out inside a chat,
  * which is plain. Its first moment is also saved as a picture, shown until the scene is ready and
  * instead of it where there's no WebGL. The scene follows the same rules as the live sky: it holds
  * still when "Live sky" is off, while you share your screen, with reduced motion, when hidden, and in
@@ -83,6 +84,46 @@ function Living({ name }: { name: string }) {
   );
 }
 
+/** Petals over the sky, on home only. They hold still when the sky does, and stop inside a chat. */
+function Falling({ still }: { still: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [petals, setPetals] = useState<Petals | null>(null);
+  const away = useSkyMove((s) => s.place) !== 'home';
+  // in a call with another window in front (a game, say), the graphics card is left alone
+  const inCall = useVoice((s) => !!s.channelId);
+  const blurred = useBlurred();
+  // after leaving home they keep falling just until the fade is over
+  const [rest, setRest] = useState(away);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setRest(away), away ? 500 : 0);
+    return () => window.clearTimeout(timer);
+  }, [away]);
+  useEffect(() => {
+    const cv = canvas.current;
+    if (!cv) return;
+    let made: Petals;
+    try {
+      made = new Petals(cv);
+    } catch {
+      return; // no WebGL here: just the sky
+    }
+    const fit = () => made.resize(cv.clientWidth, cv.clientHeight);
+    const ro = new ResizeObserver(fit);
+    ro.observe(cv);
+    fit();
+    setPetals(made);
+    if (import.meta.env.DEV) (window as unknown as { petals?: Petals }).petals = made;
+    return () => {
+      ro.disconnect();
+      made.stop();
+      setPetals(null);
+    };
+  }, []);
+  const hold = still || rest || (inCall && blurred);
+  useEffect(() => petals?.run(!hold), [petals, hold]);
+  return <canvas ref={canvas} className="ls-petals" data-away={away ? '' : undefined} />;
+}
+
 /** Should everything behind the page hold still right now? */
 function useStill() {
   const live = usePrefs((p) => p.liveSky);
@@ -102,6 +143,7 @@ const snap = (v: number, dpr: number) => Math.round(v * dpr) / dpr;
 
 function Sky() {
   const picture = usePrefs((p) => p.skyPicture);
+  const petals = usePrefs((p) => p.petals);
   const still = useStill();
   const place = useSkyMove((s) => s.place);
   const move = useSkyMove((s) => s.move);
@@ -210,6 +252,7 @@ function Sky() {
         )}
       </div>
       <span className="ls-horizon" />
+      {petals ? <Falling still={still} /> : null}
     </div>
   );
 }

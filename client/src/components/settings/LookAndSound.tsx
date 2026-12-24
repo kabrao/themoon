@@ -33,7 +33,7 @@ function Preview({ id, moon, rooms }: Theme) {
           </span>
         ))}
       </span>
-      {rooms !== 'cards' ? (
+      {rooms === 'halos' ? (
         <span className="tt-halo">
           <span className="tt-glow" />
           <span className="tt-orbit" />
@@ -165,6 +165,12 @@ export function MotionSettings() {
               description="Twinkling stars, a slow drift and the odd shooting star behind everything. Turn it off to save power: the sky stays, but still. It also holds still while you share your screen."
               checked={prefs.liveSky}
               onChange={(v) => setPrefs({ liveSky: v })}
+            />
+            <SwitchRow
+              title="Falling petals"
+              description="Cherry petals drift over the sky on Tonight. Sweep your mouse through them and they blow away; click an empty spot and they scatter. They hold still when the sky does."
+              checked={prefs.petals}
+              onChange={(v) => setPrefs({ petals: v })}
             />
           </div>
           <SkyPictureChoice />

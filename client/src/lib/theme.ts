@@ -1,7 +1,7 @@
 import { getPrefs, usePrefs } from './prefs';
 import type { MoonLook } from './moonPhoto';
 
-export type ThemeId = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'landing' | 'moonhouse' | 'almanac';
+export type ThemeId = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'landing' | 'almanac';
 
 /**
  * A theme changes the whole look, not just colors. Colors and surfaces are in styles.css (the first
@@ -16,10 +16,8 @@ export interface Theme {
   light?: boolean;
   /** no transitions between places, and the plainer, softer sounds */
   still?: boolean;
-  /** how home draws live rooms. 'house' is one room at a time over the scene's house */
-  rooms: 'halos' | 'cards' | 'house';
-  /** the scene has a moon of its own, so there's none by the greeting */
-  ownMoon?: boolean;
+  /** how home draws live rooms */
+  rooms: 'halos' | 'cards';
   /** what's behind the whole app: the live night sky, or a living scene, on home only (components/sky/scene) */
   behind?: 'live-sky' | 'scene';
   /** there's ground along the bottom of home with things happening on it: rooms sit higher */
@@ -107,17 +105,6 @@ export const THEMES: Theme[] = [
     credit: 'Moon landing: NASA (Apollo 14, Blue Marble), clouds by Solar System Scope (CC BY 4.0)',
     moon: 'earth',
     band: '#060607',
-    buttons: 'night',
-  },
-  {
-    id: 'moonhouse',
-    name: 'Moonhouse',
-    description: 'A little house under a cherry tree, on a crescent moon above the clouds. Brush the tree or sweep the sky, and the petals fly.',
-    rooms: 'house',
-    behind: 'scene',
-    ownMoon: true,
-    moon: 'moonhouse',
-    band: '#07040c',
     buttons: 'night',
   },
   {
