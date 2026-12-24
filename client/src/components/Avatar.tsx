@@ -142,7 +142,7 @@ export function avatarGradient(id: string): string {
 }
 
 /** The drawn moon's colour in each theme, for the moment before the real one is ready. */
-const STAND_IN: Record<MoonLook, [number, number, number]> = { night: [228, 231, 238], luxe: [236, 214, 170], simple: [170, 186, 218], 'simple-dark': [178, 196, 232], blackhole: [236, 204, 160], orbit: [214, 232, 226], almanac: [150, 166, 154] };
+const STAND_IN: Record<MoonLook, [number, number, number]> = { night: [228, 231, 238], luxe: [236, 214, 170], simple: [170, 186, 218], 'simple-dark': [178, 196, 232], blackhole: [236, 204, 160], orbit: [214, 232, 226], moonhouse: [226, 200, 220], almanac: [150, 166, 154] };
 
 /**
  * The app's mark. Tonight's real moon: shaded, with its seas and craters, lit from the side the sun is on. It's

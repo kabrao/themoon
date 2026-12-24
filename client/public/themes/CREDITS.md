@@ -1,6 +1,6 @@
 # What the living themes are made of
 
-Black hole, From orbit and Moon landing are drawn live (`client/src/components/sky/scene`), on home only.
+Black hole, From orbit, Moon landing and Moonhouse are drawn live (`client/src/components/sky/scene`), on home only.
 
 - moon-ground.avif, moon-lander.webp: Apollo 14's landing site, all the way round, February 1971
   (jsc2007e045377). Credit: NASA. Made by `client/scripts/theme-photos/panorama.py`: skyline straightened,
@@ -12,6 +12,9 @@ Black hole, From orbit and Moon landing are drawn live (`client/src/components/s
   (https://www.solarsystemscope.com/textures/), from NASA data, under CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/). Changed: made smaller, only the lights' brightness kept.
 - earth.webp: "The Blue Marble", Apollo 17's AS17-148-22727. Credit: NASA. Cut out and made smaller.
+- moonhouse-*.avif, moonhouse-mask.webp: a picture kabra had ChatGPT make (December 2026), its moon and house made
+  sharper with Real-ESRGAN by `client/scripts/theme-photos/moonhouse.py`. The mask says what sways, glows and drifts.
+  The petals, wind and lanterns are our own, drawn live.
 - *-1920.avif and *-thumb.webp: stills of the scenes themselves, shown while a scene loads, where there's no
   WebGL, and in Settings.
 - The black hole and the spacecraft are our own, computed in the app. Nothing in them comes from a film.

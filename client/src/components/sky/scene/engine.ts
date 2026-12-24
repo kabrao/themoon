@@ -42,6 +42,8 @@ export interface World {
   step(dt: number, t: number): void;
   draw(r: THREE.WebGLRenderer): void;
   labels?(): Label[];
+  /** Something on the page that hangs in this scene's wind, at (x, y) on screen: how far it swings now, in degrees. */
+  swing?(i: number, x: number, y: number, dt: number): number;
   dispose(): void;
 }
 

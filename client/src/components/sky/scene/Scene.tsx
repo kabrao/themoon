@@ -5,13 +5,14 @@ import { useFriendsAround } from '../../home/rooms';
 import { Engine, type Anchor, type Friend, type Label, type WorldMaker } from './engine';
 import { Fleet } from './craft';
 import { makeHole } from './hole';
+import { makeHouse } from './house';
 import { makeMoon } from './moon';
 import { makeOrbit } from './orbit';
 
-const WORLDS: Record<string, WorldMaker> = { landing: makeMoon, blackhole: makeHole, orbit: makeOrbit };
+const WORLDS: Record<string, WorldMaker> = { landing: makeMoon, blackhole: makeHole, orbit: makeOrbit, moonhouse: makeHouse };
 
 /**
- * The living picture behind home (Black hole, From orbit, Moon landing). Loaded only when one of
+ * The living picture behind home (Black hole, From orbit, Moon landing, Moonhouse). Loaded only when one of
  * those themes is on. `still` holds the picture where it is: one frame is drawn, then nothing runs.
  */
 export default function Scene({ name, still, onReady }: { name: string; still: boolean; onReady: (ok: boolean) => void }) {
@@ -56,8 +57,22 @@ export default function Scene({ name, still, onReady }: { name: string; still: b
   useEffect(() => {
     if (!engine) return;
     let look = 0;
+    let was0 = 0;
+    let hung: { el: HTMLElement; x: number; y: number }[] = [];
     engine.onFrame = (world, t) => {
       if (world.labels && tags.current) paintTags(tags.current, world.labels());
+      if (world.swing) {
+        if (t > look || still) {
+          look = t + 0.5;
+          hung = [...document.querySelectorAll<HTMLElement>('.home-stage [data-hangs]')].map((el) => {
+            const r = (el.parentElement ?? el).getBoundingClientRect();
+            return { el, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          });
+        }
+        const dt = Math.min(0.1, Math.max(0, t - was0));
+        was0 = t;
+        hung.forEach(({ el, x, y }, i) => (el.style.rotate = `${world.swing!(i, x, y, dt).toFixed(2)}deg`));
+      }
       if (!world.rooms) return;
       // the rooms are part of the page: see where they are a few times a second, and let them float
       if (t > look || still) {

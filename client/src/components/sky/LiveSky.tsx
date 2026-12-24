@@ -32,7 +32,7 @@ export function LiveSky() {
 const Scene = lazy(() => import('./scene/Scene'));
 
 /**
- * Black hole, From orbit and Moon landing: a living scene behind home. It fades out inside a chat,
+ * Black hole, From orbit, Moon landing and Moonhouse: a living scene behind home. It fades out inside a chat,
  * which is plain. Its first moment is also saved as a picture, shown until the scene is ready and
  * instead of it where there's no WebGL. The scene follows the same rules as the live sky: it holds
  * still when "Live sky" is off, while you share your screen, with reduced motion, when hidden, and in

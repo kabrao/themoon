@@ -33,7 +33,7 @@ function Preview({ id, moon, rooms }: Theme) {
           </span>
         ))}
       </span>
-      {rooms === 'halos' ? (
+      {rooms !== 'cards' ? (
         <span className="tt-halo">
           <span className="tt-glow" />
           <span className="tt-orbit" />

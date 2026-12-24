@@ -27,7 +27,7 @@ type Look = {
   darkAlpha: number;
 };
 
-export type MoonLook = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'almanac';
+export type MoonLook = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'moonhouse' | 'almanac';
 
 const LOOKS: Record<MoonLook, Look> = {
   // Cinematic night: the moon as a long lens sees it, silver, with deep seas
@@ -95,6 +95,17 @@ const LOOKS: Record<MoonLook, Look> = {
     dark: [10, 16, 17],
     darkSeas: 0.9,
     darkAlpha: 0.7,
+  },
+  // Moonhouse: the crescent's own stone, mauve in the shade and pale pink in the light
+  moonhouse: {
+    ramp: [[0, [12, 7, 16]], [0.32, [82, 62, 86]], [0.6, [160, 132, 158]], [0.84, [226, 200, 218]], [1, [255, 240, 248]]],
+    contrast: 1.3,
+    emboss: 0,
+    limb: 0.22,
+    outline: null,
+    dark: [24, 16, 30],
+    darkSeas: 0.8,
+    darkAlpha: 0.85,
   },
   // Almanac: an engraving, dark green-black ink on paper
   almanac: {
