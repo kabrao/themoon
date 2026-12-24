@@ -192,8 +192,9 @@ void main(){
       vec3 dir = normalize(-uv.y * r * rh + th); // which way the light is going there
       g = gas(P, dx, dy, dir.y, dot(normalize(vec2(-P.y, P.x)), dir.xz));
     }
-    // seen round the back and from below, it's dimmer: the words down there need the dark
-    float under = i == 1 ? mix(1., .34, smoothstep(.2, -1.6, q.y) * smoothstep(${f(EDGE)}, ${f(EDGE + 0.6)}, m)) : 1.;
+    // seen round the back and from below, it's dimmer: the words down there need the dark. It comes in as you
+    // turn past the edge of the disc, so nothing jumps there
+    float under = mix(1., .34, smoothstep(2.64, 3.14, p) * smoothstep(.2, -1.6, q.y) * smoothstep(${f(EDGE)}, ${f(EDGE + 0.6)}, m));
     c += open * g.rgb * g.a * quiet * under;
     open *= 1. - g.a;
   }
@@ -435,7 +436,7 @@ class Hole implements World {
 
     let el = this.el + 0.012 * Math.sin(t * 0.11) + this.leaning.y * 0.014;
     // exactly from the side the disc would be a hairline and its light would blink out: skip over that
-    if (Math.abs(el) < 0.015) el = el < 0 ? -0.015 : 0.015;
+    if (Math.abs(el) < 0.005) el = el < 0 ? -0.005 : 0.005;
     const az = this.az - this.leaning.x * 0.05;
     const roll = REST.roll + 0.01 * Math.sin(t * 0.083 + 1) + this.leaning.x * 0.012;
     const back = this.back.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
