@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router';
 import { Mic, Plus } from 'lucide-react';
 import { cn } from '../../lib/format';
 import { displayName, useStore } from '../../lib/store';
-import { useTheme } from '../../lib/theme';
 import { openModal } from '../../lib/ui';
 import { Avatar } from '../Avatar';
 import type { LiveRoom } from '../layout/convo';
@@ -28,13 +27,6 @@ const SLOTS: [number, number][][] = [
   [[0.4, 0.3], [0.78, 0.72]],
   [[0.53, 0.3], [0.21, 0.71], [0.8, 0.71]],
   [[0.5, 0.27], [0.16, 0.79], [0.5, 0.79], [0.84, 0.79]],
-];
-// with ground along the bottom (Moon landing), everything sits higher, up in the open sky
-const HIGH: [number, number][][] = [
-  [[0.5, 0.33]],
-  [[0.38, 0.23], [0.78, 0.6]],
-  [[0.53, 0.235], [0.21, 0.61], [0.8, 0.61]],
-  [[0.5, 0.21], [0.16, 0.64], [0.5, 0.64], [0.84, 0.64]],
 ];
 // how wide a small room may be (its orbit's half width), as a fraction of the field, so rooms never touch
 const SMALL_MAX = [0, 0.3, 0.2, 0.13];
@@ -91,7 +83,6 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
   // phones are decided by the window (the same 768px line the page's layout uses), never by how
   // wide the rooms' column happens to be, or a desktop window would get the phone stack
   const phone = useMedia('(max-width: 767px)');
-  const high = !!useTheme().ground;
   const ordered = [...rooms].sort((a, b) => (a.id === inRoom ? -1 : b.id === inRoom ? 1 : 0));
   const shown = ordered.slice(0, MAX_SHOWN);
   const hidden = rooms.length - shown.length;
@@ -119,7 +110,7 @@ export function HaloRooms({ rooms, inRoom, className }: { rooms: LiveRoom[]; inR
       stackH = y;
     } else {
       const K = Math.max(0.72, Math.min(1.7, size.w / 736, size.h / 640));
-      const slots = (high ? HIGH : SLOTS)[shown.length - 1];
+      const slots = SLOTS[shown.length - 1];
       // small rooms are all the size of the busiest small one, so they line up
       const smallN = Math.max(0, ...shown.slice(1).map((r) => Math.min(r.people.length, 5)));
       placed = shown.map((room, i) => {
@@ -350,13 +341,12 @@ function QuietHalo({ w, h, phone }: { w: number; h: number; phone: boolean }) {
   const around = useFriendsAround(QUIET_AT.length);
   const names = useNames(around);
   const [target] = useYourRooms(1);
-  const high = !!useTheme().ground;
   const K = phone ? Math.max(0.62, Math.min(1, w / 560)) : Math.max(0.72, Math.min(1.7, w / 736, h / 640));
   const rx = Math.min(14.5 * U * K, w * (phone ? 0.42 : 0.4));
   const ry = rx * 0.36;
   const face = 2.7 * U * K;
   const cx = w / 2;
-  const cy = phone ? ry + face + 40 : h * (high ? 0.36 : 0.42);
+  const cy = phone ? ry + face + 40 : h * 0.42;
   const [titleRef, titleBox] = useTitleBox([rx, K]);
   const sub = around.length ? `${around.length === 1 ? `${names[0]} is` : `${around.length} friends are`} online` : 'Nobody’s around yet';
   return (

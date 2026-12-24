@@ -142,30 +142,16 @@ export function avatarGradient(id: string): string {
 }
 
 /** The drawn moon's colour in each theme, for the moment before the real one is ready. */
-const STAND_IN: Record<MoonLook, [number, number, number]> = { night: [228, 231, 238], leaves: [240, 190, 209], luxe: [236, 214, 170], simple: [170, 186, 218], 'simple-dark': [178, 196, 232], blackhole: [236, 204, 160], orbit: [214, 232, 226], almanac: [150, 166, 154] };
+const STAND_IN: Record<MoonLook, [number, number, number]> = { night: [228, 231, 238], leaves: [240, 190, 209], luxe: [236, 214, 170], simple: [170, 186, 218], 'simple-dark': [178, 196, 232], blackhole: [236, 204, 160], almanac: [150, 166, 154] };
 
 /**
  * The app's mark. Tonight's real moon: shaded, with its seas and craters, lit from the side the sun is on. It's
  * drawn once per size and phase and kept. Each theme has its own (LOOKS in
  * lib/moonPhoto.ts); `look` shows another theme's. `glow` adds a soft moonlight around it.
- * In Moon landing you're on the moon, so there the mark is the Earth.
  */
-export function MoonMark({ look, ...rest }: MarkProps & { look?: MoonLook | 'earth' }) {
+export function MoonMark({ look, ...rest }: MarkProps & { look?: MoonLook }) {
   const mine = useTheme().moon;
-  const kind = look ?? mine;
-  if (kind === 'earth')
-    return (
-      <img
-        src="/themes/earth.webp"
-        width={rest.size ?? 40}
-        height={rest.size ?? 40}
-        alt="The Earth"
-        draggable={false}
-        className={cn('moon-mark select-none', rest.glow && 'is-glowing')}
-        style={{ width: rest.size ?? 40, height: 'auto', aspectRatio: 1 }}
-      />
-    );
-  return <Moon kind={kind} {...rest} />;
+  return <Moon kind={look ?? mine} {...rest} />;
 }
 
 type MarkProps = { size?: number | string; glow?: boolean; craters?: boolean; phase?: number };

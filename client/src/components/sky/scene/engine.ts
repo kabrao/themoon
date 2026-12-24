@@ -1,12 +1,5 @@
 import * as THREE from 'three';
 
-/** Someone who's around: they get a body in the scene, in their own colour. */
-export interface Friend {
-  id: string;
-  name: string;
-  color: string;
-}
-
 /** Where a room (or the greeting to start one) floats on the page, in CSS px from the window's corner. */
 export interface Anchor {
   x: number;
@@ -24,24 +17,13 @@ export interface View {
   phone: boolean;
 }
 
-export interface Label {
-  id: string;
-  text: string;
-  x: number;
-  y: number;
-  /** 0 to 1 */
-  show: number;
-}
-
 export interface World {
   /** pixel ratio this scene is worth drawing at */
   maxRatio: number;
   resize(v: View): void;
-  friends?(list: Friend[]): void;
   rooms?(list: Anchor[]): void;
   step(dt: number, t: number): void;
   draw(r: THREE.WebGLRenderer): void;
-  labels?(): Label[];
   dispose(): void;
 }
 

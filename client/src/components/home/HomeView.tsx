@@ -41,8 +41,7 @@ export function HomeView() {
   const greeting = hasSalt('words') ? nightGreeting(myName) : `${timeGreeting()}, ${myName}`;
     const theme = useTheme();
   const halos = theme.rooms === 'halos';
-  const onMoon = theme.moon === 'earth';
-  const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround, onMoon });
+  const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
   const find = useFindFocus();
 
   return (
@@ -82,7 +81,7 @@ export function HomeView() {
           {/* tonight's moon and the greeting, as one emblem */}
           <section className="home-hero view-in" aria-label="Tonight">
             {/* standing on the moon, there's no moon to look at */}
-            {onMoon ? null : <MoonEmblem />}
+            <MoonEmblem />
             <div className="min-w-0">
               <h1 className="home-greeting font-display">{greeting}</h1>
               <p className="home-sub">{sub}</p>
@@ -244,7 +243,7 @@ function FriendChip({ id, onClick }: { id: string; onClick: () => void }) {
 }
 
 /** The line under the greeting. It reads your call first, so it never says nobody's around while you're talking. */
-function subtitle({ meId, rooms, call, callName, friendsAround, onMoon }: { meId?: string; rooms: LiveRoom[]; call: { id: string; status: string } | null; callName: string; friendsAround: number; onMoon: boolean }) {
+function subtitle({ meId, rooms, call, callName, friendsAround }: { meId?: string; rooms: LiveRoom[]; call: { id: string; status: string } | null; callName: string; friendsAround: number }) {
   if (call) {
     const mine = rooms.find((r) => r.id === call.id);
     const others = (mine?.people ?? []).filter((id) => id !== meId);
@@ -264,7 +263,7 @@ function subtitle({ meId, rooms, call, callName, friendsAround, onMoon }: { meId
     const more = rest === 1 ? 'One more room is live.' : `${word(rest)} more rooms are live.`;
     return `${names(r.people)} ${r.people.length === 1 ? 'is' : 'are'} in ${r.guildId ? r.name : 'a call'}. ${more}`;
   }
-  const moon = onMoon ? '' : `${moonLine(moonPhaseName(moonPhase()))} `;
+  const moon = `${moonLine(moonPhaseName(moonPhase()))} `;
   if (friendsAround === 0) return `${moon}Nobody’s in a room yet, and nobody’s around.`;
   return `${moon}Nobody’s in a room yet, and ${friendsAround === 1 ? 'one friend is' : `${friendsAround} friends are`} online.`;
 }

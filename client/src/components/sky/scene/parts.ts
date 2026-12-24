@@ -35,7 +35,7 @@ export class Parts {
     const m = new THREE.Mesh(mergeGeometries(this.list), material);
     m.castShadow = true;
     m.receiveShadow = true;
-    m.frustumCulled = false; // the moon's projection isn't the camera's own, so its culling would be wrong
+    m.frustumCulled = false; // a few small things on screen: never worth leaving out
     this.list = [];
     return m;
   }
