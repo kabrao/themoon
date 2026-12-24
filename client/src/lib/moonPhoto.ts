@@ -27,7 +27,7 @@ type Look = {
   darkAlpha: number;
 };
 
-export type MoonLook = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'almanac';
+export type MoonLook = 'night' | 'leaves' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'almanac';
 
 const LOOKS: Record<MoonLook, Look> = {
   // Cinematic night: the moon as a long lens sees it, silver, with deep seas
@@ -40,6 +40,17 @@ const LOOKS: Record<MoonLook, Look> = {
     dark: [11, 13, 18],
     darkSeas: 0.9,
     darkAlpha: 0.55,
+  },
+  // Falling leaves: rose, the same pinks as the leaves
+  leaves: {
+    ramp: [[0, [0, 0, 0]], [0.3, [84, 48, 63]], [0.58, [178, 118, 141]], [0.82, [240, 186, 206]], [1, [255, 238, 244]]],
+    contrast: 1.2,
+    emboss: 0,
+    limb: 0.16,
+    outline: null,
+    dark: [20, 11, 15],
+    darkSeas: 0.85,
+    darkAlpha: 0.7,
   },
   // Quiet luxury: struck in pale champagne gold, burnished on the high ground and dark in the seas
   luxe: {

@@ -1,7 +1,7 @@
 import { getPrefs, usePrefs } from './prefs';
 import type { MoonLook } from './moonPhoto';
 
-export type ThemeId = 'night' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'landing' | 'almanac';
+export type ThemeId = 'night' | 'leaves' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'landing' | 'almanac';
 
 /**
  * A theme changes the whole look, not just colors. Colors and surfaces are in styles.css (the first
@@ -18,8 +18,9 @@ export interface Theme {
   still?: boolean;
   /** how home draws live rooms */
   rooms: 'halos' | 'cards';
-  /** what's behind the whole app: the live night sky, or a living scene, on home only (components/sky/scene) */
-  behind?: 'live-sky' | 'scene';
+  /** what's behind the whole app: the live night sky, a living scene (components/sky/scene) or falling
+   *  leaves (lib/petals.ts), the last two on home only */
+  behind?: 'live-sky' | 'scene' | 'leaves';
   /** there's ground along the bottom of home with things happening on it: rooms sit higher */
   ground?: boolean;
   /** the scene's credit, shown under the theme picker */
@@ -42,6 +43,16 @@ export const THEMES: Theme[] = [
     behind: 'live-sky',
     moon: 'night',
     band: '#04060c',
+    buttons: 'night',
+  },
+  {
+    id: 'leaves',
+    name: 'Falling leaves',
+    description: 'Pink leaves on plain black, under a rose moon. They part around your mouse, and a quick sweep blows them away.',
+    rooms: 'halos',
+    behind: 'leaves',
+    moon: 'leaves',
+    band: '#000000',
     buttons: 'night',
   },
   {

@@ -1,5 +1,5 @@
 /* The themes added in December 2026 (lib/theme.ts): Simple dark, Black hole, From orbit,
-   Moon landing and Almanac. Each block sets every token, not only the ones that differ from Cinematic night, so a
+   Moon landing, Falling leaves and Almanac. Each block sets every token, not only the ones that differ from Cinematic night, so a
    small preview of it looks right inside any other theme. Under the tokens: what each one does
    differently with the page itself. */
 
@@ -254,6 +254,69 @@
   --shadow-sheet: 0 1px 0 0 rgb(255 255 255 / 0.07) inset, 0 0 0 1px rgb(255 255 255 / 0.09), 0 44px 110px -24px rgb(0 0 0 / 0.9);
 }
 
+/* Falling leaves: plain black, and the leaves' own pinks (lib/petals.ts) for everything that's lit */
+[data-theme='leaves'] {
+  color-scheme: dark;
+  --color-night-0: #000000;
+  --color-night-1: #040203;
+  --color-night-2: #0f0a0c;
+  --color-night-3: #1a1216;
+  --color-night-4: #281c22;
+  --color-night-5: #3c2b33;
+  --color-night-6: #634b56;
+  --color-dusk-0: #000000;
+  --color-ink: #2b0d19;
+  --color-regolith: #f6edf0;
+  --color-dust: #c2b1b8;
+  --color-shade: #a3919a;
+  --color-moon: #f3c9d8;
+  --color-moon-hi: #fff0f5;
+  --color-moon-lo: #d49fb4;
+  --color-gold: #f0afc6;
+  --color-sky: #b3bfec;
+  --color-lilac: #dbb9ea;
+  --color-mint: #a3cfb6;
+  --color-amber: #efb27c;
+  --color-rose: #f4647f;
+  --color-rose-lo: #c93f5c;
+  --color-badge: #f3b6cb;
+  --color-badge-ink: #2b0d19;
+  --color-white: #ffffff;
+  --accent-rgb: 243 201 216;
+  --accent-glow: rgb(243 182 203 / 0.26);
+  --gold-rgb: 240 175 198;
+  --glass-bg: rgb(17 11 14 / 0.98);
+  --line: rgb(255 208 224 / 0.1);
+  --line-strong: rgb(255 208 224 / 0.19);
+  --mention-fg: #f2dcfa;
+  --mention-bg: rgb(219 185 234 / 0.16);
+  --mention-me-fg: #ffd9e6;
+  --mention-me-bg: rgb(240 175 198 / 0.22);
+  --mention-wash-rgb: 240 160 188;
+  --sig-l: 0.81;
+  --sig-c: 0.095;
+  --tab-surf: var(--color-night-2);
+  --strip-bg: rgb(0 0 0 / 0.6);
+  --home-cutout: var(--color-night-0);
+  --halo-rgb: 255 176 204;
+  --orbit-back: rgb(255 208 224 / 0.08);
+  --orbit-mid: rgb(255 208 224 / 0.22);
+  --orbit-front: rgb(255 190 212 / 0.5);
+  --face-ring: rgb(255 208 224 / 0.32);
+  --talk-ring: rgb(255 200 218 / 0.95);
+  --talk-glow: rgb(240 160 188 / 0.48);
+  --moon-glow: rgb(244 178 202 / 0.24);
+  --av-filter: saturate(0.9);
+  --grain: 0;
+  --veil: 0 0 0;
+  --card-bg: rgb(15 10 12 / 0.88);
+  --card-edge: inset 0 0 0 1px rgb(255 208 224 / 0.09);
+  --card-shadow: 0 0 #0000;
+  --shadow-rise: 0 1px 0 0 rgb(255 220 232 / 0.05) inset, 0 8px 24px -12px rgb(0 0 0 / 0.7);
+  --shadow-pop: 0 1px 0 0 rgb(255 220 232 / 0.06) inset, 0 0 0 1px rgb(255 208 224 / 0.1), 0 18px 44px -14px rgb(0 0 0 / 0.85);
+  --shadow-sheet: 0 1px 0 0 rgb(255 220 232 / 0.07) inset, 0 0 0 1px rgb(255 208 224 / 0.11), 0 44px 110px -24px rgb(0 0 0 / 0.95);
+}
+
 /* Almanac: soft grey-green paper, green-black ink, rules instead of boxes */
 [data-theme='almanac'] {
   color-scheme: light;
@@ -323,24 +386,24 @@
 
 /* ------------------------------------------------------------------ the page behind things */
 @layer base {
-:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='almanac']) .sky,
-:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='almanac']) .aurora {
+:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) .sky,
+:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) .aurora {
   background-image: none;
 }
 }
 
 /* the desktop app's window buttons come in three colors (lib/theme.ts): ease the band into the one
    this theme asked for, so there's no block of another color in the corner */
-:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='almanac']) {
+:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) {
   --under-buttons: #04060c;
 }
 [data-theme='almanac'] {
   --under-buttons: #e9e9f3;
 }
-:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='almanac']) .horizon-band {
+:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) .horizon-band {
   background-image: none;
 }
-[data-frame='overlay']:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='almanac']) :is(.home-top, .horizon-band) {
+[data-frame='overlay']:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) :is(.home-top, .horizon-band) {
   background-image: linear-gradient(270deg, var(--under-buttons) var(--wco-right), transparent calc(var(--wco-right) + 260px));
   background-size: auto;
   background-repeat: no-repeat;
@@ -348,12 +411,12 @@
 
 /* ------------------------------------------------------------------ photo themes: Black hole, From orbit, Moon landing
    The picture is home's alone: it fades out as you go into a chat, and chats are the theme's plain color. */
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .app-frame,
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .home-stage {
+:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .app-frame,
+:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .home-stage {
   background: transparent;
 }
-html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) body,
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) main.sky {
+html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) body,
+:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) main.sky {
   background: var(--color-night-1);
 }
 .live-sky[data-photo] {
@@ -386,11 +449,11 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
   --color-shade: #acb0b5;
   --color-dust: #c6c9cd;
 }
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) :is(.home-sub, .halo-under small, .halo-center span, .halo-tag) {
+:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) :is(.home-sub, .halo-under small, .halo-center span, .halo-tag) {
   color: var(--color-regolith);
   text-shadow: 0 0 6px rgb(var(--veil) / 0.95), 0 0 16px rgb(var(--veil) / 0.8);
 }
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .halo-btn:not(.btn-moon) {
+:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .halo-btn:not(.btn-moon) {
   background: rgb(var(--veil) / 0.62);
 }
 /* the pictures have light of their own: rooms don't add any */
@@ -431,7 +494,7 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
   color: var(--color-regolith);
   background: rgb(var(--veil) / 0.66);
 }
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .halo-under small {
+:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .halo-under small {
   padding: 2px 10px;
   border-radius: 9999px;
   background: rgb(var(--veil) / 0.72);
@@ -444,11 +507,11 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
   }
 }
 @media (max-width: 767px) {
-  :is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .home-under {
+  :is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .home-under {
     position: relative;
   }
   /* the list scrolls over the picture: a soft dark goes with it */
-  :is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .home-under::before {
+  :is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .home-under::before {
     content: '';
     position: absolute;
     z-index: -1;
@@ -525,6 +588,9 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
 .theme-thumb[data-theme='landing'] {
   background: url('/themes/landing-thumb.webp') center / cover;
 }
+.theme-thumb[data-theme='leaves'] {
+  background: #000 url('/themes/leaves-thumb.webp') center / cover;
+}
 .theme-thumb:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .tt-glow {
   display: none;
 }
@@ -533,8 +599,8 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
 }
 
 /* the profile editor's stage is the theme's own page */
-.studio-stage:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']),
-:root:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .studio-stage:not([data-theme]) {
+.studio-stage:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']),
+:root:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .studio-stage:not([data-theme]) {
   background: var(--color-night-1);
 }
 
@@ -574,4 +640,21 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) 
     inset: 0;
     background: linear-gradient(90deg, rgb(var(--veil) / 0.8), rgb(var(--veil) / 0.74) 26%, rgb(var(--veil) / 0) 46%);
   }
+}
+
+/* ------------------------------------------------------------------ Falling leaves (sky/LiveSky.tsx, lib/petals.ts) */
+[data-theme='leaves'] .home-top {
+  background-color: #000;
+}
+/* leaves pass behind the small words here too */
+[data-theme='leaves'] .home-stage {
+  --color-shade: #b8a6ae;
+  --color-dust: #d0c0c7;
+}
+/* the leaves are bright pink already: the one pink button is lit in pink, not gold */
+[data-theme='leaves'] .btn-moon {
+  box-shadow:
+    inset 0 1px 0 rgb(255 240 246 / 0.6),
+    inset 0 -1px 0 rgb(122 34 66 / 0.24),
+    0 10px 28px -10px rgb(var(--gold-rgb) / 0.5);
 }

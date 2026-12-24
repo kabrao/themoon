@@ -74,7 +74,7 @@ void main(){
   vShow = aAt.w; vTint = aTurn.w; vSoft = aSoft.x;
   vec2 p = (aAt.xy + v.xy * aAt.z) * uS;
   // fainter behind the chats, so names and messages stay easy to read
-  vShow *= uWin.x < 768. ? .6 : mix(.42, 1., smoothstep(.3, .47, aAt.x * uS / uWin.x));
+  vShow *= uWin.x < 768. ? .6 : mix(.42, 1., smoothstep(.42, .53, aAt.x * uS / uWin.x));
   gl_Position = vec4(p.x / uWin.x * 2. - 1., 1. - p.y / uWin.y * 2., 0., 1.);
 }`;
 

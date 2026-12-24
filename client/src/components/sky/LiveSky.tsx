@@ -25,8 +25,8 @@ import { useVoice } from '../../voice/voice';
  */
 export function LiveSky() {
   const theme = useTheme();
-  const leaves = usePrefs((p) => p.skyPicture === 'leaves');
-  if (theme.behind === 'live-sky') return leaves ? <Leaves /> : <Sky />;
+  if (theme.behind === 'live-sky') return <Sky />;
+  if (theme.behind === 'leaves') return <Leaves />;
   if (theme.behind === 'scene') return <Living key={theme.id} name={theme.id} />;
   return null;
 }

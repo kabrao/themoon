@@ -2,8 +2,8 @@ import type { ThemeId } from './theme';
 import { create } from 'zustand';
 
 /** the night sky pictures, baked ahead of time (client/scripts/sky-bake) */
-export type SkyPicture = 'leaves' | 'today-hd' | 'core' | 'deep' | 'horizon';
-export const SKY_PICTURES: SkyPicture[] = ['leaves', 'today-hd', 'core', 'deep', 'horizon'];
+export type SkyPicture = 'today-hd' | 'core' | 'deep' | 'horizon';
+export const SKY_PICTURES: SkyPicture[] = ['today-hd', 'core', 'deep', 'horizon'];
 
 // Per-device settings, saved in this browser only.
 export interface Prefs {

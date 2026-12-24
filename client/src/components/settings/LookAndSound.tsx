@@ -168,7 +168,15 @@ export function MotionSettings() {
           <SkyPictureChoice />
         </>
       ) : null}
-      <div className={cn('text-[15px] text-regolith', theme.behind === 'live-sky' && 'mt-6')}>Moving between places</div>
+      {theme.behind === 'leaves' ? (
+        <SwitchRow
+          title="Moving leaves"
+          description="Leaves that fall and react to your mouse. Turn it off to save power: they stay, but still. They also hold still while you share your screen."
+          checked={prefs.liveSky}
+          onChange={(v) => setPrefs({ liveSky: v })}
+        />
+      ) : null}
+      <div className={cn('text-[15px] text-regolith', (theme.behind === 'live-sky' || theme.behind === 'leaves') && 'mt-6')}>Moving between places</div>
       <div className="text-[13px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Moving between places">
         {TRANSITIONS.map((t) => {
@@ -218,7 +226,6 @@ export function MotionSettings() {
 }
 
 const SKY_CHOICES: { id: SkyPicture; name: string; description: string }[] = [
-  { id: 'leaves', name: 'Falling leaves', description: 'Pink leaves on plain black. They part around your mouse and blow away when you sweep it.' },
   { id: 'core', name: 'Galactic core', description: 'The bright heart of the galaxy, warm and full of dust lanes.' },
   { id: 'today-hd', name: 'Milky Way', description: 'A soft band of stars across the sky, with moonlight from the top.' },
   { id: 'deep', name: 'Deep space', description: 'The calmest: dark, quiet and far away, with a few faint galaxies.' },
@@ -231,7 +238,7 @@ function SkyPictureChoice() {
   return (
     <>
       <div className="mt-4 text-[15px] text-regolith">Night sky</div>
-      <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Night sky">
+      <div className="grid gap-2 grid-cols-2 sm:grid-cols-4 mt-3" role="radiogroup" aria-label="Night sky">
         {SKY_CHOICES.map((c) => {
           const on = picture === c.id;
           return (

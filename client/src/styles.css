@@ -2982,12 +2982,6 @@ html[data-theme='night'] body {
 .ls-black {
   background: #000;
 }
-html[data-theme='night']:has(.ls-black) .home-top {
-  background: #000;
-}
-html[data-theme='night']:has(.ls-black) .home-scrim {
-  background: linear-gradient(0deg, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.5) 14vh, transparent 24vh);
-}
 .ls-petals {
   position: absolute;
   inset: 0;
