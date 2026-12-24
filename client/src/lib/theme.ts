@@ -1,7 +1,7 @@
 import { getPrefs, usePrefs } from './prefs';
 import type { MoonLook } from './moonPhoto';
 
-export type ThemeId = 'night' | 'leaves' | 'luxe' | 'simple' | 'simple-dark' | 'almanac';
+export type ThemeId = 'night' | 'leaves' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'almanac';
 
 /**
  * A theme changes the whole look, not just colors. Colors and surfaces are in styles.css (the first
@@ -16,8 +16,8 @@ export interface Theme {
   light?: boolean;
   /** no transitions between places, and the plainer, softer sounds */
   still?: boolean;
-  /** how home draws live rooms */
-  rooms: 'halos' | 'cards';
+  /** how home draws live rooms: halos of light, cards, or spacecraft you can spin */
+  rooms: 'halos' | 'cards' | 'stations';
   /** what's behind the whole app: the live night sky, a living scene (components/sky/scene) or falling
    *  leaves (lib/petals.ts), the last two on home only */
   behind?: 'live-sky' | 'scene' | 'leaves';
@@ -41,6 +41,16 @@ export const THEMES: Theme[] = [
     behind: 'live-sky',
     moon: 'night',
     band: '#04060c',
+    buttons: 'night',
+  },
+  {
+    id: 'blackhole',
+    name: 'Black hole',
+    description: 'A huge black hole behind home. Every live room is a spacecraft, and you can grab and spin all of it.',
+    rooms: 'stations',
+    behind: 'scene',
+    moon: 'blackhole',
+    band: '#030202',
     buttons: 'night',
   },
   {

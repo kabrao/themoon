@@ -65,44 +65,44 @@
   --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.08), 0 36px 90px -20px rgb(0 0 0 / 0.75);
 }
 
-/* Black hole: violet-black, and the pearl light of the disc */
+/* Black hole: warm black, and the gold light of the disc */
 [data-theme='blackhole'] {
   color-scheme: dark;
-  --color-night-0: #040305;
-  --color-night-1: #070609;
-  --color-night-2: #100e13;
-  --color-night-3: #1a171f;
-  --color-night-4: #26222c;
-  --color-night-5: #38333f;
-  --color-night-6: #5a5360;
-  --color-dusk-0: #040305;
+  --color-night-0: #030202;
+  --color-night-1: #060505;
+  --color-night-2: #100e0c;
+  --color-night-3: #1a1714;
+  --color-night-4: #27231e;
+  --color-night-5: #39332c;
+  --color-night-6: #5c5348;
+  --color-dusk-0: #030202;
   --color-ink: #1d1005;
-  --color-regolith: #f5f1ee;
-  --color-dust: #beb6b6;
-  --color-shade: #9c9399;
-  --color-moon: #f6e0c8;
-  --color-moon-hi: #fff6ec;
-  --color-moon-lo: #d3bba2;
-  --color-gold: #f6d8b8;
+  --color-regolith: #f6f1ea;
+  --color-dust: #bfb7ab;
+  --color-shade: #9e9589;
+  --color-moon: #f5dfbd;
+  --color-moon-hi: #fff7ea;
+  --color-moon-lo: #d2ba94;
+  --color-gold: #f6d7a4;
   --color-sky: #a9c1e8;
   --color-lilac: #cbc0e8;
   --color-mint: #8fd0b4;
   --color-amber: #ecae6c;
   --color-rose: #ec6a6a;
   --color-rose-lo: #c94c4c;
-  --color-badge: #f6d8b8;
+  --color-badge: #f6d7a4;
   --color-badge-ink: #1f1003;
   --color-white: #ffffff;
-  --accent-rgb: 246 224 200;
-  --accent-glow: rgb(246 216 184 / 0.3);
-  --gold-rgb: 246 216 184;
-  --glass-bg: rgb(20 18 24 / 0.98);
+  --accent-rgb: 245 223 189;
+  --accent-glow: rgb(246 215 164 / 0.3);
+  --gold-rgb: 246 215 164;
+  --glass-bg: rgb(19 17 14 / 0.98);
   --line: rgb(255 232 204 / 0.1);
   --line-strong: rgb(255 232 204 / 0.19);
   --mention-fg: #fbe6cb;
   --mention-bg: rgb(255 220 176 / 0.15);
   --mention-me-fg: #fde3c6;
-  --mention-me-bg: rgb(246 216 184 / 0.22);
+  --mention-me-bg: rgb(246 215 164 / 0.22);
   --mention-wash-rgb: 240 196 150;
   --sig-l: 0.81;
   --sig-c: 0.085;
@@ -119,7 +119,7 @@
   --moon-glow: rgb(246 220 196 / 0.2);
   --av-filter: saturate(0.88);
   --grain: 0;
-  --veil: 4 3 6;
+  --veil: 3 2 2;
   --card-bg: var(--color-night-2);
   --card-edge: inset 0 0 0 1px rgb(255 255 255 / 0.08);
   --card-shadow: 0 0 #0000;
@@ -306,8 +306,8 @@ html:is([data-theme='blackhole'], [data-theme='leaves']) body,
 }
 /* small words sit straight on the picture: a step brighter than in the rest of the app */
 [data-theme='blackhole'] .home-stage {
-  --color-shade: #b3abb0;
-  --color-dust: #cdc6c6;
+  --color-shade: #b7aea2;
+  --color-dust: #d0c8bd;
 }
 :is([data-theme='blackhole'], [data-theme='leaves']) :is(.home-sub, .halo-under small, .halo-center span, .halo-tag) {
   color: var(--color-regolith);
@@ -316,62 +316,225 @@ html:is([data-theme='blackhole'], [data-theme='leaves']) body,
 :is([data-theme='blackhole'], [data-theme='leaves']) .halo-btn:not(.btn-moon) {
   background: rgb(var(--veil) / 0.62);
 }
-/* the pictures have light of their own: rooms don't add any */
-[data-theme='blackhole'] .halo-room :is(.halo-light, .halo-core) {
-  display: none;
+/* a hair see-through: over a fully solid strip Chromium skips part of the canvas behind it, and gets the
+   part wrong (the picture lost its bottom 52px) */
+[data-theme='blackhole'] .home-top {
+  background-color: rgb(3 2 2 / 0.992);
 }
 
-/* ------------------------------------------------------------------ Black hole: the busiest room is in front of the dark */
-/* the disc is this room's orbit */
-[data-theme='blackhole'] .halo-room:is(.is-key, .is-quiet) .halo-orbit {
+/* ------------------------------------------------------------------ Black hole: rooms are spacecraft (home/StationRooms.tsx) */
+/* the first room's name is level with the greeting: a long greeting wraps before it gets there */
+@media (min-width: 768px) {
+  [data-theme='blackhole'] .home-greeting {
+    width: max-content;
+    max-width: calc(46vw / var(--z));
+    font-size: clamp(42px, calc(4.7vw / var(--z)), 58px);
+    white-space: normal;
+  }
+  [data-theme='blackhole'] .home-sub {
+    max-width: calc(44vw / var(--z));
+    text-wrap: balance;
+  }
+}
+/* never eased by CSS: the scene reads where they are, and moves the craft there itself */
+.station,
+.station-spot,
+.station-words {
+  transition-property: none;
+}
+.station {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+/* where you take hold of a craft; what you see there is drawn by the scene behind the page */
+.station-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  cursor: grab;
+  /* a finger moving sideways spins it, up and down still scrolls */
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  /* the sky around them can be dragged too: it turns the black hole */
+  .station-field {
+    cursor: grab;
+  }
+  .station-field :is(.halo-face, .station-words) {
+    cursor: auto;
+  }
+}
+html[data-spinning],
+html[data-spinning] * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.station-words {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(13px * var(--tk));
+  white-space: nowrap;
+}
+.station-words small {
+  font-size: calc(12px * var(--tk));
+  color: var(--color-dust);
+}
+.station-words,
+.station .halo-tag {
+  text-shadow: 0 0 5px rgb(var(--veil) / 0.95), 0 0 14px rgb(var(--veil) / 0.85), 0 1px 2px rgb(var(--veil));
+}
+.station-words .btn-moon {
+  text-shadow: none;
+}
+.station-name {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  border-radius: var(--radius-control);
+}
+.station-name b {
+  display: block;
+  font-size: calc(2.15rem * var(--sk));
+  line-height: 1.05;
+  color: var(--color-moon-hi);
+}
+.station-name :is(b, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* room for the slant and the tails of the letters, which the cut above would clip */
+.station-name b {
+  padding: 0.04em 0.12em 0.16em;
+  margin: -0.04em -0.12em -0.16em;
+}
+.station-words .halo-btn {
+  flex-shrink: 0;
+}
+.station-field .halo-more {
+  inset: 6px 0 auto auto;
+  padding: 3px 11px;
+  border-radius: 9999px;
+  background: rgb(var(--veil) / 0.72);
+  color: var(--color-regolith);
+}
+.station-name span {
+  display: block;
+  margin-top: calc(5px * var(--tk));
+  font-size: calc(12.5px * var(--tk));
+  line-height: 1.4;
+  color: var(--color-regolith);
+}
+button.station-name:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+.station-words.is-row {
+  flex-direction: row;
+  gap: calc(16px * var(--tk));
+}
+.station-words.is-row .station-name {
+  text-align: left;
+}
+.station-words.is-row .station-name b {
+  font-size: calc(1.45rem * var(--sk));
+}
+.station.is-main .station-words.is-row .station-name b {
+  font-size: calc(1.95rem * var(--sk));
+}
+.station-words.is-row .station-name span {
+  margin-top: calc(2px * var(--tk));
+  font-size: calc(12px * var(--tk));
+}
+.station-words.is-side {
+  top: 6px;
+  transform: translateY(-50%);
+  align-items: flex-start;
+  gap: 11px;
+  white-space: normal;
+}
+.station-words.is-side .station-name {
+  text-align: left;
+}
+.station-words.is-side .station-name b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+/* on a phone: one craft with its words beside it, right under the greeting */
+.station-field.is-phone {
+  position: relative;
+  height: 164px;
+  margin-bottom: 22px;
+  min-height: 0;
+}
+.station-field.is-phone .halo-tag {
   display: none;
 }
-/* the smaller rooms are out over the light: a soft dark behind their words */
-[data-theme='blackhole'] .halo-room:not(.is-key, .is-quiet) .halo-center::before {
-  content: '';
+.station-hint {
   position: absolute;
-  z-index: -1;
-  inset: -18px -34px;
-  background: radial-gradient(closest-side, rgb(var(--veil) / 0.62), rgb(var(--veil) / 0.5) 45%, rgb(var(--veil) / 0) 100%);
-}
-/* "Nobody's in a room yet" is long for the dark in the middle: two lines */
-[data-theme='blackhole'] .halo-room.is-quiet .halo-center {
-  width: max-content;
-  max-width: none;
-}
-[data-theme='blackhole'] .halo-room.is-quiet .halo-center b {
-  display: block;
-  max-width: 5.6em;
-  margin: 0 auto;
-  white-space: normal;
-  text-wrap: balance;
-}
-/* names and small words can land on the disc's light: they carry their own dark */
-[data-theme='blackhole'] .halo-tag {
-  top: calc(100% + 5px);
-  padding: 1px 8px;
-  border-radius: 9999px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: calc(12px * var(--tk));
   color: var(--color-regolith);
-  background: rgb(var(--veil) / 0.66);
+  text-shadow: 0 0 5px rgb(var(--veil) / 0.95), 0 0 14px rgb(var(--veil) / 0.85);
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+html:is([data-spun], [data-flat]) .station-hint {
+  opacity: 0;
+}
+/* no WebGL on this computer: a picture of a craft instead */
+html[data-flat] .station-spot {
+  background: url('/themes/station.webp') center / contain no-repeat;
+  cursor: pointer;
+}
+[data-theme='blackhole'] .halo-tag {
+  color: var(--color-regolith);
+  background: rgb(var(--veil) / 0.6);
+  border-radius: 9999px;
+  top: calc(100% + 4px);
+  padding: 1px 8px;
 }
 :is([data-theme='blackhole'], [data-theme='leaves']) .halo-under small {
   padding: 2px 10px;
   border-radius: 9999px;
   background: rgb(var(--veil) / 0.72);
 }
+[data-theme='blackhole'] .btn-moon {
+  box-shadow: inset 0 1px 0 rgb(255 250 240 / 0.6), 0 8px 30px -8px rgb(var(--gold-rgb) / 0.55);
+}
 
 @media (max-width: 767px) {
-  :is([data-theme='blackhole'], [data-theme='leaves']) .home-under {
+  :is([data-theme='blackhole'] .home-chats, [data-theme='leaves'] .home-under) {
     position: relative;
   }
   /* the list scrolls over the picture: a soft dark goes with it */
-  :is([data-theme='blackhole'], [data-theme='leaves']) .home-under::before {
+  :is([data-theme='blackhole'] .home-chats, [data-theme='leaves'] .home-under)::before {
     content: '';
     position: absolute;
     z-index: -1;
     inset: -24px 0 -48px;
     pointer-events: none;
     background: linear-gradient(180deg, rgb(var(--veil) / 0) 0, rgb(var(--veil) / 0.6) 56px, rgb(var(--veil) / 0.78) 96px, rgb(var(--veil) / 0.78) calc(100% - 100px), rgb(var(--veil) / 0.24) calc(100% - 36px), rgb(var(--veil) / 0) 100%);
+  }
+  [data-theme='blackhole'] .home-chats::before {
+    inset: -30px -16px -48px;
   }
 }
 

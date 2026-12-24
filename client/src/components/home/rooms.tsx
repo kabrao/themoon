@@ -86,13 +86,20 @@ export interface RoomRef {
   where: string;
 }
 
+const roomsOf = (s: State, gid: string) => sortChannels(Object.values(s.channels).filter((c) => c.guildId === gid && c.type === 'voice'));
+
+/** Every room of all your spaces, in your order. */
+export function useEveryRoom() {
+  return useStore((s) => s.guildOrder.flatMap((gid) => (s.guilds[gid] ? roomsOf(s, gid).map((c) => c.id) : [])), jsonEq);
+}
+
 /** Rooms you could open: the first room of each of your spaces, in your order. */
 export function yourRooms(s: State, max = 3): RoomRef[] {
   const out: RoomRef[] = [];
   for (const gid of s.guildOrder) {
     const g = s.guilds[gid];
     if (!g) continue;
-    const rooms = sortChannels(Object.values(s.channels).filter((c) => c.guildId === gid && c.type === 'voice'));
+    const rooms = roomsOf(s, gid);
     if (rooms[0]) out.push({ id: rooms[0].id, guildId: gid, name: rooms[0].name, where: g.name });
     if (out.length >= max) break;
   }

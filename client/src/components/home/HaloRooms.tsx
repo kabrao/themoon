@@ -34,7 +34,7 @@ const SMALL_MAX = [0, 0.3, 0.2, 0.13];
 const STACK_BELOW = 500;
 const STACK_BELOW_4 = 600;
 
-function useSize<T extends HTMLElement>() {
+export function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -50,7 +50,7 @@ function useSize<T extends HTMLElement>() {
 }
 
 /** True while the window matches the query. Home's layout switches on the window, not on a column. */
-function useMedia(query: string) {
+export function useMedia(query: string) {
   const [on, setOn] = useState(() => window.matchMedia(query).matches);
   useLayoutEffect(() => {
     const mq = window.matchMedia(query);
@@ -63,7 +63,7 @@ function useMedia(query: string) {
 }
 
 /** Names, buttons and small lines grow a little with a big sky, so they stay readable at 1440p and up. */
-function textScale(w: number, h: number, phone: boolean) {
+export function textScale(w: number, h: number, phone: boolean) {
   if (phone || !w) return 1;
   return Math.max(1, Math.min(1.4, Math.min(w / 736, h / 640) * 0.82)).toFixed(3);
 }
@@ -243,7 +243,7 @@ function useTitleBox(deps: unknown[]) {
 // Where faces sit on the orbit (degrees, 90 is front and center). Everyone sits on the front half,
 // spread evenly from side to side so no two faces touch, with every name under its face. The first
 // person (whoever is talking, or the room's first) gets the middle.
-function angles(n: number) {
+export function angles(n: number) {
   if (n <= 1) return [90];
   const spread = n === 2 ? 0.6 : n === 3 ? 0.85 : 0.95; // how far out the outermost faces go (×rx)
   const xs = Array.from({ length: n }, (_, i) => -spread + (2 * spread * i) / (n - 1));
@@ -318,7 +318,7 @@ function HaloRoom({ p, mine }: { p: Placed; mine: boolean }) {
   );
 }
 
-function HaloFace({ id, guildId, x, y, size, back }: { id: string; guildId: string | null; x: number; y: number; size: number; back: boolean }) {
+export function HaloFace({ id, guildId, x, y, size, back }: { id: string; guildId: string | null; x: number; y: number; size: number; back: boolean }) {
   const speaking = useSpeaking(id);
   const name = useStore((s) => displayName(s, id, guildId));
   return (

@@ -34,7 +34,7 @@ export function LiveSky() {
 const Scene = lazy(() => import('./scene/Scene'));
 
 /**
- * A living scene behind home (components/sky/scene; no theme uses one while Black hole is rebuilt). It fades out inside a chat,
+ * Black hole: a living scene behind home (components/sky/scene) that you can turn by hand. It fades out inside a chat,
  * which is plain. Its first moment is also saved as a picture, shown until the scene is ready and
  * instead of it where there's no WebGL. The scene follows the same rules as the live sky: it holds
  * still when "Live sky" is off, while you share your screen, with reduced motion, when hidden, and in
@@ -76,7 +76,7 @@ function Living({ name }: { name: string }) {
         <div className="ls-scene" data-ready={drawn ? '' : undefined}>
           {seen ? (
             <Suspense fallback={null}>
-              <Scene name={name} still={still || rest} onReady={setDrawn} />
+              <Scene name={name} still={still} away={rest} onReady={setDrawn} />
             </Suspense>
           ) : null}
         </div>
