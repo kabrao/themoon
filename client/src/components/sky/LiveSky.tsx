@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { rng } from '../../lib/sky';
+import { Petals } from '../../lib/petals';
 import { usePrefs } from '../../lib/prefs';
 import { useTheme } from '../../lib/theme';
 import { useSkyMove } from '../../lib/skyRouter';
@@ -25,6 +26,7 @@ import { useVoice } from '../../voice/voice';
 export function LiveSky() {
   const theme = useTheme();
   if (theme.behind === 'live-sky') return <Sky />;
+  if (theme.behind === 'leaves') return <Leaves />;
   if (theme.behind === 'scene') return <Living key={theme.id} name={theme.id} />;
   return null;
 }
@@ -79,6 +81,52 @@ function Living({ name }: { name: string }) {
           ) : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Falling leaves: plain black, and nothing on it but the leaves (lib/petals.ts). They fall on home only,
+ *  hold still when the sky would, and stop inside a chat. */
+function Leaves() {
+  const still = useStill();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [petals, setPetals] = useState<Petals | null>(null);
+  const away = useSkyMove((s) => s.place) !== 'home';
+  // in a call with another window in front (a game, say), the graphics card is left alone
+  const inCall = useVoice((s) => !!s.channelId);
+  const blurred = useBlurred();
+  // after leaving home they keep falling just until the fade is over
+  const [rest, setRest] = useState(away);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setRest(away), away ? 500 : 0);
+    return () => window.clearTimeout(timer);
+  }, [away]);
+  useEffect(() => {
+    const cv = canvas.current;
+    if (!cv) return;
+    let made: Petals;
+    try {
+      made = new Petals(cv);
+    } catch {
+      return; // no WebGL here: just the black
+    }
+    const fit = () => made.resize(cv.clientWidth, cv.clientHeight);
+    const ro = new ResizeObserver(fit);
+    ro.observe(cv);
+    fit();
+    setPetals(made);
+    if (import.meta.env.DEV) (window as unknown as { petals?: Petals }).petals = made;
+    return () => {
+      ro.disconnect();
+      made.stop();
+      setPetals(null);
+    };
+  }, []);
+  const hold = still || rest || (inCall && blurred);
+  useEffect(() => petals?.run(!hold), [petals, hold]);
+  return (
+    <div className="live-sky ls-black" aria-hidden>
+      <canvas ref={canvas} className="ls-petals" data-away={away ? '' : undefined} />
     </div>
   );
 }

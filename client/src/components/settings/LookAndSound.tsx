@@ -159,18 +159,24 @@ export function MotionSettings() {
     <div>
       {theme.behind === 'live-sky' ? (
         <>
-          <div className="divide-y divide-white/5">
-            <SwitchRow
-              title="Live sky"
-              description="Twinkling stars, a slow drift and the odd shooting star behind everything. Turn it off to save power: the sky stays, but still. It also holds still while you share your screen."
-              checked={prefs.liveSky}
-              onChange={(v) => setPrefs({ liveSky: v })}
-            />
-          </div>
+          <SwitchRow
+            title="Live sky"
+            description="Twinkling stars, a slow drift and the odd shooting star behind everything. Turn it off to save power: the sky stays, but still. It also holds still while you share your screen."
+            checked={prefs.liveSky}
+            onChange={(v) => setPrefs({ liveSky: v })}
+          />
           <SkyPictureChoice />
         </>
       ) : null}
-      <div className={cn('text-[15px] text-regolith', theme.behind === 'live-sky' && 'mt-6')}>Moving between places</div>
+      {theme.behind === 'leaves' ? (
+        <SwitchRow
+          title="Moving leaves"
+          description="Leaves that fall and react to your mouse. Turn it off to save power: they stay, but still. They also hold still while you share your screen."
+          checked={prefs.liveSky}
+          onChange={(v) => setPrefs({ liveSky: v })}
+        />
+      ) : null}
+      <div className={cn('text-[15px] text-regolith', (theme.behind === 'live-sky' || theme.behind === 'leaves') && 'mt-6')}>Moving between places</div>
       <div className="text-[13px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Moving between places">
         {TRANSITIONS.map((t) => {
