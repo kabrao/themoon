@@ -16,8 +16,9 @@ import { ChatList, useChatCounts } from '../layout/ChatList';
 import { TabStrip } from '../layout/TabStrip';
 import { useTheme } from '../../lib/theme';
 import { SpacesBar } from './SpacesBar';
-import { HaloRooms } from './HaloRooms';
+import { HaloRooms, useMedia } from './HaloRooms';
 import { RoomCards } from './RoomCards';
+import { StationRooms, inOrder } from './StationRooms';
 import { roomPath } from './rooms';
 
 /**
@@ -25,7 +26,7 @@ import { roomPath } from './rooms';
  * chats wait in a list on the left, live rooms fill the right, and your spaces run along the
  * bottom. The theme decides how it feels: Cinematic night paints a real night sky and shows rooms
  * as halos of light; Quiet luxury is warm charcoal with one gold light and rooms on glass cards;
- * Simple is light and plain, with cards.
+ * Simple is light and plain, with cards; in Black hole every room is a spacecraft.
  */
 export function HomeView() {
   const me = useStore((s) => s.me);
@@ -39,15 +40,18 @@ export function HomeView() {
   const friendsAround = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline').length);
   const myName = me?.displayName || me?.username || '';
   const greeting = hasSalt('words') ? nightGreeting(myName) : `${timeGreeting()}, ${myName}`;
-    const theme = useTheme();
-  const halos = theme.rooms === 'halos';
+  const look = useTheme().rooms;
   const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
   const find = useFindFocus();
+  const inRoom = call?.id ?? null;
+  // on a phone the big craft is the first thing under the greeting, instead of far down the page
+  const first = useMedia('(max-width: 767px)') && look === 'stations';
+  const Rooms = look === 'halos' ? HaloRooms : look === 'stations' ? StationRooms : RoomCards;
 
   return (
     <div className="home-stage">
       {/* Cinematic night's sky is the live one behind the whole app (sky/LiveSky.tsx) */}
-      {halos ? null : <span className="home-light" aria-hidden />}
+      {look === 'cards' ? <span className="home-light" aria-hidden /> : null}
       <span className="home-scrim" aria-hidden />
 
       <header className="home-top" aria-label="Your chats">
@@ -80,7 +84,6 @@ export function HomeView() {
         <div className="home-col">
           {/* tonight's moon and the greeting, as one emblem */}
           <section className="home-hero view-in" aria-label="Tonight">
-            {/* standing on the moon, there's no moon to look at */}
             <MoonEmblem />
             <div className="min-w-0">
               <h1 className="home-greeting font-display">{greeting}</h1>
@@ -100,12 +103,13 @@ export function HomeView() {
                 <VoiceCapsule />
               </div>
             ) : null}
-            <PhoneLive rooms={rooms} inRoom={call?.id ?? null} />
+            {first ? <StationRooms rooms={rooms} inRoom={inRoom} /> : null}
+            <PhoneLive rooms={first ? inOrder(rooms, inRoom).slice(1) : rooms} inRoom={inRoom} />
             <AllChats />
           </div>
         </div>
 
-        {halos ? <HaloRooms rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" /> : <RoomCards rooms={rooms} inRoom={call?.id ?? null} className="home-rooms" />}
+        {first ? null : <Rooms rooms={rooms} inRoom={inRoom} className="home-rooms" />}
 
         {/* on phones it scrolls with the page, after the rooms; wider, it sits along the bottom */}
         <SpacesBar />

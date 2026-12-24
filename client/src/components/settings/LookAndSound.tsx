@@ -33,7 +33,7 @@ function Preview({ id, moon, rooms }: Theme) {
           </span>
         ))}
       </span>
-      {rooms === 'halos' ? (
+      {rooms !== 'cards' ? (
         <span className="tt-halo">
           <span className="tt-glow" />
           <span className="tt-orbit" />
@@ -177,7 +177,15 @@ export function MotionSettings() {
           onChange={(v) => setPrefs({ liveSky: v })}
         />
       ) : null}
-      <div className={cn('text-[15px] text-regolith', (theme.behind === 'live-sky' || theme.behind === 'leaves') && 'mt-6')}>Moving between places</div>
+      {theme.behind === 'scene' ? (
+        <SwitchRow
+          title="Moving black hole"
+          description="The black hole turns and the spacecraft float by themselves. Turn it off to save power: they hold still, but you can still spin them by hand. They also hold still while you share your screen."
+          checked={prefs.liveSky}
+          onChange={(v) => setPrefs({ liveSky: v })}
+        />
+      ) : null}
+      <div className={cn('text-[15px] text-regolith', theme.behind && 'mt-6')}>Moving between places</div>
       <div className="text-[13px] text-dust mt-0.5">What you see when you open a chat, a space or a room, or go back home.</div>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Moving between places">
         {TRANSITIONS.map((t) => {
