@@ -2,8 +2,8 @@ import type { ThemeId } from './theme';
 import { create } from 'zustand';
 
 /** the night sky pictures, baked ahead of time (client/scripts/sky-bake) */
-export type SkyPicture = 'today-hd' | 'core' | 'deep' | 'horizon';
-export const SKY_PICTURES: SkyPicture[] = ['today-hd', 'core', 'deep', 'horizon'];
+export type SkyPicture = 'leaves' | 'today-hd' | 'core' | 'deep' | 'horizon';
+export const SKY_PICTURES: SkyPicture[] = ['leaves', 'today-hd', 'core', 'deep', 'horizon'];
 
 // Per-device settings, saved in this browser only.
 export interface Prefs {
@@ -50,8 +50,6 @@ export interface Prefs {
   soundVolume: number;
   /** Cinematic night's sky moves (twinkling stars, a slow drift, shooting stars). Off keeps it still to save power. */
   liveSky: boolean;
-  /** cherry petals falling over Cinematic night's sky on home (lib/petals.ts) */
-  petals: boolean;
   /** which night sky picture sits behind Cinematic night (see components/sky/LiveSky.tsx) */
   skyPicture: SkyPicture;
   /** how moving between places looks (see lib/skyRouter.tsx) */
@@ -98,7 +96,6 @@ const DEFAULTS: Prefs = {
   uiSounds: true,
   soundVolume: 0.6,
   liveSky: true,
-  petals: true,
   skyPicture: 'core',
   transition: 'lift',
   transitionSpeed: 'quick',

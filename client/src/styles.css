@@ -2978,7 +2978,16 @@ html[data-theme='night'] body {
     opacity 0.8s var(--ease-glide),
     transform 1.8s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-/* petals over the sky, on home only (lib/petals.ts) */
+/* Falling leaves: plain black behind them (lib/petals.ts) */
+.ls-black {
+  background: #000;
+}
+html[data-theme='night']:has(.ls-black) .home-top {
+  background: #000;
+}
+html[data-theme='night']:has(.ls-black) .home-scrim {
+  background: linear-gradient(0deg, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.5) 14vh, transparent 24vh);
+}
 .ls-petals {
   position: absolute;
   inset: 0;

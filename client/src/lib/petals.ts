@@ -1,7 +1,8 @@
 /**
- * Cherry petals falling over the night sky, and the air they fall through. One coarse grid of wind
- * covers the window: a breeze and its gusts, plus whatever your pointer stirs up. Sweep across the sky
- * and they blow along; press an empty spot and they scatter. Plain WebGL on one see-through canvas.
+ * Pink leaves falling on plain black, and the air they fall through. One coarse grid of wind covers
+ * the window: a breeze and its gusts, plus whatever your pointer stirs up. They part around the
+ * pointer, a sweep carries them off with it, and pressing an empty spot scatters them. Plain WebGL on
+ * one see-through canvas.
  *
  * Sizes and speeds are in units of a 941-high window, so it looks the same on any screen.
  */
@@ -9,10 +10,12 @@
 const COLS = 48;
 const ROWS = 28;
 /** the strongest the air can blow */
-const FULL = 900;
+const FULL = 1100;
 /** the sky is kept full in this many columns, each on its own, so a big sweep never leaves one side empty */
 const PARTS = 6;
 const MOST = 1500;
+/** how far around the pointer they keep clear of it */
+const REACH = 150;
 const EACH = 10;
 
 interface Petal {
@@ -166,6 +169,7 @@ export class Petals {
     addEventListener('touchmove', this.onTouch, { passive: true });
     addEventListener('touchend', this.letGo, { passive: true });
     addEventListener('pointerdown', this.onPress, { passive: true });
+    document.documentElement.addEventListener('pointerleave', this.letGo);
   }
 
   private lost = (e: Event) => {
@@ -226,7 +230,7 @@ export class Petals {
   private settle(dt: number) {
     if (this.calm) return;
     const { ax, ay, bx, by } = this;
-    const keep = Math.exp(-dt * 1.5);
+    const keep = Math.exp(-dt * 1.7);
     const spread = Math.min(0.2, dt * 2.6);
     let most = 0;
     for (let j = 0; j < ROWS; j++)
@@ -260,11 +264,15 @@ export class Petals {
     const dy = p.y - was.y;
     const far = Math.hypot(dx, dy);
     if (far < 0.5) return;
-    const speed = Math.min(1500, far / gap);
-    const push = (Math.min(0.4, gap * 7) * speed) / far;
+    const speed = Math.min(2200, far / gap);
+    const push = (Math.min(0.6, gap * 12) * speed) / far;
     // a quick sweep jumps a long way between two events: stir all along it
-    const steps = Math.min(12, Math.ceil(far / 36));
-    for (let i = 1; i <= steps; i++) this.stir(was.x + (dx * i) / steps, was.y + (dy * i) / steps, 62, (_x, _y, k) => [dx * push * k, dy * push * k]);
+    const steps = Math.min(12, Math.ceil(far / 50));
+    for (let i = 1; i <= steps; i++) this.stir(was.x + (dx * i) / steps, was.y + (dy * i) / steps, 95, (ox, oy, k) => {
+      // along with your hand, and out to both sides of it, like a boat through water
+      const side = Math.sign(dx * oy - dy * ox) * 0.45;
+      return [(dx - dy * side) * push * k, (dy + dx * side) * push * k];
+    });
   }
   private onMove = (e: PointerEvent) => {
     if (e.pointerType !== 'touch') this.brush(e.clientX, e.clientY);
@@ -275,9 +283,9 @@ export class Petals {
   };
   private onPress = (e: PointerEvent) => {
     if (e.button || !this.raf || (e.target as Element | null)?.closest?.('button, a, input, textarea, [role="dialog"], [role="menu"]')) return;
-    this.stir(e.clientX / this.s, e.clientY / this.s, 105, (dx, dy, k) => {
+    this.stir(e.clientX / this.s, e.clientY / this.s, 190, (dx, dy, k) => {
       const r = Math.hypot(dx, dy) || 1;
-      return [(dx / r) * 620 * k, (dy / r) * 620 * k - 120 * k];
+      return [(dx / r) * 1300 * k, (dy / r) * 1300 * k - 160 * k];
     });
   };
 
@@ -291,13 +299,13 @@ export class Petals {
       if (p.on) continue;
       const r = random();
       // most are a little way off, some further, a few close to your face
-      const z = r < 0.34 ? rand(0.5, 0.85) : r < 0.96 ? rand(0.85, 1.35) : rand(1.9, 3);
+      const z = r < 0.34 ? rand(0.5, 0.85) : r < 0.96 ? rand(0.85, 1.35) : rand(1.9, 2.6);
       Object.assign(p, {
         on: true, z,
         x: (this.w / PARTS) * (col + random()),
         y: random() < 0.75 ? this.h * rand(0, 0.95) : -20,
         vx: rand(-30, 0), vy: rand(0, 20),
-        size: rand(2.7, 4.1) * z,
+        size: rand(7, 11) * z,
         a: rand(0, 6.28), b: rand(0, 6.28), c: rand(0, 6.28),
         va: rand(-2.4, 2.4), vb: rand(0.9, 2.8) * (random() < 0.5 ? -1 : 1), vc: rand(-0.9, 0.9),
         phase: rand(0, 6.28), age: 0, tint: random(),
@@ -314,10 +322,22 @@ export class Petals {
     const gust = (this.gust += (want - this.gust) * ease(dt, 3));
     this.settle(dt);
     this.inPart.fill(0);
+    const hand = this.hand;
     for (const p of this.list) {
       if (!p.on) continue;
       p.age += dt;
-      const [wx, wy] = this.calm ? [0, 0] : this.airAt(p.x, p.y);
+      let [wx, wy] = this.calm ? [0, 0] : this.airAt(p.x, p.y);
+      if (hand) {
+        // they part around your pointer, moving or not
+        const dx = p.x - hand.x;
+        const dy = p.y - hand.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < REACH) {
+          const k = (1 - d / REACH) * 520;
+          wx += (dx / d) * k;
+          wy += (dy / d) * k;
+        }
+      }
       const blow = Math.hypot(wx, wy);
       // it slides on the air it lies flat on, and drops when it's edge-on
       const flat = Math.abs(Math.cos(p.a) * Math.cos(p.b));
@@ -333,16 +353,16 @@ export class Petals {
       p.a += p.va * spin;
       p.b += p.vb * spin;
       p.c += (p.vc + p.vx * 0.004) * dt;
-      if (p.x < -40 || p.y > this.h + 30 || p.y < -200 || p.x > this.w + 200) p.on = false;
+      if (p.x < -60 || p.y > this.h + 60 || p.y < -200 || p.x > this.w + 200) p.on = false;
       else {
         const col = Math.floor((p.x / this.w) * PARTS);
         if (col >= 0 && col < PARTS) this.inPart[col]++;
       }
     }
     // as many per bit of sky on every window, more in a gust, and filled again soon after a sweep
-    const full = (Math.min(1050, (this.w * this.h) / 1700) * (1 + gust * 0.3)) / PARTS;
+    const full = (Math.min(1050, (this.w * this.h) / 2300) * (1 + gust * 0.3)) / PARTS;
     for (let c = 0; c < PARTS; c++) {
-      if (this.inPart[c] < full) this.owes[c] = Math.min(10, this.owes[c] + dt * (3 + (full - this.inPart[c]) * 0.5));
+      if (this.inPart[c] < full) this.owes[c] = Math.min(10, this.owes[c] + dt * (3 + (full - this.inPart[c]) * 0.9));
       for (; this.owes[c] >= 1; this.owes[c]--) this.add(c);
     }
   }
@@ -402,6 +422,7 @@ export class Petals {
     removeEventListener('touchmove', this.onTouch);
     removeEventListener('touchend', this.letGo);
     removeEventListener('pointerdown', this.onPress);
+    document.documentElement.removeEventListener('pointerleave', this.letGo);
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }

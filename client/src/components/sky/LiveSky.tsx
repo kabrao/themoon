@@ -25,7 +25,8 @@ import { useVoice } from '../../voice/voice';
  */
 export function LiveSky() {
   const theme = useTheme();
-  if (theme.behind === 'live-sky') return <Sky />;
+  const leaves = usePrefs((p) => p.skyPicture === 'leaves');
+  if (theme.behind === 'live-sky') return leaves ? <Leaves /> : <Sky />;
   if (theme.behind === 'scene') return <Living key={theme.id} name={theme.id} />;
   return null;
 }
@@ -84,8 +85,10 @@ function Living({ name }: { name: string }) {
   );
 }
 
-/** Petals over the sky, on home only. They hold still when the sky does, and stop inside a chat. */
-function Falling({ still }: { still: boolean }) {
+/** Falling leaves: plain black, and nothing on it but the leaves (lib/petals.ts). They fall on home only,
+ *  hold still when the sky would, and stop inside a chat. */
+function Leaves() {
+  const still = useStill();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [petals, setPetals] = useState<Petals | null>(null);
   const away = useSkyMove((s) => s.place) !== 'home';
@@ -105,7 +108,7 @@ function Falling({ still }: { still: boolean }) {
     try {
       made = new Petals(cv);
     } catch {
-      return; // no WebGL here: just the sky
+      return; // no WebGL here: just the black
     }
     const fit = () => made.resize(cv.clientWidth, cv.clientHeight);
     const ro = new ResizeObserver(fit);
@@ -121,7 +124,11 @@ function Falling({ still }: { still: boolean }) {
   }, []);
   const hold = still || rest || (inCall && blurred);
   useEffect(() => petals?.run(!hold), [petals, hold]);
-  return <canvas ref={canvas} className="ls-petals" data-away={away ? '' : undefined} />;
+  return (
+    <div className="live-sky ls-black" aria-hidden>
+      <canvas ref={canvas} className="ls-petals" data-away={away ? '' : undefined} />
+    </div>
+  );
 }
 
 /** Should everything behind the page hold still right now? */
@@ -143,7 +150,6 @@ const snap = (v: number, dpr: number) => Math.round(v * dpr) / dpr;
 
 function Sky() {
   const picture = usePrefs((p) => p.skyPicture);
-  const petals = usePrefs((p) => p.petals);
   const still = useStill();
   const place = useSkyMove((s) => s.place);
   const move = useSkyMove((s) => s.move);
@@ -252,7 +258,6 @@ function Sky() {
         )}
       </div>
       <span className="ls-horizon" />
-      {petals ? <Falling still={still} /> : null}
     </div>
   );
 }

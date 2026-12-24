@@ -159,20 +159,12 @@ export function MotionSettings() {
     <div>
       {theme.behind === 'live-sky' ? (
         <>
-          <div className="divide-y divide-white/5">
-            <SwitchRow
-              title="Live sky"
-              description="Twinkling stars, a slow drift and the odd shooting star behind everything. Turn it off to save power: the sky stays, but still. It also holds still while you share your screen."
-              checked={prefs.liveSky}
-              onChange={(v) => setPrefs({ liveSky: v })}
-            />
-            <SwitchRow
-              title="Falling petals"
-              description="Cherry petals drift over the sky on Tonight. Sweep your mouse through them and they blow away; click an empty spot and they scatter. They hold still when the sky does."
-              checked={prefs.petals}
-              onChange={(v) => setPrefs({ petals: v })}
-            />
-          </div>
+          <SwitchRow
+            title="Live sky"
+            description="Twinkling stars, a slow drift and the odd shooting star behind everything. Turn it off to save power: the sky stays, but still. It also holds still while you share your screen."
+            checked={prefs.liveSky}
+            onChange={(v) => setPrefs({ liveSky: v })}
+          />
           <SkyPictureChoice />
         </>
       ) : null}
@@ -226,6 +218,7 @@ export function MotionSettings() {
 }
 
 const SKY_CHOICES: { id: SkyPicture; name: string; description: string }[] = [
+  { id: 'leaves', name: 'Falling leaves', description: 'Pink leaves on plain black. They part around your mouse and blow away when you sweep it.' },
   { id: 'core', name: 'Galactic core', description: 'The bright heart of the galaxy, warm and full of dust lanes.' },
   { id: 'today-hd', name: 'Milky Way', description: 'A soft band of stars across the sky, with moonlight from the top.' },
   { id: 'deep', name: 'Deep space', description: 'The calmest: dark, quiet and far away, with a few faint galaxies.' },
@@ -238,7 +231,7 @@ function SkyPictureChoice() {
   return (
     <>
       <div className="mt-4 text-[15px] text-regolith">Night sky</div>
-      <div className="grid gap-2 grid-cols-2 sm:grid-cols-4 mt-3" role="radiogroup" aria-label="Night sky">
+      <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 mt-3" role="radiogroup" aria-label="Night sky">
         {SKY_CHOICES.map((c) => {
           const on = picture === c.id;
           return (
