@@ -1,7 +1,8 @@
 /**
  * Pink leaves falling on plain black, and the air they fall through. One coarse grid of wind covers
- * the window: a breeze and its gusts, plus whatever your pointer stirs up. They part around the
- * pointer, a sweep carries them off with it, and pressing an empty spot scatters them. Plain WebGL on
+ * the window: a breeze and its gusts, plus whatever your pointer stirs up. Your pointer is
+ * like a hand in the air: moving it makes a soft wind that takes them along, and when it rests they
+ * fall straight past it. Pressing an empty spot is a small puff. Plain WebGL on
  * one see-through canvas.
  *
  * Sizes and speeds are in units of a 941-high window, so it looks the same on any screen.
@@ -10,12 +11,10 @@
 const COLS = 48;
 const ROWS = 28;
 /** the strongest the air can blow */
-const FULL = 1100;
+const FULL = 420;
 /** the sky is kept full in this many columns, each on its own, so a big sweep never leaves one side empty */
 const PARTS = 6;
 const MOST = 1500;
-/** how far around the pointer they keep clear of it */
-const REACH = 150;
 const EACH = 10;
 
 interface Petal {
@@ -211,15 +210,15 @@ export class Petals {
   }
 
   /** Adds to the air around a point. */
-  private stir(x: number, y: number, r: number, fn: (dx: number, dy: number, k: number) => [number, number]) {
+  private stir(x: number, y: number, r: number, fn: (dx: number, dy: number, k: number, ax: number, ay: number) => [number, number]) {
     const cw = this.w / COLS;
     const ch = this.h / ROWS;
     for (let j = Math.max(0, Math.floor((y - r * 2) / ch)); j < Math.min(ROWS, (y + r * 2) / ch); j++)
       for (let i = Math.max(0, Math.floor((x - r * 2) / cw)); i < Math.min(COLS, (x + r * 2) / cw); i++) {
         const dx = (i + 0.5) * cw - x;
         const dy = (j + 0.5) * ch - y;
-        const [px, py] = fn(dx, dy, Math.exp(-(dx * dx + dy * dy) / (r * r)));
         const k = j * COLS + i;
+        const [px, py] = fn(dx, dy, Math.exp(-(dx * dx + dy * dy) / (r * r)), this.ax[k], this.ay[k]);
         this.ax[k] = clamp(this.ax[k] + px, -FULL, FULL);
         this.ay[k] = clamp(this.ay[k] + py, -FULL, FULL);
       }
@@ -230,7 +229,7 @@ export class Petals {
   private settle(dt: number) {
     if (this.calm) return;
     const { ax, ay, bx, by } = this;
-    const keep = Math.exp(-dt * 1.7);
+    const keep = Math.exp(-dt * 1.3);
     const spread = Math.min(0.2, dt * 2.6);
     let most = 0;
     for (let j = 0; j < ROWS; j++)
@@ -264,15 +263,15 @@ export class Petals {
     const dy = p.y - was.y;
     const far = Math.hypot(dx, dy);
     if (far < 0.5) return;
-    const speed = Math.min(2200, far / gap);
-    const push = (Math.min(0.6, gap * 12) * speed) / far;
+    // the air there takes up part of your hand's speed, and no more however long you keep at it
+    const pull = Math.min(1 / 3, (260 * gap) / far) / gap;
+    const wx = dx * pull;
+    const wy = dy * pull;
     // a quick sweep jumps a long way between two events: stir all along it
     const steps = Math.min(12, Math.ceil(far / 50));
-    for (let i = 1; i <= steps; i++) this.stir(was.x + (dx * i) / steps, was.y + (dy * i) / steps, 95, (ox, oy, k) => {
-      // along with your hand, and out to both sides of it, like a boat through water
-      const side = Math.sign(dx * oy - dy * ox) * 0.45;
-      return [(dx - dy * side) * push * k, (dy + dx * side) * push * k];
-    });
+    const take = 1 - Math.exp(-(gap * 10 + far / 90) / steps);
+    for (let i = 1; i <= steps; i++)
+      this.stir(was.x + (dx * i) / steps, was.y + (dy * i) / steps, 105, (_x, _y, k, ax, ay) => [(wx - ax) * take * k, (wy - ay) * take * k]);
   }
   private onMove = (e: PointerEvent) => {
     if (e.pointerType !== 'touch') this.brush(e.clientX, e.clientY);
@@ -283,9 +282,9 @@ export class Petals {
   };
   private onPress = (e: PointerEvent) => {
     if (e.button || !this.raf || (e.target as Element | null)?.closest?.('button, a, input, textarea, [role="dialog"], [role="menu"]')) return;
-    this.stir(e.clientX / this.s, e.clientY / this.s, 190, (dx, dy, k) => {
+    this.stir(e.clientX / this.s, e.clientY / this.s, 140, (dx, dy, k) => {
       const r = Math.hypot(dx, dy) || 1;
-      return [(dx / r) * 1300 * k, (dy / r) * 1300 * k - 160 * k];
+      return [(dx / r) * 380 * k, (dy / r) * 380 * k - 60 * k];
     });
   };
 
@@ -322,29 +321,17 @@ export class Petals {
     const gust = (this.gust += (want - this.gust) * ease(dt, 3));
     this.settle(dt);
     this.inPart.fill(0);
-    const hand = this.hand;
     for (const p of this.list) {
       if (!p.on) continue;
       p.age += dt;
-      let [wx, wy] = this.calm ? [0, 0] : this.airAt(p.x, p.y);
-      if (hand) {
-        // they part around your pointer, moving or not
-        const dx = p.x - hand.x;
-        const dy = p.y - hand.y;
-        const d = Math.hypot(dx, dy) || 1;
-        if (d < REACH) {
-          const k = (1 - d / REACH) * 520;
-          wx += (dx / d) * k;
-          wy += (dy / d) * k;
-        }
-      }
+      const [wx, wy] = this.calm ? [0, 0] : this.airAt(p.x, p.y);
       const blow = Math.hypot(wx, wy);
       // it slides on the air it lies flat on, and drops when it's edge-on
       const flat = Math.abs(Math.cos(p.a) * Math.cos(p.b));
       const eddy = Math.sin(p.x * 0.006 + t * 0.31) * Math.cos(p.y * 0.008 - t * 0.23);
       const tx = (-24 - gust * 92 + eddy * 26 + Math.sin(t * 1.4 + p.phase) * 17) * p.z + wx;
       const ty = (30 - flat * 13 - gust * 12 + Math.cos(p.x * 0.007 - t * 0.27) * 11) * p.z + wy;
-      const grip = ease(dt, 2.6 + blow * 0.012);
+      const grip = ease(dt, 2.6 + blow * 0.006);
       p.vx += (tx - p.vx) * grip;
       p.vy += (ty - p.vy) * grip;
       p.x += p.vx * dt;
