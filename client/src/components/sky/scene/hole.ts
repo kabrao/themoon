@@ -433,7 +433,9 @@ class Hole implements World {
     this.leaning.x += (this.pointer.x - this.leaning.x) * l;
     this.leaning.y += (this.pointer.y - this.leaning.y) * l;
 
-    const el = this.el + 0.012 * Math.sin(t * 0.11) + this.leaning.y * 0.014;
+    let el = this.el + 0.012 * Math.sin(t * 0.11) + this.leaning.y * 0.014;
+    // exactly from the side the disc would be a hairline and its light would blink out: skip over that
+    if (Math.abs(el) < 0.015) el = el < 0 ? -0.015 : 0.015;
     const az = this.az - this.leaning.x * 0.05;
     const roll = REST.roll + 0.01 * Math.sin(t * 0.083 + 1) + this.leaning.x * 0.012;
     const back = this.back.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
