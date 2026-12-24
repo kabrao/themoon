@@ -1,6 +1,7 @@
 import { getPrefs } from './prefs';
 import { feel } from './bossWorld';
 import { frameLook, frames, FRAME_TIMING } from './impactFrames';
+import { themeOf } from './theme';
 
 /**
  * Boss-fight effects, only when Moving between places is set to Impact (not Simple, not reduced
@@ -14,7 +15,7 @@ import { frameLook, frames, FRAME_TIMING } from './impactFrames';
  */
 export function bossOn() {
   const p = getPrefs();
-  return p.transition === 'impact' && p.theme !== 'simple' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return p.transition === 'impact' && !themeOf(p.theme).still && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 // ---- sparks ----

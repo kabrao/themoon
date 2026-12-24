@@ -2,6 +2,7 @@ import { getPrefs } from './prefs';
 import { CrackNet, type Pt } from './crackNet';
 import { winterFrame } from './winterGL';
 import { glassFrame, glassOff } from './glassGL';
+import { themeOf } from './theme';
 
 /**
  * The boss-fight world, only with Impact (not Simple, not reduced motion, not in a hidden window).
@@ -19,7 +20,7 @@ import { glassFrame, glassOff } from './glassGL';
 
 const on = () => {
   const p = getPrefs();
-  return p.transition === 'impact' && p.theme !== 'simple' && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.visibilityState === 'visible';
+  return p.transition === 'impact' && !themeOf(p.theme).still && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.visibilityState === 'visible';
 };
 const now = () => performance.now();
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);

@@ -2,8 +2,9 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { cn, initials } from '../lib/format';
 import { moonIllumination, moonPhase, moonPhaseName } from '../lib/moon';
 import { moonImage } from '../lib/sky';
-import { moonPhoto, moonPhotoNow } from '../lib/moonPhoto';
+import { moonPhoto, moonPhotoNow, type MoonLook } from '../lib/moonPhoto';
 import { usePrefs } from '../lib/prefs';
+import { useTheme } from '../lib/theme';
 import { useStore } from '../lib/store';
 import type { Guild, PresenceStatus, PublicUser } from '../lib/types';
 import { sigStyle, signatureHue } from '../lib/signature';
@@ -140,25 +141,49 @@ export function avatarGradient(id: string): string {
   return `linear-gradient(145deg, oklch(0.76 0.13 ${h}), oklch(0.58 0.16 ${(h + 35) % 360}))`;
 }
 
-/** Tonight's moon. The app's mark. */
+/** The drawn moon's colour in each theme, for the moment before the real one is ready. */
+const STAND_IN: Record<MoonLook, [number, number, number]> = { night: [228, 231, 238], luxe: [236, 214, 170], simple: [170, 186, 218], 'simple-dark': [178, 196, 232], blackhole: [236, 204, 160], orbit: [214, 232, 226], almanac: [150, 166, 154] };
+
 /**
- * Tonight's real moon: shaded, with its seas and craters, lit from the side the sun is on. It's
- * drawn once per size and phase (lib/sky.ts) and kept. `glow` adds a soft moonlight around it.
+ * The app's mark. Tonight's real moon: shaded, with its seas and craters, lit from the side the sun is on. It's
+ * drawn once per size and phase and kept. Each theme has its own (LOOKS in
+ * lib/moonPhoto.ts); `look` shows another theme's. `glow` adds a soft moonlight around it.
+ * In Moon landing you're on the moon, so there the mark is the Earth.
  */
-export function MoonMark({ size = 40, glow = false, phase }: { size?: number | string; glow?: boolean; craters?: boolean; phase?: number }) {
+export function MoonMark({ look, ...rest }: MarkProps & { look?: MoonLook | 'earth' }) {
+  const mine = useTheme().moon;
+  const kind = look ?? mine;
+  if (kind === 'earth')
+    return (
+      <img
+        src="/themes/earth.webp"
+        width={rest.size ?? 40}
+        height={rest.size ?? 40}
+        alt="The Earth"
+        draggable={false}
+        className={cn('moon-mark select-none', rest.glow && 'is-glowing')}
+        style={{ width: rest.size ?? 40, height: 'auto', aspectRatio: 1 }}
+      />
+    );
+  return <Moon kind={kind} {...rest} />;
+}
+
+type MarkProps = { size?: number | string; glow?: boolean; craters?: boolean; phase?: number };
+
+function Moon({ size = 40, glow = false, phase, kind }: MarkProps & { kind: MoonLook }) {
   const p = phase ?? moonPhase();
   const illum = moonIllumination(p);
   const px = typeof size === 'number' ? size : 160;
   const S = Math.round(Math.min(640, px * Math.min(2, window.devicePixelRatio || 1)));
   // the real moon from NASA's maps once they've loaded; the drawn one stands in for the first moment
-  const [src, setSrc] = useState(() => moonPhotoNow(S, p) ?? moonImage(S, p));
+  const [src, setSrc] = useState(() => moonPhotoNow(S, p, kind) ?? moonImage(S, p, STAND_IN[kind]));
   useEffect(() => {
     let live = true;
-    void moonPhoto(S, p).then((url) => live && url && setSrc(url));
+    void moonPhoto(S, p, kind).then((url) => live && url && setSrc(url));
     return () => {
       live = false;
     };
-  }, [S, p]);
+  }, [S, p, kind]);
   return (
     <img
       src={src}
@@ -167,7 +192,8 @@ export function MoonMark({ size = 40, glow = false, phase }: { size?: number | s
       alt={`${moonPhaseName(p)}, ${Math.round(illum * 100)}% lit`}
       draggable={false}
       className={cn('moon-mark select-none', glow && 'is-glowing')}
-      style={{ width: size, height: size }}
+      // the height follows the width, so a narrower parent shrinks the moon instead of squashing it
+      style={{ width: size, height: 'auto', aspectRatio: 1 }}
     />
   );
 }

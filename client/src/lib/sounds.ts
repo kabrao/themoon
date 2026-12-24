@@ -1,5 +1,6 @@
 import { getPrefs } from './prefs';
 import { signatureNote } from './signature';
+import { themeOf } from './theme';
 
 // Every sound is made right here with the Web Audio API: no audio files to download.
 //
@@ -34,7 +35,7 @@ function audio(): { a: AudioContext; out: GainNode } | null {
   }
 }
 
-const simple = () => getPrefs().theme === 'simple';
+const simple = () => !!themeOf(getPrefs().theme).still;
 
 /** A soft bell: one sine carrier, lightly frequency-modulated, fading out. */
 function bell(freq: number, at: number, opts: { vol?: number; dur?: number; ratio?: number; index?: number } = {}) {

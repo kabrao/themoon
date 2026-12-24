@@ -14,7 +14,7 @@ import { hasSalt } from '../../lib/salt';
 import { liveRooms, type LiveRoom } from '../layout/convo';
 import { ChatList, useChatCounts } from '../layout/ChatList';
 import { TabStrip } from '../layout/TabStrip';
-import { usePrefs } from '../../lib/prefs';
+import { useTheme } from '../../lib/theme';
 import { SpacesBar } from './SpacesBar';
 import { HaloRooms } from './HaloRooms';
 import { RoomCards } from './RoomCards';
@@ -39,8 +39,10 @@ export function HomeView() {
   const friendsAround = useStore((s) => Object.values(s.relationships).filter((r) => r.type === 'friend' && (s.presences[r.userId] ?? 'offline') !== 'offline').length);
   const myName = me?.displayName || me?.username || '';
   const greeting = hasSalt('words') ? nightGreeting(myName) : `${timeGreeting()}, ${myName}`;
-  const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround });
-  const halos = usePrefs((p) => p.theme === 'night');
+    const theme = useTheme();
+  const halos = theme.rooms === 'halos';
+  const onMoon = theme.moon === 'earth';
+  const sub = subtitle({ meId: me?.id, rooms, call, callName, friendsAround, onMoon });
   const find = useFindFocus();
 
   return (
@@ -79,7 +81,8 @@ export function HomeView() {
         <div className="home-col">
           {/* tonight's moon and the greeting, as one emblem */}
           <section className="home-hero view-in" aria-label="Tonight">
-            <MoonEmblem />
+            {/* standing on the moon, there's no moon to look at */}
+            {onMoon ? null : <MoonEmblem />}
             <div className="min-w-0">
               <h1 className="home-greeting font-display">{greeting}</h1>
               <p className="home-sub">{sub}</p>
@@ -241,7 +244,7 @@ function FriendChip({ id, onClick }: { id: string; onClick: () => void }) {
 }
 
 /** The line under the greeting. It reads your call first, so it never says nobody's around while you're talking. */
-function subtitle({ meId, rooms, call, callName, friendsAround }: { meId?: string; rooms: LiveRoom[]; call: { id: string; status: string } | null; callName: string; friendsAround: number }) {
+function subtitle({ meId, rooms, call, callName, friendsAround, onMoon }: { meId?: string; rooms: LiveRoom[]; call: { id: string; status: string } | null; callName: string; friendsAround: number; onMoon: boolean }) {
   if (call) {
     const mine = rooms.find((r) => r.id === call.id);
     const others = (mine?.people ?? []).filter((id) => id !== meId);
@@ -261,9 +264,9 @@ function subtitle({ meId, rooms, call, callName, friendsAround }: { meId?: strin
     const more = rest === 1 ? 'One more room is live.' : `${word(rest)} more rooms are live.`;
     return `${names(r.people)} ${r.people.length === 1 ? 'is' : 'are'} in ${r.guildId ? r.name : 'a call'}. ${more}`;
   }
-  const moon = moonLine(moonPhaseName(moonPhase()));
-  if (friendsAround === 0) return `${moon} Nobody’s in a room yet, and nobody’s around.`;
-  return `${moon} Nobody’s in a room yet, and ${friendsAround === 1 ? 'one friend is' : `${friendsAround} friends are`} online.`;
+  const moon = onMoon ? '' : `${moonLine(moonPhaseName(moonPhase()))} `;
+  if (friendsAround === 0) return `${moon}Nobody’s in a room yet, and nobody’s around.`;
+  return `${moon}Nobody’s in a room yet, and ${friendsAround === 1 ? 'one friend is' : `${friendsAround} friends are`} online.`;
 }
 
 /** "First quarter moon tonight.", said properly for every phase. */
@@ -295,7 +298,7 @@ function MoonEmblem() {
   const fresh = toNew < 0.6 || toNew > 29 ? 'New moon tonight' : `New moon ${days(toNew)}`;
   return (
     <div className="moon-emblem" tabIndex={0} aria-describedby="moon-tip">
-      <MoonMark size={96} glow />
+      <MoonMark size={88} glow />
       <div id="moon-tip" role="tooltip" className="moon-tip">
         <p className="font-display text-[22px] leading-none text-regolith">{moonPhaseName(phase)}</p>
         <p className="text-[13px] text-dust mt-1.5">{lit}% lit tonight</p>

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { rng } from '../../lib/sky';
 import { usePrefs } from '../../lib/prefs';
+import { useTheme } from '../../lib/theme';
 import { useSkyMove } from '../../lib/skyRouter';
 import { useVoice } from '../../voice/voice';
 
@@ -22,9 +23,73 @@ import { useVoice } from '../../voice/voice';
  * encoder isn't sent a moving sky), with reduced motion, and when the window is hidden.
  */
 export function LiveSky() {
-  const theme = usePrefs((p) => p.theme);
-  if (theme !== 'night') return null;
-  return <Sky />;
+  const theme = useTheme();
+  if (theme.behind === 'live-sky') return <Sky />;
+  if (theme.behind === 'scene') return <Living key={theme.id} name={theme.id} />;
+  return null;
+}
+
+const Scene = lazy(() => import('./scene/Scene'));
+
+/**
+ * Black hole, From orbit and Moon landing: a living scene behind home. It fades out inside a chat,
+ * which is plain. Its first moment is also saved as a picture, shown until the scene is ready and
+ * instead of it where there's no WebGL. The scene follows the same rules as the live sky: it holds
+ * still when "Live sky" is off, while you share your screen, with reduced motion, when hidden, and in
+ * a call while you're in another window; and it stops completely when you're not on home.
+ */
+function Living({ name }: { name: string }) {
+  const place = useSkyMove((s) => s.place);
+  const away = place !== 'home';
+  // in a call with another window in front (a game, say), the graphics card is left alone
+  const inCall = useVoice((s) => !!s.channelId);
+  const blurred = useBlurred();
+  const still = useStill() || (inCall && blurred);
+  const [ready, setReady] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  const [seen, setSeen] = useState(!away);
+  useEffect(() => {
+    if (!away) setSeen(true);
+  }, [away]);
+  // after leaving home it keeps moving just until the fade is over
+  const [rest, setRest] = useState(away);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setRest(away), away ? 500 : 0);
+    return () => window.clearTimeout(timer);
+  }, [away]);
+  const style = { '--pan-y': '0px', '--tilt': '0px', '--edge': '0px' } as CSSProperties;
+  return (
+    <div className="live-sky" data-photo="" data-away={away ? '' : undefined} style={style} aria-hidden>
+      <div className="ls-pan">
+        <img
+          className="ls-base"
+          data-pic={name}
+          src={`/themes/${name}-1920.avif`}
+          alt=""
+          decoding="async"
+          draggable={false}
+          data-ready={ready && !drawn ? '' : undefined}
+          onLoad={() => setReady(true)}
+        />
+        <div className="ls-scene" data-ready={drawn ? '' : undefined}>
+          {seen ? (
+            <Suspense fallback={null}>
+              <Scene name={name} still={still || rest} onReady={setDrawn} />
+            </Suspense>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Should everything behind the page hold still right now? */
+function useStill() {
+  const live = usePrefs((p) => p.liveSky);
+  const sharing = useVoice((s) => s.screen);
+  const reduced = useMedia('(prefers-reduced-motion: reduce)');
+  const hidden = useHidden();
+  return !live || sharing || reduced || hidden;
 }
 
 /** Room around the picture for the lean toward the mouse (CSS px on every side). */
@@ -36,12 +101,8 @@ const dprNow = () => Math.min(3, window.devicePixelRatio || 1);
 const snap = (v: number, dpr: number) => Math.round(v * dpr) / dpr;
 
 function Sky() {
-  const live = usePrefs((p) => p.liveSky);
   const picture = usePrefs((p) => p.skyPicture);
-  const sharing = useVoice((s) => s.screen);
-  const reduced = useMedia('(prefers-reduced-motion: reduce)');
-  const hidden = useHidden();
-  const still = !live || sharing || reduced || hidden;
+  const still = useStill();
   const place = useSkyMove((s) => s.place);
   const move = useSkyMove((s) => s.move);
 
@@ -439,4 +500,19 @@ function useHidden() {
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
   return h;
+}
+
+/** Is another window in front of this one? */
+function useBlurred() {
+  const [b, setB] = useState(() => !document.hasFocus());
+  useEffect(() => {
+    const on = () => setB(!document.hasFocus());
+    window.addEventListener('focus', on);
+    window.addEventListener('blur', on);
+    return () => {
+      window.removeEventListener('focus', on);
+      window.removeEventListener('blur', on);
+    };
+  }, []);
+  return b;
 }

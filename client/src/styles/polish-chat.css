@@ -199,14 +199,14 @@
   padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   will-change: transform;
 }
-[data-theme='simple'] .action-sheet {
+:is([data-theme='simple'], [data-theme='almanac']) .action-sheet {
   --sheet-up-shadow: 0 0 0 1px var(--line), 0 -24px 60px -28px rgb(20 21 42 / 0.3);
 }
 .sheet-group {
   background: color-mix(in oklab, var(--color-white) 4%, transparent);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-[data-theme='simple'] .sheet-group {
+:is([data-theme='simple'], [data-theme='almanac']) .sheet-group {
   background: var(--color-night-1);
 }
 .sheet-row {
@@ -253,7 +253,7 @@
   background: color-mix(in oklab, var(--color-white) 4%, transparent);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-[data-theme='simple'] .react-tray {
+:is([data-theme='simple'], [data-theme='almanac']) .react-tray {
   background: var(--color-night-1);
 }
 .react-tray button {
@@ -331,7 +331,7 @@
   background: rgb(255 255 255 / 0.06);
   animation: msg-shape-breathe 1.6s ease-in-out infinite alternate;
 }
-[data-theme='simple'] .msg-shape-bar {
+:is([data-theme='simple'], [data-theme='almanac']) .msg-shape-bar {
   background: var(--color-night-4);
 }
 @keyframes msg-shapes-in {

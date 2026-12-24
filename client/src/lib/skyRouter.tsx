@@ -6,6 +6,7 @@ import { getPrefs } from './prefs';
 import { HOME, useTabs } from './tabs';
 import { feel } from './bossWorld';
 import { frameLook, frames, FRAME_TIMING } from './impactFrames';
+import { themeOf } from './theme';
 
 /**
  * Moving between places (home, a chat, a topic, a room) plays a short "space" transition instead
@@ -479,19 +480,19 @@ export function SkyRouter({ children }: { children: ReactNode }) {
         const to = placeOf(next.location.pathname);
         window.__skyLast = next.location.pathname;
         const style = normalizeTransition(getPrefs().transition);
-        const theme = getPrefs().theme;
+        const still = themeOf(getPrefs().theme).still;
         const now = performance.now();
         const plain = () => {
           useSkyMove.setState({ place: to === 'home' ? 'home' : 'chat' });
           setState(next);
         };
         // Redirects (a space opening its last topic), the same place, keys held down, reduced
-        // motion, the Simple theme and old browsers just switch.
+        // motion, the themes that keep still and old browsers just switch.
         if (
           from === to ||
           next.action === 'REPLACE' ||
           style === 'off' ||
-          theme === 'simple' ||
+          still ||
           reduced() ||
           !doc.startViewTransition ||
           document.visibilityState !== 'visible' ||
