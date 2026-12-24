@@ -21,7 +21,7 @@ function Preview({ id, moon, rooms }: Theme) {
       </span>
       <span className="tt-hero">
         <span className="tt-moon">
-          {moon === 'earth' ? null : <MoonMark size={22} look={moon} />}
+          <MoonMark size={22} look={moon} />
         </span>
         <span className="tt-title" />
       </span>
@@ -60,6 +60,7 @@ function Preview({ id, moon, rooms }: Theme) {
 /** Pick how the whole app looks. It changes right away and is saved on this device. */
 export function ThemePicker() {
   const theme = useTheme().id;
+  const credits = THEMES.flatMap((t) => t.credit ?? []);
   return (
     <>
     <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Theme">
@@ -90,7 +91,7 @@ export function ThemePicker() {
         );
       })}
     </div>
-    <p className="text-[12.5px] text-shade mt-3">Photos, cropped, combined and recolored. {THEMES.flatMap((t) => t.credit ?? []).join('. ')}.</p>
+    {credits.length ? <p className="text-[12.5px] text-shade mt-3">{credits.join('. ')}.</p> : null}
     </>
   );
 }

@@ -1,5 +1,5 @@
-/* The themes added in December 2026 (lib/theme.ts): Simple dark, Black hole, From orbit,
-   Moon landing, Falling leaves and Almanac. Each block sets every token, not only the ones that differ from Cinematic night, so a
+/* The themes added in December 2026 (lib/theme.ts): Simple dark, Black hole,
+   Falling leaves and Almanac. Each block sets every token, not only the ones that differ from Cinematic night, so a
    small preview of it looks right inside any other theme. Under the tokens: what each one does
    differently with the page itself. */
 
@@ -126,132 +126,6 @@
   --shadow-rise: 0 1px 0 0 rgb(255 255 255 / 0.05) inset;
   --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.13), 0 18px 44px -12px rgb(0 0 0 / 0.9);
   --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.13), 0 40px 110px -20px rgb(0 0 0 / 0.95);
-}
-
-/* From orbit: the black of space with a little teal in it, and the aurora's green */
-[data-theme='orbit'] {
-  color-scheme: dark;
-  --color-night-0: #030607;
-  --color-night-1: #060b0d;
-  --color-night-2: #0a1114;
-  --color-night-3: #111b1f;
-  --color-night-4: #19262b;
-  --color-night-5: #26373d;
-  --color-night-6: #3f555c;
-  --color-dusk-0: #030607;
-  --color-ink: #04140e;
-  --color-regolith: #e6efed;
-  --color-dust: #a9b8b7;
-  --color-shade: #889997;
-  --color-moon: #cfe9df;
-  --color-moon-hi: #f0faf6;
-  --color-moon-lo: #a5c9bb;
-  --color-gold: #86e0b8;
-  --color-sky: #8fc4ee;
-  --color-lilac: #c3bdf0;
-  --color-mint: #86e0b8;
-  --color-amber: #efb872;
-  --color-rose: #f26474;
-  --color-rose-lo: #c9384c;
-  --color-badge: #86e0b8;
-  --color-badge-ink: #04140e;
-  --color-white: #ffffff;
-  --accent-rgb: 207 233 223;
-  --accent-glow: rgb(134 224 184 / 0.26);
-  --gold-rgb: 134 224 184;
-  --glass-bg: rgb(12 21 24 / 0.97);
-  --line: rgb(200 232 224 / 0.1);
-  --line-strong: rgb(200 232 224 / 0.18);
-  --mention-fg: #d5e6fa;
-  --mention-bg: rgb(143 196 238 / 0.18);
-  --mention-me-fg: #c6f5df;
-  --mention-me-bg: rgb(134 224 184 / 0.2);
-  --mention-wash-rgb: 134 224 184;
-  --sig-l: 0.8;
-  --sig-c: 0.105;
-  --tab-surf: var(--color-night-1);
-  --strip-bg: rgb(2 4 5 / 0.62);
-  --home-cutout: var(--color-night-1);
-  --halo-rgb: 150 200 190;
-  --orbit-back: rgb(214 240 232 / 0.08);
-  --orbit-mid: rgb(214 240 232 / 0.22);
-  --orbit-front: rgb(190 245 222 / 0.5);
-  --face-ring: rgb(200 232 224 / 0.3);
-  --talk-ring: rgb(176 245 214 / 0.95);
-  --talk-glow: rgb(134 224 184 / 0.4);
-  --moon-glow: rgb(206 236 228 / 0.18);
-  --av-filter: saturate(0.88) brightness(0.98);
-  --grain: 0.04;
-  --veil: 3 4 5;
-  --card-bg: rgb(10 17 20 / 0.8);
-  --card-edge: inset 0 0 0 1px rgb(200 232 224 / 0.08);
-  --card-shadow: 0 0 #0000;
-  --shadow-rise: 0 1px 0 0 rgb(214 240 232 / 0.05) inset, 0 8px 24px -12px rgb(0 4 6 / 0.7);
-  --shadow-pop: 0 1px 0 0 rgb(214 240 232 / 0.06) inset, 0 0 0 1px rgb(200 232 224 / 0.08), 0 18px 44px -14px rgb(0 4 6 / 0.8);
-  --shadow-sheet: 0 1px 0 0 rgb(214 240 232 / 0.07) inset, 0 0 0 1px rgb(200 232 224 / 0.09), 0 44px 110px -24px rgb(0 4 6 / 0.9);
-}
-
-/* Moon landing: the dust's plain greys, a white suit, and the Earth's blue for what's new */
-[data-theme='landing'] {
-  color-scheme: dark;
-  --color-night-0: #060607;
-  --color-night-1: #0b0b0c;
-  --color-night-2: #131415;
-  --color-night-3: #1d1e20;
-  --color-night-4: #292b2d;
-  --color-night-5: #3b3d41;
-  --color-night-6: #5a5d62;
-  --color-dusk-0: #060607;
-  --color-ink: #0c0e11;
-  --color-regolith: #eff0f1;
-  --color-dust: #b6b9bd;
-  --color-shade: #969a9f;
-  --color-moon: #f1f2f4;
-  --color-moon-hi: #ffffff;
-  --color-moon-lo: #c9ccd1;
-  --color-gold: #86bdff;
-  --color-sky: #86bdff;
-  --color-lilac: #c0bcee;
-  --color-mint: #8bd3b6;
-  --color-amber: #ecb45e;
-  --color-rose: #f47684;
-  --color-rose-lo: #cc4a5e;
-  --color-badge: #86bdff;
-  --color-badge-ink: #06142a;
-  --color-white: #ffffff;
-  --accent-rgb: 241 242 244;
-  --accent-glow: rgb(241 242 244 / 0.2);
-  --gold-rgb: 134 189 255;
-  --glass-bg: rgb(22 23 25 / 0.98);
-  --line: rgb(255 255 255 / 0.1);
-  --line-strong: rgb(255 255 255 / 0.18);
-  --mention-fg: #dbe9fb;
-  --mention-bg: rgb(134 189 255 / 0.16);
-  --mention-me-fg: #d3e6ff;
-  --mention-me-bg: rgb(134 189 255 / 0.24);
-  --mention-wash-rgb: 118 176 248;
-  --sig-l: 0.81;
-  --sig-c: 0.1;
-  --tab-surf: var(--color-night-1);
-  --strip-bg: rgb(5 5 6 / 0.6);
-  --home-cutout: var(--color-night-1);
-  --halo-rgb: 224 228 234;
-  --orbit-back: rgb(255 255 255 / 0.07);
-  --orbit-mid: rgb(255 255 255 / 0.2);
-  --orbit-front: rgb(255 255 255 / 0.48);
-  --face-ring: rgb(255 255 255 / 0.3);
-  --talk-ring: rgb(176 212 255 / 0.95);
-  --talk-glow: rgb(134 189 255 / 0.42);
-  --moon-glow: rgb(150 196 255 / 0.2);
-  --av-filter: saturate(0.9);
-  --grain: 0.03;
-  --veil: 4 4 4;
-  --card-bg: rgb(19 20 21 / 0.86);
-  --card-edge: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-  --card-shadow: 0 0 #0000;
-  --shadow-rise: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 8px 24px -12px rgb(0 0 0 / 0.7);
-  --shadow-pop: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 0 0 1px rgb(255 255 255 / 0.08), 0 18px 44px -14px rgb(0 0 0 / 0.8);
-  --shadow-sheet: 0 1px 0 0 rgb(255 255 255 / 0.07) inset, 0 0 0 1px rgb(255 255 255 / 0.09), 0 44px 110px -24px rgb(0 0 0 / 0.9);
 }
 
 /* Falling leaves: plain black, and the leaves' own pinks (lib/petals.ts) for everything that's lit */
@@ -386,37 +260,37 @@
 
 /* ------------------------------------------------------------------ the page behind things */
 @layer base {
-:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) .sky,
-:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) .aurora {
+:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='leaves'], [data-theme='almanac']) .sky,
+:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='leaves'], [data-theme='almanac']) .aurora {
   background-image: none;
 }
 }
 
 /* the desktop app's window buttons come in three colors (lib/theme.ts): ease the band into the one
    this theme asked for, so there's no block of another color in the corner */
-:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) {
+:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='leaves'], [data-theme='almanac']) {
   --under-buttons: #04060c;
 }
 [data-theme='almanac'] {
   --under-buttons: #e9e9f3;
 }
-:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) .horizon-band {
+:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='leaves'], [data-theme='almanac']) .horizon-band {
   background-image: none;
 }
-[data-frame='overlay']:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves'], [data-theme='almanac']) :is(.home-top, .horizon-band) {
+[data-frame='overlay']:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='leaves'], [data-theme='almanac']) :is(.home-top, .horizon-band) {
   background-image: linear-gradient(270deg, var(--under-buttons) var(--wco-right), transparent calc(var(--wco-right) + 260px));
   background-size: auto;
   background-repeat: no-repeat;
 }
 
-/* ------------------------------------------------------------------ photo themes: Black hole, From orbit, Moon landing
+/* ------------------------------------------------------------------ picture themes: Black hole, Falling leaves
    The picture is home's alone: it fades out as you go into a chat, and chats are the theme's plain color. */
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .app-frame,
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .home-stage {
+:is([data-theme='blackhole'], [data-theme='leaves']) .app-frame,
+:is([data-theme='blackhole'], [data-theme='leaves']) .home-stage {
   background: transparent;
 }
-html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) body,
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) main.sky {
+html:is([data-theme='blackhole'], [data-theme='leaves']) body,
+:is([data-theme='blackhole'], [data-theme='leaves']) main.sky {
   background: var(--color-night-1);
 }
 .live-sky[data-photo] {
@@ -430,34 +304,20 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], 
     transition: none;
   }
 }
-/* one bright action; the color is kept for what's waiting for you */
-[data-theme='landing'] .btn-moon,
-[data-theme='landing'].theme-thumb .tt-gold {
-  background: #f1f2f4;
-  box-shadow: none;
-}
 /* small words sit straight on the picture: a step brighter than in the rest of the app */
 [data-theme='blackhole'] .home-stage {
   --color-shade: #b3abb0;
   --color-dust: #cdc6c6;
 }
-[data-theme='orbit'] .home-stage {
-  --color-shade: #a3b4b2;
-  --color-dust: #bccbc9;
-}
-[data-theme='landing'] .home-stage {
-  --color-shade: #acb0b5;
-  --color-dust: #c6c9cd;
-}
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) :is(.home-sub, .halo-under small, .halo-center span, .halo-tag) {
+:is([data-theme='blackhole'], [data-theme='leaves']) :is(.home-sub, .halo-under small, .halo-center span, .halo-tag) {
   color: var(--color-regolith);
   text-shadow: 0 0 6px rgb(var(--veil) / 0.95), 0 0 16px rgb(var(--veil) / 0.8);
 }
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .halo-btn:not(.btn-moon) {
+:is([data-theme='blackhole'], [data-theme='leaves']) .halo-btn:not(.btn-moon) {
   background: rgb(var(--veil) / 0.62);
 }
 /* the pictures have light of their own: rooms don't add any */
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .halo-room :is(.halo-light, .halo-core) {
+[data-theme='blackhole'] .halo-room :is(.halo-light, .halo-core) {
   display: none;
 }
 
@@ -467,7 +327,7 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], 
   display: none;
 }
 /* the smaller rooms are out over the light: a soft dark behind their words */
-:is([data-theme='blackhole'], [data-theme='orbit']) .halo-room:not(.is-key, .is-quiet) .halo-center::before {
+[data-theme='blackhole'] .halo-room:not(.is-key, .is-quiet) .halo-center::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -487,31 +347,25 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], 
   text-wrap: balance;
 }
 /* names and small words can land on the disc's light: they carry their own dark */
-:is([data-theme='blackhole'], [data-theme='orbit']) .halo-tag {
+[data-theme='blackhole'] .halo-tag {
   top: calc(100% + 5px);
   padding: 1px 8px;
   border-radius: 9999px;
   color: var(--color-regolith);
   background: rgb(var(--veil) / 0.66);
 }
-:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .halo-under small {
+:is([data-theme='blackhole'], [data-theme='leaves']) .halo-under small {
   padding: 2px 10px;
   border-radius: 9999px;
   background: rgb(var(--veil) / 0.72);
 }
 
-/* Moon landing has no moon by the greeting, so everything on the left starts on one line */
-@media (min-width: 768px) {
-  [data-theme='landing'] .home-stage {
-    --list-in: 0px;
-  }
-}
 @media (max-width: 767px) {
-  :is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .home-under {
+  :is([data-theme='blackhole'], [data-theme='leaves']) .home-under {
     position: relative;
   }
   /* the list scrolls over the picture: a soft dark goes with it */
-  :is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .home-under::before {
+  :is([data-theme='blackhole'], [data-theme='leaves']) .home-under::before {
     content: '';
     position: absolute;
     z-index: -1;
@@ -582,16 +436,10 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], 
 .theme-thumb[data-theme='blackhole'] {
   background: url('/themes/blackhole-thumb.webp') center / cover;
 }
-.theme-thumb[data-theme='orbit'] {
-  background: url('/themes/orbit-thumb.webp') center / cover;
-}
-.theme-thumb[data-theme='landing'] {
-  background: url('/themes/landing-thumb.webp') center / cover;
-}
 .theme-thumb[data-theme='leaves'] {
   background: #000 url('/themes/leaves-thumb.webp') center / cover;
 }
-.theme-thumb:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing']) .tt-glow {
+.theme-thumb[data-theme='blackhole'] .tt-glow {
   display: none;
 }
 .theme-thumb[data-theme='almanac'] .tt-card {
@@ -599,8 +447,8 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], 
 }
 
 /* the profile editor's stage is the theme's own page */
-.studio-stage:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']),
-:root:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], [data-theme='leaves']) .studio-stage:not([data-theme]) {
+.studio-stage:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='leaves']),
+:root:is([data-theme='simple-dark'], [data-theme='blackhole'], [data-theme='leaves']) .studio-stage:not([data-theme]) {
   background: var(--color-night-1);
 }
 
@@ -618,28 +466,6 @@ html:is([data-theme='blackhole'], [data-theme='orbit'], [data-theme='landing'], 
   display: block;
   width: 100%;
   height: 100%;
-}
-/* a friend's name over their astronaut, while they wave */
-.scene-tags span {
-  position: absolute;
-  left: 0;
-  top: 0;
-  padding: 1px 9px;
-  border-radius: 9999px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--color-regolith);
-  background: rgb(var(--veil) / 0.62);
-}
-/* the chats' side of the picture is dimmed, so names and messages read whatever wanders by */
-@media (min-width: 768px) {
-  [data-theme='landing'] .ls-scene::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, rgb(var(--veil) / 0.8), rgb(var(--veil) / 0.74) 26%, rgb(var(--veil) / 0) 46%);
-  }
 }
 
 /* ------------------------------------------------------------------ Falling leaves (sky/LiveSky.tsx, lib/petals.ts) */

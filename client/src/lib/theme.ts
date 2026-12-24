@@ -1,7 +1,7 @@
 import { getPrefs, usePrefs } from './prefs';
 import type { MoonLook } from './moonPhoto';
 
-export type ThemeId = 'night' | 'leaves' | 'luxe' | 'simple' | 'simple-dark' | 'blackhole' | 'orbit' | 'landing' | 'almanac';
+export type ThemeId = 'night' | 'leaves' | 'luxe' | 'simple' | 'simple-dark' | 'almanac';
 
 /**
  * A theme changes the whole look, not just colors. Colors and surfaces are in styles.css (the first
@@ -21,12 +21,10 @@ export interface Theme {
   /** what's behind the whole app: the live night sky, a living scene (components/sky/scene) or falling
    *  leaves (lib/petals.ts), the last two on home only */
   behind?: 'live-sky' | 'scene' | 'leaves';
-  /** there's ground along the bottom of home with things happening on it: rooms sit higher */
-  ground?: boolean;
   /** the scene's credit, shown under the theme picker */
   credit?: string;
-  /** the app's mark: how the moon is finished, or the Earth where you're standing on the moon */
-  moon: MoonLook | 'earth';
+  /** the app's mark: how the moon is finished */
+  moon: MoonLook;
   /** the top band (--color-dusk-0), for the browser's theme color */
   band: string;
   /** which of the desktop app's window button colors to ask for. Apps up to 1.12.2 know only these
@@ -83,39 +81,6 @@ export const THEMES: Theme[] = [
     rooms: 'cards',
     moon: 'simple-dark',
     band: '#0e0f12',
-    buttons: 'night',
-  },
-  {
-    id: 'blackhole',
-    name: 'Black hole',
-    description: 'You’re floating in front of a black hole while its disc of light turns. Every live room is a small spacecraft.',
-    rooms: 'halos',
-    behind: 'scene',
-    moon: 'blackhole',
-    band: '#040305',
-    buttons: 'night',
-  },
-  {
-    id: 'orbit',
-    name: 'From orbit',
-    description: 'The Earth turns below you at night: city lights, clouds and northern lights, from Morocco to Québec and on around.',
-    rooms: 'halos',
-    behind: 'scene',
-    credit: 'From orbit: Solar System Scope (CC BY 4.0) and NASA',
-    moon: 'orbit',
-    band: '#030607',
-    buttons: 'night',
-  },
-  {
-    id: 'landing',
-    name: 'Moon landing',
-    description: 'You’re standing on the moon, looking around. Friends who are online walk about in their own color, and wave.',
-    rooms: 'halos',
-    behind: 'scene',
-    ground: true,
-    credit: 'Moon landing: NASA (Apollo 14, Blue Marble), clouds by Solar System Scope (CC BY 4.0)',
-    moon: 'earth',
-    band: '#060607',
     buttons: 'night',
   },
   {
